@@ -1,0 +1,758 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useApp } from '../context/AppContext';
+import { useToast } from './Toast';
+import { callGeminiAgent } from '../services/geminiService';
+import { buildToolHandlers } from '../services/agentTools';
+import { 
+  Bot, Send, Plus, Trash2, Sparkles, AlertTriangle, 
+  Terminal, ShieldCheck, CheckCircle2, ChevronRight, Zap 
+} from 'lucide-react';
+
+const SESSIONS_KEY = 'pmo_agent_sessions_linear';
+const API_KEY = import.meta.env.VITE_OPENROUTER_API_KEY;
+
+// Helper to parse markdown tables, list items, headers, code blocks, and bold/italic/code inline text
+const parseMarkdown = (text) => {
+  if (!text) return null;
+  
+  // Standardize line endings
+  const cleanText = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lines = cleanText.split('\n');
+  const elements = [];
+  
+  let currentTable = null;
+  let currentList = null;
+  let currentCodeBlock = null;
+  
+  const flushTable = (key) => {
+    if (currentTable) {
+      if (currentTable.headers.length > 0 || currentTable.rows.length > 0) {
+        elements.push(
+          <div key={key} className="chat-table-container">
+            <table className="chat-table">
+              {currentTable.headers.length > 0 && (
+                <thead>
+                  <tr>
+                    {currentTable.headers.map((h, i) => (
+                      <th key={i}>{parseInline(h)}</th>
+                    ))}
+                  </tr>
+                </thead>
+              )}
+              <tbody>
+                {currentTable.rows.map((row, rIdx) => (
+                  <tr key={rIdx}>
+                    {row.map((cell, cIdx) => (
+                      <td key={cIdx}>{parseInline(cell)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      }
+      currentTable = null;
+    }
+  };
+  
+  const flushList = (key) => {
+    if (currentList) {
+      const ListTag = currentList.type;
+      elements.push(
+        <ListTag key={key} className={`chat-${currentList.type}`}>
+          {currentList.items.map((item, idx) => (
+            <li key={idx}>{parseInline(item)}</li>
+          ))}
+        </ListTag>
+      );
+      currentList = null;
+    }
+  };
+
+  const flushCodeBlock = (key) => {
+    if (currentCodeBlock) {
+      elements.push(
+        <div key={key} className="chat-code-block">
+          <div className="chat-code-header">
+            <span>{currentCodeBlock.language || 'code'}</span>
+          </div>
+          <pre><code>{currentCodeBlock.lines.join('\n')}</code></pre>
+        </div>
+      );
+      currentCodeBlock = null;
+    }
+  };
+
+  const flushAll = (key) => {
+    flushTable(`${key}_t`);
+    flushList(`${key}_l`);
+    flushCodeBlock(`${key}_c`);
+  };
+
+  const parseInline = (txt) => {
+    if (!txt) return '';
+    
+    // Regex matches bold (**), italic (*), and inline code (`)
+    const regex = /(\*\*.*?\*\*|\*.*?\*|`.*?`)/g;
+    const tokens = txt.split(regex);
+    
+    return tokens.map((token, idx) => {
+      if (token.startsWith('**') && token.endsWith('**')) {
+        return <strong key={idx}>{token.slice(2, -2)}</strong>;
+      }
+      if (token.startsWith('*') && token.endsWith('*')) {
+        return <em key={idx}>{token.slice(1, -1)}</em>;
+      }
+      if (token.startsWith('`') && token.endsWith('`')) {
+        return <code key={idx} className="inline-code">{token.slice(1, -1)}</code>;
+      }
+      return token;
+    });
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+    
+    // 1. Code Block Handler
+    if (trimmed.startsWith('```')) {
+      if (currentCodeBlock) {
+        flushCodeBlock(`code_${i}`);
+      } else {
+        flushAll(`before_code_${i}`);
+        const language = trimmed.slice(3).trim();
+        currentCodeBlock = { language, lines: [] };
+      }
+      continue;
+    }
+    
+    if (currentCodeBlock) {
+      currentCodeBlock.lines.push(rawLine);
+      continue;
+    }
+    
+    // 2. Table Handler
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      flushList(`before_table_${i}`);
+      
+      const cells = trimmed.split('|')
+        .map(c => c.trim())
+        .filter((_, idx, arr) => idx > 0 && idx < arr.length - 1);
+        
+      const isDivider = cells.every(c => c.match(/^:?-+:?$/));
+      
+      if (isDivider) {
+        if (!currentTable) {
+          currentTable = { headers: [], rows: [] };
+        }
+        continue;
+      }
+      
+      if (!currentTable) {
+        currentTable = { headers: cells, rows: [] };
+      } else {
+        currentTable.rows.push(cells);
+      }
+      continue;
+    } else {
+      flushTable(`before_plain_${i}`);
+    }
+    
+    // 3. List Handler
+    const ulMatch = trimmed.match(/^[-*+]\s+(.*)/);
+    const olMatch = trimmed.match(/^(\d+)\.\s+(.*)/);
+    
+    if (ulMatch) {
+      flushTable(`before_ul_${i}`);
+      if (!currentList || currentList.type !== 'ul') {
+        flushList(`before_ul_new_${i}`);
+        currentList = { type: 'ul', items: [] };
+      }
+      currentList.items.push(ulMatch[1]);
+      continue;
+    } else if (olMatch) {
+      flushTable(`before_ol_${i}`);
+      if (!currentList || currentList.type !== 'ol') {
+        flushList(`before_ol_new_${i}`);
+        currentList = { type: 'ol', items: [] };
+      }
+      currentList.items.push(olMatch[2]);
+      continue;
+    } else {
+      flushList(`before_plain_list_${i}`);
+    }
+    
+    // 4. Headers and Plain text
+    if (trimmed === '') {
+      elements.push(<div key={`empty_${i}`} className="chat-spacer" />);
+      continue;
+    }
+    
+    if (trimmed.startsWith('#### ')) {
+      elements.push(<h5 key={`h5_${i}`} className="chat-h5">{parseInline(trimmed.substring(5))}</h5>);
+    } else if (trimmed.startsWith('### ')) {
+      elements.push(<h4 key={`h4_${i}`} className="chat-h4">{parseInline(trimmed.substring(4))}</h4>);
+    } else if (trimmed.startsWith('## ')) {
+      elements.push(<h3 key={`h3_${i}`} className="chat-h3">{parseInline(trimmed.substring(3))}</h3>);
+    } else if (trimmed.startsWith('# ')) {
+      elements.push(<h2 key={`h2_${i}`} className="chat-h2">{parseInline(trimmed.substring(2))}</h2>);
+    } else {
+      elements.push(<p key={`p_${i}`} className="chat-p">{parseInline(trimmed)}</p>);
+    }
+  }
+  
+  flushAll('final');
+  
+  return elements;
+};
+
+export default function PMOAIAgent({ embedded = false }) {
+  const { state, dispatch } = useApp();
+  const { currentUser } = state;
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+  const messagesEndRef = useRef(null);
+
+  const [sessions, setSessions] = useState([]);
+  const [activeSessionId, setActiveSessionId] = useState('default');
+  const [inputText, setInputText] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  // Tool handlers instance
+  const toolHandlers = buildToolHandlers(state, dispatch, navigate);
+
+  const welcomeMessage = {
+    id: 'welcome',
+    sender: 'assistant',
+    text: `Greetings, I am the **NEXUS Master PMO Orchestrator**. 
+
+I have direct, real-time command over your project databases and coordinate 8 specialized AI subagents:
+* 📊 **Portfolio Analyst** — Status audits and delay forecasting.
+* 🛡️ **Risk Auditor** — Monitoring regulatory and code blockages.
+* 👥 **Resource Planner** — Workload checks and skill matching.
+* 💰 **Budget Comptroller** — Spent utilization and burn analysis.
+* ⚡ **Escalation Handler** — SLA blockade resolutions.
+* ⚙️ **Operations Coordinator** — Task assignments and status modifications.
+* ✨ **Daily Plan Synthesizer** — Composing developer focus agendas.
+* 📅 **Schedule Sync Coordinator** — Outlook calendar sync and Teams meeting bookings.
+
+I can perform system updates directly in response to your requests. Try using the quick action pills below or chat with me.`,
+    timestamp: new Date().toISOString()
+  };
+
+  const API_BASE = 'http://localhost:5000/api';
+
+  // Fetch session history from MongoDB
+  const fetchMessagesForSession = async (sessionId) => {
+    try {
+      const res = await fetch(`${API_BASE}/messages/${sessionId}`);
+      if (res.ok) {
+        const data = await res.json();
+        // If server returns empty but it's the welcome/default session, populate welcome message
+        if (data.length === 0 && (sessionId.startsWith('default_') || sessionId === 'default')) {
+          return [welcomeMessage];
+        }
+        return data;
+      }
+    } catch (e) {
+      console.error('Failed to fetch messages for session:', e);
+    }
+    return [];
+  };
+
+  const saveMessageToDB = async (msgObj, sessionId) => {
+    try {
+      await fetch(`${API_BASE}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: msgObj.id,
+          sessionId,
+          userId: currentUser.id,
+          sender: msgObj.sender,
+          text: msgObj.text,
+          toolLogs: msgObj.toolLogs || []
+        })
+      });
+    } catch (e) {
+      console.error('Failed to save message to MongoDB:', e);
+    }
+  };
+
+  // Initialize chat sessions
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const loadSessionsFromDB = async () => {
+      try {
+        // 1. Fetch sessions list from MongoDB
+        const res = await fetch(`${API_BASE}/sessions/${currentUser.id}`);
+        if (res.ok) {
+          const dbSessions = await res.json();
+          
+          if (dbSessions.length > 0) {
+            // Found sessions on server, set them
+            // Initialize each with an empty messages list
+            const sessionsWithEmptyMsg = dbSessions.map(s => ({ ...s, messages: [] }));
+            setSessions(sessionsWithEmptyMsg);
+            
+            // Set active session to the most recent one
+            const activeId = dbSessions[0].id;
+            setActiveSessionId(activeId);
+            
+            // Fetch messages for active session
+            const msgs = await fetchMessagesForSession(activeId);
+            setSessions(prev => prev.map(s => s.id === activeId ? { ...s, messages: msgs } : s));
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to connect to MongoDB backend. Checking local storage fallback...', e);
+      }
+
+      // 2. Fallback / Migration: Check local storage
+      const userSessionKey = `${SESSIONS_KEY}_${currentUser.id}`;
+      try {
+        const localStored = localStorage.getItem(userSessionKey);
+        if (localStored) {
+          const parsed = JSON.parse(localStored);
+          if (parsed.length > 0) {
+            // Attempt to bulk sync local history to MongoDB backend
+            try {
+              const syncRes = await fetch(`${API_BASE}/sessions/bulk-sync`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId: currentUser.id, sessions: parsed })
+              });
+              if (syncRes.ok) {
+                console.log('Successfully synced local chat sessions to MongoDB.');
+                // Retain local copy as offline-first fallback
+                // localStorage.removeItem(userSessionKey);
+              }
+            } catch (syncErr) {
+              console.error('Failed to sync to DB, sticking to local memory:', syncErr);
+            }
+            
+            setSessions(parsed);
+            setActiveSessionId(parsed[0].id);
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load sessions from local storage fallback:', e);
+      }
+
+      // 3. Fallback: Initialize new default session
+      const defaultId = `default_${currentUser.id}`;
+      const defaultSession = {
+        id: defaultId,
+        title: 'Orchestrator Control',
+        messages: [welcomeMessage]
+      };
+      
+      setSessions([defaultSession]);
+      setActiveSessionId(defaultId);
+
+      // Save default session to DB in the background
+      fetch(`${API_BASE}/sessions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: defaultId, userId: currentUser.id, title: 'Orchestrator Control' })
+      }).then(() => {
+        saveMessageToDB({
+          id: `welcome_${defaultId}`,
+          sender: 'assistant',
+          text: welcomeMessage.text
+        }, defaultId);
+      }).catch(dbErr => {
+        console.error('Failed to create default session in DB:', dbErr);
+      });
+    };
+
+    loadSessionsFromDB();
+  }, [currentUser?.id]);
+
+  // Load messages on-demand when active session changes
+  useEffect(() => {
+    if (!activeSessionId || sessions.length === 0) return;
+    
+    const active = sessions.find(s => s.id === activeSessionId);
+    if (active && (!active.messages || active.messages.length === 0)) {
+      const loadMessages = async () => {
+        const msgs = await fetchMessagesForSession(activeSessionId);
+        setSessions(prev => prev.map(s => s.id === activeSessionId ? { ...s, messages: msgs } : s));
+      };
+      loadMessages();
+    }
+  }, [activeSessionId, sessions.length]);
+
+  // Persist sessions to local storage whenever they change (with local backup per user)
+  useEffect(() => {
+    if (!currentUser || sessions.length === 0) return;
+    const userSessionKey = `${SESSIONS_KEY}_${currentUser.id}`;
+    try {
+      localStorage.setItem(userSessionKey, JSON.stringify(sessions));
+    } catch (e) {
+      console.error('Failed to save sessions to localStorage:', e);
+    }
+  }, [sessions, currentUser?.id]);
+
+  const activeSession = sessions.find(s => s.id === activeSessionId) || sessions[0];
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [activeSession?.messages, loading]);
+
+  const handleCreateSession = async () => {
+    const id = `session_${Date.now()}`;
+    const newSession = {
+      id,
+      title: `Session ${sessions.length + 1}`,
+      messages: [welcomeMessage]
+    };
+    
+    setSessions(prev => [newSession, ...prev]);
+    setActiveSessionId(id);
+    
+    try {
+      await fetch(`${API_BASE}/sessions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, userId: currentUser.id, title: newSession.title })
+      });
+      await saveMessageToDB({
+        id: `welcome_${id}`,
+        sender: 'assistant',
+        text: welcomeMessage.text
+      }, id);
+    } catch (e) {
+      console.error('Failed to create session in MongoDB:', e);
+    }
+  };
+
+  const handleDeleteSession = async (id, e) => {
+    e.stopPropagation();
+    
+    const updated = sessions.filter(s => s.id !== id);
+    
+    if (updated.length === 0) {
+      const defaultId = `default_${currentUser.id}`;
+      const defaultSession = {
+        id: defaultId,
+        title: 'Orchestrator Control',
+        messages: [welcomeMessage]
+      };
+      setSessions([defaultSession]);
+      setActiveSessionId(defaultId);
+      
+      try {
+        await fetch(`${API_BASE}/sessions/${id}`, { method: 'DELETE' });
+        await fetch(`${API_BASE}/sessions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: defaultId, userId: currentUser.id, title: 'Orchestrator Control' })
+        });
+        await saveMessageToDB({
+          id: `welcome_${defaultId}`,
+          sender: 'assistant',
+          text: welcomeMessage.text
+        }, defaultId);
+      } catch (dbErr) {
+        console.error('Failed to reset default session in DB:', dbErr);
+      }
+      return;
+    }
+
+    setSessions(updated);
+    if (activeSessionId === id) {
+      setActiveSessionId(updated[0].id);
+    }
+    
+    try {
+      await fetch(`${API_BASE}/sessions/${id}`, { method: 'DELETE' });
+    } catch (err) {
+      console.error('Failed to delete session in MongoDB:', err);
+    }
+  };
+
+  const handleSend = async (textToSend) => {
+    const text = (textToSend || inputText).trim();
+    if (!text) return;
+
+    if (!textToSend) setInputText('');
+
+    const userMsg = {
+      id: `msg_user_${Date.now()}`,
+      sender: 'user',
+      text,
+      timestamp: new Date().toISOString()
+    };
+
+    const currentSession = sessions.find(s => s.id === activeSessionId) || sessions[0];
+    const updatedMessages = [...(currentSession.messages || []), userMsg];
+    
+    const isDefaultTitle = currentSession.title === 'Orchestrator Control' || currentSession.title.startsWith('Session');
+    const newTitle = isDefaultTitle ? text.substring(0, 24) : currentSession.title;
+    
+    setSessions(prev => prev.map(s => 
+      s.id === currentSession.id 
+        ? { ...s, messages: updatedMessages, title: newTitle }
+        : s
+    ));
+    setLoading(true);
+
+    // Save user message to database in the background (do not block chat UI)
+    saveMessageToDB(userMsg, currentSession.id);
+    
+    // Sync title update if needed in the background
+    if (isDefaultTitle) {
+      fetch(`${API_BASE}/sessions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: currentSession.id, userId: currentUser.id, title: newTitle })
+      }).catch(e => console.error('Failed to sync session title in DB:', e));
+    }
+
+    const historyForAI = updatedMessages.filter(m => m.id !== 'welcome');
+
+    const result = await callGeminiAgent(API_KEY, historyForAI, state, toolHandlers);
+
+    const assistantMsg = {
+      id: `msg_ai_${Date.now()}`,
+      sender: 'assistant',
+      text: result.text,
+      toolLogs: result.toolLogs || [],
+      timestamp: new Date().toISOString()
+    };
+
+    setSessions(prev => prev.map(s => 
+      s.id === currentSession.id 
+        ? { ...s, messages: [...(s.messages || []), assistantMsg] }
+        : s
+    ));
+    setLoading(false);
+
+    // Save assistant message to database in the background
+    saveMessageToDB(assistantMsg, currentSession.id);
+
+    const mutativeTools = [
+      'update_task_status', 'create_task', 'close_task', 'reassign_task', 
+      'create_risk', 'resolve_escalation', 'add_daily_plan_item', 
+      'update_daily_plan_item', 'delete_daily_plan_item', 'schedule_meeting',
+      'sync_external_calendar', 'create_daily_plan_from_action_item'
+    ];
+    const calledMutations = assistantMsg.toolLogs.filter(l => mutativeTools.includes(l.toolName) && l.status === 'success');
+    
+    if (calledMutations.length > 0) {
+      showToast(`Agentic Actions Completed: ${calledMutations.map(c => c.toolName).join(', ')}`, 'success');
+    }
+  };
+
+  const quickActions = [
+    { label: 'Risk Scan', prompt: 'Run a portfolio risk scan and list flagged insights.' },
+    { label: 'Standup Briefing', prompt: 'Generate the daily standup briefing.' },
+    { label: 'Health Index', prompt: 'Show me the portfolio health metrics.' },
+    { label: 'Overdue Tasks', prompt: 'List all overdue tasks in the portfolio.' },
+    { label: 'Open Escalations', prompt: 'Fetch open escalations and status.' },
+    { label: 'Capacity Forecast', prompt: 'Provide a resource capacity forecast.' },
+    { label: 'Sync Calendar', prompt: 'Sync my Outlook and Teams calendars.' },
+    { label: 'Book Standup', prompt: 'Schedule a Teams meeting called Standup Alignment with Priya and Arjun tomorrow at 10 AM.' }
+  ];
+
+  const getStatusIcon = (status) => {
+    switch (status) {
+      case 'success': return <CheckCircle2 size={11} style={{ color: 'var(--success)' }} />;
+      case 'error': return <AlertTriangle size={11} style={{ color: 'var(--danger)' }} />;
+      default: return <Zap size={11} className="spin" style={{ color: 'var(--warning)' }} />;
+    }
+  };
+
+  // Helper to extract navigation links from tool logs
+  const getNavLinks = (toolLogs = []) => {
+    const links = [];
+    toolLogs.forEach(log => {
+      if (log.toolName === 'navigate_to_page' && log.status === 'success') {
+        links.push({ label: `View ${log.args.path.substring(1)}`, path: log.args.path });
+      }
+      if (log.toolName === 'reassign_task' && log.status === 'success') {
+        links.push({ label: 'Check Tasks', path: '/tasks' });
+      }
+      if (log.toolName === 'create_risk' && log.status === 'success') {
+        links.push({ label: 'Check Risk Register', path: '/risks' });
+      }
+      if (log.toolName === 'resolve_escalation' && log.status === 'success') {
+        links.push({ label: 'Check Escalations', path: '/escalations' });
+      }
+    });
+    return links;
+  };
+
+  return (
+    <div className="chat-page" style={{ height: embedded ? '100%' : 'calc(100vh - 48px)' }}>
+      {/* Session list sidebar */}
+      <div className="chat-sidebar">
+        <button className="btn btn-primary" onClick={handleCreateSession} style={{ marginBottom: '12px', fontSize: '11px' }}>
+          <Plus size={12} /> New Session
+        </button>
+        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          {sessions.map(session => (
+            <div 
+              key={session.id}
+              onClick={() => setActiveSessionId(session.id)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '8px 10px',
+                borderRadius: '6px',
+                fontSize: '12px',
+                cursor: 'pointer',
+                backgroundColor: activeSessionId === session.id ? 'var(--bg-elevated)' : 'transparent',
+                border: activeSessionId === session.id ? '1px solid var(--border)' : '1px solid transparent',
+                color: activeSessionId === session.id ? 'var(--text-primary)' : 'var(--text-secondary)'
+              }}
+            >
+              <span style={{ 
+                overflow: 'hidden', 
+                textOverflow: 'ellipsis', 
+                whiteSpace: 'nowrap', 
+                marginRight: '8px',
+                fontWeight: activeSessionId === session.id ? 500 : 400
+              }}>
+                {session.title}
+              </span>
+              <button 
+                onClick={(e) => handleDeleteSession(session.id, e)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
+                  padding: '2px',
+                  borderRadius: '4px'
+                }}
+                className="delete-session-btn"
+              >
+                <Trash2 size={11} />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Main chat viewport */}
+      <div className="chat-area">
+        <div className="chat-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Bot size={18} style={{ color: 'var(--accent)' }} />
+            <span style={{ fontSize: '13px', fontWeight: 600 }}>Orchestrator CLI</span>
+          </div>
+          <span style={{ 
+            fontSize: '10px', 
+            fontFamily: 'var(--font-mono)',
+            padding: '2px 8px',
+            borderRadius: '4px',
+            border: '1px solid var(--border)',
+            backgroundColor: API_KEY ? 'var(--success-dim)' : 'var(--danger-dim)',
+            color: API_KEY ? 'var(--success)' : 'var(--danger)'
+          }}>
+            {API_KEY ? 'OpenRouter Active' : 'API Key Missing (.env)'}
+          </span>
+        </div>
+
+        <div className="chat-messages">
+          {activeSession?.messages.map((msg) => (
+            <div key={msg.id} className={`message-bubble ${msg.sender === 'user' ? 'message-user' : 'message-assistant'}`}>
+              <div style={{ whiteSpace: 'pre-wrap' }}>
+                {parseMarkdown(msg.text)}
+              </div>
+
+              {/* Action logs */}
+              {msg.toolLogs && msg.toolLogs.length > 0 && (
+                <div className="tool-action-log">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '6px', fontWeight: 600 }}>
+                    <Terminal size={10} />
+                    <span>Agent Execution Logs:</span>
+                  </div>
+                  {msg.toolLogs.map((log) => (
+                    <div key={log.id} className="tool-action-item">
+                      {getStatusIcon(log.status)}
+                      <span>
+                        {log.toolName}({Object.keys(log.args || {}).map(k => `${k}: "${log.args[k]}"`).join(', ')})
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Contextual navigation shortcuts */}
+              {msg.toolLogs && getNavLinks(msg.toolLogs).length > 0 && (
+                <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                  {getNavLinks(msg.toolLogs).map((link, linkIdx) => (
+                    <button 
+                      key={linkIdx} 
+                      className="btn btn-ghost btn-primary"
+                      onClick={() => navigate(link.path)}
+                      style={{ fontSize: '10px', padding: '4px 8px' }}
+                    >
+                      {link.label} <ChevronRight size={10} />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+
+          {loading && (
+            <div className="message-bubble message-assistant" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Bot size={14} className="spin" style={{ color: 'var(--warning)' }} />
+              <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Orchestrator compiling pipeline...</span>
+            </div>
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Action shortcut pills */}
+        <div className="pills-container">
+          {quickActions.map((action, idx) => (
+            <button 
+              key={idx} 
+              className="pill-btn" 
+              onClick={() => handleSend(action.prompt)}
+              disabled={loading}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="chat-input-container">
+          <div className="chat-input-wrapper">
+            <Sparkles size={14} style={{ color: 'var(--accent)', marginRight: '8px' }} />
+            <input 
+              type="text" 
+              placeholder="Command the portfolio (e.g. reassign task t2 to u3, run portfolio risk scan...)"
+              className="chat-input"
+              value={inputText}
+              onChange={(e) => setInputText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSend();
+              }}
+              disabled={loading}
+            />
+            <button 
+              className="btn btn-ghost btn-icon" 
+              onClick={() => handleSend()}
+              disabled={loading || !inputText.trim()}
+              style={{ width: '28px', height: '28px' }}
+            >
+              <Send size={12} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

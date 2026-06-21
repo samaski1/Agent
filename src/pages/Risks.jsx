@@ -1,0 +1,225 @@
+import React, { useState } from 'react';
+import { useApp } from '../context/AppContext';
+import { ShieldAlert, Plus, X, AlertTriangle } from 'lucide-react';
+
+export default function Risks() {
+  const { state, dispatch } = useApp();
+  const { risks, projects, users } = state;
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [formData, setFormData] = useState({
+    projectId: projects[0]?.id || '',
+    title: '',
+    category: 'Regulatory',
+    probability: '0.5',
+    impact: '0.5',
+    mitigation: ''
+  });
+
+  const getSeverityBadge = (score) => {
+    if (score >= 10.0) return <span className="badge badge-danger">Critical ({score})</span>;
+    if (score >= 6.0) return <span className="badge badge-warning">High ({score})</span>;
+    return <span className="badge badge-info">Monitoring ({score})</span>;
+  };
+
+  const handleCreateRisk = (e) => {
+    e.preventDefault();
+    if (!formData.title || !formData.projectId) return;
+
+    const prob = parseFloat(formData.probability);
+    const imp = parseFloat(formData.impact);
+    const score = Math.round(prob * imp * 20 * 10) / 10; // score (max 20)
+    const newId = `r_${Date.now()}`;
+
+    const riskObj = {
+      id: newId,
+      projectId: formData.projectId,
+      title: formData.title,
+      category: formData.category,
+      probability: prob,
+      impact: imp,
+      score,
+      status: 'Open',
+      mitigation: formData.mitigation || 'Continuous monitoring.',
+      ownerId: users[0]?.id || 'u1'
+    };
+
+    dispatch({
+      type: 'ADD_RISK',
+      payload: riskObj
+    });
+
+    dispatch({
+      type: 'ADD_AUDIT_LOG',
+      payload: {
+        actionType: 'CREATE_RISK',
+        entity: `Risk (${newId})`,
+        detail: `Registered threat "${formData.title}" under project code ${projects.find(p => p.id === formData.projectId)?.code}.`,
+        ipAddress: '192.168.10.12'
+      }
+    });
+
+    setFormData({
+      projectId: projects[0]?.id || '',
+      title: '',
+      category: 'Regulatory',
+      probability: '0.5',
+      impact: '0.5',
+      mitigation: ''
+    });
+    setCreateOpen(false);
+  };
+
+  const totalRisks = risks.length;
+  const criticalRisksCount = risks.filter(r => r.score >= 10.0).length;
+  const openCount = risks.filter(r => r.status === 'Open').length;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Risk Register</h1>
+          <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Monitor security, regulatory, technical, and resource factors.</p>
+        </div>
+        <button className="btn btn-primary" onClick={() => setCreateOpen(!createOpen)}>
+          {createOpen ? <X size={14} /> : <Plus size={14} />} Log Threat
+        </button>
+      </div>
+
+      {createOpen && (
+        <div className="card">
+          <span className="card-title">Register Threat</span>
+          <form onSubmit={handleCreateRisk} style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '8px' }}>
+            <div className="grid-2">
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Project Context</label>
+                <select 
+                  className="form-select"
+                  value={formData.projectId}
+                  onChange={(e) => setFormData({ ...formData, projectId: e.target.value })}
+                >
+                  {projects.map(p => (
+                    <option key={p.id} value={p.id}>{p.code} — {p.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Threat Title</label>
+                <input 
+                  type="text"
+                  className="form-input"
+                  required
+                  value={formData.title}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  placeholder="e.g. Critical API endpoint downtime"
+                />
+              </div>
+            </div>
+
+            <div className="grid-3">
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Category</label>
+                <select 
+                  className="form-select"
+                  value={formData.category}
+                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                >
+                  <option value="Regulatory">Regulatory</option>
+                  <option value="Technical">Technical</option>
+                  <option value="Resource">Resource</option>
+                  <option value="Scope">Scope</option>
+                  <option value="Infrastructure">Infrastructure</option>
+                </select>
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Probability (0.1 - 1.0)</label>
+                <input 
+                  type="number" step="0.1" min="0.1" max="1.0"
+                  className="form-input"
+                  value={formData.probability}
+                  onChange={(e) => setFormData({ ...formData, probability: e.target.value })}
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Impact (0.1 - 1.0)</label>
+                <input 
+                  type="number" step="0.1" min="0.1" max="1.0"
+                  className="form-input"
+                  value={formData.impact}
+                  onChange={(e) => setFormData({ ...formData, impact: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="form-group" style={{ margin: 0 }}>
+              <label className="form-label">Mitigation Action Plan</label>
+              <textarea 
+                className="form-textarea"
+                value={formData.mitigation}
+                onChange={(e) => setFormData({ ...formData, mitigation: e.target.value })}
+                placeholder="Detail the backup strategy..."
+              />
+            </div>
+
+            <button type="submit" className="btn btn-primary" style={{ display: 'flex', alignSelf: 'flex-end' }}>
+              Register Threat
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Stats Cards */}
+      <div className="grid-3">
+        <div className="metric-card">
+          <span className="metric-label">Total Threats Logged</span>
+          <span className="metric-value">{totalRisks}</span>
+        </div>
+        <div className="metric-card">
+          <span className="metric-label">Critical Threat Levels</span>
+          <span className="metric-value" style={{ color: criticalRisksCount > 0 ? 'var(--danger)' : 'inherit' }}>
+            {criticalRisksCount}
+          </span>
+        </div>
+        <div className="metric-card">
+          <span className="metric-label">Active Warnings</span>
+          <span className="metric-value" style={{ color: 'var(--warning)' }}>
+            {openCount}
+          </span>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="table-container">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Project</th>
+              <th>Threat Title</th>
+              <th>Category</th>
+              <th>Probability</th>
+              <th>Impact</th>
+              <th>Severity</th>
+              <th>Mitigation Plan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {risks.map(r => {
+              const proj = projects.find(p => p.id === r.projectId);
+              return (
+                <tr key={r.id}>
+                  <td style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{proj ? proj.code : 'GLOBAL'}</td>
+                  <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{r.title}</td>
+                  <td>{r.category}</td>
+                  <td style={{ fontFamily: 'var(--font-mono)' }}>{r.probability}</td>
+                  <td style={{ fontFamily: 'var(--font-mono)' }}>{r.impact}</td>
+                  <td>{getSeverityBadge(r.score)}</td>
+                  <td style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{r.mitigation}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,1002 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useApp } from '../context/AppContext';
+import PMOAIAgent from '../components/PMOAIAgent';
+import { useToast } from '../components/Toast';
+import { 
+  getPortfolioMetrics, 
+  predictProjectDelay, 
+  getProjectHealthScore, 
+  generateAIInsights 
+} from '../utils/aiEngine';
+import { 
+  FolderKanban, AlertTriangle, CheckSquare, Zap, Activity, 
+  ArrowRight, ShieldAlert, Sparkles, DollarSign, User,
+  TrendingUp, Play, CheckCircle2, ChevronRight, MessageSquare,
+  HelpCircle, ThumbsUp, AlertOctagon, Users, Bell
+} from 'lucide-react';
+
+// ==========================================
+// 1. EMPLOYEE DASHBOARD
+// ==========================================
+function EmployeeDashboard({ state, dispatch, navigate }) {
+  const { currentUser, projects, tasks, users } = state;
+  const [questionText, setQuestionText] = useState('');
+  const [askSubmitted, setAskSubmitted] = useState(false);
+  const [aiAnswer, setAiAnswer] = useState('');
+
+  const pendingTasks = tasks.filter(t => t.status !== 'Completed');
+  const blockedTasks = tasks.filter(t => t.status === 'Blocked');
+  const completedTasks = tasks.filter(t => t.status === 'Completed');
+
+  const handleUpdateStatus = (taskId, newStatus) => {
+    dispatch({ 
+      type: 'UPDATE_TASK_STATUS', 
+      payload: { id: taskId, status: newStatus } 
+    });
+    dispatch({
+      type: 'ADD_AUDIT_LOG',
+      payload: {
+        action: 'UPDATE_STATUS',
+        entity: 'TASK',
+        entityId: taskId,
+        detail: `User updated task ${taskId} status to ${newStatus}`
+      }
+    });
+  };
+
+  const handleAskSystem = (e) => {
+    e.preventDefault();
+    if (!questionText.trim()) return;
+    setAskSubmitted(true);
+    setAiAnswer('Scanning project directory and constraints...');
+    setTimeout(() => {
+      setAiAnswer(`Based on your assigned projects (${projects.map(p => p.code).join(', ') || 'None'}), your current priority is to resolve outstanding tasks. The daily agenda lists your next actions.`);
+    }, 1500);
+  };
+
+  const getDependencyText = (task) => {
+    if (!task.dependsOn || task.dependsOn.length === 0) return null;
+    const parentIds = task.dependsOn;
+    const parentTasks = state.tasks.filter(t => parentIds.includes(t.id));
+    if (parentTasks.length === 0) return 'Pending external deployment';
+    return parentTasks.map(pt => {
+      const assignee = users.find(u => u.id === pt.assigneeId);
+      return `"${pt.title}" (${assignee ? assignee.name : 'Unassigned'})`;
+    }).join(', ');
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div>
+        <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>My Daily Workspace</h1>
+        <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+          Smart priorities and task updates for {currentUser.name}
+        </p>
+      </div>
+
+      <div className="grid-4">
+        <div className="metric-card">
+          <span className="metric-label">My Assigned Projects</span>
+          <span className="metric-value">{projects.length}</span>
+        </div>
+        <div className="metric-card">
+          <span className="metric-label">My Pending Tasks</span>
+          <span className="metric-value" style={{ color: pendingTasks.length > 0 ? 'var(--warning)' : 'inherit' }}>
+            {pendingTasks.length}
+          </span>
+        </div>
+        <div className="metric-card">
+          <span className="metric-label">My Blocked Tasks</span>
+          <span className="metric-value" style={{ color: blockedTasks.length > 0 ? 'var(--danger)' : 'inherit' }}>
+            {blockedTasks.length}
+          </span>
+        </div>
+        <div className="metric-card">
+          <span className="metric-label">Completed Tasks</span>
+          <span className="metric-value" style={{ color: 'var(--success)' }}>{completedTasks.length}</span>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '20px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>My Smart Daily Plan</h2>
+            <button className="btn btn-ghost" onClick={() => navigate('/daily-plan')} style={{ fontSize: '11px' }}>
+              View Plan Details <ArrowRight size={12} />
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {pendingTasks.length === 0 ? (
+              <div style={{
+                border: '1px dashed var(--border)',
+                borderRadius: '8px',
+                padding: '24px',
+                textAlign: 'center',
+                color: 'var(--text-secondary)'
+              }}>
+                <ThumbsUp size={24} style={{ color: 'var(--success)', marginBottom: '8px' }} />
+                <p style={{ fontSize: '13px' }}>All caught up! You have no pending tasks today.</p>
+              </div>
+            ) : (
+              pendingTasks.map(t => {
+                const proj = projects.find(p => p.id === t.projectId);
+                const depText = getDependencyText(t);
+                return (
+                  <div key={t.id} style={{
+                    border: '1px solid var(--border)',
+                    borderRadius: '8px',
+                    padding: '16px',
+                    backgroundColor: 'var(--bg-surface)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px'
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span className="badge badge-info" style={{ fontSize: '9px' }}>{proj ? proj.code : 'TASK'}</span>
+                          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>{t.title}</span>
+                        </div>
+                        <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{t.description}</span>
+                      </div>
+                      
+                      <select 
+                        value={t.status}
+                        onChange={(e) => handleUpdateStatus(t.id, e.target.value)}
+                        className="form-select"
+                        style={{ width: '120px', padding: '4px 8px', fontSize: '11px' }}
+                      >
+                        <option value="To Do">To Do</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Blocked">Blocked</option>
+                        <option value="Review">In Review</option>
+                        <option value="Completed">Completed</option>
+                      </select>
+                    </div>
+
+                    {depText && (
+                      <div style={{ 
+                        fontSize: '11px', 
+                        color: 'var(--danger)', 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        gap: '6px',
+                        backgroundColor: 'rgba(248, 81, 73, 0.08)',
+                        padding: '6px 10px',
+                        borderRadius: '4px'
+                      }}>
+                        <AlertTriangle size={12} />
+                        <span><strong>Blocked:</strong> Waiting on {depText}</span>
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-muted)' }}>
+                      <span>Priority: <strong style={{ color: t.priority === 'Critical' ? 'var(--danger)' : 'inherit' }}>{t.priority}</strong></span>
+                      <span>Deadline: {t.deadline}</span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+          <h2 style={{ fontSize: '13px', fontWeight: 600 }}>System Interaction</h2>
+          
+          <div style={{
+            border: '1px solid var(--border)',
+            borderRadius: '8px',
+            backgroundColor: 'var(--bg-elevated)',
+            padding: '16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <HelpCircle size={16} style={{ color: 'var(--accent)' }} />
+              <span style={{ fontSize: '12px', fontWeight: 600 }}>Quick Inquirer</span>
+            </div>
+            
+            <form onSubmit={handleAskSystem} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <textarea
+                placeholder="Ask about project policies, deadlines, or request resources..."
+                value={questionText}
+                onChange={(e) => setQuestionText(e.target.value)}
+                className="form-textarea"
+                rows={3}
+                style={{ fontSize: '11px', resize: 'none' }}
+              />
+              <button type="submit" className="btn btn-primary" style={{ alignSelf: 'flex-end', fontSize: '11px' }}>
+                Ask System
+              </button>
+            </form>
+
+            {askSubmitted && (
+              <div style={{
+                borderTop: '1px solid var(--border)',
+                paddingTop: '10px',
+                fontSize: '11px',
+                lineHeight: 1.4,
+                color: 'var(--text-secondary)'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--accent)', fontWeight: 600, marginBottom: '4px' }}>
+                  <Sparkles size={11} />
+                  <span>AI Agent:</span>
+                </div>
+                {aiAnswer}
+              </div>
+            )}
+          </div>
+
+          <div style={{
+            border: '1px solid var(--border)',
+            borderRadius: '8px',
+            backgroundColor: 'var(--bg-surface)',
+            padding: '16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px'
+          }}>
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>My Smart Daily Agenda Tips</span>
+            <ul style={{ paddingLeft: '16px', fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <li>Complete task validations early.</li>
+              <li>Keep ticket updates synchronized before the 10:00 AM scrum.</li>
+              <li>If blocked, update status to "Blocked" to alert your project manager.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 2. MANAGER DASHBOARD
+// ==========================================
+function ManagerDashboard({ state, dispatch, navigate }) {
+  const { currentUser, projects, tasks, escalations, users } = state;
+  const { showToast } = useToast();
+
+  const openEscalations = escalations.filter(e => e.status !== 'Resolved');
+  const teamMembers = users.filter(u => u.role === 'Team Member');
+  const blockedTasks = tasks.filter(t => t.status === 'Blocked');
+
+  const handleNotifyPendingWork = (member) => {
+    const memberPendingTasks = tasks.filter(t => t.assigneeId === member.id && t.status !== 'Completed');
+    if (memberPendingTasks.length === 0) {
+      showToast(`${member.name} has no pending tasks!`, 'info');
+      return;
+    }
+
+    dispatch({
+      type: 'ADD_NOTIFICATION',
+      payload: {
+        id: `notif_${Date.now()}`,
+        type: 'deadline',
+        title: `Pending Work Reminder`,
+        message: `${currentUser.name} (Manager) sent a reminder to check your pending tasks: ${memberPendingTasks.map(t => t.title).join(', ')}.`,
+        projectId: memberPendingTasks[0].projectId || null,
+        timestamp: new Date().toISOString(),
+        priority: 'High',
+        read: false
+      }
+    });
+
+    dispatch({
+      type: 'ADD_AUDIT_LOG',
+      payload: {
+        action: 'SEND_REMINDER',
+        entity: 'USER',
+        entityId: member.id,
+        detail: `Manager ${currentUser.name} notified ${member.name} about pending tasks.`
+      }
+    });
+
+    showToast(`Notification sent to ${member.name}!`, 'success');
+  };
+
+  const handleResolveEscalation = (escId) => {
+    dispatch({ type: 'RESOLVE_ESCALATION', payload: escId });
+    dispatch({
+      type: 'ADD_AUDIT_LOG',
+      payload: {
+        action: 'RESOLVE_ESCALATION',
+        entity: 'ESCALATION',
+        entityId: escId,
+        detail: `Manager resolved escalation ${escId}`
+      }
+    });
+  };
+
+  const handleAcknowledgeEscalation = (escId) => {
+    dispatch({ 
+      type: 'UPDATE_ESCALATION', 
+      payload: { id: escId, status: 'Acknowledged' } 
+    });
+    dispatch({
+      type: 'ADD_AUDIT_LOG',
+      payload: {
+        action: 'ACKNOWLEDGE_ESCALATION',
+        entity: 'ESCALATION',
+        entityId: escId,
+        detail: `Manager acknowledged escalation ${escId}`
+      }
+    });
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div>
+        <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Manager Command Portal</h1>
+        <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+          Portfolio health, capacity monitoring, and SLA escalations for {currentUser.name}
+        </p>
+      </div>
+
+      <div className="grid-4">
+        <div className="metric-card">
+          <span className="metric-label">Managed Portfolios</span>
+          <span className="metric-value">{projects.length}</span>
+        </div>
+        <div className="metric-card">
+          <span className="metric-label">Team Task Backlog</span>
+          <span className="metric-value">{tasks.length}</span>
+        </div>
+        <div className="metric-card">
+          <span className="metric-label">Open Escalations</span>
+          <span className="metric-value" style={{ color: openEscalations.length > 0 ? 'var(--danger)' : 'inherit' }}>
+            {openEscalations.length}
+          </span>
+        </div>
+        <div className="metric-card">
+          <span className="metric-label">Blocked Tasks</span>
+          <span className="metric-value" style={{ color: blockedTasks.length > 0 ? 'var(--warning)' : 'inherit' }}>
+            {blockedTasks.length}
+          </span>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '20px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>My Managed Projects</h2>
+            <div className="table-container">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Project Name</th>
+                    <th>Progress</th>
+                    <th>Delay Risk</th>
+                    <th>Health</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {projects.map(p => {
+                    const projTasks = tasks.filter(t => t.projectId === p.id);
+                    const delay = predictProjectDelay(p, projTasks);
+                    return (
+                      <tr key={p.id} onClick={() => navigate(`/projects/${p.id}`)} style={{ cursor: 'pointer' }}>
+                        <td style={{ fontFamily: 'var(--font-mono)' }}>{p.code}</td>
+                        <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.name}</td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)' }}>{p.progress}%</span>
+                            <div className="progress-bar" style={{ width: '80px' }}>
+                              <div className="progress-fill" style={{ width: `${p.progress}%` }} />
+                            </div>
+                          </div>
+                        </td>
+                        <td style={{ fontFamily: 'var(--font-mono)' }}>{delay}%</td>
+                        <td>
+                          <span className={`badge ${p.health === 'On Track' ? 'badge-success' : p.health === 'At Risk' ? 'badge-warning' : 'badge-danger'}`}>
+                            {p.health}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Escalation Backlog (Assigned to Me)</h2>
+            {openEscalations.length === 0 ? (
+              <div style={{
+                border: '1px dashed var(--border)',
+                borderRadius: '8px',
+                padding: '20px',
+                textAlign: 'center',
+                color: 'var(--text-secondary)',
+                fontSize: '12px'
+              }}>
+                No pending escalations. All SLA boundaries are clear!
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {openEscalations.map(esc => {
+                  const proj = projects.find(p => p.id === esc.projectId);
+                  return (
+                    <div key={esc.id} style={{
+                      border: '1px solid var(--border)',
+                      borderRadius: '8px',
+                      padding: '12px',
+                      backgroundColor: 'var(--bg-surface)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span className="badge badge-danger" style={{ fontSize: '8px' }}>{esc.priority}</span>
+                          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>{esc.title}</span>
+                          {proj && <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>({proj.code})</span>}
+                        </div>
+                        <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                          Status: <strong>{esc.status}</strong> · Level: {esc.level}
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        {esc.status !== 'Acknowledged' && (
+                          <button 
+                            className="btn btn-ghost" 
+                            style={{ fontSize: '10px', padding: '4px 8px' }}
+                            onClick={() => handleAcknowledgeEscalation(esc.id)}
+                          >
+                            Acknowledge
+                          </button>
+                        )}
+                        <button 
+                          className="btn btn-primary" 
+                          style={{ fontSize: '10px', padding: '4px 8px' }}
+                          onClick={() => handleResolveEscalation(esc.id)}
+                        >
+                          Resolve
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Team Capacity & Workload</h2>
+            <div style={{
+              border: '1px solid var(--border)',
+              borderRadius: '8px',
+              backgroundColor: 'var(--bg-surface)',
+              padding: '16px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px'
+            }}>
+              {teamMembers.map(member => (
+                <div key={member.id} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px' }}>
+                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{member.name}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ color: member.workload >= 85 ? 'var(--danger)' : 'var(--text-secondary)' }}>
+                        {member.workload}% load
+                      </span>
+                      <button 
+                        className="btn btn-ghost" 
+                        title="Notify of pending work"
+                        style={{ fontSize: '9px', padding: '1px 5px', height: '18px', display: 'flex', alignItems: 'center', gap: '3px' }}
+                        onClick={() => handleNotifyPendingWork(member)}
+                      >
+                        <Bell size={10} /> Notify
+                      </button>
+                    </div>
+                  </div>
+                  <div className="progress-bar" style={{ height: '4px' }}>
+                    <div 
+                      className="progress-fill" 
+                      style={{ 
+                        width: `${member.workload}%`,
+                        backgroundColor: member.workload >= 85 ? 'var(--danger)' : member.workload >= 60 ? 'var(--warning)' : 'var(--success)'
+                      }} 
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Blocked Tasks Alerts</h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {blockedTasks.length === 0 ? (
+                <div style={{
+                  border: '1px dashed var(--border)',
+                  borderRadius: '8px',
+                  padding: '12px',
+                  textAlign: 'center',
+                  fontSize: '11px',
+                  color: 'var(--text-secondary)'
+                }}>
+                  Zero blockages in team boards.
+                </div>
+              ) : (
+                blockedTasks.map(t => {
+                  const assignee = users.find(u => u.id === t.assigneeId);
+                  return (
+                    <div key={t.id} style={{
+                      border: '1px solid var(--border)',
+                      borderRadius: '6px',
+                      padding: '10px',
+                      backgroundColor: 'var(--bg-elevated)',
+                      fontSize: '11px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px'
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{t.title}</span>
+                        <span style={{ color: 'var(--danger)', fontWeight: 600 }}>BLOCKED</span>
+                      </div>
+                      <span style={{ color: 'var(--text-secondary)' }}>
+                        Assignee: {assignee ? assignee.name : 'Unassigned'}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 3. LEADERSHIP DASHBOARD
+// ==========================================
+function LeadershipDashboard({ state, navigate }) {
+  const { currentUser, projects, tasks, risks, escalations, users } = state;
+
+  const metrics = getPortfolioMetrics(projects, tasks, risks, escalations, users);
+  const insights = generateAIInsights(projects, tasks, risks, escalations, users);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', height: '100%' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Executive Briefing Terminal</h1>
+          <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+            High-level metrics and AI advisory for {currentUser.name}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid-4">
+        <div className="metric-card">
+          <span className="metric-label">Portfolio Health Index</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-value" style={{ color: 'var(--success)' }}>{metrics.avgHealth}%</span>
+            <Sparkles size={16} style={{ color: 'var(--success)' }} />
+          </div>
+        </div>
+
+        <div className="metric-card">
+          <span className="metric-label">Active Initiatives</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-value">{projects.length}</span>
+            <FolderKanban size={16} className="text-secondary" />
+          </div>
+        </div>
+
+        <div className="metric-card">
+          <span className="metric-label">Strategic Risks Flags</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-value" style={{ color: metrics.highRisks > 0 ? 'var(--danger)' : 'inherit' }}>
+              {metrics.highRisks}
+            </span>
+            <ShieldAlert size={16} style={{ color: 'var(--danger)' }} />
+          </div>
+        </div>
+
+        <div className="metric-card">
+          <span className="metric-label">Financial Utilization</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-value" style={{ color: 'var(--accent)' }}>{metrics.budgetPct}%</span>
+            <DollarSign size={16} style={{ color: 'var(--accent)' }} />
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '20px', minHeight: '450px' }}>
+        <div style={{ 
+          border: '1px solid var(--border)', 
+          borderRadius: '8px', 
+          backgroundColor: 'var(--bg-surface)',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden'
+        }}>
+          <div style={{ 
+            padding: '12px 16px', 
+            borderBottom: '1px solid var(--border)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            backgroundColor: 'var(--bg-elevated)'
+          }}>
+            <Sparkles size={14} style={{ color: 'var(--accent)' }} />
+            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+              Interactive AI Briefing Assistant (OpenRouter AI)
+            </span>
+          </div>
+          <div style={{ flex: 1, minHeight: '380px' }}>
+            <PMOAIAgent embedded={true} />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Financial Outlays (INR Lakhs)</h2>
+            <div style={{
+              border: '1px solid var(--border)',
+              borderRadius: '8px',
+              backgroundColor: 'var(--bg-surface)',
+              padding: '16px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px'
+            }}>
+              {projects.map(p => {
+                const spentPct = Math.round((p.spent / p.budget) * 100);
+                return (
+                  <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                      <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.code} — {p.name}</span>
+                      <span style={{ color: 'var(--text-secondary)' }}>
+                        {p.spent / 100000}L spent ({spentPct})
+                      </span>
+                    </div>
+                    <div className="progress-bar" style={{ height: '5px' }}>
+                      <div 
+                        className="progress-fill" 
+                        style={{ 
+                          width: `${spentPct}%`,
+                          backgroundColor: spentPct > 80 ? 'var(--danger)' : spentPct > 60 ? 'var(--warning)' : 'var(--success)'
+                        }} 
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Strategic Advisory Warnings</h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {insights.slice(0, 3).map((ins, idx) => (
+                <div key={idx} style={{
+                  border: '1px solid var(--border)',
+                  borderRadius: '6px',
+                  padding: '12px',
+                  backgroundColor: 'var(--bg-elevated)',
+                  fontSize: '11px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{ins.title}</span>
+                    <span style={{ 
+                      fontSize: '8px', 
+                      padding: '1px 4px', 
+                      borderRadius: '4px',
+                      backgroundColor: ins.priority === 'Critical' ? 'var(--danger-dim)' : 'var(--warning-dim)',
+                      color: ins.priority === 'Critical' ? 'var(--danger)' : 'var(--warning)'
+                    }}>
+                      {ins.priority}
+                    </span>
+                  </div>
+                  <span style={{ color: 'var(--text-secondary)', lineHeight: 1.3 }}>{ins.detail}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 4. PMO / ADMIN DASHBOARD
+// ==========================================
+function PmoDashboard({ state, navigate }) {
+  const { projects, tasks, risks, escalations, users, activityFeed } = state;
+  const metrics = getPortfolioMetrics(projects, tasks, risks, escalations, users);
+  const insights = generateAIInsights(projects, tasks, risks, escalations, users);
+
+  const getHealthBadge = (health) => {
+    switch (health) {
+      case 'On Track': return <span className="badge badge-success">On Track</span>;
+      case 'At Risk': return <span className="badge badge-warning">At Risk</span>;
+      default: return <span className="badge badge-danger">Delayed</span>;
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Portfolio Control Center</h1>
+          <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Real-time health audits across commercial banking projects</p>
+        </div>
+      </div>
+
+      <div className="grid-5">
+        <div className="metric-card">
+          <span className="metric-label">Active Projects</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-value">{metrics.totalProjects}</span>
+            <FolderKanban size={16} className="text-secondary" />
+          </div>
+        </div>
+
+        <div className="metric-card">
+          <span className="metric-label">Projects At Risk</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-value" style={{ color: metrics.atRisk > 0 ? 'var(--warning)' : 'inherit' }}>
+              {metrics.atRisk}
+            </span>
+            <AlertTriangle size={16} style={{ color: 'var(--warning)' }} />
+          </div>
+        </div>
+
+        <div className="metric-card">
+          <span className="metric-label">Overdue Tasks</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-value" style={{ color: metrics.overdueTasks > 0 ? 'var(--danger)' : 'inherit' }}>
+              {metrics.overdueTasks}
+            </span>
+            <CheckSquare size={16} style={{ color: 'var(--danger)' }} />
+          </div>
+        </div>
+
+        <div className="metric-card">
+          <span className="metric-label">Open Escalations</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-value" style={{ color: metrics.openEsc > 0 ? 'var(--danger)' : 'inherit' }}>
+              {metrics.openEsc}
+            </span>
+            <Zap size={16} style={{ color: 'var(--danger)' }} />
+          </div>
+        </div>
+
+        <div className="metric-card">
+          <span className="metric-label">Portfolio Health Index</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-value" style={{ color: 'var(--success)' }}>{metrics.avgHealth}%</span>
+            <Sparkles size={16} style={{ color: 'var(--success)' }} />
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '20px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Project Deliverables Health</h2>
+            <button className="btn btn-ghost" onClick={() => navigate('/projects')} style={{ padding: '2px 8px', fontSize: '11px' }}>
+              View all projects <ArrowRight size={12} />
+            </button>
+          </div>
+          
+          <div className="table-container">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Project Name</th>
+                  <th>Status</th>
+                  <th>Progress</th>
+                  <th>Delay Forecast</th>
+                  <th>Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                {projects.map(p => {
+                  const projTasks = tasks.filter(t => t.projectId === p.id);
+                  const delay = predictProjectDelay(p, projTasks);
+                  const score = getProjectHealthScore(p, projTasks);
+                  return (
+                    <tr key={p.id} onClick={() => navigate(`/projects/${p.id}`)} style={{ cursor: 'pointer' }}>
+                      <td style={{ fontFamily: 'var(--font-mono)' }}>{p.code}</td>
+                      <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.name}</td>
+                      <td>{getHealthBadge(p.health)}</td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '100px' }}>
+                          <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)' }}>{p.progress}%</span>
+                          <div className="progress-bar">
+                            <div className="progress-fill" style={{ width: `${p.progress}%` }} />
+                          </div>
+                        </div>
+                      </td>
+                      <td style={{ fontFamily: 'var(--font-mono)' }}>{delay}%</td>
+                      <td>
+                        <span style={{ 
+                          fontWeight: 600, 
+                          color: score > 75 ? 'var(--success)' : score > 50 ? 'var(--warning)' : 'var(--danger)'
+                        }}>
+                          {score}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Active Agent Advisory</h2>
+            <button className="btn btn-ghost" onClick={() => navigate('/agent')} style={{ padding: '2px 8px', fontSize: '11px' }}>
+              Launch CLI
+            </button>
+          </div>
+          
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {insights.slice(0, 3).map((ins, index) => (
+              <div key={index} style={{
+                border: '1px solid var(--border)',
+                borderRadius: '6px',
+                padding: '12px',
+                backgroundColor: 'var(--bg-elevated)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    {ins.title}
+                  </span>
+                  <span style={{ 
+                    fontSize: '9px', 
+                    padding: '1px 6px',
+                    borderRadius: '4px',
+                    backgroundColor: ins.priority === 'Critical' ? 'var(--danger-dim)' : 'var(--warning-dim)',
+                    color: ins.priority === 'Critical' ? 'var(--danger)' : 'var(--warning)'
+                  }}>
+                    {ins.priority}
+                  </span>
+                </div>
+                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.3 }}>
+                  {ins.detail}
+                </span>
+                <span style={{ 
+                  fontSize: '10px', 
+                  fontFamily: 'var(--font-mono)', 
+                  color: 'var(--accent)', 
+                  marginTop: '4px',
+                  borderTop: '1px solid var(--border)',
+                  paddingTop: '6px'
+                }}>
+                  Mitigate: {ins.action}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid-2">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Activity Ledger</h2>
+          <div style={{
+            border: '1px solid var(--border)',
+            borderRadius: '8px',
+            backgroundColor: 'var(--bg-surface)',
+            padding: '16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px'
+          }}>
+            {activityFeed.slice(0, 4).map((act, index) => (
+              <div key={index} style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '12px',
+                fontSize: '12px',
+                borderBottom: index === 3 ? 'none' : '1px solid var(--border)',
+                paddingBottom: index === 3 ? '0' : '12px'
+              }}>
+                <div className="avatar" style={{ width: '22px', height: '22px', fontSize: '9px' }}>
+                  {act.userName.split(' ').map(n => n[0]).join('')}
+                </div>
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <div style={{ color: 'var(--text-secondary)' }}>
+                    <strong style={{ color: 'var(--text-primary)' }}>{act.userName}</strong> {act.action} <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{act.target}</span>
+                  </div>
+                  <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+                    {act.detail}
+                  </div>
+                </div>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                  {new Date(act.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Financial Utilization (INR)</h2>
+          <div style={{
+            border: '1px solid var(--border)',
+            borderRadius: '8px',
+            backgroundColor: 'var(--bg-surface)',
+            padding: '16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '14px'
+          }}>
+            {projects.map(p => {
+              const spentPct = Math.round((p.spent / p.budget) * 100);
+              return (
+                <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.code} — {p.name}</span>
+                    <span style={{ color: 'var(--text-secondary)' }}>
+                      INR {p.spent / 100000}L / {p.budget / 100000}L ({spentPct}%)
+                    </span>
+                  </div>
+                  <div className="progress-bar" style={{ height: '5px' }}>
+                    <div 
+                      className="progress-fill" 
+                      style={{ 
+                        width: `${spentPct}%`,
+                        backgroundColor: spentPct > 80 ? 'var(--danger)' : spentPct > 60 ? 'var(--warning)' : 'var(--success)'
+                      }} 
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// MAIN DASHBOARD ROUTER Component
+// ==========================================
+export default function Dashboard() {
+  const { state, dispatch } = useApp();
+  const navigate = useNavigate();
+  const { currentUser } = state;
+
+  if (!currentUser) return null;
+
+  switch (currentUser.role) {
+    case 'Team Member':
+      return <EmployeeDashboard state={state} dispatch={dispatch} navigate={navigate} />;
+    case 'Manager':
+      return <ManagerDashboard state={state} dispatch={dispatch} navigate={navigate} />;
+    case 'Leadership':
+      return <LeadershipDashboard state={state} navigate={navigate} />;
+    case 'PMO':
+    default:
+      return <PmoDashboard state={state} navigate={navigate} />;
+  }
+}

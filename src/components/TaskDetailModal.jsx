@@ -1,0 +1,223 @@
+import React, { useState, useEffect } from 'react';
+import { useApp } from '../context/AppContext';
+import { X, Calendar, User, Clock, CheckCircle2, AlertTriangle, Layers } from 'lucide-react';
+
+export default function TaskDetailModal({ isOpen, onClose, taskId }) {
+  const { state, dispatch } = useApp();
+  const { tasks, projects, users, dependencies } = state;
+
+  const task = tasks.find(t => t.id === taskId);
+  const project = task ? projects.find(p => p.id === task.projectId) : null;
+
+  const [formData, setFormData] = useState({
+    status: '',
+    progress: 0,
+    assigneeId: '',
+    loggedHoursToAdd: 0,
+    loggedHours: 0
+  });
+
+  useEffect(() => {
+    if (task) {
+      setFormData({
+        status: task.status,
+        progress: task.progress,
+        assigneeId: task.assigneeId || '',
+        loggedHoursToAdd: 0,
+        loggedHours: task.loggedHours
+      });
+    }
+  }, [task]);
+
+  if (!isOpen || !task) return null;
+
+  const taskDependencies = dependencies.filter(d => d.toTaskId === task.id);
+  const blockerTasks = taskDependencies.map(dep => {
+    const fromTask = tasks.find(t => t.id === dep.fromTaskId);
+    return {
+      task: fromTask,
+      impact: dep.impact,
+      status: dep.status
+    };
+  }).filter(b => b.task);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    
+    const newLoggedHours = task.loggedHours + (parseInt(formData.loggedHoursToAdd) || 0);
+
+    const updatedTask = {
+      ...task,
+      status: formData.status,
+      progress: formData.status === 'Completed' ? 100 : parseInt(formData.progress),
+      assigneeId: formData.assigneeId,
+      loggedHours: newLoggedHours
+    };
+
+    dispatch({
+      type: 'UPDATE_TASK',
+      payload: updatedTask
+    });
+
+    // Determine details for audit logging
+    const changes = [];
+    if (task.status !== formData.status) changes.push(`status to "${formData.status}"`);
+    if (task.progress !== updatedTask.progress) changes.push(`progress to ${updatedTask.progress}%`);
+    if (task.assigneeId !== formData.assigneeId) {
+      const uName = users.find(u => u.id === formData.assigneeId)?.name || 'Unassigned';
+      changes.push(`assignee to "${uName}"`);
+    }
+    if (formData.loggedHoursToAdd > 0) changes.push(`logged hours added +${formData.loggedHoursToAdd}`);
+
+    if (changes.length > 0) {
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'UPDATE_TASK',
+          entity: `Task (${task.id})`,
+          detail: `Modified task "${task.title}": ${changes.join(', ')}.`,
+          ipAddress: '192.168.10.12'
+        }
+      });
+    }
+
+    onClose();
+  };
+
+  return (
+    <div className="modal-overlay">
+      <div className="modal" style={{ width: '550px' }}>
+        <div className="modal-header">
+          <div>
+            <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+              {project ? `${project.code} / ${task.id}` : task.id}
+            </span>
+            <div className="modal-title" style={{ marginTop: '2px' }}>{task.title}</div>
+          </div>
+          <button className="btn btn-ghost btn-icon" onClick={onClose} style={{ width: '24px', height: '24px' }}>
+            <X size={14} />
+          </button>
+        </div>
+        
+        <form onSubmit={handleSubmit}>
+          <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+              {task.description || 'No description provided.'}
+            </div>
+
+            {/* Blockers alert */}
+            {blockerTasks.length > 0 && (
+              <div style={{
+                border: '1px solid rgba(239, 68, 68, 0.2)',
+                borderRadius: '6px',
+                padding: '10px 12px',
+                backgroundColor: 'var(--danger-dim)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 600, color: 'var(--danger)' }}>
+                  <AlertTriangle size={13} />
+                  <span>DEPENDENCY FLAGS</span>
+                </div>
+                {blockerTasks.map((blocker, bIdx) => (
+                  <div key={bIdx} style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                    • Blocked by <strong>{blocker.task.title}</strong> (Status: {blocker.task.status}) - Impact: <span style={{ color: 'var(--danger)' }}>{blocker.impact}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="grid-2">
+              <div className="form-group">
+                <label className="form-label">Task Status</label>
+                <select 
+                  className="form-select"
+                  value={formData.status}
+                  onChange={(e) => {
+                    const nextStatus = e.target.value;
+                    const nextProgress = nextStatus === 'Completed' ? 100 : formData.progress;
+                    setFormData({ ...formData, status: nextStatus, progress: nextProgress });
+                  }}
+                >
+                  <option value="To Do">To Do</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="Blocked">Blocked</option>
+                  <option value="Review">Review</option>
+                  <option value="Completed">Completed</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Assignee</label>
+                <select 
+                  className="form-select"
+                  value={formData.assigneeId}
+                  onChange={(e) => setFormData({ ...formData, assigneeId: e.target.value })}
+                >
+                  <option value="">Unassigned</option>
+                  {users.map(u => (
+                    <option key={u.id} value={u.id}>{u.name} ({u.role})</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                <label className="form-label">Progress</label>
+                <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)' }}>{formData.progress}%</span>
+              </div>
+              <input 
+                type="range" 
+                min="0" 
+                max="100" 
+                className="form-range"
+                value={formData.progress}
+                onChange={(e) => setFormData({ ...formData, progress: parseInt(e.target.value) })}
+                disabled={formData.status === 'Completed'}
+                style={{ width: '100%' }}
+              />
+            </div>
+
+            <div className="grid-3" style={{ borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Calendar size={11} /> DUE DATE
+                </span>
+                <span style={{ fontSize: '12px', fontWeight: 500 }}>{task.deadline}</span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Clock size={11} /> HOURS TRACKED
+                </span>
+                <span style={{ fontSize: '12px', fontWeight: 500 }}>
+                  {formData.loggedHours} / {task.estimatedHours} hrs
+                </span>
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label" style={{ fontSize: '9px' }}>LOG WORK (HRS)</label>
+                <input 
+                  type="number" 
+                  min="0"
+                  className="form-input"
+                  style={{ padding: '4px 8px', fontSize: '11px' }}
+                  value={formData.loggedHoursToAdd}
+                  onChange={(e) => setFormData({ ...formData, loggedHoursToAdd: parseInt(e.target.value) || 0 })}
+                />
+              </div>
+            </div>
+          </div>
+          
+          <div className="modal-footer">
+            <button type="button" className="btn" onClick={onClose}>Close</button>
+            <button type="submit" className="btn btn-primary">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

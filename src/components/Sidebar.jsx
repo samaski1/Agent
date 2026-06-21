@@ -1,0 +1,155 @@
+import React from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useApp } from '../context/AppContext';
+import { 
+  Cpu, LayoutDashboard, FolderKanban, CheckSquare, Users, 
+  MessageSquare, GitMerge, ShieldAlert, AlertOctagon, Bell, 
+  DollarSign, FileSpreadsheet, Database, BookOpen, Sparkles, 
+  Settings, LogOut, ChevronLeft, ChevronRight, Bot, Calendar
+} from 'lucide-react';
+
+export default function Sidebar() {
+  const { state, dispatch } = useApp();
+  const navigate = useNavigate();
+  const { currentUser, sidebarCollapsed, notifications, escalations } = state;
+
+  if (!currentUser) return null;
+
+  const unreadNotificationsCount = notifications.filter(n => !n.read).length;
+  const openEscalationsCount = escalations.filter(e => e.status === 'Open').length;
+
+  const handleLogout = () => {
+    dispatch({ type: 'LOGOUT' });
+    navigate('/login');
+  };
+
+  const isLinkAllowed = (path, role) => {
+    if (role === 'Team Member') {
+      const blocked = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log'];
+      return !blocked.includes(path);
+    }
+    if (role === 'Manager') {
+      const blocked = ['/budget', '/reports', '/audit-log'];
+      return !blocked.includes(path);
+    }
+    if (role === 'Leadership') {
+      const blocked = ['/tasks', '/collaboration', '/dependencies', '/audit-log'];
+      return !blocked.includes(path);
+    }
+    return true; // PMO has full access
+  };
+
+  const navSections = [
+    {
+      title: 'AI & Core',
+      links: [
+        { path: '/agent', label: 'AI Orchestrator', icon: Bot, badge: null, shortcut: 'A' },
+        { path: '/', label: 'Dashboard', icon: LayoutDashboard, badge: null, shortcut: 'D' },
+        { path: '/calendar', label: 'Calendar', icon: Calendar, badge: null, shortcut: 'C' },
+        { path: '/projects', label: 'Projects', icon: FolderKanban, badge: null, shortcut: 'P' },
+        { path: '/tasks', label: 'Tasks (Kanban)', icon: CheckSquare, badge: null, shortcut: 'T' },
+        { path: '/resources', label: 'Resources', icon: Users, badge: null, shortcut: 'R' },
+      ]
+    },
+    {
+      title: 'Execution',
+      links: [
+        { path: '/collaboration', label: 'Collaboration', icon: MessageSquare, badge: null },
+        { path: '/dependencies', label: 'Dependencies', icon: GitMerge, badge: null },
+        { path: '/risks', label: 'Risks', icon: ShieldAlert, badge: null },
+        { path: '/escalations', label: 'Escalations', icon: AlertOctagon, badge: openEscalationsCount, highlight: true },
+        { path: '/notifications', label: 'Notifications', icon: Bell, badge: unreadNotificationsCount, highlight: true },
+      ]
+    },
+    {
+      title: 'Enterprise',
+      links: [
+        { path: '/budget', label: 'Budget', icon: DollarSign, badge: null },
+        { path: '/reports', label: 'Reports', icon: FileSpreadsheet, badge: null },
+        { path: '/audit-log', label: 'Audit Trail', icon: Database, badge: null },
+        { path: '/knowledge-base', label: 'Knowledge Base', icon: BookOpen, badge: null },
+        { path: '/daily-plan', label: 'Daily Plan', icon: Sparkles, badge: null },
+        { path: '/settings', label: 'Settings', icon: Settings, badge: null },
+      ]
+    }
+  ];
+
+  const filteredNavSections = navSections.map(section => ({
+    ...section,
+    links: section.links.filter(link => isLinkAllowed(link.path, currentUser.role))
+  })).filter(section => section.links.length > 0);
+
+  return (
+    <div className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+      <div className="sidebar-header">
+        <Cpu className="logo-icon" size={20} />
+        {!sidebarCollapsed && (
+          <div className="logo-text">
+            NEXUS <span className="logo-sub">AGENTIC</span>
+          </div>
+        )}
+      </div>
+
+      <button 
+        className="btn btn-ghost btn-icon" 
+        onClick={() => dispatch({ type: 'TOGGLE_SIDEBAR' })}
+        style={{ alignSelf: sidebarCollapsed ? 'center' : 'flex-end', marginBottom: '16px' }}
+      >
+        {sidebarCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+      </button>
+
+      {filteredNavSections.map((section, idx) => (
+        <div key={idx} className="sidebar-section">
+          {!sidebarCollapsed && <div className="sidebar-section-title">{section.title}</div>}
+          {section.links.map((link, linkIdx) => {
+            const Icon = link.icon;
+            return (
+              <NavLink 
+                key={linkIdx} 
+                to={link.path}
+                end={link.path === '/'}
+                className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                title={sidebarCollapsed ? link.label : ''}
+              >
+                <div className="sidebar-link-content">
+                  <Icon size={16} />
+                  {!sidebarCollapsed && <span>{link.label}</span>}
+                </div>
+                {!sidebarCollapsed && (
+                  <>
+                    {link.badge > 0 ? (
+                      <span className={`sidebar-badge ${link.highlight ? 'highlight' : ''}`}>
+                        {link.badge}
+                      </span>
+                    ) : link.shortcut ? (
+                      <span className="shortcut-badge">{link.shortcut}</span>
+                    ) : null}
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
+        </div>
+      ))}
+
+      <div className="sidebar-footer">
+        <div className="user-profile">
+          <div className="avatar">
+            {currentUser.avatar}
+          </div>
+          {!sidebarCollapsed && (
+            <div className="user-info" style={{ flex: 1 }}>
+              <div className="user-name">{currentUser.name}</div>
+              <div className="user-role">{currentUser.role}</div>
+            </div>
+          )}
+          {!sidebarCollapsed && (
+            <button className="btn btn-ghost btn-icon" onClick={handleLogout} title="Sign Out">
+              <LogOut size={14} />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
