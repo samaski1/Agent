@@ -16,6 +16,13 @@ const MessageSchema = new mongoose.Schema({
   sender: { type: String, enum: ['user', 'assistant'], required: true },
   text: { type: String, required: true },
   toolLogs: { type: Array, default: [] },            // array of agent tool execution logs
+  attachment: {
+    name: { type: String },
+    url: { type: String },
+    fileType: { type: String },
+    size: { type: Number },
+    parsedText: { type: String }
+  },
   timestamp: { type: Date, default: Date.now }
 });
 

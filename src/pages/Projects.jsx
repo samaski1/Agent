@@ -7,10 +7,12 @@ import { Plus, Calendar, DollarSign, ArrowRight, FolderKanban } from 'lucide-rea
 export default function Projects() {
   const { state } = useApp();
   const navigate = useNavigate();
-  const { projects } = state;
+  const { projects, currentUser } = state;
   
   const [activeTab, setActiveTab] = useState('All');
   const [createModalOpen, setCreateModalOpen] = useState(false);
+
+  const canCreate = currentUser?.role === 'PMO' || currentUser?.role === 'Manager';
 
   const filteredProjects = projects.filter(p => {
     if (activeTab === 'All') return true;
@@ -40,9 +42,11 @@ export default function Projects() {
           <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Enterprise Portfolios</h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Directory of active banking operations and service engagements</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setCreateModalOpen(true)}>
-          <Plus size={14} /> Create Project
-        </button>
+        {canCreate && (
+          <button className="btn btn-primary" onClick={() => setCreateModalOpen(true)}>
+            <Plus size={14} /> Create Project
+          </button>
+        )}
       </div>
 
       {/* Tabs */}
@@ -92,7 +96,7 @@ export default function Projects() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <span className="card-title">{p.name}</span>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Client: {p.clientName}</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 500 }}>Client: {p.clientName}</span>
               </div>
 
               <span className="card-body" style={{ 

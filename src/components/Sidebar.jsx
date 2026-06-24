@@ -1,11 +1,12 @@
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { 
   Cpu, LayoutDashboard, FolderKanban, CheckSquare, Users, 
   MessageSquare, GitMerge, ShieldAlert, AlertOctagon, Bell, 
   DollarSign, FileSpreadsheet, Database, BookOpen, Sparkles, 
-  Settings, LogOut, ChevronLeft, ChevronRight, Bot, Calendar
+  Settings, LogOut, ChevronLeft, ChevronRight, Bot, Calendar,
+  BarChart3
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -25,7 +26,7 @@ export default function Sidebar() {
 
   const isLinkAllowed = (path, role) => {
     if (role === 'Team Member') {
-      const blocked = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log'];
+      const blocked = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics'];
       return !blocked.includes(path);
     }
     if (role === 'Manager') {
@@ -65,6 +66,7 @@ export default function Sidebar() {
       title: 'Enterprise',
       links: [
         { path: '/budget', label: 'Budget', icon: DollarSign, badge: null },
+        { path: '/analytics', label: 'Analytics', icon: BarChart3, badge: null, shortcut: 'N' },
         { path: '/reports', label: 'Reports', icon: FileSpreadsheet, badge: null },
         { path: '/audit-log', label: 'Audit Trail', icon: Database, badge: null },
         { path: '/knowledge-base', label: 'Knowledge Base', icon: BookOpen, badge: null },
@@ -81,14 +83,30 @@ export default function Sidebar() {
 
   return (
     <div className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
-      <div className="sidebar-header">
-        <Cpu className="logo-icon" size={20} />
+      <Link to="/" className="sidebar-header" style={{ textDecoration: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 8px', marginBottom: '24px' }}>
+        <Cpu size={20} style={{ color: 'var(--accent-cyan)', flexShrink: 0 }} />
         {!sidebarCollapsed && (
-          <div className="logo-text">
-            NEXUS <span className="logo-sub">AGENTIC</span>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', lineHeight: 1 }}>
+            <span style={{ 
+              fontWeight: 700, 
+              fontSize: '17px', 
+              letterSpacing: '-0.02em', 
+              color: 'var(--text-primary)'
+            }}>
+              NEXUS
+            </span>
+            <span style={{ 
+              fontSize: '11px', 
+              fontWeight: 600, 
+              color: 'var(--accent-cyan)',
+              letterSpacing: '0.05em',
+              fontFamily: 'var(--font-mono)'
+            }}>
+              AGENT
+            </span>
           </div>
         )}
-      </div>
+      </Link>
 
       <button 
         className="btn btn-ghost btn-icon" 
@@ -98,39 +116,41 @@ export default function Sidebar() {
         {sidebarCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
       </button>
 
-      {filteredNavSections.map((section, idx) => (
-        <div key={idx} className="sidebar-section">
-          {!sidebarCollapsed && <div className="sidebar-section-title">{section.title}</div>}
-          {section.links.map((link, linkIdx) => {
-            const Icon = link.icon;
-            return (
-              <NavLink 
-                key={linkIdx} 
-                to={link.path}
-                end={link.path === '/'}
-                className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
-                title={sidebarCollapsed ? link.label : ''}
-              >
-                <div className="sidebar-link-content">
-                  <Icon size={16} />
-                  {!sidebarCollapsed && <span>{link.label}</span>}
-                </div>
-                {!sidebarCollapsed && (
-                  <>
-                    {link.badge > 0 ? (
-                      <span className={`sidebar-badge ${link.highlight ? 'highlight' : ''}`}>
-                        {link.badge}
-                      </span>
-                    ) : link.shortcut ? (
-                      <span className="shortcut-badge">{link.shortcut}</span>
-                    ) : null}
-                  </>
-                )}
-              </NavLink>
-            );
-          })}
-        </div>
-      ))}
+      <div className="sidebar-nav-container">
+        {filteredNavSections.map((section, idx) => (
+          <div key={idx} className="sidebar-section">
+            {!sidebarCollapsed && <div className="sidebar-section-title">{section.title}</div>}
+            {section.links.map((link, linkIdx) => {
+              const Icon = link.icon;
+              return (
+                <NavLink 
+                  key={linkIdx} 
+                  to={link.path}
+                  end={link.path === '/'}
+                  className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                  title={sidebarCollapsed ? link.label : ''}
+                >
+                  <div className="sidebar-link-content">
+                    <Icon size={16} />
+                    {!sidebarCollapsed && <span>{link.label}</span>}
+                  </div>
+                  {!sidebarCollapsed && (
+                    <>
+                      {link.badge > 0 ? (
+                        <span className={`sidebar-badge ${link.highlight ? 'highlight' : ''}`}>
+                          {link.badge}
+                        </span>
+                      ) : link.shortcut ? (
+                        <span className="shortcut-badge">{link.shortcut}</span>
+                      ) : null}
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
+          </div>
+        ))}
+      </div>
 
       <div className="sidebar-footer">
         <div className="user-profile">

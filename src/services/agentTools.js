@@ -226,6 +226,69 @@ export function buildToolHandlers(state, dispatch, navigate) {
       });
     },
 
+    async update_budget({ projectId, total, spent, monthlyBurn, design, development, qa, infrastructure, management }) {
+      const proj = state.projects.find(p => p.id === projectId || p.code === projectId);
+      if (!proj) return { error: `Project not found: ${projectId}` };
+
+      const isPMO = state.currentUser?.role === 'PMO';
+      const isManagerOfProject = state.currentUser?.id === proj.managerId;
+
+      if (!isPMO && !isManagerOfProject) {
+        return { error: 'Unauthorized: Only the PMO role or the project manager is permitted to modify or configure budget allocations.' };
+      }
+
+      const budget = state.budgetData[proj.id];
+      if (!budget) return { error: `No budget data for project ID: ${proj.id}` };
+
+      const updates = {};
+      if (total !== undefined) updates.total = parseFloat(total);
+      if (spent !== undefined) updates.spent = parseFloat(spent);
+      if (monthlyBurn !== undefined) updates.monthlyBurn = parseFloat(monthlyBurn);
+      
+      const newCategories = { ...budget.categories };
+      let hasCategoryUpdates = false;
+      if (design !== undefined) { newCategories.design = parseFloat(design); hasCategoryUpdates = true; }
+      if (development !== undefined) { newCategories.development = parseFloat(development); hasCategoryUpdates = true; }
+      if (qa !== undefined) { newCategories.qa = parseFloat(qa); hasCategoryUpdates = true; }
+      if (infrastructure !== undefined) { newCategories.infrastructure = parseFloat(infrastructure); hasCategoryUpdates = true; }
+      if (management !== undefined) { newCategories.management = parseFloat(management); hasCategoryUpdates = true; }
+
+      if (hasCategoryUpdates) {
+        updates.categories = newCategories;
+      }
+
+      dispatch({
+        type: 'UPDATE_BUDGET',
+        payload: {
+          projectId: proj.id,
+          updates
+        }
+      });
+
+      const changes = Object.keys(updates).map(k => {
+        if (k === 'categories') {
+          return `categories={${Object.keys(newCategories).map(catKey => `${catKey}: ${newCategories[catKey]}`).join(', ')}}`;
+        }
+        return `${k}=${updates[k]}`;
+      }).join(', ');
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'UPDATE_BUDGET',
+          entity: `Budget (${proj.code})`,
+          detail: `AI updated budget metrics: ${changes}.`,
+          ipAddress: '127.0.0.1 (Agentic AI)'
+        }
+      });
+
+      return { 
+        success: true, 
+        message: `Budget allocations for project "${proj.name}" (${proj.code}) successfully updated.`, 
+        budget: { ...budget, ...updates }
+      };
+    },
+
     async update_task_status({ taskId, status }) {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return { error: `Task not found: ${taskId}` };
@@ -246,6 +309,183 @@ export function buildToolHandlers(state, dispatch, navigate) {
       });
 
       return { success: true, message: `Task "${task.title}" (${taskId}) status updated to "${status}".` };
+    },
+
+    async update_task({ taskId, title, description, status, progress, priority, deadline, assigneeId, estimatedHours, loggedHours }) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return { error: `Task not found: ${taskId}` };
+
+      const updates = {};
+      if (title !== undefined) updates.title = title;
+      if (description !== undefined) updates.description = description;
+      if (status !== undefined) updates.status = status;
+      if (progress !== undefined) {
+        const val = parseInt(progress);
+        updates.progress = isNaN(val) ? task.progress : val;
+        // If progress is set to 100, auto-set status to Completed
+        if (updates.progress === 100 && status === undefined) {
+          updates.status = 'Completed';
+        }
+      }
+      if (status === 'Completed' && progress === undefined) {
+        updates.progress = 100;
+      }
+      if (priority !== undefined) updates.priority = priority;
+      if (deadline !== undefined) updates.deadline = deadline;
+      if (assigneeId !== undefined) updates.assigneeId = assigneeId;
+      if (estimatedHours !== undefined) updates.estimatedHours = parseInt(estimatedHours);
+      if (loggedHours !== undefined) updates.loggedHours = parseInt(loggedHours);
+
+      const updatedTask = {
+        ...task,
+        ...updates
+      };
+
+      dispatch({
+        type: 'UPDATE_TASK',
+        payload: updatedTask
+      });
+
+      const changes = Object.keys(updates).map(k => `${k}="${updates[k]}"`).join(', ');
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'UPDATE_TASK',
+          entity: `Task (${taskId})`,
+          detail: `AI updated task details: ${changes}.`,
+          ipAddress: '127.0.0.1 (Agentic AI)'
+        }
+      });
+
+      if (assigneeId !== undefined && assigneeId !== task.assigneeId && assigneeId !== '') {
+        const newAssignee = state.users.find(u => u.id === assigneeId);
+        dispatch({
+          type: 'ADD_NOTIFICATION',
+          payload: {
+            id: `n_${Date.now()}`,
+            type: 'task_update',
+            title: 'Task Assigned',
+            message: `Task "${updatedTask.title}" has been assigned to you by AI Orchestrator.`,
+            projectId: task.projectId,
+            timestamp: new Date().toISOString(),
+            priority: 'Normal',
+            read: false
+          }
+        });
+      }
+
+      return { success: true, message: `Task "${updatedTask.title}" (${taskId}) updated successfully.`, task: updatedTask };
+    },
+
+    async delete_task({ taskId }) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return { error: `Task not found: ${taskId}` };
+
+      dispatch({
+        type: 'DELETE_TASK',
+        payload: taskId
+      });
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'DELETE_TASK',
+          entity: `Task (${taskId})`,
+          detail: `AI deleted task: "${task.title}".`,
+          ipAddress: '127.0.0.1 (Agentic AI)'
+        }
+      });
+
+      return { success: true, message: `Task "${task.title}" (${taskId}) was deleted successfully.` };
+    },
+
+    async create_dependency({ fromTaskId, toTaskId, impact }) {
+      const fromTask = state.tasks.find(t => t.id === fromTaskId);
+      const toTask = state.tasks.find(t => t.id === toTaskId);
+      
+      if (!fromTask) return { error: `Blocker task not found: ${fromTaskId}` };
+      if (!toTask) return { error: `Blocked task not found: ${toTaskId}` };
+
+      const depId = `d_${Date.now()}`;
+      const dependencyObj = {
+        id: depId,
+        fromTaskId,
+        toTaskId,
+        type: 'Finish-to-Start',
+        impact: impact || 'High',
+        status: 'Active'
+      };
+
+      dispatch({
+        type: 'ADD_DEPENDENCY',
+        payload: dependencyObj
+      });
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'CREATE_DEPENDENCY',
+          entity: `Dependency (${depId})`,
+          detail: `AI blocked task "${toTask.title}" by "${fromTask.title}" (Impact: ${impact || 'High'}).`,
+          ipAddress: '127.0.0.1 (Agentic AI)'
+        }
+      });
+
+      return { success: true, message: `Dependency created: Task "${toTask.title}" is now blocked by "${fromTask.title}".`, dependency: dependencyObj };
+    },
+
+    async delete_dependency({ dependencyId }) {
+      const dep = state.dependencies.find(d => d.id === dependencyId);
+      if (!dep) return { error: `Dependency not found: ${dependencyId}` };
+
+      dispatch({
+        type: 'DELETE_DEPENDENCY',
+        payload: dependencyId
+      });
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'DELETE_DEPENDENCY',
+          entity: `Dependency (${dependencyId})`,
+          detail: `AI removed dependency blockage linking ${dep.fromTaskId} and ${dep.toTaskId}.`,
+          ipAddress: '127.0.0.1 (Agentic AI)'
+        }
+      });
+
+      return { success: true, message: `Dependency relationship (${dependencyId}) removed successfully.` };
+    },
+
+    async create_notification({ type, title, message, projectId, priority }) {
+      const notifId = `n_${Date.now()}`;
+      const notifObj = {
+        id: notifId,
+        type: type || 'ai_insight',
+        title,
+        message,
+        projectId: projectId || '',
+        timestamp: new Date().toISOString(),
+        priority: priority || 'Normal',
+        read: false
+      };
+
+      dispatch({
+        type: 'ADD_NOTIFICATION',
+        payload: notifObj
+      });
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'CREATE_NOTIFICATION',
+          entity: `Notification (${notifId})`,
+          detail: `AI set alert/reminder: "${title}".`,
+          ipAddress: '127.0.0.1 (Agentic AI)'
+        }
+      });
+
+      return { success: true, message: `Notification/Reminder alert "${title}" created successfully.`, notification: notifObj };
     },
 
     async create_task({ projectId, title, description, priority, assigneeId, deadline, estimatedHours }) {
@@ -300,6 +540,121 @@ export function buildToolHandlers(state, dispatch, navigate) {
       }
 
       return { success: true, message: `Task "${title}" created successfully with ID ${newTaskId}.`, task: taskObj };
+    },
+
+    async create_project({ name, description, priority, startDate, endDate, budget, clientName }) {
+      if (state.currentUser?.role !== 'PMO' && state.currentUser?.role !== 'Manager') {
+        return { error: 'Unauthorized: Only PMO and Manager roles are permitted to configure or create projects.' };
+      }
+
+      if (!name) return { error: 'Project name is required.' };
+      
+      const newId = `p_${Date.now()}`;
+      
+      // Generate project code from name
+      const words = name.split(' ');
+      const codePrefix = words.map(w => w[0] || '').join('').toUpperCase().substring(0, 3);
+      const code = `IND-${codePrefix || 'PRJ'}`;
+      
+      const projectObj = {
+        id: newId,
+        name,
+        code,
+        description: description || '',
+        status: 'Planning',
+        health: 'On Track',
+        priority: priority || 'Medium',
+        progress: 0,
+        budget: parseFloat(budget) || 1000000,
+        spent: 0,
+        startDate: startDate || todayStr,
+        endDate: endDate || '2026-12-31',
+        managerId: 'u2', // Default assignee manager
+        pmoId: 'u1',
+        clientName: clientName || 'IndusBank Portfolio Group',
+        tags: ['New Project', 'AI Created'],
+        milestones: [
+          { id: `m_${newId}_1`, title: 'Kickoff and Scoping', dueDate: startDate || todayStr, status: 'In Progress' }
+        ],
+        teamIds: ['u2', 'u3']
+      };
+
+      dispatch({
+        type: 'ADD_PROJECT',
+        payload: projectObj
+      });
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'CREATE_PROJECT',
+          entity: `Project (${newId})`,
+          detail: `AI created project: "${name}" (Code: ${code}).`,
+          ipAddress: '127.0.0.1 (Agentic AI)'
+        }
+      });
+
+      dispatch({
+        type: 'ADD_NOTIFICATION',
+        payload: {
+          id: `n_proj_${Date.now()}`,
+          type: 'milestone',
+          title: 'New Project Provisioned',
+          message: `Project "${name}" (${code}) has been initialized by AI Orchestrator.`,
+          projectId: newId,
+          timestamp: new Date().toISOString(),
+          priority: 'High',
+          read: false
+        }
+      });
+
+      return { 
+        success: true, 
+        message: `Project "${name}" created successfully with Code ${code} (ID: ${newId}).`, 
+        project: projectObj 
+      };
+    },
+
+    async update_project({ projectId, name, description, status, priority, budget, startDate, endDate, clientName }) {
+      if (state.currentUser?.role !== 'PMO' && state.currentUser?.role !== 'Manager') {
+        return { error: 'Unauthorized: Only PMO and Manager roles are permitted to configure or update projects.' };
+      }
+
+      const proj = state.projects.find(p => p.id === projectId || p.code === projectId);
+      if (!proj) return { error: `Project not found with identifier: ${projectId}` };
+
+      const updatedProject = {
+        ...proj,
+        ...(name && { name }),
+        ...(description && { description }),
+        ...(status && { status }),
+        ...(priority && { priority }),
+        ...(budget && { budget: parseFloat(budget) }),
+        ...(startDate && { startDate }),
+        ...(endDate && { endDate }),
+        ...(clientName && { clientName })
+      };
+
+      dispatch({
+        type: 'UPDATE_PROJECT',
+        payload: updatedProject
+      });
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'UPDATE_PROJECT',
+          entity: `Project (${proj.id})`,
+          detail: `AI updated project configurations for "${updatedProject.name}".`,
+          ipAddress: '127.0.0.1 (Agentic AI)'
+        }
+      });
+
+      return { 
+        success: true, 
+        message: `Project "${updatedProject.name}" (${proj.code}) successfully updated.`, 
+        project: updatedProject 
+      };
     },
 
     async close_task({ taskId }) {

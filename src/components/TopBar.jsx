@@ -31,7 +31,7 @@ export default function TopBar() {
     <div className="topbar" style={{ height: '52px' }}>
       <div style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
         <div className="topbar-search-wrapper" onClick={() => navigate('/settings')} style={{ width: '240px' }}>
-          <Search size={14} className="text-secondary" />
+          <Search size={16} className="text-secondary" />
           <input 
             type="text" 
             placeholder="Search workspace..." 
@@ -109,7 +109,7 @@ export default function TopBar() {
               marginRight: '8px'
             }}
           >
-            <Sparkles size={13} style={{ color: 'var(--accent)' }} />
+            <Sparkles size={15} style={{ color: 'var(--accent)', marginRight: '2px' }} />
             <span>Daily Plan</span>
           </button>
         )}
@@ -119,12 +119,12 @@ export default function TopBar() {
           title="Notifications"
           style={{ position: 'relative' }}
         >
-          <Bell size={15} />
+          <Bell size={18} />
           {hasUnread && (
             <span style={{
               position: 'absolute',
-              top: '8px',
-              right: '8px',
+              top: '7px',
+              right: '7px',
               width: '6px',
               height: '6px',
               backgroundColor: 'var(--danger)',
@@ -138,7 +138,7 @@ export default function TopBar() {
           onClick={() => dispatch({ type: 'TOGGLE_AI_ADVISOR' })}
           title="Toggle AI Advisor Drawer"
         >
-          <Bot size={15} />
+          <Bot size={18} />
         </button>
 
         <button 
@@ -146,7 +146,7 @@ export default function TopBar() {
           onClick={() => navigate('/settings')}
           title="Help"
         >
-          <HelpCircle size={15} />
+          <HelpCircle size={18} />
         </button>
 
         <button 
@@ -154,7 +154,7 @@ export default function TopBar() {
           onClick={() => dispatch({ type: 'TOGGLE_THEME' })}
           title={`Switch to ${state.theme === 'light' ? 'dark' : 'light'} mode`}
         >
-          {state.theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+          {state.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
         </button>
 
         <div style={{ 

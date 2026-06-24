@@ -5,6 +5,7 @@ import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import AIAdvisorPanel from './components/AIAdvisorPanel';
 import Dashboard from './pages/Dashboard';
+import Analytics from './pages/Analytics';
 import Projects from './pages/Projects';
 import ProjectDetail from './pages/ProjectDetail';
 import Tasks from './pages/Tasks';
@@ -74,6 +75,8 @@ const RouteGuard = ({ children, allowedRoles }) => {
   return children;
 };
 
+let lastNotifiedUserId = undefined;
+
 export default function App() {
   const { state } = useApp();
   const { currentUser } = state;
@@ -84,9 +87,13 @@ export default function App() {
   // Debug session on load/change
   useEffect(() => {
     if (currentUser) {
+      if (lastNotifiedUserId === currentUser.id) return;
+      lastNotifiedUserId = currentUser.id;
       showToast(`Logged in as: ${currentUser.name} (${currentUser.role})`, 'success');
       console.log('[App.jsx Debug] Logged in as:', currentUser);
     } else {
+      if (lastNotifiedUserId === 'none') return;
+      lastNotifiedUserId = 'none';
       showToast('No active session. Please authenticate.', 'info');
       console.log('[App.jsx Debug] No active session.');
     }
@@ -107,9 +114,12 @@ export default function App() {
 
   if (location.pathname === '/login') {
     return (
-      <Routes>
-        <Route path="/login" element={<Login />} />
-      </Routes>
+      <>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+        </Routes>
+        <div className="version-watermark">build.sam,0.0.1</div>
+      </>
     );
   }
 
@@ -127,6 +137,11 @@ export default function App() {
         <div className="content-area">
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/analytics" element={
+              <RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}>
+                <Analytics />
+              </RouteGuard>
+            } />
             <Route path="/projects" element={<Projects />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="/tasks" element={
@@ -184,8 +199,11 @@ export default function App() {
         </div>
       </div>
 
-      {/* Collapsible right-hand side AI Advisor alert drawer */}
+      {/* Collapsible right-hand side AI Advisor drawer */}
       <AIAdvisorPanel />
+
+      {/* Version Watermark */}
+      <div className="version-watermark">build.sam,0.0.1</div>
     </div>
   );
 }

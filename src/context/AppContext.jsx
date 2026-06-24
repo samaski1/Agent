@@ -151,6 +151,30 @@ function appReducer(state, action) {
 
     case 'UPDATE_PROJECT':
       newState.projects = state.projects.map(p => p.id === action.payload.id ? { ...p, ...action.payload } : p);
+      if (newState.budgetData && newState.budgetData[action.payload.id]) {
+        newState.budgetData = {
+          ...newState.budgetData,
+          [action.payload.id]: {
+            ...newState.budgetData[action.payload.id],
+            total: action.payload.budget
+          }
+        };
+      }
+      break;
+
+    case 'UPDATE_BUDGET':
+      newState.budgetData = {
+        ...state.budgetData,
+        [action.payload.projectId]: {
+          ...state.budgetData[action.payload.projectId],
+          ...action.payload.updates
+        }
+      };
+      if (action.payload.updates.total !== undefined) {
+        newState.projects = state.projects.map(p => 
+          p.id === action.payload.projectId ? { ...p, budget: action.payload.updates.total } : p
+        );
+      }
       break;
 
     case 'DELETE_PROJECT':
@@ -180,6 +204,14 @@ function appReducer(state, action) {
 
     case 'DELETE_TASK':
       newState.tasks = state.tasks.filter(t => t.id !== action.payload);
+      break;
+
+    case 'ADD_DEPENDENCY':
+      newState.dependencies = [...state.dependencies, action.payload];
+      break;
+
+    case 'DELETE_DEPENDENCY':
+      newState.dependencies = state.dependencies.filter(d => d.id !== action.payload);
       break;
 
     // Notifications

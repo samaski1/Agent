@@ -29,6 +29,67 @@ const fs = require('fs');
 const path = require('path');
 const FALLBACK_DB_PATH = path.join(__dirname, 'db_fallback.json');
 
+const multer = require('multer');
+const pdfParse = require('pdf-parse');
+
+// Ensure upload directory exists
+const UPLOADS_DIR = path.join(__dirname, 'uploads');
+if (!fs.existsSync(UPLOADS_DIR)) {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
+
+// Serve static uploads
+app.use('/uploads', express.static(UPLOADS_DIR));
+
+// Configure multer storage
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, UPLOADS_DIR);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+    cb(null, uniqueSuffix + '-' + file.originalname);
+  }
+});
+
+const upload = multer({ storage });
+
+// Upload and Parse Endpoint
+app.post('/api/upload', upload.single('file'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded.' });
+    }
+
+    const { originalname, filename, mimetype, size, path: filePath } = req.file;
+    const fileUrl = `http://localhost:5000/uploads/${filename}`;
+    
+    let parsedText = '';
+    
+    if (mimetype === 'application/pdf') {
+      try {
+        const dataBuffer = fs.readFileSync(filePath);
+        const data = await pdfParse(dataBuffer);
+        parsedText = data.text || '';
+      } catch (parseErr) {
+        console.error('[Upload API] PDF parsing error:', parseErr);
+        parsedText = 'Error parsing PDF text.';
+      }
+    }
+
+    res.json({
+      name: originalname,
+      url: fileUrl,
+      fileType: mimetype,
+      size,
+      parsedText
+    });
+  } catch (err) {
+    console.error('[Upload API] Server error:', err);
+    res.status(500).json({ error: 'Failed to process file upload.' });
+  }
+});
+
 // Helper to read JSON fallback database
 function readFallbackDB() {
   try {
@@ -151,7 +212,7 @@ app.get('/api/messages/:sessionId', async (req, res) => {
 
 // Save a new message
 app.post('/api/messages', async (req, res) => {
-  const { id, sessionId, userId, sender, text, toolLogs } = req.body;
+  const { id, sessionId, userId, sender, text, toolLogs, attachment } = req.body;
   const msgId = id || `msg_${sender}_${Date.now()}`;
   const timestamp = new Date();
 
@@ -164,6 +225,7 @@ app.post('/api/messages', async (req, res) => {
         sender,
         text,
         toolLogs: toolLogs || [],
+        attachment,
         timestamp
       });
       await msg.save();
@@ -186,6 +248,7 @@ app.post('/api/messages', async (req, res) => {
     sender,
     text,
     toolLogs: toolLogs || [],
+    attachment,
     timestamp: timestamp.toISOString()
   };
   db.messages = db.messages.filter(m => m.id !== msgId);

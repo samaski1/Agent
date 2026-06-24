@@ -850,7 +850,7 @@ export default function CalendarPage() {
       {/* New Meeting Form Modal */}
       {isCreateOpen && (
         <div className="modal-overlay" onClick={() => setIsCreateOpen(false)}>
-          <form className="modal" style={{ width: '480px' }} onClick={e => e.stopPropagation()} onSubmit={handleCreateMeeting}>
+          <div className="modal" style={{ width: '480px' }} onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <span className="modal-title">Schedule New Appointment</span>
               <button type="button" className="btn btn-ghost btn-icon" onClick={() => setIsCreateOpen(false)}>
@@ -858,89 +858,91 @@ export default function CalendarPage() {
               </button>
             </div>
 
-            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div className="form-group">
-                <label className="form-label">Subject</label>
-                <input 
-                  type="text" 
-                  className="form-input" 
-                  required
-                  placeholder="e.g. Project standup, Board steering alignment"
-                  value={formSubject}
-                  onChange={e => setFormSubject(e.target.value)}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '10px' }}>
+            <form onSubmit={handleCreateMeeting} style={{ display: 'flex', flexDirection: 'column', margin: 0, padding: 0, width: '100%' }}>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Date</label>
-                  <input 
-                    type="date" 
-                    className="form-input" 
-                    required
-                    value={formDate}
-                    onChange={e => setFormDate(e.target.value)}
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Start Time</label>
+                  <label className="form-label">Subject</label>
                   <input 
                     type="text" 
                     className="form-input" 
                     required
-                    placeholder="e.g. 11:30 AM"
-                    value={formTime}
-                    onChange={e => setFormTime(e.target.value)}
+                    placeholder="e.g. Project standup, Board steering alignment"
+                    value={formSubject}
+                    onChange={e => setFormSubject(e.target.value)}
                   />
                 </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '10px' }}>
+                  <div className="form-group">
+                    <label className="form-label">Date</label>
+                    <input 
+                      type="date" 
+                      className="form-input" 
+                      required
+                      value={formDate}
+                      onChange={e => setFormDate(e.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Start Time</label>
+                    <input 
+                      type="text" 
+                      className="form-input" 
+                      required
+                      placeholder="e.g. 11:30 AM"
+                      value={formTime}
+                      onChange={e => setFormTime(e.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">End Time</label>
+                    <input 
+                      type="text" 
+                      className="form-input" 
+                      required
+                      placeholder="e.g. 12:30 PM"
+                      value={formEndTime}
+                      onChange={e => setFormEndTime(e.target.value)}
+                    />
+                  </div>
+                </div>
+
                 <div className="form-group">
-                  <label className="form-label">End Time</label>
+                  <label className="form-label">Collaboration Platform</label>
+                  <select className="form-select" value={formPlatform} onChange={e => setFormPlatform(e.target.value)}>
+                    <option value="Teams">Microsoft Teams Meetings</option>
+                    <option value="Outlook">Outlook Calendar Event</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Attendees (comma-separated)</label>
                   <input 
                     type="text" 
                     className="form-input" 
-                    required
-                    placeholder="e.g. 12:30 PM"
-                    value={formEndTime}
-                    onChange={e => setFormEndTime(e.target.value)}
+                    placeholder="e.g. Priya Sharma, Arjun Mehta"
+                    value={formAttendees}
+                    onChange={e => setFormAttendees(e.target.value)}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Agenda Description</label>
+                  <textarea 
+                    className="form-textarea" 
+                    placeholder="Summarize meeting topics..."
+                    value={formDesc}
+                    onChange={e => setFormDesc(e.target.value)}
                   />
                 </div>
               </div>
 
-              <div className="form-group">
-                <label className="form-label">Collaboration Platform</label>
-                <select className="form-select" value={formPlatform} onChange={e => setFormPlatform(e.target.value)}>
-                  <option value="Teams">Microsoft Teams Meetings</option>
-                  <option value="Outlook">Outlook Calendar Event</option>
-                </select>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-ghost" onClick={() => setIsCreateOpen(false)}>Cancel</button>
+                <button type="submit" className="btn btn-primary">Schedule Meeting</button>
               </div>
-
-              <div className="form-group">
-                <label className="form-label">Attendees (comma-separated)</label>
-                <input 
-                  type="text" 
-                  className="form-input" 
-                  placeholder="e.g. Priya Sharma, Arjun Mehta"
-                  value={formAttendees}
-                  onChange={e => setFormAttendees(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Agenda Description</label>
-                <textarea 
-                  className="form-textarea" 
-                  placeholder="Summarize meeting topics..."
-                  value={formDesc}
-                  onChange={e => setFormDesc(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="modal-footer">
-              <button type="button" className="btn btn-ghost" onClick={() => setIsCreateOpen(false)}>Cancel</button>
-              <button type="submit" className="btn btn-primary">Schedule Meeting</button>
-            </div>
-          </form>
+            </form>
+          </div>
         </div>
       )}
 

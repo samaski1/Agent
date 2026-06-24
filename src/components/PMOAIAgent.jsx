@@ -6,7 +6,8 @@ import { callGeminiAgent } from '../services/geminiService';
 import { buildToolHandlers } from '../services/agentTools';
 import { 
   Bot, Send, Plus, Trash2, Sparkles, AlertTriangle, 
-  Terminal, ShieldCheck, CheckCircle2, ChevronRight, Zap 
+  Terminal, ShieldCheck, CheckCircle2, ChevronRight, Zap,
+  Paperclip, FileText, Download, RefreshCw, X
 } from 'lucide-react';
 
 const SESSIONS_KEY = 'pmo_agent_sessions_linear';
@@ -214,11 +215,15 @@ export default function PMOAIAgent({ embedded = false }) {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const messagesEndRef = useRef(null);
+  const textareaRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   const [sessions, setSessions] = useState([]);
   const [activeSessionId, setActiveSessionId] = useState('default');
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
+  const [attachment, setAttachment] = useState(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
 
   // Tool handlers instance
   const toolHandlers = buildToolHandlers(state, dispatch, navigate);
@@ -273,7 +278,8 @@ I can perform system updates directly in response to your requests. Try using th
           userId: currentUser.id,
           sender: msgObj.sender,
           text: msgObj.text,
-          toolLogs: msgObj.toolLogs || []
+          toolLogs: msgObj.toolLogs || [],
+          attachment: msgObj.attachment || null
         })
       });
     } catch (e) {
@@ -405,6 +411,13 @@ I can perform system updates directly in response to your requests. Try using th
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeSession?.messages, loading]);
 
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+    }
+  }, [inputText]);
+
   const handleCreateSession = async () => {
     const id = `session_${Date.now()}`;
     const newSession = {
@@ -477,18 +490,54 @@ I can perform system updates directly in response to your requests. Try using th
     }
   };
 
+  const handleFileChange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setUploadingFile(true);
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const res = await fetch(`${API_BASE}/upload`, {
+        method: 'POST',
+        body: formData
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAttachment(data);
+        showToast(`File "${file.name}" uploaded successfully!`, 'success');
+      } else {
+        showToast('Failed to upload file.', 'error');
+      }
+    } catch (err) {
+      console.error('File upload error:', err);
+      showToast('Error uploading file.', 'error');
+    } finally {
+      setUploadingFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveAttachment = () => {
+    setAttachment(null);
+  };
+
   const handleSend = async (textToSend) => {
     const text = (textToSend || inputText).trim();
-    if (!text) return;
+    if (!text && !attachment) return;
 
     if (!textToSend) setInputText('');
 
     const userMsg = {
       id: `msg_user_${Date.now()}`,
       sender: 'user',
-      text,
-      timestamp: new Date().toISOString()
+      text: text || `Uploaded document: ${attachment?.name || 'file'}`,
+      timestamp: new Date().toISOString(),
+      ...(attachment && { attachment })
     };
+
+    setAttachment(null);
 
     const currentSession = sessions.find(s => s.id === activeSessionId) || sessions[0];
     const updatedMessages = [...(currentSession.messages || []), userMsg];
@@ -538,10 +587,11 @@ I can perform system updates directly in response to your requests. Try using th
     saveMessageToDB(assistantMsg, currentSession.id);
 
     const mutativeTools = [
-      'update_task_status', 'create_task', 'close_task', 'reassign_task', 
-      'create_risk', 'resolve_escalation', 'add_daily_plan_item', 
+      'update_task_status', 'update_task', 'create_task', 'delete_task', 'close_task', 
+      'reassign_task', 'create_risk', 'resolve_escalation', 'add_daily_plan_item', 
       'update_daily_plan_item', 'delete_daily_plan_item', 'schedule_meeting',
-      'sync_external_calendar', 'create_daily_plan_from_action_item'
+      'sync_external_calendar', 'create_daily_plan_from_action_item', 
+      'create_dependency', 'delete_dependency', 'create_notification'
     ];
     const calledMutations = assistantMsg.toolLogs.filter(l => mutativeTools.includes(l.toolName) && l.status === 'success');
     
@@ -563,9 +613,9 @@ I can perform system updates directly in response to your requests. Try using th
 
   const getStatusIcon = (status) => {
     switch (status) {
-      case 'success': return <CheckCircle2 size={11} style={{ color: 'var(--success)' }} />;
-      case 'error': return <AlertTriangle size={11} style={{ color: 'var(--danger)' }} />;
-      default: return <Zap size={11} className="spin" style={{ color: 'var(--warning)' }} />;
+      case 'success': return <CheckCircle2 size={14} style={{ color: 'var(--success)' }} />;
+      case 'error': return <AlertTriangle size={14} style={{ color: 'var(--danger)' }} />;
+      default: return <Zap size={14} className="spin" style={{ color: 'var(--warning)' }} />;
     }
   };
 
@@ -576,7 +626,7 @@ I can perform system updates directly in response to your requests. Try using th
       if (log.toolName === 'navigate_to_page' && log.status === 'success') {
         links.push({ label: `View ${log.args.path.substring(1)}`, path: log.args.path });
       }
-      if (log.toolName === 'reassign_task' && log.status === 'success') {
+      if ((log.toolName === 'reassign_task' || log.toolName === 'update_task' || log.toolName === 'delete_task' || log.toolName === 'create_task') && log.status === 'success') {
         links.push({ label: 'Check Tasks', path: '/tasks' });
       }
       if (log.toolName === 'create_risk' && log.status === 'success') {
@@ -584,6 +634,18 @@ I can perform system updates directly in response to your requests. Try using th
       }
       if (log.toolName === 'resolve_escalation' && log.status === 'success') {
         links.push({ label: 'Check Escalations', path: '/escalations' });
+      }
+      if (log.toolName === 'create_project' && log.status === 'success') {
+        links.push({ label: 'View Projects', path: '/projects' });
+      }
+      if (log.toolName === 'update_project' && log.status === 'success') {
+        links.push({ label: 'View Project Details', path: `/projects/${log.args.projectId}` });
+      }
+      if ((log.toolName === 'create_dependency' || log.toolName === 'delete_dependency') && log.status === 'success') {
+        links.push({ label: 'Check Dependencies', path: '/dependencies' });
+      }
+      if (log.toolName === 'create_notification' && log.status === 'success') {
+        links.push({ label: 'Check Notifications', path: '/notifications' });
       }
     });
     return links;
@@ -635,7 +697,7 @@ I can perform system updates directly in response to your requests. Try using th
                 }}
                 className="delete-session-btn"
               >
-                <Trash2 size={11} />
+                <Trash2 size={14} />
               </button>
             </div>
           ))}
@@ -669,11 +731,72 @@ I can perform system updates directly in response to your requests. Try using th
                 {parseMarkdown(msg.text)}
               </div>
 
+              {msg.attachment && (
+                <div className="message-attachment" style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  marginTop: '10px',
+                  padding: '8px 12px',
+                  borderRadius: '6px',
+                  backgroundColor: msg.sender === 'user' ? 'rgba(255, 255, 255, 0.1)' : 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
+                  maxWidth: '300px',
+                  width: 'fit-content'
+                }}>
+                  {msg.attachment.fileType?.startsWith('image/') ? (
+                    <a href={msg.attachment.url} target="_blank" rel="noopener noreferrer" style={{ display: 'block' }}>
+                      <img 
+                        src={msg.attachment.url} 
+                        alt={msg.attachment.name} 
+                        style={{
+                          maxWidth: '120px',
+                          maxHeight: '120px',
+                          borderRadius: '4px',
+                          cursor: 'pointer',
+                          display: 'block'
+                        }} 
+                      />
+                    </a>
+                  ) : (
+                    <FileText size={20} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                  )}
+                  
+                  {!msg.attachment.fileType?.startsWith('image/') && (
+                    <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: '100px' }}>
+                      <span style={{ 
+                        fontSize: '11px', 
+                        fontWeight: 500, 
+                        overflow: 'hidden', 
+                        textOverflow: 'ellipsis', 
+                        whiteSpace: 'nowrap',
+                        color: 'var(--text-primary)'
+                      }}>
+                        {msg.attachment.name}
+                      </span>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>
+                        {Math.round(msg.attachment.size / 1024)} KB · {msg.attachment.fileType?.split('/')[1]?.toUpperCase() || 'FILE'}
+                      </span>
+                    </div>
+                  )}
+
+                  <a 
+                    href={msg.attachment.url} 
+                    download={msg.attachment.name} 
+                    style={{ marginLeft: msg.attachment.fileType?.startsWith('image/') ? '8px' : 'auto', display: 'flex', alignItems: 'center' }}
+                    className="btn btn-ghost btn-icon"
+                    title={`Download ${msg.attachment.name}`}
+                  >
+                    <Download size={14} />
+                  </a>
+                </div>
+              )}
+
               {/* Action logs */}
               {msg.toolLogs && msg.toolLogs.length > 0 && (
                 <div className="tool-action-log">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '6px', fontWeight: 600 }}>
-                    <Terminal size={10} />
+                    <Terminal size={14} />
                     <span>Agent Execution Logs:</span>
                   </div>
                   {msg.toolLogs.map((log) => (
@@ -697,7 +820,7 @@ I can perform system updates directly in response to your requests. Try using th
                       onClick={() => navigate(link.path)}
                       style={{ fontSize: '10px', padding: '4px 8px' }}
                     >
-                      {link.label} <ChevronRight size={10} />
+                      {link.label} <ChevronRight size={14} />
                     </button>
                   ))}
                 </div>
@@ -707,7 +830,7 @@ I can perform system updates directly in response to your requests. Try using th
 
           {loading && (
             <div className="message-bubble message-assistant" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Bot size={14} className="spin" style={{ color: 'var(--warning)' }} />
+              <Bot size={16} className="spin" style={{ color: 'var(--warning)' }} />
               <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Orchestrator compiling pipeline...</span>
             </div>
           )}
@@ -729,26 +852,86 @@ I can perform system updates directly in response to your requests. Try using th
         </div>
 
         <div className="chat-input-container">
+          {attachment && (
+            <div className="attachment-preview" style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '6px 12px',
+              margin: '0 20px 8px 20px',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
+              borderRadius: '6px',
+              width: 'fit-content',
+              maxWidth: '300px'
+            }}>
+              {attachment.fileType?.startsWith('image/') ? (
+                <img 
+                  src={attachment.url} 
+                  alt="preview" 
+                  style={{ width: '28px', height: '28px', borderRadius: '4px', objectFit: 'cover' }} 
+                />
+              ) : (
+                <FileText size={16} style={{ color: 'var(--accent)' }} />
+              )}
+              <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', fontSize: '11px' }}>
+                <span style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-primary)' }}>
+                  {attachment.name}
+                </span>
+                <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>
+                  {Math.round(attachment.size / 1024)} KB
+                </span>
+              </div>
+              <button 
+                className="btn btn-ghost btn-icon" 
+                onClick={handleRemoveAttachment}
+                style={{ width: '20px', height: '20px', marginLeft: '8px' }}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
           <div className="chat-input-wrapper">
-            <Sparkles size={14} style={{ color: 'var(--accent)', marginRight: '8px' }} />
             <input 
-              type="text" 
+              type="file" 
+              ref={fileInputRef} 
+              style={{ display: 'none' }} 
+              accept=".pdf,image/png,image/jpeg,image/jpg" 
+              onChange={handleFileChange}
+            />
+            <button 
+              className="btn btn-ghost btn-icon" 
+              onClick={() => fileInputRef.current?.click()}
+              disabled={loading || uploadingFile}
+              style={{ width: '28px', height: '28px', marginRight: '4px' }}
+              title="Attach document or image"
+            >
+              {uploadingFile ? <RefreshCw size={15} className="spin" /> : <Paperclip size={15} />}
+            </button>
+            <Sparkles size={16} style={{ color: 'var(--accent)', marginRight: '8px' }} />
+            <textarea 
+              ref={textareaRef}
               placeholder="Command the portfolio (e.g. reassign task t2 to u3, run portfolio risk scan...)"
               className="chat-input"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSend();
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend();
+                }
               }}
               disabled={loading}
+              rows={1}
             />
             <button 
               className="btn btn-ghost btn-icon" 
               onClick={() => handleSend()}
-              disabled={loading || !inputText.trim()}
+              disabled={loading || (!inputText.trim() && !attachment)}
               style={{ width: '28px', height: '28px' }}
             >
-              <Send size={12} />
+              <Send size={15} />
             </button>
           </div>
         </div>

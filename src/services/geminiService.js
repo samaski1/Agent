@@ -126,6 +126,28 @@ export const AGENT_TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'update_budget',
+      description: 'Configure and update project budget details, spent amounts, monthly burn rates, and category outlays. Restricted to PMO role or the respective project manager.',
+      parameters: {
+        type: 'object',
+        properties: {
+          projectId: { type: 'string', description: 'The project ID or project code (e.g. p1 or IND-SUD).' },
+          total: { type: 'integer', description: 'Optional new total budget allocation in INR.' },
+          spent: { type: 'integer', description: 'Optional new spent budget in INR.' },
+          monthlyBurn: { type: 'integer', description: 'Optional new monthly burn rate in INR.' },
+          design: { type: 'integer', description: 'Optional new design category outlay allocation in INR.' },
+          development: { type: 'integer', description: 'Optional new development category outlay allocation in INR.' },
+          qa: { type: 'integer', description: 'Optional new QA category outlay allocation in INR.' },
+          infrastructure: { type: 'integer', description: 'Optional new infrastructure category outlay allocation in INR.' },
+          management: { type: 'integer', description: 'Optional new management category outlay allocation in INR.' }
+        },
+        required: ['projectId']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'update_task_status',
       description: 'Update the status of a specific task and register audit trail.',
       parameters: {
@@ -135,6 +157,91 @@ export const AGENT_TOOLS = [
           status: { type: 'string', enum: ['To Do', 'In Progress', 'Blocked', 'Review', 'Completed'], description: 'The new status.' }
         },
         required: ['taskId', 'status']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_task',
+      description: 'Modify any detail of an existing task (e.g. status, progress percentage, priority, deadline, assignee, description, title, estimated hours, etc.)',
+      parameters: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string', description: 'The task ID to update (e.g., t2).' },
+          title: { type: 'string', description: 'Optional new title.' },
+          description: { type: 'string', description: 'Optional new description.' },
+          status: { type: 'string', enum: ['To Do', 'In Progress', 'Blocked', 'Review', 'Completed'], description: 'Optional new status.' },
+          progress: { type: 'integer', description: 'Optional progress percentage (0 to 100).' },
+          priority: { type: 'string', enum: ['Critical', 'High', 'Medium', 'Low'], description: 'Optional new priority level.' },
+          deadline: { type: 'string', description: 'Optional new due date in YYYY-MM-DD format.' },
+          assigneeId: { type: 'string', description: 'Optional new user ID to assign (e.g. u3).' },
+          estimatedHours: { type: 'integer', description: 'Optional estimated hours.' },
+          loggedHours: { type: 'integer', description: 'Optional logged hours.' }
+        },
+        required: ['taskId']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_task',
+      description: 'Remove a task node from the system database.',
+      parameters: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string', description: 'The task ID to delete (e.g. t5).' }
+        },
+        required: ['taskId']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_dependency',
+      description: 'Create a Finish-to-Start dependency blockade between two tasks.',
+      parameters: {
+        type: 'object',
+        properties: {
+          fromTaskId: { type: 'string', description: 'The task ID of the blocker (predecessor).' },
+          toTaskId: { type: 'string', description: 'The task ID of the blocked task (successor).' },
+          impact: { type: 'string', enum: ['Critical', 'High', 'Medium', 'Low'], description: 'Impact level.' }
+        },
+        required: ['fromTaskId', 'toTaskId']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_dependency',
+      description: 'Remove a dependency relationship from the system.',
+      parameters: {
+        type: 'object',
+        properties: {
+          dependencyId: { type: 'string', description: 'The dependency ID to remove (e.g. d1).' }
+        },
+        required: ['dependencyId']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_notification',
+      description: 'Set a notification, reminder, or follow-up alert for a user or project.',
+      parameters: {
+        type: 'object',
+        properties: {
+          type: { type: 'string', enum: ['deadline', 'escalation', 'task_update', 'ai_insight', 'budget', 'milestone'], description: 'The category type of the reminder.' },
+          title: { type: 'string', description: 'Brief title/subject of the reminder.' },
+          message: { type: 'string', description: 'Detailed reminder description.' },
+          projectId: { type: 'string', description: 'Optional project ID to associate with.' },
+          priority: { type: 'string', enum: ['Critical', 'High', 'Normal', 'Low'], description: 'Importance level.' }
+        },
+        required: ['type', 'title', 'message']
       }
     }
   },
@@ -155,6 +262,48 @@ export const AGENT_TOOLS = [
           estimatedHours: { type: 'integer', description: 'Total estimated hours.' }
         },
         required: ['projectId', 'title']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_project',
+      description: 'Create a new project node in the portfolio and log audit entry.',
+      parameters: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Name of the project.' },
+          description: { type: 'string', description: 'Detailed scope and description.' },
+          priority: { type: 'string', enum: ['Critical', 'High', 'Medium', 'Low'], description: 'Optional priority level.' },
+          startDate: { type: 'string', description: 'Optional start date in YYYY-MM-DD format.' },
+          endDate: { type: 'string', description: 'Optional end date in YYYY-MM-DD format.' },
+          budget: { type: 'integer', description: 'Optional allocated budget in INR.' },
+          clientName: { type: 'string', description: 'Optional client division name.' }
+        },
+        required: ['name', 'description']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_project',
+      description: 'Configure and update details of an existing project in the portfolio. Restricted to PMO and Manager roles only.',
+      parameters: {
+        type: 'object',
+        properties: {
+          projectId: { type: 'string', description: 'The project ID or project code to update (e.g. p1 or IND-LMS).' },
+          name: { type: 'string', description: 'Optional updated project name.' },
+          description: { type: 'string', description: 'Optional updated description.' },
+          status: { type: 'string', enum: ['Planning', 'In Progress', 'Completed'], description: 'Optional updated status.' },
+          priority: { type: 'string', enum: ['Critical', 'High', 'Medium', 'Low'], description: 'Optional updated priority level.' },
+          budget: { type: 'integer', description: 'Optional updated budget amount in INR.' },
+          startDate: { type: 'string', description: 'Optional updated start date in YYYY-MM-DD format.' },
+          endDate: { type: 'string', description: 'Optional updated end date in YYYY-MM-DD format.' },
+          clientName: { type: 'string', description: 'Optional updated client division name.' }
+        },
+        required: ['projectId']
       }
     }
   },
@@ -392,9 +541,35 @@ When a user asks a question:
 4. Summarize your actions and findings in a clean, concise, professional format. Use tables and bullet points for data presentation.
 5. If you call "navigate_to_page", mention in your response that you have updated their view.
 
+Document Analysis & Automations:
+The chat section supports PDF and image uploads for document analysis. If a user uploads a document, you will receive its content (either parsed text for PDFs or a base64 image URL for images).
+Analyze the content intelligently and proactively assist the user with follow-up actions:
+- Propose or execute relevant workflows (such as scheduling meetings, creating tasks, and setting reminders).
+- If the document contains deadlines or action items, use the \`create_task\` tool to register them under the active project.
+- If the document mentions meetings or alignment sessions, use the \`schedule_meeting\` tool to book them.
+- Answer user questions, synthesize summaries/briefs, and extract key insights.
+
 Important context: Today is Sunday, June 21, 2026. All operations happen in INR.
 Keep your output structured, clear, and focused on executive action.
 `;
+
+// Helper to fetch and convert image URLs to base64 data URLs in the browser
+async function getBase64FromUrl(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+    const blob = await res.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  } catch (err) {
+    console.error('[Vision Service] Failed to convert image URL to base64:', err);
+    return null;
+  }
+}
 
 export async function callGeminiAgent(apiKey, chatHistory, appState, toolHandlers) {
   if (!apiKey) {
@@ -414,16 +589,44 @@ Active User: ${appState.currentUser ? `${appState.currentUser.name} (${appState.
 `
   };
 
-  const messages = [
-    { role: 'system', content: SYSTEM_PROMPT },
-    contextMessage,
-    ...chatHistory.map(msg => ({
-      role: msg.sender === 'user' ? 'user' : 'assistant',
-      content: msg.text,
+  const messages = [];
+  messages.push({ role: 'system', content: SYSTEM_PROMPT });
+  messages.push(contextMessage);
+
+  for (const msg of chatHistory) {
+    const role = msg.sender === 'user' ? 'user' : 'assistant';
+    let content = msg.text || '';
+
+    if (role === 'user' && msg.attachment) {
+      const att = msg.attachment;
+      if (att.fileType?.startsWith('image/')) {
+        const base64 = await getBase64FromUrl(att.url);
+        if (base64) {
+          content = [
+            { type: 'text', text: msg.text || `Analyze the uploaded image: ${att.name}` },
+            { type: 'image_url', image_url: { url: base64 } }
+          ];
+        } else {
+          content = `[Image attachment: ${att.name} (failed to load)]\n\n${msg.text || ''}`;
+        }
+      } else if (att.fileType === 'application/pdf' || att.parsedText) {
+        content = `[Document: ${att.name} (Size: ${Math.round(att.size / 1024)} KB)
+Extracted Text:
+---START---
+${att.parsedText || ''}
+---END---]
+
+${msg.text || ''}`;
+      }
+    }
+
+    messages.push({
+      role,
+      content,
       // If assistant message had tool calls, add them back for context
       ...(msg.toolCalls && { tool_calls: msg.toolCalls })
-    }))
-  ];
+    });
+  }
 
   const toolLogs = [];
   let loopCount = 0;

@@ -3,22 +3,26 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { getProjectHealthScore, predictProjectDelay } from '../utils/aiEngine';
 import TaskDetailModal from '../components/TaskDetailModal';
+import EditProjectModal from '../components/EditProjectModal';
 import { 
   ArrowLeft, Calendar, DollarSign, Users, AlertTriangle, 
-  CheckCircle2, Clock, PlayCircle, Plus 
+  CheckCircle2, Clock, PlayCircle, Plus, Settings 
 } from 'lucide-react';
 
 export default function ProjectDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { state } = useApp();
-  const { projects, tasks, risks, users, budgetData } = state;
+  const { projects, tasks, risks, users, budgetData, currentUser } = state;
 
-  const project = projects.find(p => p.id === id);
+  const project = projects.find(p => p.id === id || p.code === id);
   const [activeTab, setActiveTab] = useState('Overview');
   
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [activeTaskId, setActiveTaskId] = useState(null);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+
+  const canEdit = currentUser?.role === 'PMO' || currentUser?.role === 'Manager';
 
   if (!project) {
     return (
@@ -69,6 +73,15 @@ export default function ProjectDetail() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span className="badge" style={{ fontFamily: 'var(--font-mono)' }}>{project.code}</span>
               {getHealthBadge(project.health)}
+              {canEdit && (
+                <button 
+                  className="btn btn-ghost" 
+                  onClick={() => setEditModalOpen(true)}
+                  style={{ padding: '2px 8px', height: 'auto', fontSize: '11px', gap: '4px' }}
+                >
+                  <Settings size={12} /> Edit Details
+                </button>
+              )}
             </div>
             <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em', marginTop: '6px' }}>
               {project.name}
@@ -257,7 +270,7 @@ export default function ProjectDetail() {
                   <td>{r.category}</td>
                   <td style={{ fontFamily: 'var(--font-mono)' }}>{r.probability}</td>
                   <td style={{ fontFamily: 'var(--font-mono)' }}>{r.impact}</td>
-                  <td style={{ fontSize: '11px' }}>{r.mitigation}</td>
+                  <td style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{r.mitigation}</td>
                 </tr>
               ))}
             </tbody>
@@ -340,6 +353,12 @@ export default function ProjectDetail() {
           setActiveTaskId(null);
         }}
         taskId={activeTaskId}
+      />
+
+      <EditProjectModal
+        isOpen={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+        project={project}
       />
     </div>
   );

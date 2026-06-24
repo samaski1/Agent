@@ -245,7 +245,7 @@ export default function DailyPlan() {
                         {getPriorityBadge(t.priority)}
                       </div>
                       
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-muted)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--fs-2xs)', color: 'var(--text-secondary)' }}>
                         <span>PROJECT: {proj ? proj.code : 'TASK'} — {proj ? proj.name : 'Task'}</span>
                         <span>STATUS: {t.status} · DUE: {t.deadline}</span>
                       </div>
@@ -264,7 +264,7 @@ export default function DailyPlan() {
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {dailyPlanItems.length === 0 ? (
-                <div className="card" style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
+                <div className="card" style={{ padding: '16px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)' }}>
                   No custom checklist items added. Use the form below or ask the AI agent to append items.
                 </div>
               ) : (
@@ -406,10 +406,10 @@ export default function DailyPlan() {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <span style={{ fontSize: '13px', fontWeight: 600 }}>{currentUser.name}</span>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{currentUser.role}</span>
+                <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-secondary)' }}>{currentUser.role}</span>
               </div>
             </div>
-
+ 
             <div style={{ 
               display: 'grid', 
               gridTemplateColumns: 'repeat(2, 1fr)', 
@@ -418,13 +418,13 @@ export default function DailyPlan() {
               paddingTop: '14px'
             }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>PROJECT TASKS</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>PROJECT TASKS</span>
                 <span style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
                   {tasks.filter(t => t.assigneeId === currentUser.id && t.status !== 'Completed').length}
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>CUSTOM ACTIONS</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>CUSTOM ACTIONS</span>
                 <span style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--accent)' }}>
                   {dailyPlanItems.filter(item => item.status !== 'Completed').length}
                 </span>

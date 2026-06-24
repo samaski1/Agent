@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import PMOAIAgent from '../components/PMOAIAgent';
 import { useToast } from '../components/Toast';
+import { HoverCard, HoverCardTrigger, HoverCardContent } from '../components/ui/hover-card';
 import { 
   getPortfolioMetrics, 
   predictProjectDelay, 
@@ -381,7 +382,63 @@ function ManagerDashboard({ state, dispatch, navigate }) {
                     const delay = predictProjectDelay(p, projTasks);
                     return (
                       <tr key={p.id} onClick={() => navigate(`/projects/${p.id}`)} style={{ cursor: 'pointer' }}>
-                        <td style={{ fontFamily: 'var(--font-mono)' }}>{p.code}</td>
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <HoverCard openDelay={200} closeDelay={100}>
+                            <HoverCardTrigger asChild>
+                              <span 
+                                style={{ 
+                                  fontFamily: 'var(--font-mono)', 
+                                  cursor: 'pointer', 
+                                  textDecoration: 'underline', 
+                                  textDecorationStyle: 'dashed', 
+                                  textDecorationColor: 'var(--border)',
+                                  color: 'var(--text-primary)'
+                                }}
+                                onClick={() => navigate(`/projects/${p.id}`)}
+                              >
+                                {p.code}
+                              </span>
+                            </HoverCardTrigger>
+                            <HoverCardContent className="w-80" onClick={(e) => e.stopPropagation()}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '4px', textAlign: 'left' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                  <div>
+                                    <h4 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>{p.name}</h4>
+                                    <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Client: {p.clientName || 'N/A'}</span>
+                                  </div>
+                                  <span className={`badge ${p.health === 'On Track' ? 'badge-success' : p.health === 'At Risk' ? 'badge-warning' : 'badge-danger'}`} style={{ fontSize: '9px' }}>
+                                    {p.health}
+                                  </span>
+                                </div>
+                                
+                                <p style={{ fontSize: '11px', color: 'var(--text-secondary)', margin: 0, lineHeight: '1.4' }}>
+                                  {p.description || 'No description provided.'}
+                                </p>
+
+                                <div style={{ borderTop: '1px solid var(--border)', paddingTop: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                                    <span style={{ color: 'var(--text-muted)' }}>Manager:</span>
+                                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
+                                      {users.find(u => u.id === p.managerId)?.name || 'Unassigned'}
+                                    </span>
+                                  </div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                                    <span style={{ color: 'var(--text-muted)' }}>Budget Status:</span>
+                                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
+                                      INR {p.spent / 100000}L / {p.budget / 100000}L ({Math.round((p.spent / p.budget) * 100)}%)
+                                    </span>
+                                  </div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                                    <span style={{ color: 'var(--text-muted)' }}>Timeline:</span>
+                                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
+                                      {p.startDate} to {p.endDate}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            </HoverCardContent>
+                          </HoverCard>
+                        </td>
                         <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.name}</td>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -818,7 +875,63 @@ function PmoDashboard({ state, navigate }) {
                   const score = getProjectHealthScore(p, projTasks);
                   return (
                     <tr key={p.id} onClick={() => navigate(`/projects/${p.id}`)} style={{ cursor: 'pointer' }}>
-                      <td style={{ fontFamily: 'var(--font-mono)' }}>{p.code}</td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <HoverCard openDelay={200} closeDelay={100}>
+                          <HoverCardTrigger asChild>
+                            <span 
+                              style={{ 
+                                fontFamily: 'var(--font-mono)', 
+                                cursor: 'pointer', 
+                                textDecoration: 'underline', 
+                                textDecorationStyle: 'dashed', 
+                                textDecorationColor: 'var(--border)',
+                                color: 'var(--text-primary)'
+                              }}
+                              onClick={() => navigate(`/projects/${p.id}`)}
+                            >
+                              {p.code}
+                            </span>
+                          </HoverCardTrigger>
+                          <HoverCardContent className="w-80" onClick={(e) => e.stopPropagation()}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '4px', textAlign: 'left' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                <div>
+                                  <h4 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>{p.name}</h4>
+                                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Client: {p.clientName || 'N/A'}</span>
+                                </div>
+                                <span className={`badge ${p.health === 'On Track' ? 'badge-success' : p.health === 'At Risk' ? 'badge-warning' : 'badge-danger'}`} style={{ fontSize: '9px' }}>
+                                  {p.health}
+                                </span>
+                              </div>
+                              
+                              <p style={{ fontSize: '11px', color: 'var(--text-secondary)', margin: 0, lineHeight: '1.4' }}>
+                                {p.description || 'No description provided.'}
+                              </p>
+
+                              <div style={{ borderTop: '1px solid var(--border)', paddingTop: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                                  <span style={{ color: 'var(--text-muted)' }}>Manager:</span>
+                                  <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
+                                    {users.find(u => u.id === p.managerId)?.name || 'Unassigned'}
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                                  <span style={{ color: 'var(--text-muted)' }}>Budget Status:</span>
+                                  <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
+                                    INR {p.spent / 100000}L / {p.budget / 100000}L ({Math.round((p.spent / p.budget) * 100)}%)
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                                  <span style={{ color: 'var(--text-muted)' }}>Timeline:</span>
+                                  <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
+                                    {p.startDate} to {p.endDate}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </HoverCardContent>
+                        </HoverCard>
+                      </td>
                       <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.name}</td>
                       <td>{getHealthBadge(p.health)}</td>
                       <td>
