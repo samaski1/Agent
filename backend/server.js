@@ -356,6 +356,19 @@ app.post('/api/logs', (req, res) => {
   res.json({ success: true });
 });
 
+// Serve static frontend production build if it exists (Serverwise Single-Port Mode)
+const frontendDistPath = path.join(__dirname, '../frontend/dist');
+if (fs.existsSync(frontendDistPath)) {
+  console.log(`[Server] Production mode: Serving static frontend from ${frontendDistPath}`);
+  app.use(express.static(frontendDistPath));
+  // Catch-all route to serve index.html for Single Page App routing
+  app.get('*', (req, res) => {
+    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads')) {
+      res.sendFile(path.join(frontendDistPath, 'index.html'));
+    }
+  });
+}
+
 // Start listening
 app.listen(PORT, () => {
   console.log(`[Server] Backend microservice running on port ${PORT}`);
