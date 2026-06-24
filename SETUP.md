@@ -55,6 +55,9 @@ All libraries have been predefined in the configuration files. Running the insta
   - `radix-ui` (^1.6.0) - Accessible unstyled layout engines (Dialog, Popover, HoverCard).
   - `class-variance-authority` (^0.7.1) - Manages complex component styling variants.
   - `tailwind-merge` & `clsx` - Merges class overrides safely.
+* **Vite & Compilation Toolings**:
+  - `vite` (^8.0.12 - *dev*) - Modern bundler and dev server powering local development.
+  - `@vitejs/plugin-react` (^6.0.1 - *dev*) - Official Vite plugin for React JSX compilation and fast hot reload.
 
 ### 3. Backend Server (`backend/package.json`)
 * **API Server & CORS**:
