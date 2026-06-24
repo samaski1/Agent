@@ -469,7 +469,7 @@ export const AGENT_TOOLS = [
         type: 'object',
         properties: {
           subject: { type: 'string', description: 'Subject or title of the meeting.' },
-          date: { type: 'string', description: 'Date in YYYY-MM-DD format (e.g. 2026-06-21).' },
+          date: { type: 'string', description: 'Date in YYYY-MM-DD format (e.g. 2026-06-24).' },
           startTime: { type: 'string', description: 'Start time (e.g. 11:30 AM).' },
           endTime: { type: 'string', description: 'End time (e.g. 12:30 PM).' },
           platform: { type: 'string', enum: ['Teams', 'Outlook'], description: 'The video/calendar platform (default is Teams).' },

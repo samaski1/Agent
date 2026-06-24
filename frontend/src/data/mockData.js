@@ -154,7 +154,7 @@ export const meetings = [
   {
     id: 'm1',
     subject: 'Project Sun Dharma Daily Standup',
-    date: '2026-06-20',
+    date: '2026-06-24',
     startTime: '10:00 AM',
     endTime: '10:30 AM',
     platform: 'Teams',
@@ -171,7 +171,7 @@ export const meetings = [
   {
     id: 'm2',
     subject: 'UPK Milestone Review',
-    date: '2026-06-20',
+    date: '2026-06-24',
     startTime: '02:00 PM',
     endTime: '03:00 PM',
     platform: 'Teams',
@@ -188,7 +188,7 @@ export const meetings = [
   {
     id: 'm3',
     subject: 'Rallip Architecture Board Review',
-    date: '2026-06-21',
+    date: '2026-06-25',
     startTime: '11:00 AM',
     endTime: '12:00 PM',
     platform: 'Outlook',
@@ -220,7 +220,7 @@ export function generateDailyPlan(userId, tasksList = tasks, projectsList = proj
     let aiNote = 'On track to meet deadline.';
     if (t.status === 'Blocked') {
       aiNote = `CRITICAL: Blocked by task dependencies. Resolve blockers to resume progress.`;
-    } else if (new Date(t.deadline) < new Date('2026-06-20')) {
+    } else if (new Date(t.deadline) < new Date('2026-06-24')) {
       aiNote = `OVERDUE: Priority resolution required. Past due since ${t.deadline}.`;
     } else if (t.priority === 'Critical') {
       aiNote = `High-importance task impacting critical path milestones.`;
@@ -246,7 +246,7 @@ export function generateDailyPlan(userId, tasksList = tasks, projectsList = proj
     userName: user.name,
     role: user.role,
     department: user.department,
-    date: '2026-06-20',
+    date: '2026-06-24',
     summary: {
       focusCount: userTasks.length,
       blockedCount,

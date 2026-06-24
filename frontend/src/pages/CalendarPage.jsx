@@ -18,11 +18,11 @@ export default function CalendarPage() {
 
   // Calendar view states
   const [viewMode, setViewMode] = useState('month'); // 'month' | 'week' | 'day'
-  const [viewDate, setViewDate] = useState(new Date('2026-06-21')); // Default to mock data range start
+  const [viewDate, setViewDate] = useState(new Date('2026-06-24')); // Default to mock data range start
 
   // New meeting form states
   const [formSubject, setFormSubject] = useState('');
-  const [formDate, setFormDate] = useState('2026-06-21');
+  const [formDate, setFormDate] = useState('2026-06-24');
   const [formTime, setFormTime] = useState('11:00 AM');
   const [formEndTime, setFormEndTime] = useState('12:00 PM');
   const [formPlatform, setFormPlatform] = useState('Teams');
@@ -95,7 +95,7 @@ export default function CalendarPage() {
   };
 
   const handleToday = () => {
-    setViewDate(new Date('2026-06-21')); // Align to mock database active date
+    setViewDate(new Date('2026-06-24')); // Align to mock database active date
   };
 
   const getHeaderLabel = () => {
@@ -247,7 +247,7 @@ export default function CalendarPage() {
   };
 
   const isConnected = integrations.teamsConnected || integrations.outlookConnected;
-  const todayStr = '2026-06-21'; // App-wide today reference
+  const todayStr = '2026-06-24'; // App-wide today reference
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', height: '100%', overflowY: 'auto' }}>
