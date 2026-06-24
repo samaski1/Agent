@@ -7,15 +7,15 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
+**/node_modules
+**/dist
 dist-ssr
 *.local
 
 # Environment variables & secrets
-.env
-server/.env
-server/db_fallback.json
+frontend/.env
+backend/.env
+backend/db_fallback.json
 
 # Editor directories and files
 .vscode/*
@@ -32,5 +32,4 @@ server/db_fallback.json
 *.backup
 
 # Server uploads
-server/uploads/*
-
+backend/uploads/*
