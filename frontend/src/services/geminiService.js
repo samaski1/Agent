@@ -549,7 +549,7 @@ Analyze the content intelligently and proactively assist the user with follow-up
 - If the document mentions meetings or alignment sessions, use the \`schedule_meeting\` tool to book them.
 - Answer user questions, synthesize summaries/briefs, and extract key insights.
 
-Important context: Today is Sunday, June 21, 2026. All operations happen in INR.
+Important context: Today is Wednesday, June 24, 2026. All operations happen in INR.
 Keep your output structured, clear, and focused on executive action.
 `;
 
