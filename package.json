@@ -1,0 +1,15 @@
+{
+  "name": "linear-pmo-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Monorepo root for PMO AI Agent platform",
+  "scripts": {
+    "install-all": "npm install --prefix frontend && npm install --prefix backend",
+    "dev-frontend": "npm run dev --prefix frontend",
+    "dev-backend": "npm start --prefix backend",
+    "dev": "concurrently \"npm run dev --prefix frontend\" \"npm start --prefix backend\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
