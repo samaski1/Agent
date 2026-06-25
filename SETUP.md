@@ -162,3 +162,21 @@ The backend Express engine is built to be completely offline-resilient:
 **No.**
 `shadcn/ui` components are compiled directly as local source code (e.g., `frontend/src/components/ui/` and `frontend/src/components/animate-ui/...`).
 Because all these component source files are already committed to the repository, they will be cloned onto the new system automatically. Simply running the standard install script (`npm run install-all`) installs all necessary underlying dependencies (like Radix UI and Tailwind CSS utilities), making them work out-of-the-box!
+
+---
+
+## 📥 Syncing Updates (Downloading Changed Files Only)
+
+If you already have the repository set up on another system and want to pull *only the recently changed files* without cloning the entire repository or performing manual copying, you can use the following methods:
+
+### Method 1: Automated Downloader Script (Double-Click - Windows)
+1. Navigate to the root directory of the project on the other machine.
+2. Double-click the **`download_changes.bat`** file.
+3. This will launch **`download_changes.ps1`** inside PowerShell, which automatically fetches only the 12 modified files directly from the raw GitHub master branch and overwrites them locally.
+
+### Method 2: Standard Git Pull (Recommended)
+If the project is cloned as a Git repository, you can pull only the updated commits using standard Git:
+```bash
+git pull origin main
+```
+*(This will efficiently download only the modified code lines without fetching the entire codebase again)*
