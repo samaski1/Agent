@@ -549,7 +549,7 @@ Analyze the content intelligently and proactively assist the user with follow-up
 - If the document mentions meetings or alignment sessions, use the \`schedule_meeting\` tool to book them.
 - Answer user questions, synthesize summaries/briefs, and extract key insights.
 
-Important context: Today is Wednesday, June 24, 2026. All operations happen in INR.
+Important context: Refer to the CURRENT SYSTEM DATE AND TIME system message for today's exact date. All operations happen in INR.
 Keep your output structured, clear, and focused on executive action.
 `;
 
@@ -580,9 +580,16 @@ export async function callGeminiAgent(apiKey, chatHistory, appState, toolHandler
   }
 
   // Format context data
+  const todayDate = new Date();
+  const dayName = todayDate.toLocaleDateString('en-US', { weekday: 'long' });
+  const dateFormatted = todayDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
   const contextMessage = {
     role: 'system',
     content: `
+CURRENT SYSTEM DATE AND TIME:
+Today is ${dayName}, ${dateFormatted} (Local Time).
+
 CURRENT APP DATABASE STATE:
 Projects: ${JSON.stringify(appState.projects.map(p => ({ id: p.id, code: p.code, name: p.name, health: p.health, progress: p.progress })))}
 Active User: ${appState.currentUser ? `${appState.currentUser.name} (${appState.currentUser.role}, ID: ${appState.currentUser.id})` : 'None'}

@@ -21,7 +21,7 @@ export default function Collaboration() {
     const newComment = {
       id: `act_${Date.now()}`,
       userId: currentUser?.id || 'u1',
-      userName: currentUser?.name || 'Arjun Mehta',
+      userName: currentUser?.name || 'Thrishin Anchan',
       action: 'posted comment',
       target: selectedProject !== 'All' ? projects.find(p => p.id === selectedProject)?.name || 'General' : 'General Board',
       detail: commentText,

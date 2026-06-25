@@ -18,11 +18,11 @@ export default function CalendarPage() {
 
   // Calendar view states
   const [viewMode, setViewMode] = useState('month'); // 'month' | 'week' | 'day'
-  const [viewDate, setViewDate] = useState(new Date('2026-06-24')); // Default to mock data range start
+  const [viewDate, setViewDate] = useState(new Date()); // Default to current system date
 
   // New meeting form states
   const [formSubject, setFormSubject] = useState('');
-  const [formDate, setFormDate] = useState('2026-06-24');
+  const [formDate, setFormDate] = useState(new Date().toISOString().substring(0, 10));
   const [formTime, setFormTime] = useState('11:00 AM');
   const [formEndTime, setFormEndTime] = useState('12:00 PM');
   const [formPlatform, setFormPlatform] = useState('Teams');
@@ -95,7 +95,7 @@ export default function CalendarPage() {
   };
 
   const handleToday = () => {
-    setViewDate(new Date('2026-06-24')); // Align to mock database active date
+    setViewDate(new Date()); // Align to current system date
   };
 
   const getHeaderLabel = () => {
@@ -247,7 +247,7 @@ export default function CalendarPage() {
   };
 
   const isConnected = integrations.teamsConnected || integrations.outlookConnected;
-  const todayStr = '2026-06-24'; // App-wide today reference
+  const todayStr = new Date().toISOString().substring(0, 10); // App-wide today reference
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', height: '100%', overflowY: 'auto' }}>
@@ -920,7 +920,7 @@ export default function CalendarPage() {
                   <input 
                     type="text" 
                     className="form-input" 
-                    placeholder="e.g. Priya Sharma, Arjun Mehta"
+                    placeholder="e.g. Pratik Deshmukh, Thrishin Anchan"
                     value={formAttendees}
                     onChange={e => setFormAttendees(e.target.value)}
                   />

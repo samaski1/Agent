@@ -34,7 +34,7 @@ export default function KnowledgeBase() {
       type: formData.type,
       preview: formData.preview || formData.content.substring(0, 100) + '...',
       content: formData.content,
-      author: state.currentUser?.name || 'Arjun Mehta',
+      author: state.currentUser?.name || 'Thrishin Anchan',
       tags,
       views: 1,
       createdDate: new Date().toISOString().substring(0, 10)

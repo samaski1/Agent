@@ -10,7 +10,7 @@ import { generateDailyPlan } from '../data/mockData';
 
 // Factory to bind current context state, dispatch, and navigate to LLM tools
 export function buildToolHandlers(state, dispatch, navigate) {
-  const todayStr = '2026-06-24';
+  const todayStr = new Date().toISOString().substring(0, 10);
 
   return {
     async get_project_status({ projectId }) {

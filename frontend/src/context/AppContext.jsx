@@ -3,8 +3,8 @@ import * as initialData from '../data/mockData';
 
 const AppContext = createContext();
 
-const STORAGE_KEY_STATE = 'pmo_state_linear';
-const STORAGE_KEY_USER = 'pmo_user_linear';
+const STORAGE_KEY_STATE = 'pmo_state_linear_v2';
+const STORAGE_KEY_USER = 'pmo_user_linear_v2';
 
 const defaultState = {
   currentUser: null,

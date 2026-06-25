@@ -175,7 +175,7 @@ export default function ProjectDetail() {
             <div className="card" style={{ padding: '12px', alignItems: 'center' }}>
               <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>OVERDUE</span>
               <span style={{ fontSize: '16px', fontWeight: 600, color: 'var(--warning)', marginTop: '4px' }}>
-                {projectTasks.filter(t => t.status !== 'Completed' && new Date(t.deadline) < new Date('2026-06-24')).length}
+                {projectTasks.filter(t => t.status !== 'Completed' && new Date(t.deadline) < new Date()).length}
               </span>
             </div>
           </div>

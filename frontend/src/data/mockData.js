@@ -1,11 +1,11 @@
 // Mock Database for Nexus PMO - Realigned to Sun Dharma, UPK, and Rallip
 
 export const users = [
-  { id: 'u1', name: 'Arjun Mehta', role: 'PMO', avatar: 'AM', email: 'arjun.mehta@indusbank.com', skills: ['Portfolio Management', 'Risk Auditing', 'Budget Optimization'], workload: 72, available: true, department: 'PMO' },
-  { id: 'u2', name: 'Priya Sharma', role: 'Manager', avatar: 'PS', email: 'priya.sharma@indusbank.com', skills: ['Backend Architecture', 'Node.js', 'Core Banking Systems'], workload: 85, available: true, department: 'Engineering' },
-  { id: 'u3', name: 'Rahul Gupta', role: 'Team Member', avatar: 'RG', email: 'rahul.gupta@indusbank.com', skills: ['React', 'TypeScript', 'Tailwind', 'REST APIs'], workload: 60, available: true, department: 'Engineering' },
+  { id: 'u1', name: 'Thrishin Anchan', role: 'PMO', avatar: 'TA', email: 'thrishin.anchan@indusbank.com', skills: ['Portfolio Management', 'Risk Auditing', 'Budget Optimization'], workload: 72, available: true, department: 'PMO' },
+  { id: 'u2', name: 'Pratik Deshmukh', role: 'Manager', avatar: 'PD', email: 'pratik.deshmukh@indusbank.com', skills: ['Backend Architecture', 'Node.js', 'Core Banking Systems'], workload: 85, available: true, department: 'Engineering' },
+  { id: 'u3', name: 'Sachin Maski', role: 'Team Member', avatar: 'SM', email: 'sachin.maski@indusbank.com', skills: ['React', 'TypeScript', 'Tailwind', 'REST APIs'], workload: 60, available: true, department: 'Engineering' },
   { id: 'u4', name: 'Sneha Patel', role: 'Team Member', avatar: 'SP', email: 'sneha.patel@indusbank.com', skills: ['Automated QA', 'Selenium', 'Security Testing'], workload: 40, available: true, department: 'QA' },
-  { id: 'u5', name: 'Vikram Singh', role: 'Leadership', avatar: 'VS', email: 'vikram.singh@indusbank.com', skills: ['Strategy', 'Capital Allocations', 'Risk Acceptance'], workload: 30, available: true, department: 'C-Suite' },
+  { id: 'u5', name: 'Pritish Naik', role: 'Leadership', avatar: 'PN', email: 'pritish.naik@indusbank.com', skills: ['Strategy', 'Capital Allocations', 'Risk Acceptance'], workload: 30, available: true, department: 'C-Suite' },
   { id: 'u6', name: 'Ananya Roy', role: 'Team Member', avatar: 'AR', email: 'ananya.roy@indusbank.com', skills: ['UX Research', 'Figma', 'Prototyping'], workload: 55, available: true, department: 'Design' },
   { id: 'u7', name: 'Karan Joshi', role: 'Manager', avatar: 'KJ', email: 'karan.joshi@indusbank.com', skills: ['DevOps', 'AWS Cloud', 'Kubernetes Orchestration'], workload: 90, available: false, department: 'Infrastructure' },
   { id: 'u8', name: 'Divya Nair', role: 'Team Member', avatar: 'DN', email: 'divya.nair@indusbank.com', skills: ['Data Analysis', 'Python', 'MLOps', 'Credit Scoring Models'], workload: 65, available: true, department: 'AI/ML' },
@@ -111,7 +111,7 @@ export const escalations = [
 ];
 
 export const notifications = [
-  { id: 'n1', type: 'escalation', title: 'JVM blocker raised in UPK', message: 'Priya Sharma escalated a memory heap crash issue in Unified Payment Kernel.', projectId: 'p2', timestamp: '2026-06-19T14:30:00Z', priority: 'High', read: false },
+  { id: 'n1', type: 'escalation', title: 'JVM blocker raised in UPK', message: 'Pratik Deshmukh escalated a memory heap crash issue in Unified Payment Kernel.', projectId: 'p2', timestamp: '2026-06-19T14:30:00Z', priority: 'High', read: false },
   { id: 'n2', type: 'deadline', title: 'Reconciliation leak fix overdue', message: 'Task "Fix reconciliations heap memory leak" is due in 5 days.', projectId: 'p2', timestamp: '2026-06-20T08:00:00Z', priority: 'Critical', read: false },
   { id: 'n3', type: 'budget', title: 'Rallip budget threshold warning', message: 'Rallip Customer Wealth Portal spending has crossed 85% of total allocations.', projectId: 'p3', timestamp: '2026-06-19T09:20:00Z', priority: 'High', read: false }
 ];
@@ -122,8 +122,8 @@ export const dependencies = [
 ];
 
 export const activityFeed = [
-  { id: 'act1', userId: 'u2', userName: 'Priya Sharma', action: 'updated status', target: 'Fix reconciliations heap memory leak', detail: 'Moved task to Blocked pending JWT integrations.', projectId: 'p2', timestamp: '2026-06-20T11:45:00Z' },
-  { id: 'act2', userId: 'u3', userName: 'Rahul Gupta', action: 'updated status', target: 'UPK VPC setups', detail: 'Completed gateway VPC provision check.', projectId: 'p2', timestamp: '2026-06-08T18:15:00Z' }
+  { id: 'act1', userId: 'u2', userName: 'Pratik Deshmukh', action: 'updated status', target: 'Fix reconciliations heap memory leak', detail: 'Moved task to Blocked pending JWT integrations.', projectId: 'p2', timestamp: '2026-06-20T11:45:00Z' },
+  { id: 'act2', userId: 'u3', userName: 'Sachin Maski', action: 'updated status', target: 'UPK VPC setups', detail: 'Completed gateway VPC provision check.', projectId: 'p2', timestamp: '2026-06-08T18:15:00Z' }
 ];
 
 export const auditLog = [
@@ -133,7 +133,7 @@ export const auditLog = [
 
 export const knowledgeBase = [
   { id: 'kb1', title: 'UPI Latency Optimizations Guide', category: 'Technical', type: 'Guide', preview: 'Overview of tuning JVM heap allocations, queue sizes, and thread pools to handle 10k TPS.', content: 'UPK API requires concurrency throttling. Ensure that Route53 registers failovers to Mumbai RDS within 4 seconds of a disconnect.', author: 'Karan Joshi', tags: ['UPI', 'Latency', 'AWS'], views: 114, createdDate: '2026-03-12' },
-  { id: 'kb2', title: 'Data Governance Audit Rules', category: 'PMO', type: 'Regulation', preview: 'Compliance guidelines for commercial credit line projects under RBI supervision.', content: 'Under RBI mandate 2026/F1, commercial credit allocations require real-time score auditing before disbursals. Project IND-SUD must implement direct audit validation.', author: 'Arjun Mehta', tags: ['Compliance', 'RBI', 'Audit'], views: 98, createdDate: '2026-04-10' }
+  { id: 'kb2', title: 'Data Governance Audit Rules', category: 'PMO', type: 'Regulation', preview: 'Compliance guidelines for commercial credit line projects under RBI supervision.', content: 'Under RBI mandate 2026/F1, commercial credit allocations require real-time score auditing before disbursals. Project IND-SUD must implement direct audit validation.', author: 'Thrishin Anchan', tags: ['Compliance', 'RBI', 'Audit'], views: 98, createdDate: '2026-04-10' }
 ];
 
 export const budgetData = {
@@ -158,8 +158,8 @@ export const meetings = [
     startTime: '10:00 AM',
     endTime: '10:30 AM',
     platform: 'Teams',
-    organizer: 'Arjun Mehta',
-    attendees: ['Rahul Gupta', 'Priya Sharma', 'Sneha Patel'],
+    organizer: 'Thrishin Anchan',
+    attendees: ['Sachin Maski', 'Pratik Deshmukh', 'Sneha Patel'],
     description: 'Daily synchronization to align on active tasks, discuss dependency blocks, and review milestone progress.',
     link: 'https://teams.microsoft.com/l/meetup-join/standup-sun-dharma',
     synced: true,
@@ -175,8 +175,8 @@ export const meetings = [
     startTime: '02:00 PM',
     endTime: '03:00 PM',
     platform: 'Teams',
-    organizer: 'Priya Sharma',
-    attendees: ['Arjun Mehta', 'Rahul Gupta', 'Ananya Roy'],
+    organizer: 'Pratik Deshmukh',
+    attendees: ['Thrishin Anchan', 'Sachin Maski', 'Ananya Roy'],
     description: 'Alignment session to review UX design layouts for the mobile client and merchant dashboards.',
     link: 'https://teams.microsoft.com/l/meetup-join/upk-milestone-review',
     synced: true,
@@ -192,8 +192,8 @@ export const meetings = [
     startTime: '11:00 AM',
     endTime: '12:00 PM',
     platform: 'Outlook',
-    organizer: 'Vikram Singh',
-    attendees: ['Arjun Mehta', 'Priya Sharma', 'Rahul Gupta'],
+    organizer: 'Pritish Naik',
+    attendees: ['Thrishin Anchan', 'Pratik Deshmukh', 'Sachin Maski'],
     description: 'Outlook Calendar sync event: Executive architecture steering committee alignment on data schema migration.',
     link: '',
     synced: true,
@@ -220,7 +220,7 @@ export function generateDailyPlan(userId, tasksList = tasks, projectsList = proj
     let aiNote = 'On track to meet deadline.';
     if (t.status === 'Blocked') {
       aiNote = `CRITICAL: Blocked by task dependencies. Resolve blockers to resume progress.`;
-    } else if (new Date(t.deadline) < new Date('2026-06-24')) {
+    } else if (new Date(t.deadline) < new Date()) {
       aiNote = `OVERDUE: Priority resolution required. Past due since ${t.deadline}.`;
     } else if (t.priority === 'Critical') {
       aiNote = `High-importance task impacting critical path milestones.`;
@@ -246,7 +246,7 @@ export function generateDailyPlan(userId, tasksList = tasks, projectsList = proj
     userName: user.name,
     role: user.role,
     department: user.department,
-    date: '2026-06-24',
+    date: new Date().toISOString().substring(0, 10),
     summary: {
       focusCount: userTasks.length,
       blockedCount,

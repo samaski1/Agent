@@ -10,7 +10,7 @@ export function getProjectHealthScore(project, projectTasks = []) {
   const blockedTasks = projectTasks.filter(t => t.status === 'Blocked').length;
   const completedTasks = projectTasks.filter(t => t.status === 'Completed').length;
   const overdueTasks = projectTasks.filter(t => {
-    return t.status !== 'Completed' && new Date(t.deadline) < new Date('2026-06-24');
+    return t.status !== 'Completed' && new Date(t.deadline) < new Date();
   }).length;
 
   let score = 100;
@@ -20,7 +20,7 @@ export function getProjectHealthScore(project, projectTasks = []) {
   // Deduct for overdue tasks
   score -= (overdueTasks / totalTasks) * 35;
   // Account for low progress relative to timeline
-  const today = new Date('2026-06-24');
+  const today = new Date();
   const start = new Date(project.startDate);
   const end = new Date(project.endDate);
   
@@ -116,7 +116,7 @@ export function generateAIInsights(projects = [], tasks = [], risks = [], escala
       priority: 'High',
       title: `Resource Overload: ${overloadedUser.name}`,
       detail: `${overloadedUser.name} (${overloadedUser.role}) is loaded at ${overloadedUser.workload}% capacities. Risk of burnout and task delays.`,
-      action: 'Offload non-critical tasks to Rahul Gupta or Sneha Patel.',
+      action: 'Offload non-critical tasks to Sachin Maski or Sneha Patel.',
       projectId: null,
       icon: 'UserMinus'
     });
@@ -149,7 +149,7 @@ export function generateAIInsights(projects = [], tasks = [], risks = [], escala
       priority: 'Critical',
       title: `${activeEsc.length} Open Critical Escalation(s)`,
       detail: `Critical path issues require senior leadership approvals. Chennai customs or JVM memory leaks are pending review.`,
-      action: 'Conduct quick sync with Karan Joshi / Priya Sharma to resolve.',
+      action: 'Conduct quick sync with Karan Joshi / Pratik Deshmukh to resolve.',
       projectId: null,
       icon: 'Zap'
     });
@@ -256,7 +256,7 @@ export function getPortfolioMetrics(projects = [], tasks = [], risks = [], escal
   const budgetPct = totalAllocated > 0 ? Math.round((totalSpent / totalAllocated) * 100) : 0;
   
   const overdueTasks = tasks.filter(t => {
-    return t.status !== 'Completed' && new Date(t.deadline) < new Date('2026-06-24');
+    return t.status !== 'Completed' && new Date(t.deadline) < new Date();
   }).length;
   
   const blockedTasks = tasks.filter(t => t.status === 'Blocked').length;

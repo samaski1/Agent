@@ -494,6 +494,22 @@ I can perform system updates directly in response to your requests. Try using th
     const file = e.target.files[0];
     if (!file) return;
 
+    // Edge Case: Validate file size (10MB limit)
+    const MAX_SIZE = 10 * 1024 * 1024;
+    if (file.size > MAX_SIZE) {
+      showToast(`File "${file.name}" exceeds the 10MB size limit.`, 'warning');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    // Edge Case: Validate file type (PDFs and Images only)
+    const allowedTypes = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
+    if (!allowedTypes.includes(file.type)) {
+      showToast('Unsupported file type. Please upload a PDF document or an Image.', 'warning');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     setUploadingFile(true);
     const formData = new FormData();
     formData.append('file', file);

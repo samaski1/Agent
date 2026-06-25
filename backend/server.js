@@ -295,6 +295,7 @@ app.post('/api/sessions/bulk-sync', async (req, res) => {
           sender: msg.sender,
           text: msg.text,
           toolLogs: msg.toolLogs || [],
+          attachment: msg.attachment || null,
           timestamp: msg.timestamp || new Date().toISOString()
         };
         if (existingMsg) {
@@ -329,6 +330,7 @@ app.post('/api/sessions/bulk-sync', async (req, res) => {
                   sender: msg.sender,
                   text: msg.text,
                   toolLogs: msg.toolLogs || [],
+                  attachment: msg.attachment || null,
                   timestamp: msg.timestamp ? new Date(msg.timestamp) : new Date()
                 } 
               },

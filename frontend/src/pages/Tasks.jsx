@@ -176,7 +176,7 @@ export default function Tasks() {
                 {colTasks.map(task => {
                   const proj = projects.find(p => p.id === task.projectId);
                   const user = users.find(u => u.id === task.assigneeId);
-                  const isOverdue = col !== 'Completed' && new Date(task.deadline) < new Date('2026-06-24');
+                  const isOverdue = col !== 'Completed' && new Date(task.deadline) < new Date();
                   
                   return (
                     <div 
