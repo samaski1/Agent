@@ -95,6 +95,33 @@ const getInitialState = () => {
       const { currentUser: _, sidebarCollapsed, aiAdvisorOpen, ...persistentLists } = stateObj;
       localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(persistentLists));
     }
+
+    // Always override users from mockData so profile/email changes are never stale from cache
+    stateObj.users = initialData.users;
+
+    // Sync new tasks and dependencies from mockData so they appear immediately
+    if (stateObj.tasks) {
+      const existingTaskIds = new Set(stateObj.tasks.map(t => t.id));
+      initialData.tasks.forEach(t => {
+        if (!existingTaskIds.has(t.id)) {
+          stateObj.tasks.push(t);
+        }
+      });
+    } else {
+      stateObj.tasks = initialData.tasks;
+    }
+
+    if (stateObj.dependencies) {
+      const existingDepIds = new Set(stateObj.dependencies.map(d => d.id));
+      initialData.dependencies.forEach(d => {
+        if (!existingDepIds.has(d.id)) {
+          stateObj.dependencies.push(d);
+        }
+      });
+    } else {
+      stateObj.dependencies = initialData.dependencies;
+    }
+
     return stateObj;
   } catch (error) {
     console.error('Failed to parse localStorage state:', error);
@@ -512,6 +539,27 @@ export function selectDailyPlanItems(state) {
   return (dailyPlanItems || []).filter(item => item.userId === currentUser.id);
 }
 
+export function selectNotifications(state) {
+  if (!state) return [];
+  const { currentUser, notifications } = state;
+  if (!currentUser) return notifications;
+
+  if (currentUser.role === 'Team Member') {
+    // Team members see: general notifications (no recipientId) + reminders sent to them
+    return notifications.filter(n =>
+      !n.recipientId || n.recipientId === currentUser.id
+    );
+  }
+
+  if (currentUser.role === 'Manager') {
+    // Managers see all notifications + reminders they sent
+    return notifications;
+  }
+
+  // PMO, Leadership: see all
+  return notifications;
+}
+
 export function useApp() {
   const context = useContext(AppContext);
   if (!context) {
@@ -528,6 +576,7 @@ export function useApp() {
     escalations: selectEscalations(state),
     users: selectUsers(state),
     dailyPlanItems: selectDailyPlanItems(state),
+    notifications: selectNotifications(state),
   };
   
   return { state: scopedState, dispatch };

@@ -1,92 +1,581 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { GitMerge, AlertTriangle, ShieldCheck, HelpCircle } from 'lucide-react';
+import { 
+  GitMerge, AlertTriangle, ShieldCheck, Cpu, Play, Check, 
+  Users, Calendar, TrendingUp, Sparkles, ArrowRight, Loader2,
+  FileText, CheckCircle2, ChevronRight, Zap, BellRing, Send, User, AlertCircle
+} from 'lucide-react';
+import { useToast } from '../components/Toast';
 
 export default function Dependencies() {
-  const { state } = useApp();
-  const { dependencies, tasks, projects } = state;
+  const { state, dispatch } = useApp();
+  const { showToast } = useToast();
+  const { dependencies, tasks, projects, users, currentUser } = state;
 
-  const getTaskTitle = (taskId) => {
+  // State for Agentic AI Simulation
+  const [simStep, setSimStep] = useState('idle'); // idle -> running_agents -> brief_ready -> executing -> completed
+  const [agentLogs, setAgentLogs] = useState([]);
+  const [currentAgent, setCurrentAgent] = useState('');
+
+  // State for notifying blocker custom message
+  const [notifyingDepId, setNotifyingDepId] = useState(null);
+  const [customWarningMsg, setCustomWarningMsg] = useState('');
+
+  const isManagerOrPMO = currentUser?.role === 'Manager' || currentUser?.role === 'PMO';
+
+  // Calculate delay in days between deadline and current system date (2026-06-28)
+  const calculateDelayDays = (deadlineStr) => {
+    const today = new Date('2026-06-28');
+    const deadline = new Date(deadlineStr);
+    const timeDiff = today.getTime() - deadline.getTime();
+    const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24));
+    return daysDiff > 0 ? daysDiff : 0;
+  };
+
+  const getTaskDetails = (taskId) => {
     const task = tasks.find(t => t.id === taskId);
-    if (!task) return taskId;
-    const proj = projects.find(p => p.id === task.projectId);
-    return `${proj ? proj.code : 'IND'}: ${task.title}`;
+    if (!task) return null;
+    const project = projects.find(p => p.id === task.projectId);
+    const assignee = users.find(u => u.id === task.assigneeId);
+    return { ...task, project, assignee };
   };
 
   const activeCount = dependencies.filter(d => d.status === 'Active').length;
   const criticalCount = dependencies.filter(d => d.impact === 'Critical' && d.status === 'Active').length;
 
+  // Run the Agentic AI simulation
+  const startSimulation = () => {
+    setSimStep('running_agents');
+    setAgentLogs([]);
+    
+    const logs = [
+      { agent: 'Dependency Agent', text: 'Detecting event: API Integration task marked delayed by 5 days.' },
+      { agent: 'Dependency Agent', text: 'Traced impact graph: 7 downstream tasks affected (Frontend Integration, QA Testing, Load Testing, Security Auditing, UAT, Staging, Rollout).' },
+      { agent: 'Dependency Agent', text: 'Milestone slip projection: 8 days delay.' },
+      { agent: 'Resource Agent', text: 'Scanning developer schedules... Found Divya Nair completed sprint 3 days early.' },
+      { agent: 'Resource Agent', text: 'Calculated Divya Nair available capacity: 6 days.' },
+      { agent: 'Planning Agent', text: 'Modeling recovery scenario: Reassigning 4 low-complexity API endpoints to Divya Nair.' },
+      { agent: 'Planning Agent', text: 'Keeping original lead developer (Pratik Deshmukh) on core cryptographic architecture.' },
+      { agent: 'Planning Agent', text: 'Scenario validated: Net milestone delay reduced from 8 days to 2 days.' }
+    ];
+
+    let i = 0;
+    const interval = setInterval(() => {
+      if (i < logs.length && logs[i]) {
+        setCurrentAgent(logs[i].agent);
+        setAgentLogs(prev => [...prev, logs[i]]);
+        i++;
+      } else {
+        clearInterval(interval);
+        setSimStep('brief_ready');
+      }
+    }, 900);
+  };
+
+  const approveRecovery = () => {
+    setSimStep('executing');
+
+    setTimeout(() => {
+      const timestamp = new Date().toISOString();
+
+      dispatch({
+        type: 'UPDATE_TASK',
+        payload: {
+          id: 't3',
+          assigneeId: 'u8', // Divya Nair
+          estimatedHours: 20,
+          deadline: '2026-06-24'
+        }
+      });
+
+      dispatch({
+        type: 'ADD_NOTIFICATION',
+        payload: {
+          id: `notif_rec_${Date.now()}`,
+          type: 'task_update',
+          priority: 'High',
+          title: '⚡ Autonomous Recovery Action Executed',
+          message: 'AI Planning Agent reassigned 4 API tasks to Divya Nair. Project milestone delay reduced from 8 days to 2.',
+          timestamp,
+          read: false
+        }
+      });
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          action: 'AUTONOMOUS_RECOVERY',
+          details: 'Orchestrator routed 4 API tasks from Pratik Deshmukh to Divya Nair. Milestone slip mitigated from 8 days to 2.',
+          targetEntity: 'Task / Dependency',
+        }
+      });
+
+      dispatch({
+        type: 'ADD_ACTIVITY',
+        payload: {
+          id: `act_rec_${Date.now()}`,
+          type: 'system',
+          user: 'AI Planning Agent',
+          action: 'executed recovery scenario for API delay mitigation',
+          timestamp,
+          priority: 'High'
+        }
+      });
+
+      setSimStep('completed');
+      showToast('Autonomous recovery plan executed. Timelines updated.', 'success');
+    }, 1500);
+  };
+
+  const resetSimulation = () => {
+    setSimStep('idle');
+    setAgentLogs([]);
+    setCurrentAgent('');
+  };
+
+  // Trigger manual nudge/warning notification to the blocker
+  const handleNotifyBlocker = (dep, fromTask, toTask, delayDays) => {
+    const defaultMsg = `You are late by ${delayDays} days on "${fromTask.title}". This is holding up "${toTask.title}" assigned to ${toTask.assignee?.name || 'team members'}, preventing it from starting on time. Please prioritize and complete this work immediately.`;
+    setNotifyingDepId(dep.id);
+    setCustomWarningMsg(defaultMsg);
+  };
+
+  const submitNotifyBlocker = (dep, fromTask, toTask) => {
+    if (!customWarningMsg.trim()) return;
+
+    const timestamp = new Date().toISOString();
+
+    // Send notification to the blocker (fromTask.assigneeId)
+    dispatch({
+      type: 'ADD_NOTIFICATION',
+      payload: {
+        id: `blocker_nudge_${Date.now()}`,
+        type: 'escalation',
+        title: '⚠️ Critical Dependency Delay Warning',
+        message: customWarningMsg.trim(),
+        timestamp,
+        priority: 'Critical',
+        read: false,
+        recipientId: fromTask.assigneeId,
+        senderId: currentUser.id,
+        senderName: currentUser.name
+      }
+    });
+
+    // Log into audit trail
+    dispatch({
+      type: 'ADD_AUDIT_LOG',
+      payload: {
+        action: 'DEPENDENCY_NUDGE',
+        details: `${currentUser.name} (${currentUser.role}) issued delay reminder to ${fromTask.assignee?.name}: "${fromTask.title}" blocks "${toTask.title}".`,
+        targetEntity: 'User Notification',
+      }
+    });
+
+    showToast(`Delay notification successfully dispatched to ${fromTask.assignee?.name}`, 'success');
+    setNotifyingDepId(null);
+    setCustomWarningMsg('');
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      
+      {/* Page Header */}
       <div>
-        <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Dependency Matrix</h1>
-        <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Track task-level dependencies, critical paths, and blockages across projects.</p>
+        <h1 style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.02em' }}>Dependency Matrix</h1>
+        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+          Monitor inter-task schedules, clarify delay impacts, and nudge blockers to keep the timeline on track.
+        </p>
       </div>
 
-      {/* Metric summary Cards */}
-      <div className="grid-3">
-        <div className="metric-card">
-          <span className="metric-label">Total Registered Dependencies</span>
-          <span className="metric-value">{dependencies.length}</span>
+      {/* Metrics Row */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
+        <div className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            Total Dependencies
+          </span>
+          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
+            {dependencies.length}
+          </span>
         </div>
-        <div className="metric-card">
-          <span className="metric-label">Active Blockers</span>
-          <span className="metric-value" style={{ color: activeCount > 0 ? 'var(--warning)' : 'inherit' }}>
+        <div className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            Active Blockers
+          </span>
+          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: activeCount > 0 ? '#f6c23e' : 'var(--text-primary)' }}>
             {activeCount}
           </span>
         </div>
-        <div className="metric-card">
-          <span className="metric-label">Critical Path Risks</span>
-          <span className="metric-value" style={{ color: criticalCount > 0 ? 'var(--danger)' : 'inherit' }}>
+        <div className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            Critical Path Risks
+          </span>
+          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: criticalCount > 0 ? '#f85149' : 'var(--text-primary)' }}>
             {criticalCount}
           </span>
         </div>
       </div>
 
-      {/* Dependency table */}
-      <div className="table-container">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>From Task (Prerequisite)</th>
-              <th>To Task (Blocked Item)</th>
-              <th>Relation Type</th>
-              <th>Schedule Impact</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
+      {/* Main Grid: Live Matrix + Autonomous AI Recovery Simulator */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '20px', alignItems: 'start' }}>
+        
+        {/* Left Side: Live Dependency List with Delay Tracking */}
+        <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+            <GitMerge size={16} style={{ color: '#818cf8' }} />
+            <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Live Dependency Map</h2>
+          </div>
+          
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {dependencies.map(dep => {
-              const isActive = dep.status === 'Active';
+              const fromTask = getTaskDetails(dep.fromTaskId);
+              const toTask = getTaskDetails(dep.toTaskId);
+              if (!fromTask || !toTask) return null;
+
+              const isCompleted = fromTask.status === 'Completed';
+              const delayDays = isCompleted ? 0 : calculateDelayDays(fromTask.deadline);
+              const isDelayed = delayDays > 0;
+
               return (
-                <tr key={dep.id}>
-                  <td style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{dep.id}</td>
-                  <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{getTaskTitle(dep.fromTaskId)}</td>
-                  <td style={{ color: 'var(--text-secondary)' }}>{getTaskTitle(dep.toTaskId)}</td>
-                  <td style={{ fontSize: '11px', fontFamily: 'var(--font-mono)' }}>{dep.type}</td>
-                  <td>
-                    <span className={`badge ${dep.impact === 'Critical' ? 'badge-danger' : dep.impact === 'High' ? 'badge-warning' : ''}`}>
-                      {dep.impact}
-                    </span>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {isActive ? (
-                        <AlertTriangle size={13} style={{ color: 'var(--warning)' }} />
-                      ) : (
-                        <ShieldCheck size={13} style={{ color: 'var(--success)' }} />
-                      )}
-                      <span style={{ fontSize: '11px', color: isActive ? 'var(--warning)' : 'var(--success)' }}>
-                        {dep.status}
-                      </span>
+                <div key={dep.id} style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                  padding: '16px',
+                  borderRadius: '10px',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: `1px solid ${isDelayed ? 'rgba(248,81,73,0.3)' : 'var(--border)'}`,
+                  borderLeft: `4px solid ${isDelayed ? '#f85149' : '#38c172'}`
+                }}>
+                  {/* Relation Header */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                      <span>ID: {dep.id.toUpperCase()}</span>
+                      <span>•</span>
+                      <span>{dep.type}</span>
                     </div>
-                  </td>
-                </tr>
+                    <span style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                      backgroundColor: dep.impact === 'Critical' ? 'rgba(248,81,73,0.12)' : 'rgba(246,194,62,0.12)',
+                      color: dep.impact === 'Critical' ? '#f85149' : '#f6c23e',
+                      border: `1px solid ${dep.impact === 'Critical' ? 'rgba(248,81,73,0.3)' : 'rgba(246,194,62,0.3)'}`
+                    }}>
+                      {dep.impact.toUpperCase()}
+                    </span>
+                  </div>
+
+                  {/* Visual Dependency Flow Diagram */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 0', borderBottom: '1px solid var(--border)', borderTop: '1px solid var(--border)' }}>
+                    {/* Prerequisite Node */}
+                    <div style={{ flex: 1, padding: '8px 12px', borderRadius: '6px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
+                      <div style={{ fontSize: '9px', color: 'var(--text-muted)', fontWeight: 600 }}>PREREQUISITE TASK</div>
+                      <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                        {fromTask.title}
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', fontSize: '10px' }}>
+                        <span style={{ color: 'var(--text-secondary)' }}>👤 {fromTask.assignee?.name || 'Unassigned'}</span>
+                        <span style={{ color: isDelayed ? '#f85149' : 'var(--text-muted)', fontWeight: isDelayed ? 600 : 400 }}>📅 Due: {fromTask.deadline}</span>
+                      </div>
+                    </div>
+
+                    <ArrowRight size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+
+                    {/* Blocked Node */}
+                    <div style={{ flex: 1, padding: '8px 12px', borderRadius: '6px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
+                      <div style={{ fontSize: '9px', color: 'var(--text-muted)', fontWeight: 600 }}>BLOCKED TASK</div>
+                      <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                        {toTask.title}
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', fontSize: '10px' }}>
+                        <span style={{ color: 'var(--text-secondary)' }}>👤 {toTask.assignee?.name || 'Unassigned'}</span>
+                        <span style={{ color: 'var(--text-muted)' }}>Status: {toTask.status}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Delay Breakdown Clarification Alert */}
+                  {isDelayed ? (
+                    <div style={{
+                      backgroundColor: 'rgba(248,81,73,0.06)',
+                      border: '1px solid rgba(248,81,73,0.15)',
+                      borderRadius: '6px',
+                      padding: '10px 12px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <AlertCircle size={14} style={{ color: '#f85149', flexShrink: 0 }} />
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: '#f85149' }}>
+                          Delay Impact: Delayed by {delayDays} days
+                        </span>
+                      </div>
+                      <p style={{ fontSize: '11px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+                        <strong>{fromTask.assignee?.name}</strong> is late completing <strong>"{fromTask.title}"</strong>. Because <strong>"{toTask.title}"</strong> is dependent on it, <strong>{toTask.assignee?.name}</strong> is blocked from starting on schedule.
+                      </p>
+
+                      {/* PM/Manager Action: Nudge Blocker */}
+                      {isManagerOrPMO && (
+                        <div style={{ marginTop: '4px', borderTop: '1px solid rgba(248,81,73,0.15)', paddingTop: '8px' }}>
+                          {notifyingDepId === dep.id ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                              <textarea
+                                value={customWarningMsg}
+                                onChange={(e) => setCustomWarningMsg(e.target.value)}
+                                rows={3}
+                                style={{
+                                  width: '100%',
+                                  padding: '8px',
+                                  fontSize: '11px',
+                                  borderRadius: '6px',
+                                  backgroundColor: 'var(--bg-surface)',
+                                  border: '1px solid var(--border)',
+                                  color: 'var(--text-primary)',
+                                  resize: 'vertical',
+                                  fontFamily: 'inherit',
+                                  outline: 'none'
+                                }}
+                              />
+                              <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                                <button className="btn" style={{ fontSize: '10px', padding: '4px 8px' }} onClick={() => setNotifyingDepId(null)}>Cancel</button>
+                                <button className="btn btn-primary" style={{ fontSize: '10px', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }} onClick={() => submitNotifyBlocker(dep, fromTask, toTask)}>
+                                  <Send size={10} /> Send Alert
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              className="btn"
+                              style={{
+                                fontSize: '10.5px',
+                                padding: '4px 10px',
+                                border: '1px solid rgba(248,81,73,0.3)',
+                                backgroundColor: 'transparent',
+                                color: '#f85149',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px'
+                              }}
+                              onClick={() => handleNotifyBlocker(dep, fromTask, toTask, delayDays)}
+                            >
+                              <BellRing size={12} /> Notify Blocker to Complete Work
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#38c172' }}>
+                      <ShieldCheck size={14} />
+                      <span>Dependency schedule is on track. Prerequisite is not delayed.</span>
+                    </div>
+                  )}
+                </div>
               );
             })}
-          </tbody>
-        </table>
+          </div>
+        </div>
+
+        {/* Right Side: Autonomous Recovery Simulation Center */}
+        <div className="card" style={{ padding: '22px', border: '1px dashed rgba(129,140,248,0.4)', backgroundColor: 'rgba(99,102,241,0.02)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
+            <Cpu size={16} style={{ color: '#818cf8' }} />
+            <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Agentic AI Recovery Simulator</h2>
+          </div>
+
+          {simStep === 'idle' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
+                Simulate how the platform's multi-agent orchestrator autonomously intercepts project delays, maps dependencies, and drafts mitigation plans.
+              </p>
+              <div style={{
+                padding: '12px',
+                borderRadius: '8px',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)'
+              }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>Trigger Scenario</div>
+                <div style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
+                  A backend developer reports that the <strong>API Integration task</strong> is delayed by <strong>5 days</strong> due to scoping changes.
+                </div>
+              </div>
+              <button className="btn btn-primary" onClick={startSimulation} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px' }}>
+                <Play size={13} fill="currentColor" /> Trigger Delay Scenario
+              </button>
+            </div>
+          )}
+
+          {simStep === 'running_agents' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Loader2 size={16} className="spinner" style={{ animation: 'spin 1s linear infinite', color: '#818cf8' }} />
+                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  Multi-Agent Orchestrator Routing: <span style={{ color: '#818cf8' }}>{currentAgent}</span>
+                </span>
+              </div>
+
+              {/* Progress Logger */}
+              <div style={{
+                maxHeight: '220px',
+                overflowY: 'auto',
+                backgroundColor: 'var(--bg-page)',
+                border: '1px solid var(--border)',
+                borderRadius: '8px',
+                padding: '12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '11px',
+              }}>
+                {agentLogs.map((log, idx) => {
+                  if (!log) return null;
+                  return (
+                    <div key={idx} style={{ color: 'var(--text-secondary)', lineHeight: '1.4' }}>
+                      <strong style={{ color: '#818cf8' }}>[{log.agent}]</strong> {log.text}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {simStep === 'brief_ready' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 12px',
+                borderRadius: '6px',
+                backgroundColor: 'rgba(56,193,114,0.08)',
+                border: '1px solid rgba(56,193,114,0.2)'
+              }}>
+                <Sparkles size={14} style={{ color: '#38c172' }} />
+                <span style={{ fontSize: '12px', fontWeight: 600, color: '#38c172' }}>AI Structured Mitigation Brief Ready</span>
+              </div>
+
+              {/* Mitigation Brief Card */}
+              <div style={{
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
+                borderRadius: '8px',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px'
+              }}>
+                <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>Impact & Mitigation Plan</div>
+                  <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>GENERATED BY MULTI-AGENT SWARM</div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)' }}>Event Impact:</span>
+                    <div style={{ fontWeight: 600, color: '#f85149', marginTop: '2px' }}>
+                      ⚠️ 7 downstream tasks blocked. Project milestone slips 8 days.
+                    </div>
+                  </div>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)' }}>Resource Roster Scan:</span>
+                    <div style={{ fontWeight: 600, color: '#38c172', marginTop: '2px' }}>
+                      🔍 Divya Nair finished sprint early (has 6 days free capacity).
+                    </div>
+                  </div>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)' }}>Planning Recommendation:</span>
+                    <div style={{ color: 'var(--text-primary)', marginTop: '2px', lineHeight: '1.4' }}>
+                      Reassign <strong>4 API endpoint tasks</strong> to Divya. Keep original lead on cryptography.
+                    </div>
+                  </div>
+                  <div style={{
+                    padding: '8px',
+                    borderRadius: '6px',
+                    backgroundColor: 'rgba(129,140,248,0.06)',
+                    border: '1px dashed rgba(129,140,248,0.2)',
+                    fontWeight: 700,
+                    textAlign: 'center',
+                    color: '#818cf8',
+                    marginTop: '4px'
+                  }}>
+                    Calculated Delay Mitigation: 8 Days ➔ 2 Days
+                  </div>
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                <button className="btn" onClick={resetSimulation} style={{ fontSize: '12px' }}>Discard</button>
+                <button className="btn btn-primary" onClick={approveRecovery} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+                  <Check size={12} /> One-Click Approve & Execute
+                </button>
+              </div>
+            </div>
+          )}
+
+          {simStep === 'executing' && (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', gap: '12px' }}>
+              <Loader2 size={24} className="spinner" style={{ animation: 'spin 1s linear infinite', color: '#818cf8' }} />
+              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Updating 7 affected tasks, reassigning backends, notifying team...
+              </span>
+            </div>
+          )}
+
+          {simStep === 'completed' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', textAlign: 'center', padding: '10px 0' }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '50%',
+                backgroundColor: 'rgba(56,193,114,0.12)',
+                border: '1px solid rgba(56,193,114,0.3)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                margin: '0 auto'
+              }}>
+                <CheckCircle2 size={22} style={{ color: '#38c172' }} />
+              </div>
+
+              <div>
+                <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
+                  Swarm Recovery Completed
+                </h3>
+                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
+                  The recovery scenario was successfully committed to the database. Task lists updated, team members notified, and leadership forecast revised.
+                </p>
+              </div>
+
+              <div style={{
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
+                borderRadius: '8px',
+                padding: '12px',
+                textAlign: 'left',
+                fontSize: '11px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px'
+              }}>
+                <div style={{ color: 'var(--text-muted)', fontWeight: 600 }}>COMPLETED ACTIONS:</div>
+                <div style={{ color: 'var(--text-secondary)' }}>• Reassigned 4 tasks to Divya Nair (u8)</div>
+                <div style={{ color: 'var(--text-secondary)' }}>• Recalculated milestones for 7 downstream blockages</div>
+                <div style={{ color: 'var(--text-secondary)' }}>• Logged audit trail entry AUTONOMOUS_RECOVERY</div>
+                <div style={{ color: 'var(--text-secondary)' }}>• Pushed live telemetry notification to PMO chat feed</div>
+              </div>
+
+              <button className="btn" onClick={resetSimulation} style={{ fontSize: '12px', marginTop: '6px' }}>
+                Run Another Test
+              </button>
+            </div>
+          )}
+
+        </div>
       </div>
     </div>
   );

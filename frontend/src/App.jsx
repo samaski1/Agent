@@ -150,7 +150,7 @@ export default function App() {
               </RouteGuard>
             } />
             <Route path="/resources" element={
-              <RouteGuard allowedRoles={['Manager', 'PMO']}>
+              <RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}>
                 <Resources />
               </RouteGuard>
             } />

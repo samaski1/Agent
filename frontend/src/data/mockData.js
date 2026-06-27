@@ -1,14 +1,14 @@
 // Mock Database for Nexus PMO - Realigned to Sun Dharma, UPK, and Rallip
 
 export const users = [
-  { id: 'u1', name: 'Thrishin Anchan', role: 'PMO', avatar: 'TA', email: 'thrishin.anchan@indusbank.com', skills: ['Portfolio Management', 'Risk Auditing', 'Budget Optimization'], workload: 72, available: true, department: 'PMO' },
-  { id: 'u2', name: 'Pratik Deshmukh', role: 'Manager', avatar: 'PD', email: 'pratik.deshmukh@indusbank.com', skills: ['Backend Architecture', 'Node.js', 'Core Banking Systems'], workload: 85, available: true, department: 'Engineering' },
-  { id: 'u3', name: 'Sachin Maski', role: 'Team Member', avatar: 'SM', email: 'sachin.maski@indusbank.com', skills: ['React', 'TypeScript', 'Tailwind', 'REST APIs'], workload: 60, available: true, department: 'Engineering' },
-  { id: 'u4', name: 'Sneha Patel', role: 'Team Member', avatar: 'SP', email: 'sneha.patel@indusbank.com', skills: ['Automated QA', 'Selenium', 'Security Testing'], workload: 40, available: true, department: 'QA' },
-  { id: 'u5', name: 'Pritish Naik', role: 'Leadership', avatar: 'PN', email: 'pritish.naik@indusbank.com', skills: ['Strategy', 'Capital Allocations', 'Risk Acceptance'], workload: 30, available: true, department: 'C-Suite' },
-  { id: 'u6', name: 'Ananya Roy', role: 'Team Member', avatar: 'AR', email: 'ananya.roy@indusbank.com', skills: ['UX Research', 'Figma', 'Prototyping'], workload: 55, available: true, department: 'Design' },
-  { id: 'u7', name: 'Karan Joshi', role: 'Manager', avatar: 'KJ', email: 'karan.joshi@indusbank.com', skills: ['DevOps', 'AWS Cloud', 'Kubernetes Orchestration'], workload: 90, available: false, department: 'Infrastructure' },
-  { id: 'u8', name: 'Divya Nair', role: 'Team Member', avatar: 'DN', email: 'divya.nair@indusbank.com', skills: ['Data Analysis', 'Python', 'MLOps', 'Credit Scoring Models'], workload: 65, available: true, department: 'AI/ML' },
+  { id: 'u1', name: 'Thrishin Anchan', role: 'PMO', avatar: 'TA', email: 'thrishin.anchan@gmail.com', skills: ['Portfolio Management', 'Risk Auditing', 'Budget Optimization'], workload: 72, available: true, department: 'PMO' },
+  { id: 'u2', name: 'Pratik Deshmukh', role: 'Manager', avatar: 'PD', email: 'pratik.deshmukh@gmail.com', skills: ['Backend Architecture', 'Node.js', 'Core Banking Systems'], workload: 85, available: true, department: 'Engineering' },
+  { id: 'u3', name: 'Sachin Maski', role: 'Team Member', avatar: 'SM', email: 'sachin.maski@gmail.com', skills: ['React', 'TypeScript', 'Tailwind', 'REST APIs'], workload: 60, available: true, department: 'Engineering' },
+  { id: 'u4', name: 'Sneha Patel', role: 'Team Member', avatar: 'SP', email: 'sneha.patel@gmail.com', skills: ['Automated QA', 'Selenium', 'Security Testing'], workload: 40, available: true, department: 'QA' },
+  { id: 'u5', name: 'Pritish Naik', role: 'Leadership', avatar: 'PN', email: 'pritish.naik@gmail.com', skills: ['Strategy', 'Capital Allocations', 'Risk Acceptance'], workload: 30, available: true, department: 'C-Suite' },
+  { id: 'u6', name: 'Ananya Roy', role: 'Team Member', avatar: 'AR', email: 'ananya.roy@gmail.com', skills: ['UX Research', 'Figma', 'Prototyping'], workload: 55, available: true, department: 'Design' },
+  { id: 'u7', name: 'Karan Joshi', role: 'Manager', avatar: 'KJ', email: 'karan.joshi@gmail.com', skills: ['DevOps', 'AWS Cloud', 'Kubernetes Orchestration'], workload: 90, available: false, department: 'Infrastructure' },
+  { id: 'u8', name: 'Divya Nair', role: 'Team Member', avatar: 'DN', email: 'divya.nair@gmail.com', skills: ['Data Analysis', 'Python', 'MLOps', 'Credit Scoring Models'], workload: 65, available: true, department: 'AI/ML' },
 ];
 
 export const projects = [
@@ -96,7 +96,12 @@ export const tasks = [
   { id: 't6', projectId: 'p2', title: 'Deploy read-replica nodes for transaction DB', description: 'Prevent batch analysis operations from blocking real-time payments.', status: 'Completed', priority: 'High', assigneeId: 'u2', deadline: '2026-05-30', progress: 100, estimatedHours: 30, loggedHours: 28, tags: ['Database', 'UPI'] },
   
   { id: 't7', projectId: 'p3', title: 'Figma wealth dashboard responsive views', description: 'Mobile-friendly dashboard designs for clients trading equities.', status: 'Review', priority: 'Low', assigneeId: 'u6', deadline: '2026-06-24', progress: 95, estimatedHours: 24, loggedHours: 22, tags: ['Figma', 'Rallip'] },
-  { id: 't8', projectId: 'p3', title: 'Bulk tax layout component integration', description: 'Develop CSV file parsing capabilities for mutual fund tax layouts.', status: 'Blocked', priority: 'High', assigneeId: 'u3', deadline: '2026-07-15', progress: 15, estimatedHours: 90, loggedHours: 25, tags: ['Rallip', 'Tax Integration'], dependsOn: ['t7'] }
+  { id: 't8', projectId: 'p3', title: 'Bulk tax layout component integration', description: 'Develop CSV file parsing capabilities for mutual fund tax layouts.', status: 'Blocked', priority: 'High', assigneeId: 'u3', deadline: '2026-07-15', progress: 15, estimatedHours: 90, loggedHours: 25, tags: ['Rallip', 'Tax Integration'], dependsOn: ['t7'] },
+  { id: 't9', projectId: 'p1', title: 'Design database schema for commercial lending', description: 'Design table structures, keys and audit trails for lending database.', status: 'In Progress', priority: 'High', assigneeId: 'u3', deadline: '2026-06-25', progress: 60, estimatedHours: 40, loggedHours: 32, tags: ['Database', 'Sun Dharma'] },
+  { id: 't10', projectId: 'p1', title: 'Implement backend API endpoints for commercial lending', description: 'Develop endpoints for business loans evaluation processes.', status: 'Blocked', priority: 'Critical', assigneeId: 'u8', deadline: '2026-07-05', progress: 10, estimatedHours: 60, loggedHours: 6, tags: ['API', 'Sun Dharma'], dependsOn: ['t9'] },
+  { id: 't11', projectId: 'p1', title: 'Develop React frontend forms for commercial lending', description: 'Create responsive forms for loan applicants and management views.', status: 'Blocked', priority: 'High', assigneeId: 'u4', deadline: '2026-07-15', progress: 0, estimatedHours: 45, loggedHours: 0, tags: ['Frontend', 'Sun Dharma'], dependsOn: ['t10'] },
+  { id: 't12', projectId: 'p2', title: 'UPI Gateway Performance Tuning', description: 'Optimize request routing and connection pooling for the payments gateway.', status: 'In Progress', priority: 'High', assigneeId: 'u3', deadline: '2026-06-23', progress: 50, estimatedHours: 30, loggedHours: 15, tags: ['UPI', 'UPK'] },
+  { id: 't13', projectId: 'p2', title: 'Verify PMO Audit Lending Compliance', description: 'Verify payments routing complies with PMO audit lending rules.', status: 'Blocked', priority: 'Critical', assigneeId: 'u1', deadline: '2026-07-08', progress: 0, estimatedHours: 20, loggedHours: 0, tags: ['Compliance', 'Audit'], dependsOn: ['t12'] }
 ];
 
 export const risks = [
@@ -118,7 +123,10 @@ export const notifications = [
 
 export const dependencies = [
   { id: 'd1', fromTaskId: 't3', toTaskId: 't2', type: 'Finish-to-Start', impact: 'Critical', status: 'Active' },
-  { id: 'd2', fromTaskId: 't7', toTaskId: 't8', type: 'Finish-to-Start', impact: 'High', status: 'Active' }
+  { id: 'd2', fromTaskId: 't7', toTaskId: 't8', type: 'Finish-to-Start', impact: 'High', status: 'Active' },
+  { id: 'd3', fromTaskId: 't9', toTaskId: 't10', type: 'Finish-to-Start', impact: 'Critical', status: 'Active' },
+  { id: 'd4', fromTaskId: 't10', toTaskId: 't11', type: 'Finish-to-Start', impact: 'High', status: 'Active' },
+  { id: 'd5', fromTaskId: 't12', toTaskId: 't13', type: 'Finish-to-Start', impact: 'Critical', status: 'Active' }
 ];
 
 export const activityFeed = [

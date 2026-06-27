@@ -1,24 +1,42 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Bell, AlertTriangle, CheckCircle, Zap, DollarSign, Check } from 'lucide-react';
+import { 
+  Bell, AlertTriangle, CheckCircle, Zap, DollarSign, Check, 
+  Send, Clock, User, AlertOctagon, Info, Sparkles, Trash2, Eye
+} from 'lucide-react';
+import SendReminderModal from '../components/SendReminderModal';
+import { useToast } from '../components/Toast';
 
 export default function Notifications() {
   const { state, dispatch } = useApp();
-  const { notifications, projects } = state;
+  const { showToast } = useToast();
+  const { notifications, projects, currentUser } = state;
   const [filter, setFilter] = useState('All');
+  const [showReminderModal, setShowReminderModal] = useState(false);
 
-  const handleMarkRead = (id) => {
-    dispatch({
-      type: 'MARK_NOTIFICATION_READ',
-      payload: id
-    });
+  const isManager = currentUser?.role === 'Manager';
+
+  const handleMarkRead = (id, title) => {
+    dispatch({ type: 'MARK_NOTIFICATION_READ', payload: id });
+    showToast(`Marked "${title}" as read`, 'info');
   };
 
   const handleMarkAllRead = () => {
     dispatch({ type: 'MARK_ALL_NOTIFICATIONS_READ' });
+    showToast('All notifications marked as read', 'success');
   };
 
+  // Reminders sent by this manager (for history tab)
+  const sentReminders = isManager
+    ? notifications.filter(n => n.type === 'reminder' && n.senderId === currentUser.id)
+    : [];
+
+  const unreadCount = notifications.filter(n => !n.read).length;
+  const criticalCount = notifications.filter(n => n.priority === 'Critical' && !n.read).length;
+  const highCount = notifications.filter(n => n.priority === 'High' && !n.read).length;
+
   const filtered = notifications.filter(n => {
+    if (filter === 'Sent Reminders') return n.type === 'reminder' && n.senderId === currentUser?.id;
     if (filter === 'All') return true;
     if (filter === 'Unread') return !n.read;
     return n.priority === 'Critical' || n.priority === 'High';
@@ -26,74 +44,209 @@ export default function Notifications() {
 
   const getNotificationIcon = (type) => {
     switch (type) {
-      case 'escalation': return <Zap size={14} style={{ color: 'var(--danger)' }} />;
-      case 'deadline': return <AlertTriangle size={14} style={{ color: 'var(--warning)' }} />;
-      case 'task_update': return <CheckCircle size={14} style={{ color: 'var(--success)' }} />;
-      case 'budget': return <DollarSign size={14} style={{ color: 'var(--info)' }} />;
-      default: return <Bell size={14} style={{ color: 'var(--text-secondary)' }} />;
+      case 'escalation': 
+        return <AlertOctagon size={16} style={{ color: '#f85149' }} />;
+      case 'deadline': 
+        return <AlertTriangle size={16} style={{ color: '#ff8c00' }} />;
+      case 'task_update': 
+        return <CheckCircle size={16} style={{ color: '#38c172' }} />;
+      case 'budget': 
+        return <DollarSign size={16} style={{ color: '#818cf8' }} />;
+      case 'reminder': 
+        return <Bell size={16} style={{ color: '#c084fc' }} />;
+      default: 
+        return <Bell size={16} style={{ color: 'var(--text-muted)' }} />;
     }
   };
 
+  const getPriorityConfig = (priority) => {
+    switch (priority) {
+      case 'Critical': 
+        return { color: '#f85149', bg: 'rgba(248,81,73,0.12)', border: 'rgba(248,81,73,0.3)' };
+      case 'High': 
+        return { color: '#ff8c00', bg: 'rgba(255,140,0,0.12)', border: 'rgba(255,140,0,0.3)' };
+      case 'Medium': 
+        return { color: '#f6c23e', bg: 'rgba(246,194,62,0.12)', border: 'rgba(246,194,62,0.3)' };
+      case 'Low': 
+        return { color: '#38c172', bg: 'rgba(56,193,114,0.12)', border: 'rgba(56,193,114,0.3)' };
+      default: 
+        return { color: 'var(--text-muted)', bg: 'var(--bg-page)', border: 'var(--border)' };
+    }
+  };
+
+  const tabs = isManager
+    ? ['All', 'Unread', 'Critical', 'Sent Reminders']
+    : ['All', 'Unread', 'Critical'];
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      
+      {/* Page Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Notifications</h1>
-          <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Real-time workspace alerts and AI insights.</p>
+          <h1 style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>Notification Center</h1>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+            Real-time workspace alerts, compliance updates, and autonomous agency reports.
+          </p>
         </div>
-        {notifications.some(n => !n.read) && (
-          <button className="btn" onClick={handleMarkAllRead} style={{ fontSize: '11px' }}>
-            <Check size={12} /> Mark all read
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          {isManager && (
+            <button
+              className="btn btn-primary"
+              onClick={() => setShowReminderModal(true)}
+              style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px' }}
+            >
+              <Send size={13} />
+              Send Reminder
+            </button>
+          )}
+          {unreadCount > 0 && (
+            <button 
+              className="btn" 
+              onClick={handleMarkAllRead} 
+              style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 16px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+            >
+              <Check size={14} /> Mark all read
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Tabs */}
-      <div className="tabs-container">
-        <div className="tabs">
-          {['All', 'Unread', 'Critical'].map(t => (
-            <div 
+      {/* Metrics board */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
+        {[
+          { label: 'Unread Alerts', value: unreadCount, sub: 'Needs attention', color: unreadCount > 0 ? '#818cf8' : 'var(--text-muted)' },
+          { label: 'Critical Paths', value: criticalCount, sub: 'Milestone delays', color: criticalCount > 0 ? '#f85149' : 'var(--text-muted)' },
+          { label: 'High Priority', value: highCount, sub: 'Action required', color: highCount > 0 ? '#ff8c00' : 'var(--text-muted)' },
+          { label: 'Broadcasts', value: notifications.length, sub: 'Telemetry feed', color: 'var(--accent)' }
+        ].map((m, idx) => (
+          <div key={idx} style={{
+            padding: '16px 20px',
+            borderRadius: '12px',
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px'
+          }}>
+            <span style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              {m.label}
+            </span>
+            <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: m.color, lineHeight: 1 }}>
+              {m.value}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{m.sub}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Manager quick announcement helper */}
+      {isManager && (
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+          padding: '14px 18px',
+          borderRadius: '10px',
+          backgroundColor: 'rgba(129,140,248,0.06)',
+          border: '1px solid rgba(129,140,248,0.18)',
+        }}>
+          <Sparkles size={16} style={{ color: '#818cf8', flexShrink: 0 }} />
+          <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+            You are logged in as a <strong>Manager</strong>. You have administrative access to broadcast reminder nudges. 
+            {sentReminders.length > 0 && (
+              <span> You have sent <strong style={{ color: '#818cf8' }}>{sentReminders.length} reminder(s)</strong> to team members.</span>
+            )}
+          </p>
+        </div>
+      )}
+
+      {/* Tab Switcher */}
+      <div className="tabs-container" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '1px' }}>
+        <div className="tabs" style={{ display: 'flex', gap: '8px' }}>
+          {tabs.map(t => (
+            <button
               key={t}
               className={`tab ${filter === t ? 'active' : ''}`}
               onClick={() => setFilter(t)}
+              style={{
+                padding: '10px 18px',
+                fontSize: '13px',
+                fontWeight: 600,
+                border: 'none',
+                background: 'transparent',
+                color: filter === t ? 'var(--text-primary)' : 'var(--text-muted)',
+                borderBottom: filter === t ? '2px solid var(--accent)' : '2px solid transparent',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px'
+              }}
             >
               {t}
-            </div>
+              {t === 'Sent Reminders' && sentReminders.length > 0 && (
+                <span style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: '10px',
+                  backgroundColor: 'rgba(129,140,248,0.15)',
+                  color: '#818cf8',
+                  fontFamily: 'var(--font-mono)'
+                }}>
+                  {sentReminders.length}
+                </span>
+              )}
+            </button>
           ))}
         </div>
       </div>
 
-      {/* Notifications List */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      {/* Feed Container */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {filtered.length === 0 ? (
-          <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
-            No notifications in this filter.
+          <div style={{
+            padding: '48px',
+            textAlign: 'center',
+            color: 'var(--text-muted)',
+            fontSize: '13px',
+            border: '1px dashed var(--border)',
+            borderRadius: '12px',
+            backgroundColor: 'var(--bg-surface)'
+          }}>
+            <Bell size={24} style={{ margin: '0 auto 12px', opacity: 0.3 }} />
+            <div>No notifications found in this category.</div>
           </div>
         ) : (
           filtered.map(notif => {
             const proj = projects.find(p => p.id === notif.projectId);
+            const isSentReminder = notif.type === 'reminder' && notif.senderId === currentUser?.id;
+            const pConfig = getPriorityConfig(notif.priority);
+
             return (
-              <div 
+              <div
                 key={notif.id}
-                onClick={() => handleMarkRead(notif.id)}
                 style={{
                   display: 'flex',
                   alignItems: 'flex-start',
-                  gap: '12px',
-                  padding: '12px 16px',
+                  gap: '16px',
+                  padding: '18px 20px',
                   border: '1px solid var(--border)',
-                  borderRadius: '6px',
+                  borderRadius: '10px',
                   backgroundColor: notif.read ? 'var(--bg-surface)' : 'var(--bg-elevated)',
-                  cursor: 'pointer',
-                  transition: 'border-color 0.15s ease',
-                  borderLeft: notif.read ? '1px solid var(--border)' : '3px solid var(--accent)'
+                  transition: 'all 0.2s ease',
+                  borderLeft: `4px solid ${notif.read ? 'var(--border)' : pConfig.color}`,
+                  boxShadow: notif.read ? 'none' : '0 4px 12px rgba(0,0,0,0.08)'
                 }}
               >
+                {/* Visual Icon Badge */}
                 <div style={{
-                  padding: '6px',
-                  borderRadius: '4px',
-                  backgroundColor: 'var(--bg-page)',
-                  border: '1px solid var(--border)',
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '8px',
+                  backgroundColor: notif.read ? 'var(--bg-page)' : pConfig.bg,
+                  border: `1px solid ${notif.read ? 'var(--border)' : pConfig.border}`,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -102,34 +255,122 @@ export default function Notifications() {
                   {getNotificationIcon(notif.type)}
                 </div>
 
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '12px', fontWeight: 600, color: notif.read ? 'var(--text-secondary)' : 'var(--text-primary)' }}>
-                      {notif.title}
-                    </span>
-                    <span style={{ fontSize: '9px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                {/* Content Area */}
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ 
+                        fontSize: '14px', 
+                        fontWeight: notif.read ? 600 : 700, 
+                        color: notif.read ? 'var(--text-secondary)' : 'var(--text-primary)' 
+                      }}>
+                        {notif.title}
+                      </span>
+                      {notif.priority && (
+                        <span style={{
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          fontFamily: 'var(--font-mono)',
+                          padding: '2px 8px',
+                          borderRadius: '4px',
+                          color: pConfig.color,
+                          backgroundColor: pConfig.bg,
+                          border: `1px solid ${pConfig.border}`
+                        }}>
+                          {notif.priority.toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <Clock size={11} />
                       {new Date(notif.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+
+                  <p style={{ 
+                    fontSize: '13px', 
+                    color: 'var(--text-secondary)', 
+                    lineHeight: 1.5, 
+                    margin: 0 
+                  }}>
                     {notif.message}
-                  </span>
-                  {proj && (
-                    <span style={{ 
-                      fontSize: '9px', 
-                      fontFamily: 'var(--font-mono)', 
-                      color: 'var(--text-muted)',
-                      marginTop: '4px' 
-                    }}>
-                      PROJECT: {proj.code} — {proj.name}
-                    </span>
-                  )}
+                  </p>
+
+                  {/* Metadata labels */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: '4px', flexWrap: 'wrap' }}>
+                    {notif.type === 'reminder' && notif.senderName && (
+                      <span style={{ 
+                        fontSize: '10.5px', 
+                        color: 'var(--text-muted)', 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        gap: '4px',
+                        backgroundColor: 'var(--bg-page)',
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        border: '1px solid var(--border)'
+                      }}>
+                        <User size={10} />
+                        {isSentReminder ? 'SENT BY YOU' : `FROM: ${notif.senderName.toUpperCase()}`}
+                      </span>
+                    )}
+
+                    {proj && (
+                      <span style={{ 
+                        fontSize: '10.5px', 
+                        fontFamily: 'var(--font-mono)', 
+                        color: 'var(--text-muted)',
+                        backgroundColor: 'var(--bg-page)',
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        border: '1px solid var(--border)'
+                      }}>
+                        PROJECT: {proj.code} — {proj.name}
+                      </span>
+                    )}
+                  </div>
                 </div>
+
+                {/* Single-Alert Actions */}
+                {!notif.read && !isSentReminder && (
+                  <button 
+                    onClick={() => handleMarkRead(notif.id, notif.title)}
+                    title="Mark as Read"
+                    style={{
+                      padding: '8px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      backgroundColor: 'transparent',
+                      color: 'var(--text-muted)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      alignSelf: 'center',
+                      transition: 'all 0.15s ease'
+                    }}
+                    onMouseEnter={e => {
+                      e.currentTarget.style.backgroundColor = 'var(--bg-page)';
+                      e.currentTarget.style.color = 'var(--accent)';
+                    }}
+                    onMouseLeave={e => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                      e.currentTarget.style.color = 'var(--text-muted)';
+                    }}
+                  >
+                    <Check size={16} />
+                  </button>
+                )}
               </div>
             );
           })
         )}
       </div>
+
+      {/* Broadcast Reminder Modal */}
+      {showReminderModal && (
+        <SendReminderModal onClose={() => setShowReminderModal(false)} />
+      )}
     </div>
   );
 }
