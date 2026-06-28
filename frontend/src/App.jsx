@@ -24,6 +24,7 @@ import Settings from './pages/Settings';
 import PMOAgentPage from './pages/PMOAgentPage';
 import Login from './pages/Login';
 import CalendarPage from './pages/CalendarPage';
+import BoardDeck from './pages/BoardDeck';
 import { ShieldAlert } from 'lucide-react';
 import { useToast } from './components/Toast';
 
@@ -155,7 +156,7 @@ export default function App() {
               </RouteGuard>
             } />
             <Route path="/collaboration" element={
-              <RouteGuard allowedRoles={['Team Member', 'Manager', 'PMO']}>
+              <RouteGuard allowedRoles={['Team Member', 'Manager', 'PMO', 'Leadership']}>
                 <Collaboration />
               </RouteGuard>
             } />
@@ -181,12 +182,12 @@ export default function App() {
               </RouteGuard>
             } />
             <Route path="/reports" element={
-              <RouteGuard allowedRoles={['PMO', 'Leadership']}>
+              <RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}>
                 <Reports />
               </RouteGuard>
             } />
             <Route path="/audit-log" element={
-              <RouteGuard allowedRoles={['PMO']}>
+              <RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}>
                 <AuditLog />
               </RouteGuard>
             } />
@@ -195,6 +196,11 @@ export default function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/agent" element={<PMOAgentPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/board-deck" element={
+              <RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}>
+                <BoardDeck />
+              </RouteGuard>
+            } />
           </Routes>
         </div>
       </div>

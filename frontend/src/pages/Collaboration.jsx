@@ -1,13 +1,38 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { MessageSquare, Send, Calendar, User } from 'lucide-react';
+import { 
+  MessageSquare, Send, Calendar, User, Cpu, Play, Check, 
+  Loader2, AlertTriangle, AlertOctagon, ShieldCheck, Zap
+} from 'lucide-react';
+import { useToast } from '../components/Toast';
 
 export default function Collaboration() {
   const { state, dispatch } = useApp();
-  const { activityFeed, currentUser, projects } = state;
+  const { showToast } = useToast();
+  const { activityFeed, currentUser, projects, tasks } = state;
   
   const [commentText, setCommentText] = useState('');
   const [selectedProject, setSelectedProject] = useState('All');
+
+  // Teams Ingestion Simulator State
+  const [simStep, setSimStep] = useState('idle'); // idle -> parsing -> complete
+  const [parsingLogs, setParsingLogs] = useState([]);
+
+  // Calculate active task dynamically based on logged in user
+  const getUserActiveTask = () => {
+    if (!currentUser) return null;
+    let task = tasks.find(t => t.assigneeId === currentUser.id && t.status === 'In Progress');
+    if (!task) {
+      task = tasks.find(t => t.assigneeId === currentUser.id && t.status === 'To Do');
+    }
+    if (!task) {
+      // Fallback to first available In Progress task, or first task overall
+      task = tasks.find(t => t.status === 'In Progress') || tasks[0];
+    }
+    return task;
+  };
+
+  const activeTask = getUserActiveTask();
 
   const filteredFeed = activityFeed.filter(act => {
     if (selectedProject === 'All') return true;
@@ -47,22 +72,130 @@ export default function Collaboration() {
     setCommentText('');
   };
 
+  // Scenario 9: Ingest Teams message and automatically update tasks/escalations (user-specific)
+  const runTeamsIngestionSimulation = () => {
+    if (!activeTask) {
+      showToast('No active tasks found to simulate ingestion.', 'warning');
+      return;
+    }
+
+    setSimStep('parsing');
+    setParsingLogs([]);
+
+    const logs = [
+      'Reading webhook raw telemetry from Microsoft Teams channel...',
+      `Natural Language Parser matched token: "${activeTask.title} is basically done"`,
+      `Mapping intent to Active Task: [${activeTask.id}] "${activeTask.title}"`,
+      `Updating task ${activeTask.id} state: Status ➔ Review, Progress ➔ 95%`,
+      'Detecting blocking condition: "waiting on the sandbox creds from finance"',
+      'Generating high-priority Escalation node assigned to PMO (Thrishin Anchan)...',
+      'Broadcasting alert notifications to affected project team members...',
+      'Committed change transactions to system ledger. Workspace synchronized.'
+    ];
+
+    let i = 0;
+    const interval = setInterval(() => {
+      if (i < logs.length) {
+        setParsingLogs(prev => [...prev, logs[i]]);
+        i++;
+      } else {
+        clearInterval(interval);
+        
+        // Committing changes to system state
+        const timestamp = new Date().toISOString();
+
+        // 1. Move the user-specific task to Review with 95% progress
+        dispatch({
+          type: 'UPDATE_TASK',
+          payload: {
+            id: activeTask.id,
+            status: 'Review',
+            progress: 95,
+            description: `${activeTask.description || ''} Blocker registered: waiting on sandbox credentials from Finance.`
+          }
+        });
+
+        // 2. Create new escalation block
+        dispatch({
+          type: 'ADD_ESCALATION',
+          payload: {
+            id: `esc_teams_${Date.now()}`,
+            projectId: activeTask.projectId || 'p2',
+            title: `Finance Sandbox Credentials Block`,
+            detail: `The resets for "${activeTask.title}" are blocked pending sandbox credential disbursals from the finance group.`,
+            level: 'PMO',
+            status: 'Open',
+            raisedById: currentUser?.id || 'u3',
+            assignedToId: 'u1', // Thrishin Anchan
+            priority: 'High',
+            raisedDate: '2026-06-28',
+            dueDate: '2026-07-02'
+          }
+        });
+
+        // 3. Add telemetry notification
+        dispatch({
+          type: 'ADD_NOTIFICATION',
+          payload: {
+            id: `notif_teams_${Date.now()}`,
+            type: 'escalation',
+            priority: 'High',
+            title: '🔌 Automated Teams Chat Ingestion',
+            message: `Universal Input parsed message from ${currentUser?.name || 'Developer'}: Task "${activeTask.title}" moved to Review. Sandbox Credentials escalation raised to Finance.`,
+            timestamp,
+            read: false
+          }
+        });
+
+        // 4. Log Audit Trail
+        dispatch({
+          type: 'ADD_AUDIT_LOG',
+          payload: {
+            action: 'TEAMS_CHAT_INGESTION',
+            details: `Parsed status update and raised credentials block on task ${activeTask.id} via Teams webhook.`,
+            targetEntity: 'Task / Escalation',
+          }
+        });
+
+        // 5. Add to Activity Feed
+        dispatch({
+          type: 'ADD_ACTIVITY',
+          payload: {
+            id: `act_teams_${Date.now()}`,
+            type: 'system',
+            userName: 'Universal Input Engine',
+            action: `parsed chat webhook update on "${activeTask.title}"`,
+            timestamp,
+            priority: 'High'
+          }
+        });
+
+        setSimStep('complete');
+        showToast('Teams chat successfully ingested. Project state synchronized.', 'success');
+      }
+    }, 650);
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      
+      {/* Page Header */}
       <div>
-        <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Collaboration Board</h1>
-        <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Real-time team updates, discussions, and audit logs.</p>
+        <h1 style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>Collaboration Board</h1>
+        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+          Interact with chat telemetry webhooks, review project timelines, and post team announcements.
+        </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.2fr', gap: '20px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '20px', alignItems: 'start' }}>
         
         {/* Left Side: Activity list */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Feed Audit Trails</h2>
+            <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Live Context Streams</h2>
             <select 
               className="form-select"
-              style={{ padding: '4px 8px', fontSize: '11px' }}
+              style={{ padding: '6px 12px', fontSize: '12px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
               value={selectedProject}
               onChange={(e) => setSelectedProject(e.target.value)}
             >
@@ -75,9 +208,9 @@ export default function Collaboration() {
 
           <div style={{
             border: '1px solid var(--border)',
-            borderRadius: '8px',
+            borderRadius: '10px',
             backgroundColor: 'var(--bg-surface)',
-            padding: '16px',
+            padding: '20px',
             display: 'flex',
             flexDirection: 'column',
             gap: '16px'
@@ -85,31 +218,31 @@ export default function Collaboration() {
             {filteredFeed.map((act) => (
               <div key={act.id} style={{
                 display: 'flex',
-                gap: '12px',
+                gap: '14px',
                 borderBottom: '1px solid var(--border)',
-                paddingBottom: '12px'
+                paddingBottom: '16px'
               }}>
-                <div className="avatar">
-                  {act.userName.split(' ').map(n => n[0]).join('')}
+                <div className="avatar" style={{ flexShrink: 0 }}>
+                  {(act.userName || 'System Alert').split(' ').map(n => n[0]).join('')}
                 </div>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                    <strong style={{ color: 'var(--text-primary)' }}>{act.userName}</strong> {act.action} <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{act.target}</span>
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+                    <strong style={{ color: 'var(--text-primary)' }}>{act.userName}</strong> {act.action} <span style={{ color: 'var(--text-primary)', fontWeight: 650 }}>{act.target}</span>
                   </div>
                   <div style={{ 
-                    fontSize: '11px', 
+                    fontSize: '12px', 
                     color: 'var(--text-muted)',
                     backgroundColor: 'var(--bg-page)',
                     border: '1px solid var(--border)',
-                    padding: '8px 12px',
-                    borderRadius: '6px',
+                    padding: '10px 14px',
+                    borderRadius: '8px',
                     marginTop: '4px',
-                    lineHeight: 1.4
+                    lineHeight: 1.5
                   }}>
                     {act.detail}
                   </div>
-                  <span style={{ fontSize: '9px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                    <Calendar size={10} /> {new Date(act.timestamp).toLocaleString()}
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
+                    <Calendar size={12} /> {new Date(act.timestamp).toLocaleString('en-IN')}
                   </span>
                 </div>
               </div>
@@ -117,43 +250,183 @@ export default function Collaboration() {
           </div>
         </div>
 
-        {/* Right Side: Post Comment */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Post Announcement</h2>
-          <div className="card">
-            <form onSubmit={handlePostComment} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Scope Project</label>
-                <select 
-                  className="form-select"
-                  value={selectedProject}
-                  onChange={(e) => setSelectedProject(e.target.value)}
-                >
-                  <option value="All">General Board</option>
-                  {projects.map(p => (
-                    <option key={p.id} value={p.id}>{p.code} — {p.name}</option>
+        {/* Right Side: Post Comment + Teams Simulator */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          
+          {/* Scenario 9 Ingestion Simulator */}
+          <div className="card" style={{ padding: '22px', border: '1px dashed rgba(129,140,248,0.4)', backgroundColor: 'rgba(99,102,241,0.02)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
+              <Cpu size={16} style={{ color: '#818cf8' }} />
+              <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Universal Input Engine (Teams Webhook)</h2>
+            </div>
+
+            {simStep === 'idle' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
+                  Simulate the system's Universal Input Engine capturing progress truth automatically from background workspace communications (like MS Teams or Slack).
+                </p>
+
+                {/* Mock Teams Message Bubble */}
+                <div style={{
+                  padding: '12px 16px',
+                  borderRadius: '10px',
+                  backgroundColor: '#1f1f2e',
+                  border: '1px solid #3d3d5c',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{
+                        width: '18px', height: '18px', borderRadius: '50%',
+                        backgroundColor: '#6264a7', color: 'white', fontSize: '9px',
+                        display: 'flex', alignItems: 'center', justifySelf: 'center', justifyContent: 'center', fontWeight: 'bold'
+                      }}>{currentUser?.avatar || 'SM'}</div>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#f5f5f6' }}>{currentUser?.name || 'Sachin Maski'} (Developer Chat)</span>
+                    </div>
+                    <span style={{ fontSize: '9px', color: '#9e9ebb' }}>12:24 PM</span>
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#e2e2e9', fontStyle: 'italic', lineHeight: 1.4 }}>
+                    "btw the {activeTask?.title || 'payment gateway resets'} integration is basically done, just waiting on the sandbox creds from finance."
+                  </div>
+                </div>
+
+                <button className="btn btn-primary" onClick={runTeamsIngestionSimulation} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px' }}>
+                  <Play size={13} fill="currentColor" /> Ingest Teams Chat Telemetry
+                </button>
+              </div>
+            )}
+
+            {simStep === 'parsing' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <Loader2 size={16} className="spinner" style={{ animation: 'spin 1s linear infinite', color: '#818cf8' }} />
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Universal Input parsing natural language intent...
+                  </span>
+                </div>
+
+                <div style={{
+                  maxHeight: '220px',
+                  overflowY: 'auto',
+                  backgroundColor: 'var(--bg-page)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '8px',
+                  padding: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '11px',
+                }}>
+                  {parsingLogs.map((log, idx) => (
+                    <div key={idx} style={{ color: 'var(--text-secondary)', lineHeight: '1.4' }}>
+                      <strong style={{ color: '#818cf8' }}>[PARSER]</strong> {log}
+                    </div>
                   ))}
-                </select>
+                </div>
               </div>
+            )}
 
-              <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Comment</label>
-                <textarea 
-                  className="form-textarea"
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  placeholder="Type updates or announcements..."
-                  required
-                />
+            {simStep === 'complete' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', textAlign: 'center', padding: '10px 0' }}>
+                <div style={{
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '50%',
+                  backgroundColor: 'rgba(56,193,114,0.12)',
+                  border: '1px solid rgba(56,193,114,0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto'
+                }}>
+                  <ShieldCheck size={22} style={{ color: '#38c172' }} />
+                </div>
+
+                <div>
+                  <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
+                    Chat Webhook Ingested Successfully
+                  </h3>
+                  <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
+                    The natural language update has been parsed and applied to the database. Project statuses, escalations, and warnings updated in real time.
+                  </p>
+                </div>
+
+                <div style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '8px',
+                  padding: '12px',
+                  textAlign: 'left',
+                  fontSize: '11.5px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '5px'
+                }}>
+                  <div style={{ color: 'var(--text-muted)', fontWeight: 600 }}>AUTOMATIC ACTIONS COMMITTED:</div>
+                  <div style={{ color: 'var(--text-secondary)' }}>
+                    • Moved <strong>"{activeTask?.title || 'Implement UPK JWT token resets'}"</strong> task to **Review** (95% progress).
+                  </div>
+                  <div style={{ color: 'var(--text-secondary)' }}>
+                    • Created **High Escalation Block**: <em>"Finance Sandbox Credentials Block"</em> (assigned to Thrishin Anchan).
+                  </div>
+                  <div style={{ color: 'var(--text-secondary)' }}>
+                    • Broadcasted live notification alert in workspace feed.
+                  </div>
+                  <div style={{ color: 'var(--text-secondary)' }}>
+                    • Inserted natural language trace entry to compliance logs.
+                  </div>
+                </div>
+
+                <button className="btn" onClick={() => setSimStep('idle')} style={{ fontSize: '12px', marginTop: '6px' }}>
+                  Reset Webhook Simulator
+                </button>
               </div>
-
-              <button type="submit" className="btn btn-primary" style={{ display: 'flex', alignSelf: 'flex-end' }}>
-                <Send size={12} /> Post Update
-              </button>
-            </form>
+            )}
           </div>
-        </div>
 
+          {/* Standard Announcement Input */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Post Announcement</h2>
+            <div className="card" style={{ padding: '20px' }}>
+              <form onSubmit={handlePostComment} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label" style={{ fontSize: '12px' }}>Scope Project</label>
+                  <select 
+                    className="form-select"
+                    value={selectedProject}
+                    onChange={(e) => setSelectedProject(e.target.value)}
+                    style={{ fontSize: '13px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+                  >
+                    <option value="All">General Board</option>
+                    {projects.map(p => (
+                      <option key={p.id} value={p.id}>{p.code} — {p.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label" style={{ fontSize: '12px' }}>Comment</label>
+                  <textarea 
+                    className="form-textarea"
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    placeholder="Type updates or announcements..."
+                    style={{ fontSize: '13px', minHeight: '80px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+                    required
+                  />
+                </div>
+
+                <button type="submit" className="btn btn-primary" style={{ display: 'flex', alignSelf: 'flex-end', fontSize: '12px', padding: '8px 16px', gap: '6px' }}>
+                  <Send size={12} /> Post Update
+                </button>
+              </form>
+            </div>
+          </div>
+
+        </div>
       </div>
     </div>
   );

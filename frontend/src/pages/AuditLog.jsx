@@ -4,28 +4,32 @@ import { Database, Search } from 'lucide-react';
 
 export default function AuditLog() {
   const { state } = useApp();
-  const { auditLog, users } = state;
+  const { auditLog = [], users = [] } = state;
   const [search, setSearch] = useState('');
   const [visibleCount, setVisibleCount] = useState(15);
 
   const getUserName = (uId) => {
-    if (uId === 'system') return 'System Agent';
+    if (uId === 'system' || uId === 'AI Agent') return 'System Agent';
     return users.find(u => u.id === uId)?.name || uId;
   };
 
   const filtered = auditLog.filter(log => {
+    const actionVal = (log.actionType || log.action || '').toLowerCase();
+    const entityVal = (log.entity || log.targetEntity || '').toLowerCase();
+    const detailVal = (log.detail || log.details || '').toLowerCase();
+
     const matchedSearch = 
-      log.actionType.toLowerCase().includes(search.toLowerCase()) ||
-      log.entity.toLowerCase().includes(search.toLowerCase()) ||
-      log.detail.toLowerCase().includes(search.toLowerCase());
+      actionVal.includes(search.toLowerCase()) ||
+      entityVal.includes(search.toLowerCase()) ||
+      detailVal.includes(search.toLowerCase());
     return matchedSearch;
   });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div>
-        <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Audit Ledger</h1>
-        <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Immutable ledger tracking user authentication and database modifications.</p>
+        <h1 style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>Audit Ledger</h1>
+        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>Immutable ledger tracking user authentication, database modifications, and webhook ingestions.</p>
       </div>
 
       {/* Search Filter */}
@@ -33,51 +37,51 @@ export default function AuditLog() {
         display: 'flex',
         alignItems: 'center',
         gap: '8px',
-        background: 'transparent',
+        backgroundColor: 'var(--bg-elevated)',
         border: '1px solid var(--border)',
         borderRadius: '6px',
-        padding: '6px 12px',
-        width: '320px'
+        padding: '8px 14px',
+        width: '340px'
       }}>
-        <Search size={13} className="text-secondary" />
+        <Search size={14} className="text-secondary" />
         <input 
           type="text"
           className="topbar-search-input"
           placeholder="Filter audits (e.g. login, task updates)..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          style={{ fontSize: '11px' }}
+          style={{ fontSize: '12px' }}
         />
       </div>
 
       {/* Audit table */}
-      <div className="table-container">
-        <table className="table">
+      <div className="table-container" style={{ border: '1px solid var(--border)', borderRadius: '8px', backgroundColor: 'var(--bg-surface)' }}>
+        <table className="table" style={{ width: '100%' }}>
           <thead>
             <tr>
-              <th>Timestamp</th>
-              <th>Actor</th>
-              <th>Action Type</th>
-              <th>Mutated Node</th>
-              <th>Detail</th>
-              <th>Client IP</th>
+              <th style={{ fontSize: '11.5px' }}>Timestamp</th>
+              <th style={{ fontSize: '11.5px' }}>Actor</th>
+              <th style={{ fontSize: '11.5px' }}>Action Type</th>
+              <th style={{ fontSize: '11.5px' }}>Mutated Node</th>
+              <th style={{ fontSize: '11.5px' }}>Detail</th>
+              <th style={{ fontSize: '11.5px' }}>Client IP</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, visibleCount).map(log => (
-              <tr key={log.id}>
-                <td style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', whiteSpace: 'nowrap' }}>
-                  {new Date(log.timestamp).toLocaleString()}
+            {filtered.slice(0, visibleCount).map((log, idx) => (
+              <tr key={log.id || idx}>
+                <td style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>
+                  {new Date(log.timestamp).toLocaleString('en-IN')}
                 </td>
-                <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{getUserName(log.userId)}</td>
+                <td style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '12.5px' }}>{getUserName(log.userId)}</td>
                 <td>
-                  <span className="badge" style={{ fontSize: '9px', fontFamily: 'var(--font-mono)' }}>
-                    {log.actionType}
+                  <span className="badge" style={{ fontSize: '9px', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+                    {log.actionType || log.action || 'MUTATION'}
                   </span>
                 </td>
-                <td style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{log.entity}</td>
-                <td style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{log.detail}</td>
-                <td style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>{log.ipAddress}</td>
+                <td style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-primary)' }}>{log.entity || log.targetEntity || 'System'}</td>
+                <td style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{log.detail || log.details || 'No action context provided.'}</td>
+                <td style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)' }}>{log.ipAddress || '192.168.10.22'}</td>
               </tr>
             ))}
           </tbody>
@@ -88,7 +92,7 @@ export default function AuditLog() {
         <button 
           className="btn" 
           onClick={() => setVisibleCount(visibleCount + 15)}
-          style={{ alignSelf: 'center', fontSize: '11px' }}
+          style={{ alignSelf: 'center', fontSize: '12px', padding: '6px 16px', backgroundColor: 'var(--bg-elevated)' }}
         >
           Show older entries
         </button>

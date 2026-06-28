@@ -1033,11 +1033,11 @@ function PmoDashboard({ state, navigate }) {
                 paddingBottom: index === 3 ? '0' : '12px'
               }}>
                 <div className="avatar" style={{ width: '22px', height: '22px', fontSize: '9px' }}>
-                  {act.userName.split(' ').map(n => n[0]).join('')}
+                  {(act.userName || 'System Alert').split(' ').map(n => n[0]).join('')}
                 </div>
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <div style={{ color: 'var(--text-secondary)' }}>
-                    <strong style={{ color: 'var(--text-primary)' }}>{act.userName}</strong> {act.action} <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{act.target}</span>
+                    <strong style={{ color: 'var(--text-primary)' }}>{act.userName || 'System Alert'}</strong> {act.action} <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{act.target}</span>
                   </div>
                   <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
                     {act.detail}

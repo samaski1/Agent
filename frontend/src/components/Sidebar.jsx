@@ -6,7 +6,7 @@ import {
   MessageSquare, GitMerge, ShieldAlert, AlertOctagon, Bell, 
   DollarSign, FileSpreadsheet, Database, BookOpen, Sparkles, 
   Settings, LogOut, ChevronLeft, ChevronRight, Bot, Calendar,
-  BarChart3
+  BarChart3, Presentation
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -26,15 +26,15 @@ export default function Sidebar() {
 
   const isLinkAllowed = (path, role) => {
     if (role === 'Team Member') {
-      const blocked = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics'];
+      const blocked = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck'];
       return !blocked.includes(path);
     }
     if (role === 'Manager') {
-      const blocked = ['/budget', '/reports', '/audit-log'];
+      const blocked = ['/budget'];
       return !blocked.includes(path);
     }
     if (role === 'Leadership') {
-      const blocked = ['/tasks', '/collaboration', '/dependencies', '/audit-log'];
+      const blocked = ['/tasks', '/dependencies'];
       return !blocked.includes(path);
     }
     return true; // PMO has full access
@@ -68,6 +68,7 @@ export default function Sidebar() {
         { path: '/budget', label: 'Budget', icon: DollarSign, badge: null },
         { path: '/analytics', label: 'Analytics', icon: BarChart3, badge: null, shortcut: 'N' },
         { path: '/reports', label: 'Reports', icon: FileSpreadsheet, badge: null },
+        { path: '/board-deck', label: 'Board Deck', icon: Presentation, badge: null },
         { path: '/audit-log', label: 'Audit Trail', icon: Database, badge: null },
         { path: '/knowledge-base', label: 'Knowledge Base', icon: BookOpen, badge: null },
         { path: '/daily-plan', label: 'Daily Plan', icon: Sparkles, badge: null },

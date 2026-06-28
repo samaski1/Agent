@@ -1,7 +1,7 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { downloadCSV, downloadWord, downloadPDF } from '../utils/exportUtils';
-import { FileText, Download } from 'lucide-react';
+import { FileText, Download, Presentation } from 'lucide-react';
 import { useToast } from '../components/Toast';
 
 export default function Reports() {
@@ -69,6 +69,21 @@ export default function Reports() {
     }
   };
 
+  const handleExportBoard = (format) => {
+    const headers = ['code', 'name', 'status', 'health', 'progress', 'budget', 'spent'];
+    const rows = projects;
+    if (format === 'csv') {
+      downloadCSV('IND_Board_Portfolio_Summary', headers, rows);
+      showToast('Board summary exported as CSV', 'success');
+    } else if (format === 'word') {
+      downloadWord('IND_Board_Portfolio_Summary', 'IndusBank Board Portfolio Summary', headers, rows, 'High-level summary of active commercial project health, deliverables, and budgets.');
+      showToast('Board summary exported as Word Document', 'success');
+    } else if (format === 'pdf') {
+      downloadPDF('IndusBank Board Portfolio Summary', headers, rows, 'High-level summary of active commercial project health, deliverables, and budgets.');
+      showToast('Board summary exported as PDF', 'success');
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
@@ -114,7 +129,8 @@ export default function Reports() {
           </div>
         </div>
 
-        {/* Resource Load Report Card */}
+
+        {/* Resource Capacity Report Card */}
         <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
             <div style={{

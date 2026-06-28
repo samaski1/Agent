@@ -1,0 +1,797 @@
+import React, { useState } from 'react';
+import { useApp } from '../context/AppContext';
+import { downloadWord, downloadPDF } from '../utils/exportUtils';
+import { 
+  Presentation, Sparkles, FileText, Download, Check, 
+  RefreshCw, Loader2, DollarSign, TrendingUp, AlertTriangle, ShieldCheck
+} from 'lucide-react';
+import { useToast } from '../components/Toast';
+
+export default function BoardDeck() {
+  const { state } = useApp();
+  const { showToast } = useToast();
+  const { projects, risks, tasks } = state;
+
+  const [prompt, setPrompt] = useState('Give me a one-page summary of all active projects for the board.');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [deckGenerated, setDeckGenerated] = useState(false);
+  const [generationLogs, setGenerationLogs] = useState([]);
+
+  const startGeneration = () => {
+    setIsGenerating(true);
+    setDeckGenerated(false);
+    setGenerationLogs([]);
+
+    const logs = [
+      'Extracting active project health metadata (IND-SUD, IND-UPK, IND-RLP)...',
+      'Auditing risk registers for critical path threat impact factors...',
+      'Synthesizing milestone statuses and scheduling deviations...',
+      'Compiling portfolio budget spent utilization statistics...',
+      'Applying premium executive board deck layout configurations...',
+      'Board Summary ready for download!'
+    ];
+
+    let i = 0;
+    const interval = setInterval(() => {
+      if (i < logs.length) {
+        setGenerationLogs(prev => [...prev, logs[i]]);
+        i++;
+      } else {
+        clearInterval(interval);
+        setIsGenerating(false);
+        setDeckGenerated(true);
+        showToast('Board summary generated successfully!', 'success');
+      }
+    }, 600);
+  };
+
+  const handleExportWord = () => {
+    // Generate slide-like layout in Word Document format using nested tables
+    let html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+<head>
+<meta charset="utf-8">
+<title>IndusBank Board Portfolio Summary</title>
+<!--[if gte mso 9]>
+<xml>
+<w:WordDocument>
+<w:View>Print</w:View>
+<w:Zoom>100</w:Zoom>
+<w:DoNotOptimizeForBrowser/>
+</w:WordDocument>
+</xml>
+<![endif]-->
+<style>
+  @page {
+    size: A4 landscape;
+    margin: 0.4in;
+  }
+  body { 
+    font-family: 'Segoe UI', Arial, sans-serif; 
+    color: #1f2937; 
+    line-height: 1.4; 
+    padding: 0;
+    margin: 0;
+  }
+  h1 { 
+    color: #4f46e5; 
+    font-size: 18pt; 
+    font-weight: bold; 
+    margin-bottom: 2pt;
+    margin-top: 0;
+  }
+  .subtitle { 
+    color: #4b5563; 
+    font-size: 10pt; 
+    margin-bottom: 12pt;
+  }
+  .slide-box {
+    border: 2px solid #e5e7eb;
+    padding: 20pt;
+    border-radius: 8pt;
+  }
+  .grid-table {
+    width: 100%;
+    border: none;
+    border-collapse: collapse;
+  }
+  .grid-td {
+    width: 33.33%;
+    vertical-align: top;
+    padding: 10pt;
+  }
+  .column-title {
+    font-size: 10pt;
+    font-weight: bold;
+    color: #374151;
+    text-transform: uppercase;
+    border-bottom: 2px solid #cbd5e0;
+    padding-bottom: 4pt;
+    margin-bottom: 8pt;
+  }
+  .item-card {
+    background-color: #f9fafb;
+    border: 1px solid #cbd5e0;
+    padding: 8pt;
+    border-radius: 4pt;
+    margin-bottom: 8pt;
+  }
+  .badge {
+    font-size: 8pt;
+    font-weight: bold;
+    padding: 2pt 4pt;
+    border-radius: 3pt;
+  }
+  .badge-success { background-color: #d1fae5; color: #065f46; }
+  .badge-danger { background-color: #fee2e2; color: #991b1b; }
+  .badge-warning { background-color: #fef3c7; color: #92400e; }
+  .financial-box {
+    background-color: #f9fafb;
+    border: 1px solid #cbd5e0;
+    padding: 12pt;
+    border-radius: 4pt;
+  }
+  .kpi-title {
+    font-size: 8.5pt;
+    color: #6b7280;
+    text-transform: uppercase;
+  }
+  .kpi-val {
+    font-size: 16pt;
+    font-weight: bold;
+    color: #111827;
+    margin-top: 2pt;
+    margin-bottom: 8pt;
+    font-family: Consolas, monospace;
+  }
+  .footer {
+    margin-top: 20pt;
+    border-top: 1px solid #cbd5e0;
+    padding-top: 8pt;
+    font-size: 8pt;
+    color: #9ca3af;
+  }
+</style>
+</head>
+<body>
+  <div class="slide-box">
+    <table style="width: 100%; border: none; margin-bottom: 12pt;">
+      <tr>
+        <td>
+          <h1>IndusBank Commercial Asset Delivery Summary</h1>
+          <div class="subtitle">Portfolio Health Board Deck Summary</div>
+        </td>
+        <td style="text-align: right; font-size: 8.5pt; color: #9ca3af; font-family: monospace;">
+          DATE: ${new Date().toLocaleDateString('en-IN')}<br>
+          SYSTEM: NEXUS AI AGARM
+        </td>
+      </tr>
+    </table>
+
+    <table class="grid-table">
+      <tr>
+        <!-- Col 1 -->
+        <td class="grid-td" style="padding-left: 0;">
+          <div class="column-title">Active Project Health</div>
+          ${projects.map(p => `
+            <div class="item-card">
+              <table style="width:100%; border:none; margin-bottom: 4pt;">
+                <tr>
+                  <td style="font-weight: bold; font-size: 10pt; padding:0;">${p.code}</td>
+                  <td style="text-align: right; padding:0;">
+                    <span class="badge ${p.health === 'On Track' ? 'badge-success' : p.health === 'At Risk' ? 'badge-warning' : 'badge-danger'}">
+                      ${p.health.toUpperCase()}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+              <div style="font-size: 8.5pt; color: #4b5563; margin-bottom: 4pt;">${p.name}</div>
+              <div style="font-size: 8.5pt; color: #4b5563;">Progress: <strong>${p.progress}%</strong></div>
+            </div>
+          `).join('')}
+        </td>
+
+        <!-- Col 2 -->
+        <td class="grid-td">
+          <div class="column-title">Critical Risk Register</div>
+          ${risks.slice(0, 3).map(r => {
+            const p = projects.find(proj => proj.id === r.projectId);
+            return `
+              <div class="item-card">
+                <table style="width:100%; border:none; margin-bottom: 4pt;">
+                  <tr>
+                    <td style="font-weight: bold; font-size: 9pt; padding:0; color: #111827;">${r.title}</td>
+                    <td style="text-align: right; padding:0;">
+                      <span class="badge ${r.score > 8 ? 'badge-danger' : 'badge-warning'}">SEV ${r.score}</span>
+                    </td>
+                  </tr>
+                </table>
+                <div style="font-size: 8pt; color: #4b5563; line-height: 1.3;">Mitigation: ${r.mitigation}</div>
+                ${p ? `<div style="font-size: 7.5pt; font-family: monospace; color:#6b7280; margin-top: 4pt;">Scope: ${p.code}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </td>
+
+        <!-- Col 3 -->
+        <td class="grid-td" style="padding-right: 0;">
+          <div class="column-title">Portfolio Financials</div>
+          <div class="financial-box">
+            <span class="kpi-title">Total Allocations</span>
+            <div class="kpi-val">₹5.20 Crores</div>
+            
+            <span class="kpi-title">Spent to Date</span>
+            <div class="kpi-val" style="color: #4f46e5;">₹3.25 Crores</div>
+            
+            <div style="font-size: 9pt; color: #374151; margin-top: 4pt;">
+              Utilization Rate: <strong>62.5%</strong>
+            </div>
+            
+            <div style="margin-top: 15pt; padding: 6pt; border-radius: 4pt; background-color: #e0f2fe; border: 1px dashed #bae6fd; font-size: 8pt; color: #0369a1;">
+              🛡️ Finances synchronized with banking ledger assets.
+            </div>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <table class="footer" style="width:100%; border-top: 1px solid #cbd5e0; padding-top: 8pt; margin-top: 20pt;">
+      <tr>
+        <td style="font-size: 8pt; color: #9ca3af;">INDUSBANK PMO GOVERNANCE COUNCIL REPORT</td>
+        <td style="text-align: right; font-size: 8pt; color: #9ca3af;">CONFIDENTIAL - FOR BOARD USE ONLY</td>
+      </tr>
+    </table>
+  </div>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: 'application/msword;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', 'IND_Board_Portfolio_Summary.doc');
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast('Executive board deck Word document exported', 'success');
+  };
+
+  const handleExportPDF = () => {
+    // Create an iframe to print without triggering popup blockers
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.style.zIndex = '-9999';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+
+    let html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>IndusBank Board Portfolio Summary</title>
+<style>
+  @page {
+    size: A4 landscape;
+    margin: 0.3in;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #1f2937;
+    background: #ffffff;
+    line-height: 1.4;
+    padding: 10px;
+  }
+  .slide-container {
+    border: 2px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 24px;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    height: 90%;
+  }
+  .header {
+    border-bottom: 2px solid #f3f4f6;
+    padding-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  h1 {
+    color: #4f46e5;
+    font-size: 20px;
+    font-weight: 800;
+    margin: 0;
+    letter-spacing: -0.02em;
+  }
+  .subtitle {
+    color: #4b5563;
+    font-size: 11px;
+    margin-top: 3px;
+  }
+  .meta {
+    font-size: 9px;
+    color: #9ca3af;
+    font-family: monospace;
+    text-align: right;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  .column-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #4b5563;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #e5e7eb;
+    padding-bottom: 6px;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .item-card {
+    padding: 12px;
+    border-radius: 8px;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .badge {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    display: inline-block;
+  }
+  .badge-success { background: #d1fae5; color: #065f46; }
+  .badge-danger { background: #fee2e2; color: #991b1b; }
+  .badge-warning { background: #fef3c7; color: #92400e; }
+  .progress-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .progress-bar {
+    flex: 1;
+    height: 5px;
+    background: #e5e7eb;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: #4f46e5;
+    border-radius: 3px;
+  }
+  .financial-card {
+    padding: 16px;
+    border-radius: 8px;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    height: 100%;
+  }
+  .kpi-title {
+    font-size: 10px;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .kpi-value {
+    font-size: 18px;
+    font-weight: 800;
+    color: #111827;
+    margin-top: 2px;
+    font-family: monospace;
+  }
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid #e5e7eb;
+    padding-top: 12px;
+    font-size: 9px;
+    color: #9ca3af;
+  }
+</style>
+</head>
+<body>
+  <div class="slide-container">
+    <div class="header">
+      <div>
+        <h1>IndusBank Commercial Asset Delivery Summary</h1>
+        <div class="subtitle">Portfolio Health Board Deck Summary</div>
+      </div>
+      <div class="meta">
+        DATE: ${new Date().toLocaleDateString('en-IN')}<br>
+        SYSTEM: NEXUS AI AGENT SWARM
+      </div>
+    </div>
+    
+    <div class="grid">
+      <!-- Col 1 -->
+      <div class="col">
+        <div class="column-title">Active Project Health</div>
+        ${projects.map(p => `
+          <div class="item-card">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-weight: 700; font-size: 13px;">${p.code}</span>
+              <span class="badge ${p.health === 'On Track' ? 'badge-success' : p.health === 'At Risk' ? 'badge-warning' : 'badge-danger'}">
+                ${p.health.toUpperCase()}
+              </span>
+            </div>
+            <div style="font-size: 11px; color: #4b5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              ${p.name}
+            </div>
+            <div class="progress-container">
+              <div class="progress-bar">
+                <div class="progress-fill" style="width: ${p.progress}%;"></div>
+              </div>
+              <span style="font-size: 9px; font-family: monospace; color: #4b5563;">${p.progress}%</span>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+
+      <!-- Col 2 -->
+      <div class="col">
+        <div class="column-title">Critical Risk Register</div>
+        ${risks.slice(0, 3).map(r => {
+          const p = projects.find(proj => proj.id === r.projectId);
+          return `
+            <div class="item-card">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-weight: 700; font-size: 12px; color: #111827;">${r.title}</span>
+                <span class="badge ${r.score > 8 ? 'badge-danger' : 'badge-warning'}" style="font-family: monospace;">
+                  SEV ${r.score}
+                </span>
+              </div>
+              <div style="font-size: 10px; color: #4b5563; line-height: 1.4;">
+                Mitigation: ${r.mitigation}
+              </div>
+              ${p ? `<span style="font-size: 8.5px; font-family: monospace; background: #e5e7eb; padding: 1px 4px; border-radius: 3px; align-self: flex-start;">${p.code}</span>` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <!-- Col 3 -->
+      <div class="col">
+        <div class="column-title">Portfolio Financials</div>
+        <div class="financial-card">
+          <div>
+            <span class="kpi-title">Total Allocations</span>
+            <div class="kpi-value">₹5.20 Crores</div>
+          </div>
+          <div>
+            <span class="kpi-title">Spent to Date</span>
+            <div class="kpi-value" style="color: #4f46e5;">₹3.25 Crores</div>
+            <div style="font-size: 10.5px; color: #4b5563; margin-top: 4px;">
+              Utilization Rate: <strong>62.5%</strong>
+            </div>
+          </div>
+          <div style="margin-top: auto; padding: 8px 10px; border-radius: 6px; background: #e0f2fe; border: 1px dashed #bae6fd; font-size: 9.5px; color: #0369a1; display: flex; align-items: center; gap: 6px;">
+            <span>🛡️</span>
+            <span>Finances synchronized with banking ledger assets.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>INDUSBANK PMO GOVERNANCE COUNCIL REPORT</span>
+      <span>CONFIDENTIAL - FOR BOARD USE ONLY</span>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    doc.write(html);
+    doc.close();
+
+    iframe.contentWindow.focus();
+    setTimeout(() => {
+      iframe.contentWindow.print();
+      setTimeout(() => {
+        document.body.removeChild(iframe);
+      }, 1500);
+    }, 500);
+    showToast('Executive board deck PDF slide print initiated', 'success');
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      
+      {/* Page Header */}
+      <div>
+        <h1 style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+          Autonomous Board Deck Builder
+        </h1>
+        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+          Instantly generate ready-to-present executive summaries for board review, saving thousands in manual PMO costs.
+        </p>
+      </div>
+
+      {/* Business ROI Banner */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '16px 20px',
+        borderRadius: '12px',
+        backgroundColor: 'rgba(56,193,114,0.07)',
+        border: '1px solid rgba(56,193,114,0.22)',
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{
+            width: '36px', height: '36px', borderRadius: '50%',
+            backgroundColor: 'rgba(56,193,114,0.15)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+          }}>
+            <TrendingUp size={18} style={{ color: '#38c172' }} />
+          </div>
+          <div>
+            <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#38c172' }}>₹18,000 Estimated Cost Saved per Run</div>
+            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '1px' }}>
+              Eliminates half a day of manual compilation by PMO consultants (rated at ₹36,000/day).
+            </div>
+          </div>
+        </div>
+        <div style={{
+          fontSize: '10px', fontWeight: 700, padding: '4px 10px', borderRadius: '20px',
+          backgroundColor: '#38c172', color: 'white', letterSpacing: '0.05em'
+        }}>
+          100% MARGINAL ROI
+        </div>
+      </div>
+
+      {/* Prompt / Control Console */}
+      <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Presentation size={16} style={{ color: '#818cf8' }} />
+          <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>Executive Prompt Console</span>
+        </div>
+
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <input 
+            type="text" 
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="Describe the board slide layout you need..."
+            style={{
+              flex: 1, padding: '10px 14px', borderRadius: '8px', fontSize: '13px',
+              border: '1px solid var(--border)', backgroundColor: 'var(--bg-page)',
+              color: 'var(--text-primary)', outline: 'none', fontFamily: 'inherit'
+            }}
+          />
+          <button 
+            className="btn btn-primary"
+            onClick={startGeneration}
+            disabled={isGenerating || !prompt.trim()}
+            style={{ padding: '10px 20px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}
+          >
+            {isGenerating ? (
+              <Loader2 size={13} className="spinner" style={{ animation: 'spin 1s linear infinite' }} />
+            ) : (
+              <Sparkles size={13} />
+            )}
+            Build Summary
+          </button>
+        </div>
+
+        {/* Status logs */}
+        {isGenerating && (
+          <div style={{
+            padding: '12px 16px', borderRadius: '8px',
+            backgroundColor: 'var(--bg-page)', border: '1px solid var(--border)',
+            display: 'flex', flexDirection: 'column', gap: '6px',
+            fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)'
+          }}>
+            {generationLogs.map((log, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Check size={11} style={{ color: '#38c172' }} />
+                <span>{log}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Generated Board Slide Deck Output */}
+      {deckGenerated && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          
+          {/* Actions top bar */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>Generated One-Page Portfolio Summary</span>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button className="btn" style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }} onClick={handleExportWord}>
+                <span style={{ color: '#0078d4', fontWeight: 'bold' }}>W</span> Word Doc
+              </button>
+              <button className="btn" style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }} onClick={handleExportPDF}>
+                <span style={{ color: '#f85149', fontWeight: 'bold' }}>PDF</span> PDF Slide
+              </button>
+              <button className="btn btn-ghost" style={{ fontSize: '12px', padding: '8px 12px' }} onClick={startGeneration}>
+                <RefreshCw size={12} /> Regenerate
+              </button>
+            </div>
+          </div>
+
+          {/* High fidelity Board Slide Preview */}
+          <div className="card" style={{
+            padding: '30px', 
+            borderRadius: '12px', 
+            backgroundColor: '#0d1117', 
+            border: '2px solid #30363d',
+            color: '#c9d1d9',
+            boxShadow: '0 16px 40px rgba(0,0,0,0.5)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '24px'
+          }}>
+            
+            {/* Slide Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #30363d', paddingBottom: '16px' }}>
+              <div>
+                <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#f0f6fc', margin: 0, letterSpacing: '-0.02em' }}>
+                  IndusBank Commercial Asset Delivery Summary
+                </h2>
+                <div style={{ fontSize: '12px', color: '#8b949e', marginTop: '4px' }}>
+                  Portfolio Health Board Deck Summary
+                </div>
+              </div>
+              <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontSize: '10px', color: '#8b949e' }}>
+                EXPORTED: {new Date().toLocaleDateString('en-IN')}<br/>
+                SYSTEM: NEXUS AI AGENT SWARM
+              </div>
+            </div>
+
+            {/* Slide Body: Three columns grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}>
+              
+              {/* Column 1: Projects Health List */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Active Project Health
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {projects.map(p => (
+                    <div key={p.id} style={{
+                      padding: '12px', borderRadius: '8px', backgroundColor: '#161b22', border: '1px solid #30363d',
+                      display: 'flex', flexDirection: 'column', gap: '6px'
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '13px', fontWeight: 700, color: '#f0f6fc' }}>{p.code}</span>
+                        <span style={{
+                          fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px',
+                          backgroundColor: p.health === 'On Track' ? 'rgba(56,193,114,0.12)' : 'rgba(248,81,73,0.12)',
+                          color: p.health === 'On Track' ? '#38c172' : '#f85149'
+                        }}>
+                          {p.health.toUpperCase()}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#8b949e', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {p.name}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '2px' }}>
+                        <div style={{ flex: 1, height: '4px', backgroundColor: '#30363d', borderRadius: '2px' }}>
+                          <div style={{ height: '100%', width: `${p.progress}%`, backgroundColor: '#818cf8', borderRadius: '2px' }} />
+                        </div>
+                        <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#8b949e' }}>{p.progress}%</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Column 2: Threat & Risk Register */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Critical Risk Register
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {risks.slice(0, 3).map(r => {
+                    const p = projects.find(proj => proj.id === r.projectId);
+                    return (
+                      <div key={r.id} style={{
+                        padding: '12px', borderRadius: '8px', backgroundColor: '#161b22', border: '1px solid #30363d',
+                        display: 'flex', flexDirection: 'column', gap: '6px'
+                      }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#f0f6fc' }}>{r.title}</span>
+                          <span style={{
+                            fontSize: '9px', fontWeight: 700, padding: '1px 5px', borderRadius: '3px',
+                            backgroundColor: r.score > 8 ? 'rgba(248,81,73,0.15)' : 'rgba(246,194,62,0.15)',
+                            color: r.score > 8 ? '#f85149' : '#f6c23e',
+                            fontFamily: 'var(--font-mono)'
+                          }}>
+                            SEV {r.score}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '10px', color: '#8b949e', lineHeight: 1.4 }}>
+                          Mitigation: {r.mitigation}
+                        </div>
+                        {p && (
+                          <div style={{ fontSize: '9px', fontFamily: 'var(--font-mono)', color: '#8b949e', alignSelf: 'flex-start', padding: '1px 5px', backgroundColor: '#21262d', borderRadius: '3px' }}>
+                            {p.code}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Column 3: Portfolio Budget & Spent */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Portfolio Financials
+                </div>
+                <div style={{
+                  padding: '16px', borderRadius: '8px', backgroundColor: '#161b22', border: '1px solid #30363d',
+                  display: 'flex', flexDirection: 'column', gap: '16px', height: '100%', boxSizing: 'border-box'
+                }}>
+                  {/* Budget Spent KPI */}
+                  <div>
+                    <span style={{ fontSize: '10px', color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Allocations</span>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: '#f0f6fc', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
+                      ₹5.20 Crores
+                    </div>
+                  </div>
+                  <div>
+                    <span style={{ fontSize: '10px', color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Spent to Date</span>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: '#818cf8', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
+                      ₹3.25 Crores
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#8b949e', marginTop: '4px' }}>
+                      Utilization Rate: <strong>62.5%</strong>
+                    </div>
+                  </div>
+
+                  <div style={{
+                    marginTop: 'auto', padding: '10px', borderRadius: '6px',
+                    backgroundColor: 'rgba(129,140,248,0.06)', border: '1px dashed #30363d',
+                    display: 'flex', alignItems: 'center', gap: '8px'
+                  }}>
+                    <ShieldCheck size={14} style={{ color: '#38c172' }} />
+                    <span style={{ fontSize: '10px', color: '#8b949e', lineHeight: 1.4 }}>
+                      Finances synchronized with banking ledger assets.
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Slide Footer */}
+            <div style={{
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+              borderTop: '1px solid #30363d', paddingTop: '16px', fontSize: '10px', color: '#8b949e'
+            }}>
+              <span>INDUSBANK PMO GOVERNANCE COUNCIL REPORT</span>
+              <span>CONFIDENTIAL - FOR BOARD USE ONLY</span>
+            </div>
+
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

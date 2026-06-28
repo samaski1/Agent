@@ -115,7 +115,7 @@ export default function Dependencies() {
         payload: {
           id: `act_rec_${Date.now()}`,
           type: 'system',
-          user: 'AI Planning Agent',
+          userName: 'AI Planning Agent',
           action: 'executed recovery scenario for API delay mitigation',
           timestamp,
           priority: 'High'
