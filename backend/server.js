@@ -4,6 +4,9 @@ const cors = require('cors');
 const { Session, Message } = require('./models');
 require('dotenv').config();
 
+// Bypass corporate network SSL interceptors/proxies
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+
 const app = express();
 
 app.use(cors());
