@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { 
   Bell, AlertTriangle, CheckCircle, Zap, DollarSign, Check, 
-  Send, Clock, User, AlertOctagon, Info, Sparkles, Trash2, Eye
+  Send, Clock, User, AlertOctagon, Info, Sparkles, Trash2, Eye,
+  ExternalLink
 } from 'lucide-react';
 import SendReminderModal from '../components/SendReminderModal';
 import { useToast } from '../components/Toast';
@@ -10,6 +12,7 @@ import { useToast } from '../components/Toast';
 export default function Notifications() {
   const { state, dispatch } = useApp();
   const { showToast } = useToast();
+  const navigate = useNavigate();
   const { notifications, projects, currentUser } = state;
   const [filter, setFilter] = useState('All');
   const [showReminderModal, setShowReminderModal] = useState(false);
@@ -19,6 +22,45 @@ export default function Notifications() {
   const handleMarkRead = (id, title) => {
     dispatch({ type: 'MARK_NOTIFICATION_READ', payload: id });
     showToast(`Marked "${title}" as read`, 'info');
+  };
+
+  // Resolve navigation target from notification metadata
+  const getNavigationTarget = (notif) => {
+    // Explicit navigateTo field takes priority
+    if (notif.navigateTo) return notif.navigateTo;
+
+    // Infer from notification title/type
+    const title = (notif.title || '').toLowerCase();
+    const message = (notif.message || '').toLowerCase();
+
+    if (title.includes('activity request') || title.includes('focus task approval'))
+      return '/activity-requests';
+    if (title.includes('escalation') || notif.type === 'escalation')
+      return '/escalations';
+    if (title.includes('daily plan') || title.includes('focus task'))
+      return '/daily-plan';
+    if (title.includes('task assigned') || title.includes('new task') || notif.type === 'task_update')
+      return '/tasks';
+    if (title.includes('budget') || notif.type === 'budget')
+      return '/budget';
+    if (title.includes('deadline') || notif.type === 'deadline')
+      return '/tasks';
+    if (title.includes('risk'))
+      return '/risks';
+    if (title.includes('meeting') || title.includes('calendar'))
+      return '/calendar';
+
+    return null;
+  };
+
+  const handleNotificationClick = (notif) => {
+    const target = getNavigationTarget(notif);
+    if (!notif.read) {
+      dispatch({ type: 'MARK_NOTIFICATION_READ', payload: notif.id });
+    }
+    if (target) {
+      navigate(target);
+    }
   };
 
   const handleMarkAllRead = () => {
@@ -227,6 +269,7 @@ export default function Notifications() {
             return (
               <div
                 key={notif.id}
+                onClick={() => handleNotificationClick(notif)}
                 style={{
                   display: 'flex',
                   alignItems: 'flex-start',
@@ -237,7 +280,18 @@ export default function Notifications() {
                   backgroundColor: notif.read ? 'var(--bg-surface)' : 'var(--bg-elevated)',
                   transition: 'all 0.2s ease',
                   borderLeft: `4px solid ${notif.read ? 'var(--border)' : pConfig.color}`,
-                  boxShadow: notif.read ? 'none' : '0 4px 12px rgba(0,0,0,0.08)'
+                  boxShadow: notif.read ? 'none' : '0 4px 12px rgba(0,0,0,0.08)',
+                  cursor: getNavigationTarget(notif) ? 'pointer' : 'default'
+                }}
+                onMouseEnter={e => {
+                  if (getNavigationTarget(notif)) {
+                    e.currentTarget.style.borderColor = pConfig.color;
+                    e.currentTarget.style.transform = 'translateX(2px)';
+                  }
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.borderColor = 'var(--border)';
+                  e.currentTarget.style.transform = 'none';
                 }}
               >
                 {/* Visual Icon Badge */}
@@ -326,6 +380,23 @@ export default function Notifications() {
                         border: '1px solid var(--border)'
                       }}>
                         PROJECT: {proj.code} — {proj.name}
+                      </span>
+                    )}
+                    {getNavigationTarget(notif) && (
+                      <span style={{
+                        fontSize: '10.5px',
+                        color: '#818cf8',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        backgroundColor: 'rgba(129,140,248,0.08)',
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        border: '1px solid rgba(129,140,248,0.15)',
+                        cursor: 'pointer'
+                      }}>
+                        <ExternalLink size={10} />
+                        Go to {getNavigationTarget(notif).replace('/', '').replace(/-/g, ' ')}
                       </span>
                     )}
                   </div>

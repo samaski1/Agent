@@ -25,6 +25,7 @@ import PMOAgentPage from './pages/PMOAgentPage';
 import Login from './pages/Login';
 import CalendarPage from './pages/CalendarPage';
 import BoardDeck from './pages/BoardDeck';
+import ActivityRequests from './pages/ActivityRequests';
 import { ShieldAlert } from 'lucide-react';
 import { useToast } from './components/Toast';
 
@@ -199,6 +200,11 @@ export default function App() {
             <Route path="/board-deck" element={
               <RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}>
                 <BoardDeck />
+              </RouteGuard>
+            } />
+            <Route path="/activity-requests" element={
+              <RouteGuard allowedRoles={['Team Member', 'Manager', 'PMO']}>
+                <ActivityRequests />
               </RouteGuard>
             } />
           </Routes>

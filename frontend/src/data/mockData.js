@@ -101,7 +101,22 @@ export const tasks = [
   { id: 't10', projectId: 'p1', title: 'Implement backend API endpoints for commercial lending', description: 'Develop endpoints for business loans evaluation processes.', status: 'Blocked', priority: 'Critical', assigneeId: 'u8', deadline: '2026-07-05', progress: 10, estimatedHours: 60, loggedHours: 6, tags: ['API', 'Sun Dharma'], dependsOn: ['t9'] },
   { id: 't11', projectId: 'p1', title: 'Develop React frontend forms for commercial lending', description: 'Create responsive forms for loan applicants and management views.', status: 'Blocked', priority: 'High', assigneeId: 'u4', deadline: '2026-07-15', progress: 0, estimatedHours: 45, loggedHours: 0, tags: ['Frontend', 'Sun Dharma'], dependsOn: ['t10'] },
   { id: 't12', projectId: 'p2', title: 'UPI Gateway Performance Tuning', description: 'Optimize request routing and connection pooling for the payments gateway.', status: 'In Progress', priority: 'High', assigneeId: 'u3', deadline: '2026-06-23', progress: 50, estimatedHours: 30, loggedHours: 15, tags: ['UPI', 'UPK'] },
-  { id: 't13', projectId: 'p2', title: 'Verify PMO Audit Lending Compliance', description: 'Verify payments routing complies with PMO audit lending rules.', status: 'Blocked', priority: 'Critical', assigneeId: 'u1', deadline: '2026-07-08', progress: 0, estimatedHours: 20, loggedHours: 0, tags: ['Compliance', 'Audit'], dependsOn: ['t12'] }
+  { id: 't13', projectId: 'p2', title: 'Verify PMO Audit Lending Compliance', description: 'Verify payments routing complies with PMO audit lending rules.', status: 'Blocked', priority: 'Critical', assigneeId: 'u1', deadline: '2026-07-08', progress: 0, estimatedHours: 20, loggedHours: 0, tags: ['Compliance', 'Audit'], dependsOn: ['t12'] },
+  {
+    id: 't_sundharma_20h',
+    projectId: 'p1',
+    title: 'Sub-task for Sun Dharma',
+    description: 'A new sub task of the Sun darma',
+    status: 'To Do',
+    priority: 'High',
+    assigneeId: 'u3',
+    deadline: '2026-07-15',
+    progress: 0,
+    estimatedHours: 20,
+    loggedHours: 0,
+    tags: ['Sun Dharma'],
+    approvalStatus: 'Pending'
+  }
 ];
 
 export const risks = [
