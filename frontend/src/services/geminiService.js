@@ -1,7 +1,7 @@
 // OpenRouter AI Agent Orchestrator Integration
 
-const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const DEFAULT_MODEL = 'openai/gpt-4o-mini';
+const OPENROUTER_URL = import.meta.env.VITE_OPENROUTER_URL || 'https://openrouter.ai/api/v1/chat/completions';
+const DEFAULT_MODEL = import.meta.env.VITE_DEFAULT_MODEL || 'openai/gpt-4o-mini';
 
 // Define tools recognized by the OpenRouter AI model
 export const AGENT_TOOLS = [
