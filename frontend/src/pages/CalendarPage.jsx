@@ -872,19 +872,18 @@ export default function CalendarPage() {
                   />
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">Date</label>
-                  <input 
-                    type="date" 
-                    className="form-input" 
-                    required
-                    value={formDate}
-                    onChange={e => setFormDate(e.target.value)}
-                  />
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div className="form-group" style={{ margin: 0 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '10px' }}>
+                  <div className="form-group">
+                    <label className="form-label">Date</label>
+                    <input 
+                      type="date" 
+                      className="form-input" 
+                      required
+                      value={formDate}
+                      onChange={e => setFormDate(e.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
                     <label className="form-label">Start Time</label>
                     <input 
                       type="text" 
@@ -895,7 +894,7 @@ export default function CalendarPage() {
                       onChange={e => setFormTime(e.target.value)}
                     />
                   </div>
-                  <div className="form-group" style={{ margin: 0 }}>
+                  <div className="form-group">
                     <label className="form-label">End Time</label>
                     <input 
                       type="text" 

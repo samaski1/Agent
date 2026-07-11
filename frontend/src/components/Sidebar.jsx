@@ -6,7 +6,7 @@ import {
   MessageSquare, GitMerge, ShieldAlert, AlertOctagon, Bell, 
   DollarSign, FileSpreadsheet, Database, BookOpen, Sparkles, 
   Settings, LogOut, ChevronLeft, ChevronRight, Bot, Calendar,
-  BarChart3, Presentation, HandMetal
+  BarChart3, Presentation
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -34,7 +34,7 @@ export default function Sidebar() {
       return !blocked.includes(path);
     }
     if (role === 'Leadership') {
-      const blocked = ['/tasks', '/dependencies', '/activity-requests'];
+      const blocked = ['/tasks', '/dependencies'];
       return !blocked.includes(path);
     }
     return true; // PMO has full access
@@ -59,7 +59,6 @@ export default function Sidebar() {
         { path: '/dependencies', label: 'Dependencies', icon: GitMerge, badge: null },
         { path: '/risks', label: 'Risks', icon: ShieldAlert, badge: null },
         { path: '/escalations', label: 'Escalations', icon: AlertOctagon, badge: openEscalationsCount, highlight: true },
-        { path: '/activity-requests', label: 'Activity Requests', icon: HandMetal, badge: null },
         { path: '/notifications', label: 'Notifications', icon: Bell, badge: unreadNotificationsCount, highlight: true },
       ]
     },

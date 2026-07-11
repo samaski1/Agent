@@ -502,22 +502,10 @@ I can perform system updates directly in response to your requests. Try using th
       return;
     }
 
-    // Edge Case: Validate file type (PDFs, Images, Word, Excel, CSV)
-    const allowedTypes = [
-      'application/pdf', 
-      'image/png', 
-      'image/jpeg', 
-      'image/jpg', 
-      'image/webp', 
-      'image/gif',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/msword',
-      'text/csv'
-    ];
+    // Edge Case: Validate file type (PDFs and Images only)
+    const allowedTypes = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
     if (!allowedTypes.includes(file.type)) {
-      showToast('Unsupported file type. Please upload a PDF, Word, Excel, CSV document or an Image.', 'warning');
+      showToast('Unsupported file type. Please upload a PDF document or an Image.', 'warning');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }

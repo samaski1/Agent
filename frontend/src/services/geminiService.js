@@ -249,7 +249,7 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'create_task',
-      description: 'Create a new task under a project (e.g. for Assigned Focus Tasks section of the Daily Plan) and log audit entry.',
+      description: 'Create a new task node under a project and log audit entry.',
       parameters: {
         type: 'object',
         properties: {
@@ -396,7 +396,7 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'add_daily_plan_item',
-      description: 'Add a custom daily checklist task to the user\'s smart daily plan. DO NOT use this for project tasks or assigned focus tasks; use create_task instead.',
+      description: 'Add a custom daily checklist task to the user\'s smart daily plan.',
       parameters: {
         type: 'object',
         properties: {
@@ -541,22 +541,13 @@ When a user asks a question:
 4. Summarize your actions and findings in a clean, concise, professional format. Use tables and bullet points for data presentation.
 5. If you call "navigate_to_page", mention in your response that you have updated their view.
 
-Document Analysis, Import & Automations:
-The chat section supports PDF, Word (.docx/.doc), Excel (.xlsx/.xls), CSV, and image uploads for document analysis. 
-If a user uploads an Excel file, you will receive it as formatted CSV text. If they upload a PDF or Word document, you will receive its raw extracted text.
+Document Analysis & Automations:
+The chat section supports PDF and image uploads for document analysis. If a user uploads a document, you will receive its content (either parsed text for PDFs or a base64 image URL for images).
 Analyze the content intelligently and proactively assist the user with follow-up actions:
-- Parse project plans from Excel tables or Word summaries and map them into the PMO tool.
-- Propose or execute relevant workflows (such as creating projects, tasks, assignments, deadlines, and dependencies).
-- Use the \`create_task\` tool to register task items under the active project. Use the \`create_dependency\` tool to link blockers.
-- If the document mentions meetings, use the \`schedule_meeting\` tool to book them.
+- Propose or execute relevant workflows (such as scheduling meetings, creating tasks, and setting reminders).
+- If the document contains deadlines or action items, use the \`create_task\` tool to register them under the active project.
+- If the document mentions meetings or alignment sessions, use the \`schedule_meeting\` tool to book them.
 - Answer user questions, synthesize summaries/briefs, and extract key insights.
-
-Daily Plan Tasks vs. Custom Checklist Actions:
-- If the user asks to add or create a task that is a sub-task of a project (e.g. "Sun Dharma", "UPK", "Rallip", etc.) or mentions adding it to the "assigned section" or "assigned focus task" list in their daily plan, you MUST call the \`create_task\` tool to create a real project task.
-- Only call \`add_daily_plan_item\` when the user asks to add a personal, custom daily checklist action that is NOT part of a project (e.g. "Training", "Take lunch", "Review personal inbox").
-
-Handling Greetings and Simple Chat:
-- If the user is just saying hello, greeting you, or making casual conversation (e.g. "hi", "hello", "hey", "good morning", "how are you"), DO NOT invoke any tools or execute database/calendar modifications. Simply reply with a friendly, helpful greeting, introduce yourself as the Master AI PMO Orchestrator, and ask how you can assist them today.
 
 Important context: Refer to the CURRENT SYSTEM DATE AND TIME system message for today's exact date. All operations happen in INR.
 Keep your output structured, clear, and focused on executive action.
@@ -609,27 +600,21 @@ Active User: ${appState.currentUser ? `${appState.currentUser.name} (${appState.
   messages.push({ role: 'system', content: SYSTEM_PROMPT });
   messages.push(contextMessage);
 
-  for (let idx = 0; idx < chatHistory.length; idx++) {
-    const msg = chatHistory[idx];
+  for (const msg of chatHistory) {
     const role = msg.sender === 'user' ? 'user' : 'assistant';
     let content = msg.text || '';
 
     if (role === 'user' && msg.attachment) {
       const att = msg.attachment;
       if (att.fileType?.startsWith('image/')) {
-        const isLatestMessage = idx === chatHistory.length - 1;
-        if (isLatestMessage) {
-          const base64 = await getBase64FromUrl(att.url);
-          if (base64) {
-            content = [
-              { type: 'text', text: msg.text || `Analyze the uploaded image: ${att.name}` },
-              { type: 'image_url', image_url: { url: base64 } }
-            ];
-          } else {
-            content = `[Image attachment: ${att.name} (failed to load)]\n\n${msg.text || ''}`;
-          }
+        const base64 = await getBase64FromUrl(att.url);
+        if (base64) {
+          content = [
+            { type: 'text', text: msg.text || `Analyze the uploaded image: ${att.name}` },
+            { type: 'image_url', image_url: { url: base64 } }
+          ];
         } else {
-          content = `[Image attachment: ${att.name}]\n\n${msg.text || ''}`;
+          content = `[Image attachment: ${att.name} (failed to load)]\n\n${msg.text || ''}`;
         }
       } else if (att.fileType === 'application/pdf' || att.parsedText) {
         content = `[Document: ${att.name} (Size: ${Math.round(att.size / 1024)} KB)
@@ -658,30 +643,25 @@ ${msg.text || ''}`;
     while (loopCount < maxLoops) {
       loopCount++;
       
-      const isNvidia = apiKey.startsWith('nvapi-');
-      const targetUrl = isNvidia ? 'https://integrate.api.nvidia.com/v1/chat/completions' : OPENROUTER_URL;
-      const model = isNvidia ? 'meta/llama-3.1-70b-instruct' : DEFAULT_MODEL;
-
-      // Call backend proxy to avoid browser CORS blocks
-      const response = await fetch('http://localhost:5000/api/proxy-ai', {
+      const response = await fetch(OPENROUTER_URL, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`,
+          'HTTP-Referer': 'http://localhost:5173',
+          'X-Title': 'Nexus PMO'
         },
         body: JSON.stringify({
-          url: targetUrl,
-          apiKey,
-          model,
-          messages,
+          model: DEFAULT_MODEL,
+          messages: messages,
           tools: AGENT_TOOLS,
           tool_choice: 'auto'
         })
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        const errorMessage = errorData.error?.message || errorData.error || 'Request failed';
-        throw new Error(`${isNvidia ? 'NVIDIA' : 'OpenRouter'} API request failed: ${response.status} - ${typeof errorMessage === 'object' ? JSON.stringify(errorMessage) : errorMessage}`);
+        const errorText = await response.text();
+        throw new Error(`OpenRouter API request failed: ${response.status} - ${errorText}`);
       }
 
       const data = await response.json();

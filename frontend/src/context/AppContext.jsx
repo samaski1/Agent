@@ -27,7 +27,6 @@ const defaultState = {
   lastSyncTime: new Date().toISOString(),
   sidebarCollapsed: false,
   aiAdvisorOpen: false,
-  activityRequests: [],
   activeProjectId: null,
   theme: 'dark'
 };
@@ -48,23 +47,6 @@ const getInitialState = () => {
       // Explicitly delete currentUser if it got saved in storedState by an old version
       if (stateObj) {
         delete stateObj.currentUser;
-        if (stateObj.tasks && !stateObj.tasks.find(t => t.id === 't_sundharma_20h')) {
-          stateObj.tasks.push({
-            id: 't_sundharma_20h',
-            projectId: 'p1',
-            title: 'Sub-task for Sun Dharma',
-            description: 'A new sub task of the Sun darma',
-            status: 'To Do',
-            priority: 'High',
-            assigneeId: 'u3',
-            deadline: '2026-07-15',
-            progress: 0,
-            estimatedHours: 20,
-            loggedHours: 0,
-            tags: ['Sun Dharma'],
-            approvalStatus: 'Pending'
-          });
-        }
       } else {
         stateObj = JSON.parse(JSON.stringify(defaultState));
       }
@@ -412,17 +394,6 @@ function appReducer(state, action) {
       newState.meetings = (state.meetings || []).filter(m => m.id !== action.payload);
       break;
 
-    // Activity Requests
-    case 'ADD_ACTIVITY_REQUEST':
-      newState.activityRequests = [action.payload, ...(state.activityRequests || [])];
-      break;
-
-    case 'UPDATE_ACTIVITY_REQUEST':
-      newState.activityRequests = (state.activityRequests || []).map(r =>
-        r.id === action.payload.id ? { ...r, ...action.payload } : r
-      );
-      break;
-
     default:
       return state;
   }
@@ -608,5 +579,5 @@ export function useApp() {
     notifications: selectNotifications(state),
   };
   
-  return { state: scopedState, rawState: state, dispatch };
+  return { state: scopedState, dispatch };
 }

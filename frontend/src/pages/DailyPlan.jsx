@@ -4,10 +4,9 @@ import { generateDailyPlan } from '../data/mockData';
 import {
   Sparkles, Trash2, Plus, Edit2, Check, X, Calendar,
   ClipboardList, Video, RefreshCw, Loader2, Link2, Clock,
-  Zap, Target, TrendingUp, AlertTriangle, Info, XCircle
+  Zap, Target, TrendingUp
 } from 'lucide-react';
 import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
-import { useToast } from '../components/Toast';
 
 const PRIORITY_CONFIG = {
   Critical: { color: '#f85149', bg: 'rgba(248,81,73,0.12)', border: 'rgba(248,81,73,0.35)', label: 'CRITICAL' },
@@ -63,16 +62,13 @@ function SectionHeader({ icon: Icon, title, iconColor, count }) {
 }
 
 export default function DailyPlan() {
-  const { state, rawState, dispatch } = useApp();
-  const { showToast } = useToast();
+  const { state, dispatch } = useApp();
   const {
-    currentUser, projects, escalations,
-    meetings = [],
+    currentUser, tasks, projects, escalations,
+    dailyPlanItems = [], meetings = [],
     integrations = { teamsConnected: false, outlookConnected: false },
     lastSyncTime
   } = state;
-
-  const [selectedUserId, setSelectedUserId] = useState(currentUser?.id);
 
   const [newItemTitle, setNewItemTitle] = useState('');
   const [newItemPriority, setNewItemPriority] = useState('Medium');
@@ -83,28 +79,14 @@ export default function DailyPlan() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [expandedMeetingId, setExpandedMeetingId] = useState(null);
 
-  // States for Adding Focus Task
-  const [newFocusTitle, setNewFocusTitle] = useState('');
-  const [newFocusProject, setNewFocusProject] = useState('');
-  const [newFocusPriority, setNewFocusPriority] = useState('Medium');
-  const [newFocusDeadline, setNewFocusDeadline] = useState('');
-  const [newFocusEstimate, setNewFocusEstimate] = useState('');
-  const [isAddingFocusTask, setIsAddingFocusTask] = useState(false);
-
   if (!currentUser) return null;
 
-  const allUsers = rawState.users || [];
-  const selectedUser = allUsers.find(u => u.id === selectedUserId) || currentUser;
-
-  const plan = generateDailyPlan(selectedUserId, rawState.tasks || [], rawState.projects || [], rawState.escalations || []);
+  const plan = generateDailyPlan(currentUser.id, tasks, projects, escalations);
   const isConnected = integrations.teamsConnected || integrations.outlookConnected;
-  
-  const myTasks = (rawState.tasks || []).filter(t => t.assigneeId === selectedUserId);
-  const dailyPlanItems = (rawState.dailyPlanItems || []).filter(item => item.userId === selectedUserId);
-
-  const pendingTasks = myTasks.filter(t => t.status !== 'Completed' && t.approvalStatus !== 'Rejected');
+  const myTasks = tasks.filter(t => t.assigneeId === currentUser.id);
+  const pendingTasks = myTasks.filter(t => t.status !== 'Completed');
   const pendingCustom = dailyPlanItems.filter(i => i.status !== 'Completed');
-  const completedToday = myTasks.filter(t => t.status === 'Completed' && t.approvalStatus !== 'Rejected').length + dailyPlanItems.filter(i => i.status === 'Completed').length;
+  const completedToday = myTasks.filter(t => t.status === 'Completed').length + dailyPlanItems.filter(i => i.status === 'Completed').length;
   const totalItems = myTasks.length + dailyPlanItems.length;
   const completionPct = totalItems > 0 ? Math.round((completedToday / totalItems) * 100) : 0;
 
@@ -115,7 +97,7 @@ export default function DailyPlan() {
   const handleAddCustomItem = (e) => {
     e.preventDefault();
     if (!newItemTitle.trim()) return;
-    dispatch({ type: 'ADD_PLAN_ITEM', payload: { id: `pi_${Date.now()}`, userId: selectedUserId, title: newItemTitle.trim(), priority: newItemPriority, status: 'To Do' } });
+    dispatch({ type: 'ADD_PLAN_ITEM', payload: { id: `pi_${Date.now()}`, userId: currentUser.id, title: newItemTitle.trim(), priority: newItemPriority, status: 'To Do' } });
     setNewItemTitle('');
   };
 
@@ -148,126 +130,7 @@ export default function DailyPlan() {
   const handleAuthAccept = (platform) => dispatch({ type: 'CONNECT_INTEGRATION', payload: platform });
 
   const handleImportActionItem = (meeting, actionItem) => {
-    dispatch({ type: 'ADD_PLAN_ITEM', payload: { id: `pi_${Date.now()}`, userId: selectedUserId, title: `[${meeting.platform}] ${actionItem.title}`, priority: 'High', status: 'To Do' } });
-  };
-
-  const handleAddFocusTask = (e) => {
-    e.preventDefault();
-    if (!newFocusTitle.trim() || !newFocusProject) return;
-
-    const isManagerOrPMO = ['Manager', 'PMO'].includes(currentUser.role);
-    const newTaskId = `t_focus_${Date.now()}`;
-    
-    const newTask = {
-      id: newTaskId,
-      projectId: newFocusProject,
-      title: newFocusTitle.trim(),
-      description: `Added by ${currentUser.name} via Daily Plan`,
-      status: 'To Do',
-      priority: newFocusPriority,
-      assigneeId: selectedUserId,
-      deadline: newFocusDeadline,
-      progress: 0,
-      estimatedHours: parseInt(newFocusEstimate) || 0,
-      loggedHours: 0,
-      approvalStatus: isManagerOrPMO ? 'Approved' : 'Pending'
-    };
-
-    dispatch({ type: 'ADD_TASK', payload: newTask });
-
-    // Send notification/audit log
-    if (!isManagerOrPMO) {
-      // Create an Activity Request so it appears in Activity Requests page for manager review
-      const proj = projects.find(p => p.id === newFocusProject);
-      dispatch({
-        type: 'ADD_ACTIVITY_REQUEST',
-        payload: {
-          id: `ar_${Date.now()}`,
-          title: newFocusTitle.trim(),
-          description: `Focus task requested via Daily Plan under project "${proj?.name || newFocusProject}"`,
-          category: 'Small Enhancement',
-          relatedTaskId: null,
-          relatedTaskTitle: null,
-          projectId: newFocusProject,
-          estimatedHours: parseInt(newFocusEstimate) || 0,
-          requestedBy: currentUser.id,
-          requestedByName: currentUser.name,
-          requestedAt: new Date().toISOString(),
-          status: 'Pending',
-          reviewedBy: null,
-          reviewedByName: null,
-          reviewedAt: null,
-          rejectReason: null,
-          convertedTaskId: newTaskId
-        }
-      });
-
-      // Notify managers
-      const managers = allUsers.filter(u => u.role === 'Manager' || u.role === 'PMO');
-      managers.forEach(mgr => {
-        dispatch({
-          type: 'ADD_NOTIFICATION',
-          payload: {
-            id: `n_${Date.now()}_${mgr.id}`,
-            type: 'task_update',
-            priority: 'Normal',
-            title: 'Focus Task Approval Required',
-            message: `${currentUser.name} requested focus task: "${newFocusTitle.trim()}"`,
-            timestamp: new Date().toISOString(),
-            read: false,
-            projectId: newFocusProject,
-            navigateTo: '/activity-requests'
-          }
-        });
-      });
-
-      dispatch({
-        type: 'ADD_AUDIT_LOG',
-        payload: {
-          actionType: 'FOCUS_TASK_REQUESTED',
-          entity: `Task (${newTaskId})`,
-          detail: `${currentUser.name} requested focus task: "${newFocusTitle.trim()}"`,
-          ipAddress: '127.0.0.1'
-        }
-      });
-      
-      showToast('Focus task submitted to manager for approval.', 'info');
-    } else {
-      // Auto-approved since manager added it
-      dispatch({
-        type: 'ADD_AUDIT_LOG',
-        payload: {
-          actionType: 'FOCUS_TASK_ADDED_BY_MANAGER',
-          entity: `Task (${newTaskId})`,
-          detail: `Manager ${currentUser.name} added focus task: "${newFocusTitle.trim()}" directly for user ${selectedUser.name}`,
-          ipAddress: '127.0.0.1'
-        }
-      });
-
-      if (selectedUserId !== currentUser.id) {
-        dispatch({
-          type: 'ADD_NOTIFICATION',
-          payload: {
-            id: `n_${Date.now()}_assigned`,
-            type: 'task_update',
-            priority: 'Normal',
-            title: 'New Focus Task Assigned',
-            message: `Manager ${currentUser.name} added task "${newFocusTitle.trim()}" directly to your focus list.`,
-            timestamp: new Date().toISOString(),
-            read: false,
-            projectId: newFocusProject,
-            navigateTo: '/daily-plan'
-          }
-        });
-      }
-      
-      showToast('Focus task added to plan.', 'success');
-    }
-
-    setNewFocusTitle('');
-    setNewFocusPriority('Medium');
-    setNewFocusEstimate('');
-    setIsAddingFocusTask(false);
+    dispatch({ type: 'ADD_PLAN_ITEM', payload: { id: `pi_${Date.now()}`, userId: currentUser.id, title: `[${meeting.platform}] ${actionItem.title}`, priority: 'High', status: 'To Do' } });
   };
 
   return (
@@ -275,41 +138,14 @@ export default function DailyPlan() {
 
       {/* ── Page Header ── */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '20px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <h1 style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: 0 }}>
-              Smart Daily Plan
-            </h1>
-            {/* User Selector Dropdown for Managers/PMO */}
-            {['Manager', 'PMO'].includes(currentUser.role) && (
-              <div style={{
-                display: 'flex', alignItems: 'center', gap: '8px',
-                backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)',
-                borderRadius: '8px', padding: '4px 10px'
-              }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Viewing:</span>
-                <select
-                  value={selectedUserId}
-                  onChange={(e) => setSelectedUserId(e.target.value)}
-                  style={{
-                    backgroundColor: 'transparent', color: 'var(--text-primary)',
-                    border: 'none', fontSize: '12px', fontWeight: 700,
-                    outline: 'none', cursor: 'pointer', fontFamily: 'inherit'
-                  }}
-                >
-                  {allUsers.map(u => (
-                    <option key={u.id} value={u.id} style={{ backgroundColor: 'var(--bg-surface)' }}>
-                      {u.name} ({u.role})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
-            Focus plan for <strong style={{ color: 'var(--text-primary)' }}>{selectedUser.name}</strong> ({selectedUser.role}).
+        <div>
+          <h1 style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--text-primary)', marginBottom: '6px' }}>
+            Smart Daily Plan
+          </h1>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '3px' }}>
+            Good morning, <strong style={{ color: 'var(--text-primary)' }}>{currentUser.name}</strong>. Your AI-orchestrated focus plan for today.
           </p>
-          <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: 0 }}>
+          <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             {todayStr}
           </p>
         </div>
@@ -388,7 +224,7 @@ export default function DailyPlan() {
           <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '22px' }}>
             <SectionHeader icon={Sparkles} title="Assigned Focus Tasks" iconColor="#818cf8" count={myTasks.length} />
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '14px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {myTasks.length === 0 ? (
                 <div style={{ padding: '28px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', borderRadius: '8px', border: '1px dashed var(--border)' }}>
                   No active project tasks allocated for today.
@@ -398,352 +234,81 @@ export default function DailyPlan() {
                   const proj = projects.find(p => p.id === t.projectId);
                   const isDone = t.status === 'Completed';
                   const isBlocked = t.status === 'Blocked';
-                  const isPendingApproval = t.approvalStatus === 'Pending';
-                  const isOnHold = t.approvalStatus === 'Hold';
-                  const isRejected = t.approvalStatus === 'Rejected';
-                  
-                  // Disable checking off unless approved
-                  const checkboxDisabled = isPendingApproval || isOnHold || isRejected;
-
-                  // Border and background styles
-                  let cardBg = isDone ? 'var(--bg-page)' : 'var(--bg-elevated)';
-                  let cardBorder = isBlocked ? 'rgba(248,81,73,0.3)' : 'var(--border)';
-                  let cardBorderLeftColor = isDone ? 'var(--border)' : isBlocked ? '#f85149' : '#818cf8';
-
-                  if (isPendingApproval) {
-                    cardBg = 'rgba(255, 140, 0, 0.03)';
-                    cardBorder = '1px dashed rgba(255, 140, 0, 0.4)';
-                    cardBorderLeftColor = '#ff8c00';
-                  } else if (isOnHold) {
-                    cardBg = 'rgba(246, 194, 62, 0.03)';
-                    cardBorder = '1px dashed rgba(246, 194, 62, 0.4)';
-                    cardBorderLeftColor = '#f6c23e';
-                  } else if (isRejected) {
-                    cardBg = 'rgba(248, 81, 73, 0.02)';
-                    cardBorder = '1px solid rgba(248, 81, 73, 0.2)';
-                    cardBorderLeftColor = '#f85149';
-                  }
-
                   return (
                     <div key={t.id} style={{
-                      display: 'flex', flexDirection: 'column', gap: '10px',
+                      display: 'flex', alignItems: 'flex-start', gap: '14px',
                       padding: '14px 16px', borderRadius: '10px',
-                      backgroundColor: cardBg,
-                      border: `1px solid ${cardBorder}`,
-                      borderLeft: `4px solid ${cardBorderLeftColor}`,
+                      backgroundColor: isDone ? 'var(--bg-page)' : 'var(--bg-elevated)',
+                      border: `1px solid ${isBlocked ? 'rgba(248,81,73,0.3)' : 'var(--border)'}`,
+                      borderLeft: `4px solid ${isDone ? 'var(--border)' : isBlocked ? '#f85149' : '#818cf8'}`,
                       opacity: isDone ? 0.65 : 1,
                       transition: 'all 0.2s ease',
                     }}>
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
-                        {/* Checkbox button */}
-                        <button
-                          onClick={() => {
-                            if (checkboxDisabled) {
-                              showToast('This task is locked until manager approval.', 'warning');
-                              return;
-                            }
-                            handleToggleTask(t);
-                          }}
-                          disabled={checkboxDisabled}
-                          title={checkboxDisabled ? 'Locked (Requires approval)' : isDone ? 'Mark incomplete' : 'Mark complete'}
-                          style={{
-                            width: '22px', height: '22px', borderRadius: '6px', flexShrink: 0, marginTop: '2px',
-                            border: `2px solid ${isDone ? '#38c172' : checkboxDisabled ? 'rgba(255,255,255,0.1)' : 'var(--border)'}`,
-                            backgroundColor: isDone ? '#38c172' : 'transparent',
-                            cursor: checkboxDisabled ? 'not-allowed' : 'pointer', 
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            transition: 'all 0.15s', padding: 0,
-                            opacity: checkboxDisabled ? 0.5 : 1
-                          }}
-                        >
-                          {isDone ? (
-                            <Check size={13} color="white" strokeWidth={3} />
-                          ) : checkboxDisabled ? (
-                            <Clock size={11} style={{ color: 'var(--text-muted)' }} />
-                          ) : null}
-                        </button>
+                      {/* Checkbox */}
+                      <button
+                        onClick={() => handleToggleTask(t)}
+                        title={isDone ? 'Mark incomplete' : 'Mark complete'}
+                        style={{
+                          width: '22px', height: '22px', borderRadius: '6px', flexShrink: 0, marginTop: '2px',
+                          border: `2px solid ${isDone ? '#38c172' : 'var(--border)'}`,
+                          backgroundColor: isDone ? '#38c172' : 'transparent',
+                          cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          transition: 'all 0.15s', padding: 0,
+                        }}
+                      >
+                        {isDone && <Check size={13} color="white" strokeWidth={3} />}
+                      </button>
 
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          {/* Title row */}
-                          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', marginBottom: '6px' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                              <span style={{
-                                fontSize: '14px', fontWeight: 600, lineHeight: 1.4,
-                                color: isDone ? 'var(--text-muted)' : 'var(--text-primary)',
-                                textDecoration: isDone ? 'line-through' : 'none',
-                              }}>
-                                {t.title}
-                              </span>
-                              {/* Task Approval Badges */}
-                              {isPendingApproval && (
-                                <span style={{ fontSize: '10px', color: '#ff8c00', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                  <AlertTriangle size={11} /> PENDING MANAGER APPROVAL
-                                </span>
-                              )}
-                              {isOnHold && (
-                                <span style={{ fontSize: '10px', color: '#f6c23e', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                  <Info size={11} /> ON HOLD
-                                </span>
-                              )}
-                              {isRejected && (
-                                <span style={{ fontSize: '10px', color: '#f85149', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                  <XCircle size={11} /> REJECTED BY MANAGER
-                                </span>
-                              )}
-                            </div>
-                            <PriorityPill priority={t.priority} />
-                          </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        {/* Title row */}
+                        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', marginBottom: '6px' }}>
+                          <span style={{
+                            fontSize: '14px', fontWeight: 600, lineHeight: 1.4,
+                            color: isDone ? 'var(--text-muted)' : 'var(--text-primary)',
+                            textDecoration: isDone ? 'line-through' : 'none',
+                          }}>
+                            {t.title}
+                          </span>
+                          <PriorityPill priority={t.priority} />
+                        </div>
 
-                          {/* Meta row */}
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', marginBottom: '8px' }}>
-                            {proj && (
-                              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
-                                {proj.code}
-                              </span>
-                            )}
-                            <span style={{
-                              fontSize: '12px', fontWeight: 600,
-                              color: isBlocked ? '#f85149' : isDone ? '#38c172' : 'var(--text-secondary)',
-                            }}>
-                              {t.status}
+                        {/* Meta row */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                          {proj && (
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                              {proj.code}
                             </span>
-                            <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <Clock size={12} style={{ flexShrink: 0 }} />
-                              {t.deadline}
-                            </span>
-                            {t.estimatedHours > 0 && (
-                              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                                Est: {t.estimatedHours}h
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Progress bar */}
-                          {!isPendingApproval && !isRejected && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <div style={{ flex: 1, height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)' }}>
-                                <div style={{
-                                  height: '100%', borderRadius: '3px',
-                                  width: `${t.progress}%`,
-                                  backgroundColor: isDone ? '#38c172' : isBlocked ? '#f85149' : '#818cf8',
-                                  transition: 'width 0.4s ease',
-                                }} />
-                              </div>
-                              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', flexShrink: 0, minWidth: '30px' }}>
-                                {t.progress}%
-                              </span>
-                            </div>
                           )}
+                          <span style={{
+                            fontSize: '12px', fontWeight: 600,
+                            color: isBlocked ? '#f85149' : isDone ? '#38c172' : 'var(--text-secondary)',
+                          }}>
+                            {t.status}
+                          </span>
+                          <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <Clock size={12} style={{ flexShrink: 0 }} />
+                            {t.deadline}
+                          </span>
+                        </div>
+
+                        {/* Progress bar */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <div style={{ flex: 1, height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)' }}>
+                            <div style={{
+                              height: '100%', borderRadius: '3px',
+                              width: `${t.progress}%`,
+                              backgroundColor: isDone ? '#38c172' : isBlocked ? '#f85149' : '#818cf8',
+                              transition: 'width 0.4s ease',
+                            }} />
+                          </div>
+                          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', flexShrink: 0, minWidth: '30px' }}>
+                            {t.progress}%
+                          </span>
                         </div>
                       </div>
-
-                      {/* Manager Decision Console inside task card */}
-                      {['Manager', 'PMO'].includes(currentUser.role) && (isPendingApproval || isOnHold || isRejected) && (
-                        <div style={{
-                          display: 'flex', alignItems: 'center', gap: '8px',
-                          marginTop: '4px', paddingTop: '8px', borderTop: '1px solid var(--border)',
-                          justifyContent: 'flex-end'
-                        }}>
-                          <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginRight: 'auto', fontWeight: 600 }}>
-                            Manager Actions:
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              dispatch({ type: 'UPDATE_TASK', payload: { id: t.id, approvalStatus: 'Approved' } });
-                              showToast('Task approved successfully.', 'success');
-                            }}
-                            style={{
-                              padding: '4px 10px', borderRadius: '5px', border: 'none',
-                              backgroundColor: 'rgba(56, 193, 114, 0.15)', color: '#38c172',
-                              fontSize: '11px', fontWeight: 600, cursor: 'pointer'
-                            }}
-                          >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              dispatch({ type: 'UPDATE_TASK', payload: { id: t.id, approvalStatus: 'Hold' } });
-                              showToast('Task placed on hold.', 'info');
-                            }}
-                            style={{
-                              padding: '4px 10px', borderRadius: '5px', border: 'none',
-                              backgroundColor: 'rgba(246, 194, 62, 0.15)', color: '#f6c23e',
-                              fontSize: '11px', fontWeight: 600, cursor: 'pointer'
-                            }}
-                          >
-                            Hold
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              dispatch({ type: 'UPDATE_TASK', payload: { id: t.id, approvalStatus: 'Rejected' } });
-                              showToast('Task request rejected.', 'error');
-                            }}
-                            style={{
-                              padding: '4px 10px', borderRadius: '5px', border: 'none',
-                              backgroundColor: 'rgba(248, 81, 73, 0.15)', color: '#f85149',
-                              fontSize: '11px', fontWeight: 600, cursor: 'pointer'
-                            }}
-                          >
-                            Reject
-                          </button>
-                          {isRejected && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                dispatch({ type: 'DELETE_TASK', payload: t.id });
-                                showToast('Rejected task deleted.', 'success');
-                              }}
-                              style={{
-                                padding: '4px 10px', borderRadius: '5px', border: 'none',
-                                backgroundColor: 'transparent', color: '#f85149',
-                                fontSize: '11px', fontWeight: 600, cursor: 'pointer'
-                              }}
-                            >
-                              Delete
-                            </button>
-                          )}
-                        </div>
-                      )}
                     </div>
                   );
                 })
-              )}
-            </div>
-
-            {/* Request/Add Focus Task Form inside Section 1 */}
-            <div style={{ borderTop: '1px solid var(--border)', paddingTop: '16px', marginTop: '16px' }}>
-              {isAddingFocusTask ? (
-                <form onSubmit={handleAddFocusTask} style={{
-                  padding: '16px', borderRadius: '10px',
-                  backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
-                  display: 'flex', flexDirection: 'column', gap: '12px'
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      {currentUser.role === 'Team Member' ? 'Request Focus Task' : 'Add Focus Task'}
-                    </span>
-                    <button type="button" onClick={() => setIsAddingFocusTask(false)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
-                      <X size={16} style={{ color: 'var(--text-muted)' }} />
-                    </button>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>TASK TITLE</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Sub-task for Sun Dharma"
-                      value={newFocusTitle}
-                      onChange={e => setNewFocusTitle(e.target.value)}
-                      required
-                      style={{
-                        padding: '8px 12px', borderRadius: '6px', fontSize: '13px',
-                        border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)', outline: 'none'
-                      }}
-                    />
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>PROJECT</label>
-                      <select
-                        value={newFocusProject}
-                        onChange={e => setNewFocusProject(e.target.value)}
-                        required
-                        style={{
-                          padding: '8px 10px', borderRadius: '6px', fontSize: '13px',
-                          border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)', outline: 'none'
-                        }}
-                      >
-                        <option value="">Select Project</option>
-                        {projects.map(p => (
-                          <option key={p.id} value={p.id}>{p.code} - {p.name}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>PRIORITY</label>
-                      <select
-                        value={newFocusPriority}
-                        onChange={e => setNewFocusPriority(e.target.value)}
-                        style={{
-                          padding: '8px 10px', borderRadius: '6px', fontSize: '13px',
-                          border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)', outline: 'none'
-                        }}
-                      >
-                        {['Critical', 'High', 'Medium', 'Low'].map(p => (
-                          <option key={p} value={p}>{p}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>DEADLINE</label>
-                      <input
-                        type="date"
-                        value={newFocusDeadline}
-                        onChange={e => setNewFocusDeadline(e.target.value)}
-                        required
-                        style={{
-                          padding: '8px 12px', borderRadius: '6px', fontSize: '13px',
-                          border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)', outline: 'none'
-                        }}
-                      />
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>EST. HOURS</label>
-                      <input
-                        type="number"
-                        placeholder="e.g. 4"
-                        value={newFocusEstimate}
-                        onChange={e => setNewFocusEstimate(e.target.value)}
-                        style={{
-                          padding: '8px 12px', borderRadius: '6px', fontSize: '13px',
-                          border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)', outline: 'none'
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <button type="submit" style={{
-                    padding: '8px 16px', borderRadius: '6px', border: 'none',
-                    backgroundColor: '#818cf8', color: 'white', fontSize: '13px',
-                    fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
-                    marginTop: '4px'
-                  }}>
-                    {currentUser.role === 'Team Member' ? 'Submit for Approval' : 'Add Task'}
-                  </button>
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsAddingFocusTask(true);
-                    if (projects.length > 0) setNewFocusProject(projects[0].id);
-                    setNewFocusDeadline(new Date(Date.now() + 86400000).toISOString().substring(0, 10)); // tomorrow
-                  }}
-                  style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                    padding: '10px 14px', borderRadius: '8px', border: '1px dashed var(--border)',
-                    backgroundColor: 'var(--bg-page)', color: 'var(--text-secondary)',
-                    fontSize: '13px', fontWeight: 600, cursor: 'pointer', width: '100%',
-                    transition: 'all 0.25s'
-                  }}
-                >
-                  <Plus size={15} />
-                  {currentUser.role === 'Team Member' ? 'Request focus task...' : 'Add focus task to plan...'}
-                </button>
               )}
             </div>
           </div>

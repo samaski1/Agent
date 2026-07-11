@@ -6,7 +6,7 @@ import { Plus, Filter, AlertCircle } from 'lucide-react';
 
 export default function Tasks() {
   const { state, dispatch } = useApp();
-  const { tasks, projects, users, currentUser } = state;
+  const { tasks, projects, users } = state;
 
   const [selectedProject, setSelectedProject] = useState('All');
   const [selectedPriority, setSelectedPriority] = useState('All');
@@ -80,11 +80,9 @@ export default function Tasks() {
           <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Task Board</h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Track and progress deliverables. Drag and drop cards to update status.</p>
         </div>
-        {currentUser?.role !== 'Team Member' && (
-          <button className="btn btn-primary" onClick={() => setCreateModalOpen(true)}>
-            <Plus size={14} /> Add Task
-          </button>
-        )}
+        <button className="btn btn-primary" onClick={() => setCreateModalOpen(true)}>
+          <Plus size={14} /> Add Task
+        </button>
       </div>
 
       {/* Filter Bar */}

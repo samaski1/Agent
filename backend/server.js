@@ -10,8 +10,7 @@ process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 const app = express();
 
 app.use(cors());
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ limit: '10mb', extended: true }));
+app.use(express.json());
 
 // Load database connection URI with a local fallback
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/pmo_db';
@@ -35,8 +34,6 @@ const FALLBACK_DB_PATH = path.join(__dirname, 'db_fallback.json');
 
 const multer = require('multer');
 const pdfParse = require('pdf-parse');
-const XLSX = require('xlsx');
-const mammoth = require('mammoth');
 
 // Ensure upload directory exists
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
@@ -69,62 +66,17 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
 
     const { originalname, filename, mimetype, size, path: filePath } = req.file;
     const fileUrl = `http://localhost:5000/uploads/${filename}`;
-    const extension = path.extname(originalname).toLowerCase();
     
     let parsedText = '';
     
-    if (mimetype === 'application/pdf' || extension === '.pdf') {
+    if (mimetype === 'application/pdf') {
       try {
         const dataBuffer = fs.readFileSync(filePath);
-        const uint8 = new Uint8Array(dataBuffer);
-        const parser = new pdfParse.PDFParse(uint8);
-        await parser.load();
-        const textObj = await parser.getText();
-        
-        let combinedText = '';
-        if (textObj) {
-          if (typeof textObj === 'string') {
-            combinedText = textObj;
-          } else if (textObj.text) {
-            combinedText = textObj.text;
-          }
-        }
-        parsedText = combinedText;
+        const data = await pdfParse(dataBuffer);
+        parsedText = data.text || '';
       } catch (parseErr) {
         console.error('[Upload API] PDF parsing error:', parseErr);
         parsedText = 'Error parsing PDF text.';
-      }
-    } else if (
-      mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' || 
-      mimetype === 'application/vnd.ms-excel' || 
-      extension === '.xlsx' || 
-      extension === '.xls'
-    ) {
-      try {
-        const workbook = XLSX.readFile(filePath);
-        let excelText = '';
-        workbook.SheetNames.forEach(sheetName => {
-          const sheet = workbook.Sheets[sheetName];
-          const csv = XLSX.utils.sheet_to_csv(sheet);
-          excelText += `--- Sheet: ${sheetName} ---\n${csv}\n\n`;
-        });
-        parsedText = excelText;
-      } catch (parseErr) {
-        console.error('[Upload API] Excel parsing error:', parseErr);
-        parsedText = 'Error parsing Excel spreadsheet.';
-      }
-    } else if (
-      mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || 
-      mimetype === 'application/msword' || 
-      extension === '.docx' || 
-      extension === '.doc'
-    ) {
-      try {
-        const result = await mammoth.extractRawText({ path: filePath });
-        parsedText = result.value || '';
-      } catch (parseErr) {
-        console.error('[Upload API] Word parsing error:', parseErr);
-        parsedText = 'Error parsing Word document.';
       }
     }
 
@@ -421,58 +373,6 @@ if (fs.existsSync(frontendDistPath)) {
     }
   });
 }
-
-// Proxy endpoint to route AI requests through backend and avoid browser CORS blocks
-app.post('/api/proxy-ai', async (req, res) => {
-  const { url, apiKey, model, messages, tools, tool_choice } = req.body;
-  
-  if (!apiKey) {
-    return res.status(400).json({ error: 'API key is required.' });
-  }
-  if (!url) {
-    return res.status(400).json({ error: 'Endpoint URL is required.' });
-  }
-
-  try {
-    const isNvidia = apiKey.startsWith('nvapi-');
-    const headers = {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`
-    };
-    if (!isNvidia) {
-      headers['HTTP-Referer'] = 'http://localhost:5173';
-      headers['X-Title'] = 'Nexus PMO';
-    }
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: headers,
-      body: JSON.stringify({
-        model,
-        messages,
-        ...(tools && tools.length > 0 && { tools }),
-        ...(tool_choice && { tool_choice })
-      })
-    });
-
-    const responseText = await response.text();
-    let data;
-    try {
-      data = JSON.parse(responseText);
-    } catch (e) {
-      data = { error: responseText };
-    }
-
-    if (!response.ok) {
-      return res.status(response.status).json(data);
-    }
-    
-    res.json(data);
-  } catch (err) {
-    console.error('[AI Proxy Error]:', err);
-    res.status(500).json({ error: err.message });
-  }
-});
 
 // Start listening
 app.listen(PORT, () => {
