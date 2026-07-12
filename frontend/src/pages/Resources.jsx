@@ -1,11 +1,12 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
-import { Users, Mail, CheckCircle, AlertTriangle, Hammer, Bell } from 'lucide-react';
+import { Mail, Bell, Sparkles } from 'lucide-react';
+import { getResourceProfiles } from '../utils/learningEngine';
 
 export default function Resources() {
   const { state, dispatch } = useApp();
-  const { users, currentUser, tasks } = state;
+  const { users, currentUser, tasks, taskCompletionHistory = [] } = state;
   const { showToast } = useToast();
 
   const isManager = currentUser && (currentUser.role === 'Manager' || currentUser.role === 'PMO');
@@ -54,6 +55,9 @@ export default function Resources() {
   const overloadedCount = users.filter(u => u.workload >= 85).length;
   const availableCount = users.filter(u => u.available).length;
 
+  // AI Learning Engine - Fetch performance profiles
+  const profiles = getResourceProfiles(taskCompletionHistory, users);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -87,6 +91,8 @@ export default function Resources() {
       <div className="grid-3">
         {users.map(user => {
           const wColor = getWorkloadColor(user.workload);
+          const profile = profiles.find(p => p.userId === user.id) || { totalCompleted: 0, avgAccuracy: 80, avgVelocity: 1.0, strengths: {} };
+
           return (
             <div key={user.id} className="card" style={{ padding: '16px', gap: '10px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -135,6 +141,26 @@ export default function Resources() {
                   />
                 </div>
               </div>
+
+              {/* AI Performance profile stats */}
+              {profile.totalCompleted > 0 && (
+                <div style={{
+                  marginTop: '8px', padding: '10px 12px', borderRadius: '8px',
+                  backgroundColor: 'rgba(139, 92, 246, 0.04)',
+                  border: '1px solid rgba(139, 92, 246, 0.12)',
+                  display: 'flex', flexDirection: 'column', gap: '6px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 600, color: 'var(--accent)' }}>
+                    <Sparkles size={11} style={{ color: 'var(--accent)' }} />
+                    <span>AI PERFORMANCE METRICS</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: 'var(--text-secondary)' }}>
+                    <span>Accuracy: <strong style={{ color: 'var(--accent-cyan)' }}>{profile.avgAccuracy}%</strong></span>
+                    <span>Velocity: <strong style={{ color: 'var(--success)' }}>{profile.avgVelocity}x</strong></span>
+                    <span>Completed: <strong style={{ color: 'var(--text-primary)' }}>{profile.totalCompleted}</strong></span>
+                  </div>
+                </div>
+              )}
 
               {isManager && user.role === 'Team Member' && (
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: '10px', display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>

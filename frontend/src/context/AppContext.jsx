@@ -22,6 +22,7 @@ const defaultState = {
   vendors: initialData.vendors,
   changeRequests: initialData.changeRequests,
   dailyPlanItems: [],
+  taskCompletionHistory: initialData.taskCompletionHistory || [],
   meetings: initialData.meetings || [],
   integrations: { teamsConnected: true, outlookConnected: true },
   lastSyncTime: new Date().toISOString(),
@@ -81,6 +82,9 @@ const getInitialState = () => {
     }
     if (!stateObj.lastSyncTime) {
       stateObj.lastSyncTime = new Date().toISOString();
+    }
+    if (!stateObj.taskCompletionHistory) {
+      stateObj.taskCompletionHistory = initialData.taskCompletionHistory || [];
     }
 
     // Force sync when projects schema transitions to Sun Dharma, UPK, Rallip
@@ -217,12 +221,42 @@ function appReducer(state, action) {
       newState.tasks = state.tasks.map(t => t.id === action.payload.id ? { ...t, ...action.payload } : t);
       break;
 
-    case 'UPDATE_TASK_STATUS':
+    case 'UPDATE_TASK_STATUS': {
       newState.tasks = state.tasks.map(t => t.id === action.payload.id ? { ...t, status: action.payload.status } : t);
+      if (action.payload.status === 'Completed') {
+        const completedTask = state.tasks.find(t => t.id === action.payload.id);
+        if (completedTask) {
+          const completionRecord = {
+            ...completedTask,
+            status: 'Completed',
+            progress: 100,
+            completedAt: new Date().toISOString(),
+            loggedHours: completedTask.loggedHours || completedTask.estimatedHours || 8
+          };
+          newState.taskCompletionHistory = [completionRecord, ...(state.taskCompletionHistory || [])];
+        }
+      }
       break;
+    }
 
-    case 'CLOSE_TASK':
+    case 'CLOSE_TASK': {
+      const taskToClose = state.tasks.find(t => t.id === action.payload);
       newState.tasks = state.tasks.map(t => t.id === action.payload ? { ...t, status: 'Completed', progress: 100 } : t);
+      if (taskToClose) {
+        const completionRecord = {
+          ...taskToClose,
+          status: 'Completed',
+          progress: 100,
+          completedAt: new Date().toISOString(),
+          loggedHours: taskToClose.loggedHours || taskToClose.estimatedHours || 8
+        };
+        newState.taskCompletionHistory = [completionRecord, ...(state.taskCompletionHistory || [])];
+      }
+      break;
+    }
+
+    case 'RECORD_TASK_COMPLETION':
+      newState.taskCompletionHistory = [action.payload, ...(state.taskCompletionHistory || [])];
       break;
 
     case 'REASSIGN_TASK':

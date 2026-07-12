@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { getPortfolioMetrics } from '../utils/aiEngine';
+import { getProcessBottlenecks } from '../utils/learningEngine';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, 
   PieChart, Pie, Cell, AreaChart, Area, Label
@@ -9,13 +10,13 @@ import {
   ChartContainer, ChartTooltip, ChartTooltipContent 
 } from '../components/ui/chart';
 import { 
-  TrendingUp, DollarSign, Users, Award, ShieldCheck, 
-  Briefcase, Activity, AlertTriangle, Play 
+  DollarSign, Users, Award, 
+  Activity, Sparkles
 } from 'lucide-react';
 
 export default function Analytics() {
   const { state } = useApp();
-  const { projects, users, tasks, risks, escalations, budgetData } = state;
+  const { projects, users, tasks, risks, escalations, budgetData, taskCompletionHistory = [] } = state;
 
   // Compute portfolio-wide metrics
   const metrics = useMemo(() => {
@@ -30,6 +31,11 @@ export default function Analytics() {
   const totalSpentLakhs = useMemo(() => {
     return Object.values(budgetData).reduce((sum, item) => sum + (item.spent || 0), 0) / 100000;
   }, [budgetData]);
+
+  // AI Learning Engine - Process Bottlenecks
+  const bottlenecks = useMemo(() => {
+    return getProcessBottlenecks(taskCompletionHistory, tasks, escalations);
+  }, [taskCompletionHistory, tasks, escalations]);
 
   // 1. Budget vs Spend Data
   const budgetSpendData = useMemo(() => {
@@ -116,7 +122,7 @@ export default function Analytics() {
   };
 
   return (
-    <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '24px', overflowY: 'auto', height: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', overflowY: 'auto', height: '100%', paddingBottom: '24px' }}>
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
@@ -358,7 +364,51 @@ export default function Analytics() {
             </ChartContainer>
           </div>
         </div>
+      </div>
 
+      {/* AI Process Bottlenecks & Optimization Panel */}
+      <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px', border: '1px solid rgba(139, 92, 246, 0.22)', backgroundColor: 'rgba(139, 92, 246, 0.03)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Sparkles size={16} style={{ color: 'var(--accent)' }} />
+          <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>AI Process Optimization & Bottleneck Scan</h2>
+        </div>
+        <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '-8px' }}>
+          Continuous analysis of workflow states to isolate operational delays and approval blocks.
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+          {bottlenecks.map((b, idx) => (
+            <div key={idx} style={{
+              padding: '12px 16px', borderRadius: '10px',
+              backgroundColor: 'rgba(255, 255, 255, 0.02)',
+              border: '1px solid rgba(255, 255, 255, 0.04)',
+              display: 'flex', flexDirection: 'column', gap: '8px'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{b.process}</span>
+                <span style={{
+                  fontSize: '9px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px',
+                  backgroundColor: b.severity === 'Critical' ? 'rgba(239, 68, 68, 0.12)' : b.severity === 'High' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(245, 158, 11, 0.12)',
+                  color: b.severity === 'Critical' || b.severity === 'High' ? 'var(--danger)' : 'var(--warning)',
+                  border: b.severity === 'Critical' || b.severity === 'High' ? '1px solid rgba(239, 68, 68, 0.2)' : '1px solid rgba(245, 158, 11, 0.2)'
+                }}>
+                  {b.severity}
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'baseline' }}>
+                <span style={{ fontSize: '18px', fontWeight: 700, color: 'var(--warning)', fontFamily: 'var(--font-mono)' }}>{b.avgWaitDays} days</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>avg turnaround (impacts {b.impactedProjects} projects)</span>
+              </div>
+              <div style={{
+                fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4,
+                padding: '6px 10px', borderRadius: '6px', backgroundColor: 'rgba(255, 255, 255, 0.01)',
+                border: '1px solid rgba(255, 255, 255, 0.03)'
+              }}>
+                <strong>Mitigation Strategy:</strong> {b.recommendation}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

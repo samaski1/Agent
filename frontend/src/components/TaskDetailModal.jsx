@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { X, Calendar, User, Clock, CheckCircle2, AlertTriangle, Layers } from 'lucide-react';
+import { X, Calendar, Clock, AlertTriangle, HeartPulse, UserPlus } from 'lucide-react';
+import { recommendBestResource, getSelfHealingActions, predictETA } from '../utils/learningEngine';
 
 export default function TaskDetailModal({ isOpen, onClose, taskId }) {
   const { state, dispatch } = useApp();
-  const { tasks, projects, users, dependencies } = state;
+  const { tasks, projects, users, dependencies, taskCompletionHistory = [] } = state;
 
   const task = tasks.find(t => t.id === taskId);
   const project = task ? projects.find(p => p.id === task.projectId) : null;
@@ -29,6 +30,42 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
     }
   }, [task]);
 
+  // Derived Task Type (safe fallback if task is undefined)
+  const derivedType = task ? (task.taskType || 'Backend') : 'Backend';
+
+  // AI Resource Recommendations (Primary + Alternatives with their respective estimates)
+  const resourceRecommendations = useMemo(() => {
+    if (!task) return null;
+    const taskInput = {
+      taskType: derivedType,
+      complexity: task.complexity || 'Medium'
+    };
+    const rec = recommendBestResource(taskInput, taskCompletionHistory, users);
+    if (!rec || !rec.recommended) return null;
+
+    // Calculate individual ETAs for suggestions
+    const recETA = predictETA({ ...taskInput, assigneeId: rec.recommended.userId }, taskCompletionHistory, users);
+    const recommendedWithETA = { ...rec.recommended, predictedHours: recETA.predictedHours };
+
+    const alternativesWithETA = rec.alternatives.map(alt => {
+      const altETA = predictETA({ ...taskInput, assigneeId: alt.userId }, taskCompletionHistory, users);
+      return { ...alt, predictedHours: altETA.predictedHours };
+    });
+
+    return {
+      recommended: recommendedWithETA,
+      alternatives: alternativesWithETA,
+      reasoning: rec.reasoning
+    };
+  }, [task, derivedType, taskCompletionHistory, users]);
+
+  // AI Self Healing Corrective Actions (safe fallback if task is undefined)
+  const healingActions = useMemo(() => {
+    if (!task) return null;
+    return getSelfHealingActions(task, project, tasks, taskCompletionHistory, users);
+  }, [task, project, tasks, taskCompletionHistory, users]);
+
+  // Render check: must be after hooks to satisfy Rules of Hooks!
   if (!isOpen || !task) return null;
 
   const taskDependencies = dependencies.filter(d => d.toTaskId === task.id);
@@ -106,6 +143,42 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
               {task.description || 'No description provided.'}
             </div>
 
+            {/* AI Self-Healing Corrective Suggestions Widget */}
+            {healingActions?.actions && healingActions.actions.length > 0 && healingActions.actions[0].action !== 'No corrective action required at this stage.' && (
+              <div style={{
+                border: '1px solid rgba(139,92,246,0.22)',
+                borderRadius: '8px',
+                padding: '12px 14px',
+                backgroundColor: 'rgba(139,92,246,0.04)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--accent)' }}>
+                  <HeartPulse size={14} style={{ color: 'var(--accent)' }} />
+                  <span>💡 AI SELF-HEALING CORRECTION OPTIONS</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '2px' }}>
+                  {healingActions.actions.map((act, actIdx) => (
+                    <div key={actIdx} style={{
+                      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                      fontSize: '11px', color: 'var(--text-secondary)'
+                    }}>
+                      <span>• {act.action}</span>
+                      <span style={{
+                        fontSize: '9px', fontWeight: 600, padding: '1px 6px', borderRadius: 4,
+                        backgroundColor: act.impact === 'High' ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.12)',
+                        color: act.impact === 'High' ? 'var(--danger)' : 'var(--warning)',
+                        border: act.impact === 'High' ? '1px solid rgba(239,68,68,0.2)' : '1px solid rgba(245,158,11,0.2)'
+                      }}>
+                        {act.impact} Impact
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Blockers alert */}
             {blockerTasks.length > 0 && (
               <div style={{
@@ -129,7 +202,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
               </div>
             )}
 
-            <div className="grid-2">
+            <div className="grid-2" style={{ marginBottom: '4px' }}>
               <div className="form-group">
                 <label className="form-label">Task Status</label>
                 <select 
@@ -163,6 +236,63 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                 </select>
               </div>
             </div>
+
+            {/* AI Multi-Resource suggestions widget displaying member specific estimates */}
+            {resourceRecommendations?.recommended && (
+              <div style={{
+                marginTop: '-8px', marginBottom: '8px', display: 'flex', flexDirection: 'column', gap: '8px',
+                padding: '10px 12px', borderRadius: '8px', border: '1px solid rgba(6,182,212,0.18)',
+                background: 'rgba(6,182,212,0.04)'
+              }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
+                  <UserPlus size={12} style={{ color: 'var(--accent-cyan)' }} />
+                  <span>AI Resource Suggestions & Specific ETAs:</span>
+                </div>
+                
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', marginTop: '2px' }}>
+                  {/* Primary Suggestion Option */}
+                  <button
+                    type="button"
+                    style={{
+                      border: formData.assigneeId === resourceRecommendations.recommended.userId ? '1.5px solid var(--accent-cyan)' : '1px solid rgba(6,182,212,0.22)',
+                      borderRadius: '6px', padding: '6px 8px',
+                      background: formData.assigneeId === resourceRecommendations.recommended.userId ? 'rgba(6,182,212,0.12)' : 'rgba(255,255,255,0.01)',
+                      color: '#fff', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left'
+                    }}
+                    onClick={() => setFormData({ ...formData, assigneeId: resourceRecommendations.recommended.userId })}
+                  >
+                    <span style={{ fontSize: '10.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      ⭐ {resourceRecommendations.recommended.name}
+                    </span>
+                    <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {resourceRecommendations.recommended.score}%</span>
+                    <span style={{ fontSize: '10px', color: 'var(--accent-cyan)', fontWeight: 600, marginTop: '2px' }}>
+                      Estimate: {resourceRecommendations.recommended.predictedHours} hrs
+                    </span>
+                  </button>
+
+                  {/* Alternative Suggestion Options */}
+                  {resourceRecommendations.alternatives.map((alt, altIdx) => (
+                    <button
+                      key={altIdx}
+                      type="button"
+                      style={{
+                        border: formData.assigneeId === alt.userId ? '1.5px solid var(--accent-cyan)' : '1px solid rgba(255,255,255,0.06)',
+                        borderRadius: '6px', padding: '6px 8px',
+                        background: formData.assigneeId === alt.userId ? 'rgba(6,182,212,0.12)' : 'rgba(255,255,255,0.01)',
+                        color: '#fff', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left'
+                      }}
+                      onClick={() => setFormData({ ...formData, assigneeId: alt.userId })}
+                    >
+                      <span style={{ fontSize: '10.5px', fontWeight: 600 }}>👤 {alt.name}</span>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {alt.score}%</span>
+                      <span style={{ fontSize: '10px', color: 'var(--success)', fontWeight: 600, marginTop: '2px' }}>
+                        Estimate: {alt.predictedHours} hrs
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="form-group">
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>

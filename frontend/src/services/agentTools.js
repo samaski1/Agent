@@ -7,6 +7,7 @@ import {
   getPortfolioMetrics 
 } from '../utils/aiEngine';
 import { generateDailyPlan } from '../data/mockData';
+import { predictETA, getResourceProfiles, getExecutiveInsights } from '../utils/learningEngine';
 
 // Factory to bind current context state, dispatch, and navigate to LLM tools
 export function buildToolHandlers(state, dispatch, navigate) {
@@ -1030,6 +1031,48 @@ export function buildToolHandlers(state, dispatch, navigate) {
       });
 
       return { success: true, message: `Successfully imported "${actionItem.title}" into your Custom Daily Checklist.` };
+    },
+
+    get_ai_estimation: async (args) => {
+      try {
+        const history = state.taskCompletionHistory || [];
+        const taskInput = {
+          taskType: args.task_type || 'Backend',
+          complexity: args.complexity || 'Medium',
+          priority: args.priority || 'Medium',
+          assigneeId: args.assignee_id || null,
+          title: args.task_description || 'New Task',
+          description: args.task_description || '',
+          tags: []
+        };
+        const prediction = predictETA(taskInput, history, state.users);
+        const profiles = getResourceProfiles(history, state.users);
+        
+        // Find best resource if not specified
+        let resourceSuggestion = null;
+        if (!args.assignee_id && profiles.length > 0) {
+          const bestProfile = profiles
+            .filter(p => p.strengths[taskInput.taskType] === 'Excellent' || p.strengths[taskInput.taskType] === 'Good')
+            .sort((a, b) => b.avgAccuracy - a.avgAccuracy)[0];
+          if (bestProfile) {
+            resourceSuggestion = { name: bestProfile.name, userId: bestProfile.userId, accuracy: bestProfile.avgAccuracy };
+          }
+        }
+        
+        return {
+          success: true,
+          prediction: {
+            estimatedHours: prediction.predictedHours,
+            confidence: prediction.confidence + '%',
+            basedOnSimilarTasks: prediction.basedOn,
+            adjustmentReason: prediction.adjustmentReason
+          },
+          suggestedResource: resourceSuggestion,
+          historicalDataPoints: history.length
+        };
+      } catch (err) {
+        return { success: false, error: 'AI estimation engine encountered an error: ' + err.message };
+      }
     }
   };
 }

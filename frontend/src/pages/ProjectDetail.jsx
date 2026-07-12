@@ -1,19 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { getProjectHealthScore, predictProjectDelay } from '../utils/aiEngine';
+import { getProjectPlanningInsights, predictProjectRisks } from '../utils/learningEngine';
 import TaskDetailModal from '../components/TaskDetailModal';
 import EditProjectModal from '../components/EditProjectModal';
 import { 
   ArrowLeft, Calendar, DollarSign, Users, AlertTriangle, 
-  CheckCircle2, Clock, PlayCircle, Plus, Settings 
+  CheckCircle2, Clock, PlayCircle, Plus, Settings, Sparkles 
 } from 'lucide-react';
 
 export default function ProjectDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { state } = useApp();
-  const { projects, tasks, risks, users, budgetData, currentUser } = state;
+  const { projects, tasks, risks, users, budgetData, currentUser, taskCompletionHistory = [] } = state;
 
   const project = projects.find(p => p.id === id || p.code === id);
   const [activeTab, setActiveTab] = useState('Overview');
@@ -23,6 +24,30 @@ export default function ProjectDetail() {
   const [editModalOpen, setEditModalOpen] = useState(false);
 
   const canEdit = currentUser?.role === 'PMO' || currentUser?.role === 'Manager';
+
+  const projectTasks = useMemo(() => {
+    return project ? tasks.filter(t => t.projectId === project.id) : [];
+  }, [project, tasks]);
+
+  const projectRisks = useMemo(() => {
+    return project ? risks.filter(r => r.projectId === project.id) : [];
+  }, [project, risks]);
+
+  const projectBudget = project ? budgetData[project.id] : null;
+  const teamMembers = project ? users.filter(u => project.teamIds?.includes(u.id)) : [];
+  const milestones = project ? (project.milestones || []) : [];
+
+  const healthScore = getProjectHealthScore(project, projectTasks);
+  const delayProbability = predictProjectDelay(project, projectTasks);
+
+  // AI Learning Engine - Forecast & Planning
+  const planningInsights = useMemo(() => {
+    return getProjectPlanningInsights(project, projectTasks, users, taskCompletionHistory);
+  }, [project, projectTasks, users, taskCompletionHistory]);
+
+  const riskPrediction = useMemo(() => {
+    return predictProjectRisks(project, projectTasks, taskCompletionHistory);
+  }, [project, projectTasks, taskCompletionHistory]);
 
   if (!project) {
     return (
@@ -34,19 +59,6 @@ export default function ProjectDetail() {
       </div>
     );
   }
-
-  const projectTasks = tasks.filter(t => t.projectId === project.id);
-  const projectRisks = risks.filter(r => r.projectId === project.id);
-  const projectBudget = budgetData[project.id];
-  
-  // Milestones sorted by date
-  const milestones = project.milestones || [];
-  
-  // Team members details
-  const teamMembers = users.filter(u => project.teamIds?.includes(u.id));
-
-  const healthScore = getProjectHealthScore(project, projectTasks);
-  const delayProbability = predictProjectDelay(project, projectTasks);
 
   const getHealthBadge = (health) => {
     switch (health) {
@@ -126,6 +138,58 @@ export default function ProjectDetail() {
           <div className="card">
             <span className="card-title">Project Summary</span>
             <span className="card-body">{project.description}</span>
+          </div>
+
+          {/* AI Forecast & Planning Audit Panel */}
+          <div style={{
+            border: '1px solid rgba(139, 92, 246, 0.22)',
+            borderRadius: '12px',
+            padding: '16px',
+            backgroundColor: 'rgba(139, 92, 246, 0.04)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: 'var(--accent)' }}>
+              <Sparkles size={16} style={{ color: 'var(--accent)' }} />
+              <span>💡 AI FORECAST & PLANNING AUDIT</span>
+            </div>
+            
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', margin: '4px 0' }}>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>COMPLETION PROBABILITY</span>
+                <span style={{ fontSize: '20px', fontWeight: 700, color: planningInsights.completionProbability > 70 ? 'var(--success)' : planningInsights.completionProbability > 50 ? 'var(--warning)' : 'var(--danger)', fontFamily: 'var(--font-mono)' }}>
+                  {planningInsights.completionProbability}%
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>PREDICTED COMPLETION</span>
+                <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', marginTop: '4px' }}>
+                  {planningInsights.estimatedCompletionDate}
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>DELAY RISK INDEX</span>
+                <span style={{ fontSize: '20px', fontWeight: 700, color: riskPrediction.delayProbability > 50 ? 'var(--danger)' : 'var(--success)', fontFamily: 'var(--font-mono)' }}>
+                  {riskPrediction.delayProbability}%
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '12px' }}>
+              <div>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>Early Warning Signals</div>
+                <ul style={{ paddingLeft: '14px', margin: 0, display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                  {riskPrediction.reasons.map((r, idx) => <li key={idx}>{r}</li>)}
+                </ul>
+              </div>
+              <div>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>AI Recommended Strategy</div>
+                <ul style={{ paddingLeft: '14px', margin: 0, display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                  {planningInsights.recommendations.map((r, idx) => <li key={idx}>{r}</li>)}
+                </ul>
+              </div>
+            </div>
           </div>
 
           <div className="grid-3">

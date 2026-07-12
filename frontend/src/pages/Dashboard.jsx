@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import PMOAIAgent from '../components/PMOAIAgent';
 import { useToast } from '../components/Toast';
 import { HoverCard, HoverCardTrigger, HoverCardContent } from '../components/ui/hover-card';
+import { getExecutiveInsights } from '../utils/learningEngine';
 import { 
   getPortfolioMetrics, 
   predictProjectDelay, 
@@ -621,10 +622,11 @@ function ManagerDashboard({ state, dispatch, navigate }) {
 // 3. LEADERSHIP DASHBOARD
 // ==========================================
 function LeadershipDashboard({ state, navigate }) {
-  const { currentUser, projects, tasks, risks, escalations, users } = state;
+  const { currentUser, projects, tasks, risks, escalations, users, taskCompletionHistory = [] } = state;
 
   const metrics = getPortfolioMetrics(projects, tasks, risks, escalations, users);
   const insights = generateAIInsights(projects, tasks, risks, escalations, users);
+  const executiveInsights = getExecutiveInsights(projects, tasks, users, taskCompletionHistory, risks, escalations);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', height: '100%' }}>
@@ -670,6 +672,27 @@ function LeadershipDashboard({ state, navigate }) {
             <span className="metric-value" style={{ color: 'var(--accent)' }}>{metrics.budgetPct}%</span>
             <DollarSign size={16} style={{ color: 'var(--accent)' }} />
           </div>
+        </div>
+      </div>
+
+      {/* AI Performance Insights Row */}
+      <div style={{
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px',
+        border: '1px solid rgba(139, 92, 246, 0.18)', borderRadius: '12px', padding: '12px 18px',
+        backgroundColor: 'rgba(139, 92, 246, 0.02)', alignItems: 'center'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <Sparkles size={16} style={{ color: 'var(--accent)' }} />
+          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>AI Learning Engine Insights:</span>
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+          Estimation Accuracy: <strong style={{ color: 'var(--accent-cyan)' }}>{executiveInsights.avgEstimationAccuracy}%</strong>
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+          Optimal Delivery Team: <strong style={{ color: 'var(--success)' }}>{executiveInsights.mostEfficientTeam}</strong>
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+          Forecast Reliability: <strong style={{ color: 'var(--info)' }}>{executiveInsights.forecastAccuracy}%</strong>
         </div>
       </div>
 
@@ -778,9 +801,10 @@ function LeadershipDashboard({ state, navigate }) {
 // 4. PMO / ADMIN DASHBOARD
 // ==========================================
 function PmoDashboard({ state, navigate }) {
-  const { projects, tasks, risks, escalations, users, activityFeed } = state;
+  const { projects, tasks, risks, escalations, users, activityFeed, taskCompletionHistory = [] } = state;
   const metrics = getPortfolioMetrics(projects, tasks, risks, escalations, users);
   const insights = generateAIInsights(projects, tasks, risks, escalations, users);
+  const executiveInsights = getExecutiveInsights(projects, tasks, users, taskCompletionHistory, risks, escalations);
 
   const getHealthBadge = (health) => {
     switch (health) {
@@ -844,6 +868,27 @@ function PmoDashboard({ state, navigate }) {
             <span className="metric-value" style={{ color: 'var(--success)' }}>{metrics.avgHealth}%</span>
             <Sparkles size={16} style={{ color: 'var(--success)' }} />
           </div>
+        </div>
+      </div>
+
+      {/* AI Performance Insights Row */}
+      <div style={{
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px',
+        border: '1px solid rgba(139, 92, 246, 0.18)', borderRadius: '12px', padding: '12px 18px',
+        backgroundColor: 'rgba(139, 92, 246, 0.02)', alignItems: 'center'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <Sparkles size={16} style={{ color: 'var(--accent)' }} />
+          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>AI Learning Engine Insights:</span>
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+          Estimation Accuracy: <strong style={{ color: 'var(--accent-cyan)' }}>{executiveInsights.avgEstimationAccuracy}%</strong>
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+          Optimal Delivery Team: <strong style={{ color: 'var(--success)' }}>{executiveInsights.mostEfficientTeam}</strong>
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+          Forecast Reliability: <strong style={{ color: 'var(--info)' }}>{executiveInsights.forecastAccuracy}%</strong>
         </div>
       </div>
 

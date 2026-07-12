@@ -516,6 +516,24 @@ export const AGENT_TOOLS = [
         required: ['meetingId', 'actionItemId']
       }
     }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_ai_estimation',
+      description: 'Use the AI Learning Engine to predict estimated effort (hours) for a task based on historical completion data. Also suggests the best resource to assign. Call this whenever the user asks about effort estimation, time prediction, or resource recommendation for a new task.',
+      parameters: {
+        type: 'object',
+        properties: {
+          task_description: { type: 'string', description: 'Description or title of the task to estimate.' },
+          task_type: { type: 'string', enum: ['API', 'Frontend', 'Backend', 'Testing', 'Design', 'Database', 'DevOps', 'Documentation'], description: 'The category/type of the task.' },
+          complexity: { type: 'string', enum: ['Low', 'Medium', 'High'], description: 'Estimated complexity of the task.' },
+          priority: { type: 'string', enum: ['Critical', 'High', 'Medium', 'Low'], description: 'Priority level.' },
+          assignee_id: { type: 'string', description: 'Optional user ID to get estimation for a specific assignee.' }
+        },
+        required: ['task_description', 'task_type']
+      }
+    }
   }
 ];
 
@@ -523,6 +541,7 @@ const SYSTEM_PROMPT = `
 You are the Master PMO Orchestrator for IndusBank's commercial banking portfolios.
 You operate in an active command loop. You do not just report project metrics; you have the authority to act on them.
 You can execute tasks such as creating, updating, reassigning, and closing tasks, logging risks, resolving escalations, and scheduling meetings.
+You have access to an AI Estimation & Learning Engine that predicts task effort based on historical completion data. Use the get_ai_estimation tool when users ask about effort estimation, time predictions, or resource recommendations.
 
 You manage a team of 8 specialized AI agents:
 1. Portfolio Analyst (analyzes project health, milestones, and delays)
