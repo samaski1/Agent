@@ -97,7 +97,8 @@ export default function Dependencies() {
           title: '⚡ Autonomous Recovery Action Executed',
           message: 'AI Planning Agent reassigned 4 API tasks to Divya Nair. Project milestone delay reduced from 8 days to 2.',
           timestamp,
-          read: false
+          read: false,
+          navigateTo: '/dependencies'
         }
       });
 
@@ -158,7 +159,8 @@ export default function Dependencies() {
         read: false,
         recipientId: fromTask.assigneeId,
         senderId: currentUser.id,
-        senderName: currentUser.name
+        senderName: currentUser.name,
+        navigateTo: '/dependencies'
       }
     });
 

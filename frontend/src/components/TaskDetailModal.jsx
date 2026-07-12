@@ -5,7 +5,7 @@ import { recommendBestResource, getSelfHealingActions, predictETA } from '../uti
 
 export default function TaskDetailModal({ isOpen, onClose, taskId }) {
   const { state, dispatch } = useApp();
-  const { tasks, projects, users, dependencies, taskCompletionHistory = [] } = state;
+  const { tasks, projects, users, dependencies, currentUser, taskCompletionHistory = [] } = state;
 
   const task = tasks.find(t => t.id === taskId);
   const project = task ? projects.find(p => p.id === task.projectId) : null;
@@ -17,6 +17,9 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
     loggedHoursToAdd: 0,
     loggedHours: 0
   });
+
+  const [resourceRecommendations, setResourceRecommendations] = useState(null);
+  const [loadingPrediction, setLoadingPrediction] = useState(false);
 
   useEffect(() => {
     if (task) {
@@ -33,31 +36,69 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
   // Derived Task Type (safe fallback if task is undefined)
   const derivedType = task ? (task.taskType || 'Backend') : 'Backend';
 
-  // AI Resource Recommendations (Primary + Alternatives with their respective estimates)
-  const resourceRecommendations = useMemo(() => {
-    if (!task) return null;
-    const taskInput = {
-      taskType: derivedType,
-      complexity: task.complexity || 'Medium'
+  // Load predictions and suggestions from Python API asynchronously
+  useEffect(() => {
+    if (!task) {
+      setResourceRecommendations(null);
+      return;
+    }
+
+    const fetchPredictions = async () => {
+      setLoadingPrediction(true);
+      try {
+        const taskInput = {
+          taskType: derivedType || 'Backend',
+          complexity: task.complexity || 'Medium',
+          title: task.title,
+          description: task.description
+        };
+
+        const rec = recommendBestResource(taskInput, taskCompletionHistory, users, project);
+        if (rec && rec.recommended) {
+          
+          // Helper to get ETA for specific suggested user from Python API
+          const getSpecificETA = async (uId) => {
+            try {
+              const r = await fetch('http://localhost:5000/api/predict-eta', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  task: { ...taskInput, assigneeId: uId },
+                  history: taskCompletionHistory,
+                  users: users
+                })
+              });
+              if (r.ok) {
+                const d = await r.json();
+                return d.predictedHours;
+              }
+            } catch (e) {}
+            return 20.0;
+          };
+
+          const recHours = await getSpecificETA(rec.recommended.userId);
+          const recommendedWithETA = { ...rec.recommended, predictedHours: recHours };
+
+          const alternativesWithETA = await Promise.all(rec.alternatives.map(async alt => {
+            const altHours = await getSpecificETA(alt.userId);
+            return { ...alt, predictedHours: altHours };
+          }));
+
+          setResourceRecommendations({
+            recommended: recommendedWithETA,
+            alternatives: alternativesWithETA,
+            reasoning: rec.reasoning
+          });
+        }
+      } catch (err) {
+        console.error('[TaskDetailModal] Error loading predictions:', err);
+      } finally {
+        setLoadingPrediction(false);
+      }
     };
-    const rec = recommendBestResource(taskInput, taskCompletionHistory, users);
-    if (!rec || !rec.recommended) return null;
 
-    // Calculate individual ETAs for suggestions
-    const recETA = predictETA({ ...taskInput, assigneeId: rec.recommended.userId }, taskCompletionHistory, users);
-    const recommendedWithETA = { ...rec.recommended, predictedHours: recETA.predictedHours };
-
-    const alternativesWithETA = rec.alternatives.map(alt => {
-      const altETA = predictETA({ ...taskInput, assigneeId: alt.userId }, taskCompletionHistory, users);
-      return { ...alt, predictedHours: altETA.predictedHours };
-    });
-
-    return {
-      recommended: recommendedWithETA,
-      alternatives: alternativesWithETA,
-      reasoning: rec.reasoning
-    };
-  }, [task, derivedType, taskCompletionHistory, users]);
+    fetchPredictions();
+  }, [task, derivedType, taskCompletionHistory, users, project]);
 
   // AI Self Healing Corrective Actions (safe fallback if task is undefined)
   const healingActions = useMemo(() => {
@@ -228,6 +269,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                   className="form-select"
                   value={formData.assigneeId}
                   onChange={(e) => setFormData({ ...formData, assigneeId: e.target.value })}
+                  disabled={currentUser?.role === 'Team Member'}
                 >
                   <option value="">Unassigned</option>
                   {users.map(u => (
@@ -242,11 +284,12 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
               <div style={{
                 marginTop: '-8px', marginBottom: '8px', display: 'flex', flexDirection: 'column', gap: '8px',
                 padding: '10px 12px', borderRadius: '8px', border: '1px solid rgba(6,182,212,0.18)',
-                background: 'rgba(6,182,212,0.04)'
+                background: 'rgba(6,182,212,0.04)',
+                opacity: currentUser?.role === 'Team Member' ? 0.6 : 1
               }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
                   <UserPlus size={12} style={{ color: 'var(--accent-cyan)' }} />
-                  <span>AI Resource Suggestions & Specific ETAs:</span>
+                  <span>AI Resource Suggestions & Python-Estimated ETAs:</span>
                 </div>
                 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', marginTop: '2px' }}>
@@ -257,9 +300,14 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                       border: formData.assigneeId === resourceRecommendations.recommended.userId ? '1.5px solid var(--accent-cyan)' : '1px solid rgba(6,182,212,0.22)',
                       borderRadius: '6px', padding: '6px 8px',
                       background: formData.assigneeId === resourceRecommendations.recommended.userId ? 'rgba(6,182,212,0.12)' : 'rgba(255,255,255,0.01)',
-                      color: '#fff', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left'
+                      color: '#fff', cursor: currentUser?.role === 'Team Member' ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left'
                     }}
-                    onClick={() => setFormData({ ...formData, assigneeId: resourceRecommendations.recommended.userId })}
+                    onClick={() => {
+                      if (currentUser?.role !== 'Team Member') {
+                        setFormData({ ...formData, assigneeId: resourceRecommendations.recommended.userId });
+                      }
+                    }}
+                    disabled={currentUser?.role === 'Team Member'}
                   >
                     <span style={{ fontSize: '10.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                       ⭐ {resourceRecommendations.recommended.name}
@@ -279,9 +327,14 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                         border: formData.assigneeId === alt.userId ? '1.5px solid var(--accent-cyan)' : '1px solid rgba(255,255,255,0.06)',
                         borderRadius: '6px', padding: '6px 8px',
                         background: formData.assigneeId === alt.userId ? 'rgba(6,182,212,0.12)' : 'rgba(255,255,255,0.01)',
-                        color: '#fff', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left'
+                        color: '#fff', cursor: currentUser?.role === 'Team Member' ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left'
                       }}
-                      onClick={() => setFormData({ ...formData, assigneeId: alt.userId })}
+                      onClick={() => {
+                        if (currentUser?.role !== 'Team Member') {
+                          setFormData({ ...formData, assigneeId: alt.userId });
+                        }
+                      }}
+                      disabled={currentUser?.role === 'Team Member'}
                     >
                       <span style={{ fontSize: '10.5px', fontWeight: 600 }}>👤 {alt.name}</span>
                       <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {alt.score}%</span>

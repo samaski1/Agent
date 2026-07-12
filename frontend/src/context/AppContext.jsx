@@ -221,6 +221,298 @@ function appReducer(state, action) {
       newState.tasks = state.tasks.map(t => t.id === action.payload.id ? { ...t, ...action.payload } : t);
       break;
 
+    case 'START_TASK': {
+      const { taskId, assigneeName } = action.payload;
+      const targetTask = state.tasks.find(t => t.id === taskId);
+      if (targetTask) {
+        const timeNow = new Date().toISOString();
+        const startNote = {
+          timestamp: timeNow,
+          note: `${assigneeName} started working on the task.`,
+          progress: targetTask.progress || 0
+        };
+        
+        newState.tasks = state.tasks.map(t => 
+          t.id === taskId 
+            ? { 
+                ...t, 
+                status: 'In Progress', 
+                startedAt: timeNow, 
+                lastUpdated: timeNow,
+                progressNotes: [startNote, ...(t.progressNotes || [])] 
+              } 
+            : t
+        );
+
+        const proj = state.projects.find(p => p.id === targetTask.projectId);
+        const newNotifs = [];
+        if (proj) {
+          const notifMsg = `${assigneeName} has started working on '${targetTask.title}'.`;
+          if (proj.managerId) {
+            newNotifs.push({
+              id: `notif_${Date.now()}_m`,
+              type: 'task_update',
+              title: 'Task Started',
+              message: notifMsg,
+              projectId: proj.id,
+              taskId: taskId,
+              timestamp: timeNow,
+              priority: 'Normal',
+              read: false,
+              recipientId: proj.managerId,
+              navigateTo: '/daily-plan'
+            });
+          }
+          if (proj.pmoId && proj.pmoId !== proj.managerId) {
+            newNotifs.push({
+              id: `notif_${Date.now()}_p`,
+              type: 'task_update',
+              title: 'Task Started',
+              message: notifMsg,
+              projectId: proj.id,
+              taskId: taskId,
+              timestamp: timeNow,
+              priority: 'Normal',
+              read: false,
+              recipientId: proj.pmoId,
+              navigateTo: '/daily-plan'
+            });
+          }
+        }
+        newState.notifications = [...newNotifs, ...state.notifications];
+      }
+      break;
+    }
+
+    case 'UPDATE_TASK_PROGRESS_WITH_NOTE': {
+      const { taskId, progress, note, assigneeName } = action.payload;
+      const targetTask = state.tasks.find(t => t.id === taskId);
+      if (targetTask) {
+        const timeNow = new Date().toISOString();
+        const progressNote = {
+          timestamp: timeNow,
+          note: note || `Progress updated to ${progress}%.`,
+          progress: progress
+        };
+
+        newState.tasks = state.tasks.map(t => 
+          t.id === taskId 
+            ? { 
+                ...t, 
+                progress: progress,
+                lastUpdated: timeNow,
+                progressNotes: [progressNote, ...(t.progressNotes || [])] 
+              } 
+            : t
+        );
+
+        const proj = state.projects.find(p => p.id === targetTask.projectId);
+        const newNotifs = [];
+        if (proj) {
+          const notifMsg = `${assigneeName} updated the task progress to ${progress}%.`;
+          if (proj.managerId) {
+            newNotifs.push({
+              id: `notif_${Date.now()}_m`,
+              type: 'task_update',
+              title: 'Task Progress Updated',
+              message: notifMsg,
+              projectId: proj.id,
+              taskId: taskId,
+              timestamp: timeNow,
+              priority: 'Normal',
+              read: false,
+              recipientId: proj.managerId,
+              navigateTo: '/daily-plan'
+            });
+          }
+          if (proj.pmoId && proj.pmoId !== proj.managerId) {
+            newNotifs.push({
+              id: `notif_${Date.now()}_p`,
+              type: 'task_update',
+              title: 'Task Progress Updated',
+              message: notifMsg,
+              projectId: proj.id,
+              taskId: taskId,
+              timestamp: timeNow,
+              priority: 'Normal',
+              read: false,
+              recipientId: proj.pmoId,
+              navigateTo: '/daily-plan'
+            });
+          }
+        }
+        newState.notifications = [...newNotifs, ...state.notifications];
+      }
+      break;
+    }
+
+    case 'COMPLETE_TASK': {
+      const { taskId, assigneeName } = action.payload;
+      const targetTask = state.tasks.find(t => t.id === taskId);
+      if (targetTask) {
+        const timeNow = new Date().toISOString();
+        const completeNote = {
+          timestamp: timeNow,
+          note: `Task marked as completed by ${assigneeName}.`,
+          progress: 100
+        };
+
+        newState.tasks = state.tasks.map(t => 
+          t.id === taskId 
+            ? { 
+                ...t, 
+                status: 'Completed',
+                progress: 100,
+                completedAt: timeNow,
+                lastUpdated: timeNow,
+                progressNotes: [completeNote, ...(t.progressNotes || [])] 
+              } 
+            : t
+        );
+
+        const completionRecord = {
+          ...targetTask,
+          status: 'Completed',
+          progress: 100,
+          completedAt: timeNow,
+          loggedHours: targetTask.loggedHours || targetTask.estimatedHours || 8
+        };
+        newState.taskCompletionHistory = [completionRecord, ...(state.taskCompletionHistory || [])];
+
+        const proj = state.projects.find(p => p.id === targetTask.projectId);
+        const newNotifs = [];
+        if (proj) {
+          const notifMsg = `${assigneeName} has completed '${targetTask.title}'.`;
+          if (proj.managerId) {
+            newNotifs.push({
+              id: `notif_${Date.now()}_m`,
+              type: 'task_update',
+              title: 'Task Completed',
+              message: notifMsg,
+              projectId: proj.id,
+              taskId: taskId,
+              timestamp: timeNow,
+              priority: 'High',
+              read: false,
+              recipientId: proj.managerId,
+              navigateTo: '/daily-plan'
+            });
+          }
+          if (proj.pmoId && proj.pmoId !== proj.managerId) {
+            newNotifs.push({
+              id: `notif_${Date.now()}_p`,
+              type: 'task_update',
+              title: 'Task Completed',
+              message: notifMsg,
+              projectId: proj.id,
+              taskId: taskId,
+              timestamp: timeNow,
+              priority: 'High',
+              read: false,
+              recipientId: proj.pmoId,
+              navigateTo: '/daily-plan'
+            });
+          }
+        }
+        newState.notifications = [...newNotifs, ...state.notifications];
+      }
+      break;
+    }
+
+    case 'PAUSE_TASK': {
+      const { taskId, assigneeName } = action.payload;
+      const targetTask = state.tasks.find(t => t.id === taskId);
+      if (targetTask) {
+        const timeNow = new Date().toISOString();
+        const pauseNote = {
+          timestamp: timeNow,
+          note: `${assigneeName} paused the task.`,
+          progress: targetTask.progress || 0
+        };
+
+        newState.tasks = state.tasks.map(t => 
+          t.id === taskId 
+            ? { 
+                ...t, 
+                status: 'Paused',
+                lastUpdated: timeNow,
+                progressNotes: [pauseNote, ...(t.progressNotes || [])] 
+              } 
+            : t
+        );
+
+        const proj = state.projects.find(p => p.id === targetTask.projectId);
+        const newNotifs = [];
+        if (proj) {
+          const notifMsg = `${assigneeName} paused working on '${targetTask.title}'.`;
+          if (proj.managerId) {
+            newNotifs.push({
+              id: `notif_${Date.now()}_m`,
+              type: 'task_update',
+              title: 'Task Paused',
+              message: notifMsg,
+              projectId: proj.id,
+              taskId: taskId,
+              timestamp: timeNow,
+              priority: 'Normal',
+              read: false,
+              recipientId: proj.managerId,
+              navigateTo: '/daily-plan'
+            });
+          }
+        }
+        newState.notifications = [...newNotifs, ...state.notifications];
+      }
+      break;
+    }
+
+    case 'RESUME_TASK': {
+      const { taskId, assigneeName } = action.payload;
+      const targetTask = state.tasks.find(t => t.id === taskId);
+      if (targetTask) {
+        const timeNow = new Date().toISOString();
+        const resumeNote = {
+          timestamp: timeNow,
+          note: `${assigneeName} resumed working on the task.`,
+          progress: targetTask.progress || 0
+        };
+
+        newState.tasks = state.tasks.map(t => 
+          t.id === taskId 
+            ? { 
+                ...t, 
+                status: 'In Progress',
+                lastUpdated: timeNow,
+                progressNotes: [resumeNote, ...(t.progressNotes || [])] 
+              } 
+            : t
+        );
+
+        const proj = state.projects.find(p => p.id === targetTask.projectId);
+        const newNotifs = [];
+        if (proj) {
+          const notifMsg = `${assigneeName} resumed working on '${targetTask.title}'.`;
+          if (proj.managerId) {
+            newNotifs.push({
+              id: `notif_${Date.now()}_m`,
+              type: 'task_update',
+              title: 'Task Resumed',
+              message: notifMsg,
+              projectId: proj.id,
+              taskId: taskId,
+              timestamp: timeNow,
+              priority: 'Normal',
+              read: false,
+              recipientId: proj.managerId,
+              navigateTo: '/daily-plan'
+            });
+          }
+        }
+        newState.notifications = [...newNotifs, ...state.notifications];
+      }
+      break;
+    }
+
     case 'UPDATE_TASK_STATUS': {
       newState.tasks = state.tasks.map(t => t.id === action.payload.id ? { ...t, status: action.payload.status } : t);
       if (action.payload.status === 'Completed') {

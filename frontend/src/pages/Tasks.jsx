@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import CreateTaskModal from '../components/CreateTaskModal';
 import TaskDetailModal from '../components/TaskDetailModal';
@@ -6,7 +7,7 @@ import { Plus, Filter, AlertCircle } from 'lucide-react';
 
 export default function Tasks() {
   const { state, dispatch } = useApp();
-  const { tasks, projects, users } = state;
+  const { tasks, projects, users, currentUser } = state;
 
   const [selectedProject, setSelectedProject] = useState('All');
   const [selectedPriority, setSelectedPriority] = useState('All');
@@ -15,6 +16,17 @@ export default function Tasks() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [activeTaskId, setActiveTaskId] = useState(null);
+
+  const location = useLocation();
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const queryTaskId = params.get('taskId');
+    if (queryTaskId) {
+      setActiveTaskId(queryTaskId);
+      setDetailModalOpen(true);
+    }
+  }, [location.search]);
 
   const columns = ['To Do', 'In Progress', 'Blocked', 'Review', 'Completed'];
 
@@ -80,9 +92,11 @@ export default function Tasks() {
           <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Task Board</h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Track and progress deliverables. Drag and drop cards to update status.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setCreateModalOpen(true)}>
-          <Plus size={14} /> Add Task
-        </button>
+        {currentUser?.role !== 'Team Member' && (
+          <button className="btn btn-primary" onClick={() => setCreateModalOpen(true)}>
+            <Plus size={14} /> Add Task
+          </button>
+        )}
       </div>
 
       {/* Filter Bar */}

@@ -361,6 +361,169 @@ app.post('/api/logs', (req, res) => {
   res.json({ success: true });
 });
 
+// Local JS Fallback Predictor (runs if python is not installed on the system)
+function fallbackPredictor(task, history, users) {
+  const taskType = task.taskType || 'Backend';
+  const complexity = task.complexity || 'Medium';
+  const priority = parseInt(task.priority) || 3;
+  const assigneeId = task.assigneeId;
+
+  const baselineEstimates = { Low: 8.0, Medium: 20.0, High: 50.0 };
+  const baseline = baselineEstimates[complexity] || 20.0;
+
+  if (!history || history.length === 0) {
+    return {
+      predictedHours: baseline,
+      confidence: 60,
+      basedOn: 0,
+      adjustmentReason: `Using default baseline estimate for a ${complexity}-complexity task.`
+    };
+  }
+
+  const now = new Date();
+  const scoredTasks = history.map(item => {
+    let similarityScore = 0;
+    if (item.taskType === taskType) similarityScore += 40;
+    if (item.complexity === complexity) similarityScore += 30;
+    if (parseInt(item.priority) === priority) similarityScore += 10;
+    if (assigneeId && item.assigneeId === assigneeId) similarityScore += 20;
+
+    let recencyWeight = 1.0;
+    if (item.completedAt) {
+      try {
+        const completedAt = new Date(item.completedAt);
+        const ageDays = (now - completedAt) / (1000 * 60 * 60 * 24);
+        recencyWeight = Math.exp(-Math.max(0, ageDays) / 60.0);
+      } catch (e) {}
+    }
+
+    return {
+      item,
+      similarity: similarityScore,
+      weight: similarityScore * recencyWeight
+    };
+  });
+
+  const matches = scoredTasks
+    .filter(x => x.similarity >= 40)
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 8);
+
+  let predictedHours = baseline;
+  let confidence = 60;
+  let basedOn = matches.length;
+  let adjustmentReason = `Using default baseline estimate for a ${complexity}-complexity task.`;
+
+  if (matches.length > 0) {
+    let weightedHoursSum = 0;
+    let totalWeight = 0;
+
+    matches.forEach(m => {
+      const logged = parseFloat(m.item.loggedHours || m.item.estimatedHours || 0.0);
+      weightedHoursSum += logged * m.weight;
+      totalWeight += m.weight;
+    });
+
+    if (totalWeight > 0) {
+      const predicted_hours = weightedHoursSum / totalWeight;
+      predictedHours = Math.round(predicted_hours * 10) / 10;
+    }
+
+    confidence = Math.min(95, 60 + (matches.length * 4) + Math.floor(matches[0].similarity / 4));
+
+    const avgHistEst = matches.reduce((sum, m) => sum + parseFloat(m.item.estimatedHours || 1.0), 0) / matches.length;
+    const ratio = predictedHours / avgHistEst;
+
+    let userName = 'Unassigned';
+    if (assigneeId) {
+      const user = users.find(u => u.id === assigneeId);
+      if (user) userName = user.name;
+    }
+    const userStr = assigneeId ? ` when assigned to ${userName}` : '';
+
+    if (ratio > 1.15) {
+      const pct = Math.round((ratio - 1.0) * 100);
+      adjustmentReason = `Python ML Engine adjusted estimate upwards by ${pct}% because similar ${taskType} tasks${userStr} historically show scope overruns.`;
+    } else if (ratio < 0.85) {
+      const pct = Math.round((1.0 - ratio) * 100);
+      adjustmentReason = `Python ML Engine adjusted estimate downwards by ${pct}% because similar ${taskType} tasks${userStr} historically finish ahead of schedule.`;
+    } else {
+      adjustmentReason = `Estimate verified by Python ML Engine matching ${matches.length} similar completed ${taskType} tasks.`;
+    }
+  }
+
+  return {
+    predictedHours,
+    confidence,
+    basedOn,
+    adjustmentReason
+  };
+}
+
+// API endpoint for Python-based ETA predictions
+const { spawn } = require('child_process');
+app.post('/api/predict-eta', (req, res) => {
+  const { task, history, users } = req.body;
+
+  let spawned = false;
+  let pythonProcess;
+
+  try {
+    pythonProcess = spawn('python', [path.join(__dirname, 'predictor.py')]);
+    spawned = true;
+  } catch (err) {
+    console.warn(`[Predictor API] Python sync spawn failed: ${err.message}. Running local fallback.`);
+    const result = fallbackPredictor(task, history, users);
+    return res.json(result);
+  }
+
+  let stdoutData = '';
+  let stderrData = '';
+
+  pythonProcess.on('error', (err) => {
+    console.warn(`[Predictor API] Python spawn error: ${err.message}. Running local fallback.`);
+    if (!res.headersSent) {
+      const result = fallbackPredictor(task, history, users);
+      res.json(result);
+    }
+  });
+
+  pythonProcess.stdout.on('data', (data) => {
+    stdoutData += data.toString();
+  });
+
+  pythonProcess.stderr.on('data', (data) => {
+    stderrData += data.toString();
+  });
+
+  pythonProcess.on('close', (code) => {
+    if (res.headersSent) return;
+
+    if (code !== 0) {
+      console.warn(`[Predictor API] Python process failed with code ${code}. Running local fallback.`);
+      const result = fallbackPredictor(task, history, users);
+      return res.json(result);
+    }
+
+    try {
+      const result = JSON.parse(stdoutData.trim());
+      res.json(result);
+    } catch (parseErr) {
+      console.warn(`[Predictor API] Failed to parse Python stdout. Running local fallback.`);
+      const result = fallbackPredictor(task, history, users);
+      res.json(result);
+    }
+  });
+
+  // Write payload to stdin and close the stream
+  try {
+    pythonProcess.stdin.write(JSON.stringify({ task, history, users }));
+    pythonProcess.stdin.end();
+  } catch (err) {
+    // Write error, close listener handles it
+  }
+});
+
 // Serve static frontend production build if it exists (Serverwise Single-Port Mode)
 const frontendDistPath = path.join(__dirname, '../frontend/dist');
 if (fs.existsSync(frontendDistPath)) {

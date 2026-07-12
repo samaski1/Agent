@@ -1,7 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { X, Clock, UserPlus } from 'lucide-react';
-import { predictETA, recommendBestResource } from '../utils/learningEngine';
+import { X, Clock, UserPlus, HeartPulse } from 'lucide-react';
+import { recommendBestResource, getSelfHealingActions } from '../utils/learningEngine';
 
 export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = '' }) {
   const { state, dispatch } = useApp();
@@ -18,6 +18,10 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
     estimatedHours: '20',
     tagsInput: ''
   });
+
+  const [etaSuggestion, setEtaSuggestion] = useState(null);
+  const [resourceRecommendations, setResourceRecommendations] = useState(null);
+  const [loadingPrediction, setLoadingPrediction] = useState(false);
 
   // Helper to categorize taskType based on title keyword matches
   const getTaskTypeFromTitle = (title) => {
@@ -38,45 +42,136 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
     return projects.find(p => p.id === formData.projectId) || null;
   }, [formData.projectId, projects]);
 
-  // AI Estimation
-  const etaSuggestion = useMemo(() => {
-    if (!formData.title) return null; // Hide if title is empty
-    const taskInput = {
-      taskType: derivedType || 'Backend',
-      complexity: formData.complexity,
-      priority: formData.priority === 'Critical' ? 1 : formData.priority === 'High' ? 2 : formData.priority === 'Medium' ? 3 : 4,
-      assigneeId: formData.assigneeId || undefined
-    };
-    return predictETA(taskInput, taskCompletionHistory, users);
-  }, [formData.title, derivedType, formData.complexity, formData.priority, formData.assigneeId, taskCompletionHistory, users]);
-
-  // AI Resource Suggestions (Primary + Alternatives with their respective estimates)
-  const resourceRecommendations = useMemo(() => {
-    if (!formData.title) return null; // Hide if title is empty
-    const taskInput = {
-      taskType: derivedType || 'Backend',
-      complexity: formData.complexity,
+  // AI Task Optimization & Pre-emptive Risk Mitigations
+  const healingActions = useMemo(() => {
+    if (!formData.title) return null;
+    
+    // Construct a temporary task object to feed to the learning engine
+    const tempTask = {
+      id: 't_new',
+      projectId: formData.projectId,
       title: formData.title,
-      description: formData.description
+      description: formData.description,
+      status: 'To Do',
+      priority: formData.priority,
+      complexity: formData.complexity,
+      taskType: derivedType,
+      assigneeId: formData.assigneeId,
+      deadline: formData.deadline,
+      progress: 0,
+      estimatedHours: parseInt(formData.estimatedHours) || 20,
+      loggedHours: 0
     };
-    const rec = recommendBestResource(taskInput, taskCompletionHistory, users, selectedProject);
-    if (!rec || !rec.recommended) return null;
+    
+    return getSelfHealingActions(tempTask, selectedProject, state.tasks, taskCompletionHistory, users);
+  }, [formData, derivedType, selectedProject, state.tasks, taskCompletionHistory, users]);
 
-    // Calculate individual ETAs for suggestions
-    const recETA = predictETA({ ...taskInput, assigneeId: rec.recommended.userId }, taskCompletionHistory, users);
-    const recommendedWithETA = { ...rec.recommended, predictedHours: recETA.predictedHours };
+  // Load predictions and suggestions from Python API asynchronously
+  useEffect(() => {
+    if (!formData.title) {
+      setEtaSuggestion(null);
+      setResourceRecommendations(null);
+      return;
+    }
 
-    const alternativesWithETA = rec.alternatives.map(alt => {
-      const altETA = predictETA({ ...taskInput, assigneeId: alt.userId }, taskCompletionHistory, users);
-      return { ...alt, predictedHours: altETA.predictedHours };
-    });
+    const controller = new AbortController();
+    const fetchPredictions = async () => {
+      setLoadingPrediction(true);
+      try {
+        const taskInput = {
+          taskType: derivedType || 'Backend',
+          complexity: formData.complexity,
+          priority: formData.priority === 'Critical' ? 1 : formData.priority === 'High' ? 2 : formData.priority === 'Medium' ? 3 : 4,
+          title: formData.title,
+          description: formData.description
+        };
 
-    return {
-      recommended: recommendedWithETA,
-      alternatives: alternativesWithETA,
-      reasoning: rec.reasoning
+        // 1. Compute matching resources
+        const rec = recommendBestResource(taskInput, taskCompletionHistory, users, selectedProject);
+        let recommendedWithETA = null;
+        let alternativesWithETA = [];
+
+        if (rec && rec.recommended) {
+          // Pre-fill default in case API fails
+          recommendedWithETA = { ...rec.recommended, predictedHours: 20.0 };
+          alternativesWithETA = rec.alternatives.map(alt => ({ ...alt, predictedHours: 20.0 }));
+
+          setResourceRecommendations({
+            recommended: recommendedWithETA,
+            alternatives: alternativesWithETA,
+            reasoning: rec.reasoning
+          });
+        }
+
+        // 2. Fetch main ETA Prediction from Python microservice
+        try {
+          const response = await fetch('http://localhost:5000/api/predict-eta', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              task: { ...taskInput, assigneeId: formData.assigneeId || undefined },
+              history: taskCompletionHistory,
+              users: users
+            }),
+            signal: controller.signal
+          });
+
+          if (response.ok) {
+            const predictionData = await response.json();
+            setEtaSuggestion(predictionData);
+
+            if (rec && rec.recommended) {
+              const getSpecificETA = async (uId) => {
+                try {
+                  const r = await fetch('http://localhost:5000/api/predict-eta', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      task: { ...taskInput, assigneeId: uId },
+                      history: taskCompletionHistory,
+                      users: users
+                    })
+                  });
+                  if (r.ok) {
+                    const d = await r.json();
+                    return d.predictedHours;
+                  }
+                } catch (e) {}
+                return 20.0;
+              };
+
+              const recHours = await getSpecificETA(rec.recommended.userId);
+              recommendedWithETA = { ...rec.recommended, predictedHours: recHours };
+
+              alternativesWithETA = await Promise.all(rec.alternatives.map(async alt => {
+                const altHours = await getSpecificETA(alt.userId);
+                return { ...alt, predictedHours: altHours };
+              }));
+
+              setResourceRecommendations({
+                recommended: recommendedWithETA,
+                alternatives: alternativesWithETA,
+                reasoning: rec.reasoning
+              });
+            }
+          }
+        } catch (fetchErr) {
+          if (fetchErr.name !== 'AbortError') {
+             console.error('[CreateTaskModal] Prediction error:', fetchErr);
+          }
+        }
+      } finally {
+        setLoadingPrediction(false);
+      }
     };
-  }, [formData.title, formData.description, derivedType, formData.complexity, taskCompletionHistory, users, selectedProject]);
+
+    // Debounce to prevent multiple API requests when typing
+    const timeoutId = setTimeout(fetchPredictions, 300);
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [formData.title, formData.description, derivedType, formData.complexity, formData.priority, formData.assigneeId, taskCompletionHistory, users, selectedProject]);
 
   // Render check: must be after hooks to satisfy Rules of Hooks!
   if (!isOpen) return null;
@@ -132,7 +227,8 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
           projectId: formData.projectId,
           timestamp: new Date().toISOString(),
           priority: 'Normal',
-          read: false
+          read: false,
+          navigateTo: '/tasks'
         }
       });
     }
@@ -196,6 +292,44 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
               />
             </div>
 
+            {/* AI Self-Healing Corrective Suggestions Widget */}
+            {healingActions?.actions && healingActions.actions.length > 0 && healingActions.actions[0].action !== 'No corrective action required at this stage.' && (
+              <div style={{
+                border: '1px solid rgba(139,92,246,0.22)',
+                borderRadius: '8px',
+                padding: '12px 14px',
+                backgroundColor: 'rgba(139,92,246,0.04)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+                marginTop: '-8px',
+                marginBottom: '16px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--accent)' }}>
+                  <HeartPulse size={14} style={{ color: 'var(--accent)' }} />
+                  <span>💡 AI TASK OPTIMIZATION & RISK MITIGATIONS</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '2px' }}>
+                  {healingActions.actions.map((act, actIdx) => (
+                    <div key={actIdx} style={{
+                      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                      fontSize: '11px', color: 'var(--text-secondary)'
+                    }}>
+                      <span>• {act.action}</span>
+                      <span style={{
+                        fontSize: '9px', fontWeight: 600, padding: '1px 6px', borderRadius: 4,
+                        backgroundColor: act.impact === 'High' ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.12)',
+                        color: act.impact === 'High' ? 'var(--danger)' : 'var(--warning)',
+                        border: act.impact === 'High' ? '1px solid rgba(239,68,68,0.2)' : '1px solid rgba(245,158,11,0.2)'
+                      }}>
+                        {act.impact} Impact
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
               <div className="form-group">
                 <label className="form-label">Complexity</label>
@@ -248,7 +382,7 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
               }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
                   <UserPlus size={12} style={{ color: 'var(--accent-cyan)' }} />
-                  <span>AI Resource Suggestions & Specific ETAs:</span>
+                  <span>AI Resource Suggestions & Python-Estimated ETAs:</span>
                 </div>
                 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', marginTop: '2px' }}>

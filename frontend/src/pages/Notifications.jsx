@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { 
   Bell, AlertTriangle, CheckCircle, Zap, DollarSign, Check, 
-  Send, Clock, User, AlertOctagon, Info, Sparkles, Trash2, Eye
+  Send, Clock, User, AlertOctagon, Info, Sparkles, Trash2, Eye,
+  ExternalLink, ArrowRight
 } from 'lucide-react';
 import SendReminderModal from '../components/SendReminderModal';
 import { useToast } from '../components/Toast';
 
 export default function Notifications() {
   const { state, dispatch } = useApp();
+  const navigate = useNavigate();
   const { showToast } = useToast();
-  const { notifications, projects, currentUser } = state;
+  const { notifications, projects, tasks = [], currentUser } = state;
   const [filter, setFilter] = useState('All');
   const [showReminderModal, setShowReminderModal] = useState(false);
 
@@ -71,6 +74,89 @@ export default function Notifications() {
         return { color: '#38c172', bg: 'rgba(56,193,114,0.12)', border: 'rgba(56,193,114,0.3)' };
       default: 
         return { color: 'var(--text-muted)', bg: 'var(--bg-page)', border: 'var(--border)' };
+    }
+  };
+
+  const resolveNotificationRoute = (notif) => {
+    let path = notif.navigateTo;
+    let tId = notif.taskId;
+
+    if (!path) {
+      const type = notif.type;
+      const title = notif.title ? notif.title.toLowerCase() : '';
+      const message = notif.message ? notif.message.toLowerCase() : '';
+
+      if (type === 'escalation' || title.includes('escalation') || title.includes('blocker') || title.includes('failure')) {
+        path = '/escalations';
+      } else if (type === 'budget' || title.includes('budget') || title.includes('allocations') || title.includes('spending')) {
+        path = '/budget';
+      } else if (type === 'deadline' || title.includes('due') || title.includes('overdue') || title.includes('deadline')) {
+        path = '/tasks';
+      } else if (type === 'reminder' || title.includes('reminder') || title.includes('nudge')) {
+        path = '/daily-plan';
+      } else if (type === 'milestone' || title.includes('milestone') || title.includes('project provisioned')) {
+        path = '/projects';
+      } else if (type === 'task_update' || title.includes('task') || message.includes('assigned task') || title.includes('assign') || message.includes('assigned to task')) {
+        path = '/tasks';
+      } else {
+        path = '/daily-plan';
+      }
+    }
+
+    if (!tId) {
+      const messageLower = notif.message ? notif.message.toLowerCase() : '';
+      const titleLower = notif.title ? notif.title.toLowerCase() : '';
+      const matchedTask = tasks.find(t => {
+        if (!t.title) return false;
+        const tTitle = t.title.toLowerCase();
+        return messageLower.includes(tTitle) || tTitle.includes(messageLower) || messageLower.includes(t.id.toLowerCase()) || titleLower.includes(tTitle);
+      });
+      if (matchedTask) {
+        tId = matchedTask.id;
+      }
+    }
+
+    // Role-based path overriding
+    if (currentUser?.role === 'Team Member') {
+      const blockedPaths = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck', '/projects'];
+      const basePath = path.split('?')[0];
+      if (blockedPaths.includes(basePath)) {
+        path = '/tasks';
+      }
+    }
+
+    // Append query parameter if task ID is resolved
+    if (tId && !path.includes('taskId=')) {
+      path = `${path}${path.includes('?') ? '&' : '?'}taskId=${tId}`;
+    }
+
+    return path;
+  };
+
+  const getRouteLabel = (resolvedPath) => {
+    if (!resolvedPath) return null;
+    const route = resolvedPath.split('?')[0];
+    const labels = {
+      '/daily-plan': 'Daily Plan',
+      '/tasks': 'Task Board',
+      '/escalations': 'Escalations',
+      '/dependencies': 'Dependencies',
+      '/budget': 'Budget',
+      '/projects': 'Projects',
+      '/settings': 'Settings',
+      '/notifications': 'Notifications',
+      '/collaboration': 'Collaboration',
+      '/resources': 'Resources',
+    };
+    return labels[route] || route.replace('/', '').replace(/-/g, ' ');
+  };
+
+  const handleNavigate = (resolvedPath, notif) => {
+    if (resolvedPath) {
+      if (!notif.read) {
+        dispatch({ type: 'MARK_NOTIFICATION_READ', payload: notif.id });
+      }
+      navigate(resolvedPath);
     }
   };
 
@@ -223,10 +309,16 @@ export default function Notifications() {
             const proj = projects.find(p => p.id === notif.projectId);
             const isSentReminder = notif.type === 'reminder' && notif.senderId === currentUser?.id;
             const pConfig = getPriorityConfig(notif.priority);
+            const resolvedPath = resolveNotificationRoute(notif);
 
             return (
               <div
                 key={notif.id}
+                onClick={() => {
+                  if (resolvedPath) {
+                    handleNavigate(resolvedPath, notif);
+                  }
+                }}
                 style={{
                   display: 'flex',
                   alignItems: 'flex-start',
@@ -235,9 +327,18 @@ export default function Notifications() {
                   border: '1px solid var(--border)',
                   borderRadius: '10px',
                   backgroundColor: notif.read ? 'var(--bg-surface)' : 'var(--bg-elevated)',
-                  transition: 'all 0.2s ease',
+                  transition: 'all 0.15s ease',
                   borderLeft: `4px solid ${notif.read ? 'var(--border)' : pConfig.color}`,
-                  boxShadow: notif.read ? 'none' : '0 4px 12px rgba(0,0,0,0.08)'
+                  boxShadow: notif.read ? 'none' : '0 4px 12px rgba(0,0,0,0.08)',
+                  cursor: resolvedPath ? 'pointer' : 'default'
+                }}
+                onMouseEnter={e => {
+                  if (resolvedPath) {
+                    e.currentTarget.style.borderColor = 'var(--accent)';
+                  }
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.borderColor = 'var(--border)';
                 }}
               >
                 {/* Visual Icon Badge */}
@@ -328,39 +429,104 @@ export default function Notifications() {
                         PROJECT: {proj.code} — {proj.name}
                       </span>
                     )}
+                    {/* Navigation route pill */}
+                    {resolvedPath && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); handleNavigate(resolvedPath, notif); }}
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 600,
+                          fontFamily: 'var(--font-mono)',
+                          padding: '2px 8px',
+                          borderRadius: '4px',
+                          color: 'var(--accent)',
+                          backgroundColor: 'rgba(129,140,248,0.1)',
+                          border: '1px solid rgba(129,140,248,0.2)',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          transition: 'all 0.15s ease'
+                        }}
+                        onMouseEnter={e => {
+                          e.currentTarget.style.backgroundColor = 'rgba(129,140,248,0.2)';
+                        }}
+                        onMouseLeave={e => {
+                          e.currentTarget.style.backgroundColor = 'rgba(129,140,248,0.1)';
+                        }}
+                      >
+                        <ExternalLink size={9} />
+                        {getRouteLabel(resolvedPath)}
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Single-Alert Actions */}
-                {!notif.read && !isSentReminder && (
-                  <button 
-                    onClick={() => handleMarkRead(notif.id, notif.title)}
-                    title="Mark as Read"
-                    style={{
-                      padding: '8px',
-                      borderRadius: '6px',
-                      border: 'none',
-                      backgroundColor: 'transparent',
-                      color: 'var(--text-muted)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      alignSelf: 'center',
-                      transition: 'all 0.15s ease'
-                    }}
-                    onMouseEnter={e => {
-                      e.currentTarget.style.backgroundColor = 'var(--bg-page)';
-                      e.currentTarget.style.color = 'var(--accent)';
-                    }}
-                    onMouseLeave={e => {
-                      e.currentTarget.style.backgroundColor = 'transparent';
-                      e.currentTarget.style.color = 'var(--text-muted)';
-                    }}
-                  >
-                    <Check size={16} />
-                  </button>
-                )}
+                {/* Action Buttons */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignSelf: 'center', flexShrink: 0 }}>
+                  {/* Navigate Button */}
+                  {resolvedPath && (
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); handleNavigate(resolvedPath, notif); }}
+                      title={`Open in ${getRouteLabel(resolvedPath)}`}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '6px',
+                        border: '1px solid var(--accent)',
+                        backgroundColor: 'transparent',
+                        color: 'var(--accent)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        transition: 'all 0.15s ease',
+                        whiteSpace: 'nowrap'
+                      }}
+                      onMouseEnter={e => {
+                        e.currentTarget.style.backgroundColor = 'var(--accent)';
+                        e.currentTarget.style.color = 'white';
+                      }}
+                      onMouseLeave={e => {
+                        e.currentTarget.style.backgroundColor = 'transparent';
+                        e.currentTarget.style.color = 'var(--accent)';
+                      }}
+                    >
+                      View <ArrowRight size={12} />
+                    </button>
+                  )}
+
+                  {/* Mark Read Button */}
+                  {!notif.read && !isSentReminder && (
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); handleMarkRead(notif.id, notif.title); }}
+                      title="Mark as Read"
+                      style={{
+                        padding: '6px',
+                        borderRadius: '6px',
+                        border: 'none',
+                        backgroundColor: 'transparent',
+                        color: 'var(--text-muted)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        transition: 'all 0.15s ease'
+                      }}
+                      onMouseEnter={e => {
+                        e.currentTarget.style.backgroundColor = 'var(--bg-page)';
+                        e.currentTarget.style.color = 'var(--accent)';
+                      }}
+                      onMouseLeave={e => {
+                        e.currentTarget.style.backgroundColor = 'transparent';
+                        e.currentTarget.style.color = 'var(--text-muted)';
+                      }}
+                    >
+                      <Check size={14} />
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })

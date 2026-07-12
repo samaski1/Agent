@@ -109,6 +109,7 @@ export default function SendReminderModal({ onClose }) {
           recipientId,
           senderId: currentUser.id,
           senderName: currentUser.name,
+          navigateTo: '/daily-plan',
         }
       });
     });

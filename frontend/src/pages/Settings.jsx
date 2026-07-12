@@ -52,7 +52,8 @@ export default function Settings() {
         title: `Microsoft ${platform === 'teams' ? 'Teams' : 'Outlook'} connected`,
         message: `Your account has been synced. Calendar events and meeting links are now active.`,
         timestamp: new Date().toISOString(),
-        read: false
+        read: false,
+        navigateTo: '/settings'
       }
     });
   };

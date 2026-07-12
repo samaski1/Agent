@@ -28,7 +28,8 @@ export default function Resources() {
         projectId: memberPendingTasks[0].projectId || null,
         timestamp: new Date().toISOString(),
         priority: 'High',
-        read: false
+        read: false,
+        navigateTo: '/daily-plan'
       }
     });
 

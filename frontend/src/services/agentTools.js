@@ -371,7 +371,8 @@ export function buildToolHandlers(state, dispatch, navigate) {
             projectId: task.projectId,
             timestamp: new Date().toISOString(),
             priority: 'Normal',
-            read: false
+            read: false,
+            navigateTo: '/tasks'
           }
         });
       }
@@ -468,7 +469,8 @@ export function buildToolHandlers(state, dispatch, navigate) {
         projectId: projectId || '',
         timestamp: new Date().toISOString(),
         priority: priority || 'Normal',
-        read: false
+        read: false,
+        navigateTo: '/notifications'
       };
 
       dispatch({
@@ -535,7 +537,8 @@ export function buildToolHandlers(state, dispatch, navigate) {
             projectId: proj.id,
             timestamp: new Date().toISOString(),
             priority: 'Normal',
-            read: false
+            read: false,
+            navigateTo: '/tasks'
           }
         });
       }
@@ -605,7 +608,8 @@ export function buildToolHandlers(state, dispatch, navigate) {
           projectId: newId,
           timestamp: new Date().toISOString(),
           priority: 'High',
-          read: false
+          read: false,
+          navigateTo: '/projects'
         }
       });
 
@@ -712,7 +716,8 @@ export function buildToolHandlers(state, dispatch, navigate) {
           projectId: task.projectId,
           timestamp: new Date().toISOString(),
           priority: 'Normal',
-          read: false
+          read: false,
+          navigateTo: '/tasks'
         }
       });
 
@@ -971,7 +976,8 @@ export function buildToolHandlers(state, dispatch, navigate) {
           title: `Scheduled: ${subject}`,
           message: `Your ${platform} meeting has been booked on ${date} at ${startTime}.`,
           timestamp: new Date().toISOString(),
-          read: false
+          read: false,
+          navigateTo: '/daily-plan'
         }
       });
 

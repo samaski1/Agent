@@ -127,7 +127,8 @@ export default function Escalations() {
           title: '🚨 Silent Failure Mitigated',
           message: 'AI Escalation Agent auto-detected 9-day silent task delay. Reassigned "UPK JWT resets" to Divya Nair.',
           timestamp,
-          read: false
+          read: false,
+          navigateTo: '/escalations'
         }
       });
 

@@ -143,7 +143,8 @@ export default function Collaboration() {
             title: '🔌 Automated Teams Chat Ingestion',
             message: `Universal Input parsed message from ${currentUser?.name || 'Developer'}: Task "${activeTask.title}" moved to Review. Sandbox Credentials escalation raised to Finance.`,
             timestamp,
-            read: false
+            read: false,
+            navigateTo: '/escalations'
           }
         });
 

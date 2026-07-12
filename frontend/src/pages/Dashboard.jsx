@@ -15,7 +15,7 @@ import {
   FolderKanban, AlertTriangle, CheckSquare, Zap, Activity, 
   ArrowRight, ShieldAlert, Sparkles, DollarSign, User,
   TrendingUp, Play, CheckCircle2, ChevronRight, MessageSquare,
-  HelpCircle, ThumbsUp, AlertOctagon, Users, Bell
+  HelpCircle, ThumbsUp, AlertOctagon, Users, Bell, X
 } from 'lucide-react';
 
 // ==========================================
@@ -27,23 +27,52 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
   const [askSubmitted, setAskSubmitted] = useState(false);
   const [aiAnswer, setAiAnswer] = useState('');
 
-  const pendingTasks = tasks.filter(t => t.status !== 'Completed');
-  const blockedTasks = tasks.filter(t => t.status === 'Blocked');
-  const completedTasks = tasks.filter(t => t.status === 'Completed');
+  // Interactive controls for progress updates & notes
+  const [taskControls, setTaskControls] = useState({});
 
-  const handleUpdateStatus = (taskId, newStatus) => {
-    dispatch({ 
-      type: 'UPDATE_TASK_STATUS', 
-      payload: { id: taskId, status: newStatus } 
-    });
+  // Filter tasks to only show those assigned to the current employee
+  const myTasks = tasks.filter(t => t.assigneeId === currentUser.id);
+  const pendingTasks = myTasks.filter(t => t.status !== 'Completed');
+  const blockedTasks = myTasks.filter(t => t.status === 'Blocked');
+  const completedTasks = myTasks.filter(t => t.status === 'Completed');
+
+  const handleStartTask = (taskId) => {
     dispatch({
-      type: 'ADD_AUDIT_LOG',
-      payload: {
-        action: 'UPDATE_STATUS',
-        entity: 'TASK',
-        entityId: taskId,
-        detail: `User updated task ${taskId} status to ${newStatus}`
-      }
+      type: 'START_TASK',
+      payload: { taskId, assigneeName: currentUser.name }
+    });
+  };
+
+  const handlePauseTask = (taskId) => {
+    dispatch({
+      type: 'PAUSE_TASK',
+      payload: { taskId, assigneeName: currentUser.name }
+    });
+  };
+
+  const handleResumeTask = (taskId) => {
+    dispatch({
+      type: 'RESUME_TASK',
+      payload: { taskId, assigneeName: currentUser.name }
+    });
+  };
+
+  const handleUpdateProgress = (taskId, progress, note) => {
+    dispatch({
+      type: 'UPDATE_TASK_PROGRESS_WITH_NOTE',
+      payload: { taskId, progress, note, assigneeName: currentUser.name }
+    });
+    // Clear note text after update
+    setTaskControls(prev => ({
+      ...prev,
+      [taskId]: { ...prev[taskId], note: '' }
+    }));
+  };
+
+  const handleCompleteTask = (taskId) => {
+    dispatch({
+      type: 'COMPLETE_TASK',
+      payload: { taskId, assigneeName: currentUser.name }
     });
   };
 
@@ -125,6 +154,18 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
               pendingTasks.map(t => {
                 const proj = projects.find(p => p.id === t.projectId);
                 const depText = getDependencyText(t);
+                
+                // Set up default controls state values for each card
+                const currentControls = taskControls[t.id] || { progress: t.progress || 0, note: '' };
+                const setProgress = (val) => setTaskControls(prev => ({
+                  ...prev,
+                  [t.id]: { ...currentControls, progress: val }
+                }));
+                const setNote = (val) => setTaskControls(prev => ({
+                  ...prev,
+                  [t.id]: { ...currentControls, note: val }
+                }));
+
                 return (
                   <div key={t.id} style={{
                     border: '1px solid var(--border)',
@@ -133,29 +174,23 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
                     backgroundColor: 'var(--bg-surface)',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '10px'
+                    gap: '12px'
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <span className="badge badge-info" style={{ fontSize: '9px' }}>{proj ? proj.code : 'TASK'}</span>
-                          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>{t.title}</span>
+                          <span style={{ fontSize: '12px', fontWeight: 600, color: '#fff' }}>{t.title}</span>
+                          <span className={`badge ${t.status === 'In Progress' ? 'badge-success' : t.status === 'Paused' ? 'badge-warning' : 'badge-ghost'}`} style={{ fontSize: '9px' }}>
+                            {t.status || 'Not Started'}
+                          </span>
                         </div>
                         <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{t.description}</span>
                       </div>
                       
-                      <select 
-                        value={t.status}
-                        onChange={(e) => handleUpdateStatus(t.id, e.target.value)}
-                        className="form-select"
-                        style={{ width: '120px', padding: '4px 8px', fontSize: '11px' }}
-                      >
-                        <option value="To Do">To Do</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Blocked">Blocked</option>
-                        <option value="Review">In Review</option>
-                        <option value="Completed">Completed</option>
-                      </select>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                        Priority: <strong style={{ color: t.priority === 'Critical' ? 'var(--danger)' : 'inherit' }}>{t.priority}</strong>
+                      </div>
                     </div>
 
                     {depText && (
@@ -174,8 +209,118 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
                       </div>
                     )}
 
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid var(--border)', paddingTop: '10px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-secondary)' }}>
+                        <span>Progress: <strong>{t.progress || 0}%</strong></span>
+                        <span>Started At: {t.startedAt ? new Date(t.startedAt).toLocaleTimeString() : 'Not Started'}</span>
+                      </div>
+                      <div className="progress-bar" style={{ height: '6px' }}>
+                        <div className="progress-fill" style={{ width: `${t.progress || 0}%`, backgroundColor: 'var(--accent)' }} />
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', backgroundColor: 'var(--bg-elevated)', padding: '10px', borderRadius: '6px' }}>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        {(t.status === 'To Do' || t.status === 'Not Started' || !t.status) && (
+                          <button 
+                            className="btn btn-primary" 
+                            style={{ flex: 1, fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                            onClick={() => handleStartTask(t.id)}
+                          >
+                            <Play size={12} /> Start Task
+                          </button>
+                        )}
+
+                        {t.status === 'In Progress' && (
+                          <>
+                            <button 
+                              className="btn btn-ghost" 
+                              style={{ flex: 1, fontSize: '11px' }}
+                              onClick={() => handlePauseTask(t.id)}
+                            >
+                              Pause
+                            </button>
+                            <button 
+                              className="btn btn-primary" 
+                              style={{ flex: 1, fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                              onClick={() => handleCompleteTask(t.id)}
+                            >
+                              <CheckCircle2 size={12} /> Mark as Completed
+                            </button>
+                          </>
+                        )}
+
+                        {t.status === 'Paused' && (
+                          <>
+                            <button 
+                              className="btn btn-primary" 
+                              style={{ flex: 1, fontSize: '11px' }}
+                              onClick={() => handleResumeTask(t.id)}
+                            >
+                              Resume
+                            </button>
+                            <button 
+                              className="btn btn-primary" 
+                              style={{ flex: 1, fontSize: '11px' }}
+                              onClick={() => handleCompleteTask(t.id)}
+                            >
+                              Mark as Completed
+                            </button>
+                          </>
+                        )}
+                      </div>
+
+                      {t.status && t.status !== 'To Do' && t.status !== 'Not Started' && t.status !== 'Completed' && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderTop: '1px solid var(--border)', paddingTop: '8px', marginTop: '4px' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-secondary)' }}>
+                              <span>Adjust Completion Percentage:</span>
+                              <strong>{currentControls.progress}%</strong>
+                            </div>
+                            <input 
+                              type="range"
+                              min="0"
+                              max="99"
+                              value={currentControls.progress}
+                              onChange={(e) => setProgress(parseInt(e.target.value))}
+                              style={{ width: '100%' }}
+                            />
+                          </div>
+
+                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                            <input 
+                              type="text"
+                              className="form-input"
+                              placeholder="Add progress update/note..."
+                              value={currentControls.note}
+                              onChange={(e) => setNote(e.target.value)}
+                              style={{ flex: 1, padding: '4px 8px', fontSize: '11px' }}
+                            />
+                            <button 
+                              className="btn btn-ghost"
+                              style={{ fontSize: '10px', padding: '4px 8px' }}
+                              onClick={() => handleUpdateProgress(t.id, currentControls.progress, currentControls.note)}
+                            >
+                              Save Update
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {t.progressNotes && t.progressNotes.length > 0 && (
+                      <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '3px', borderTop: '1px solid var(--border)', paddingTop: '8px' }}>
+                        <strong>Progress History:</strong>
+                        {t.progressNotes.slice(0, 3).map((n, nIdx) => (
+                          <div key={nIdx} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span>• {n.note} ({n.progress}%)</span>
+                            <span>{new Date(n.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-muted)' }}>
-                      <span>Priority: <strong style={{ color: t.priority === 'Critical' ? 'var(--danger)' : 'inherit' }}>{t.priority}</strong></span>
                       <span>Deadline: {t.deadline}</span>
                     </div>
                   </div>
@@ -283,7 +428,8 @@ function ManagerDashboard({ state, dispatch, navigate }) {
         projectId: memberPendingTasks[0].projectId || null,
         timestamp: new Date().toISOString(),
         priority: 'High',
-        read: false
+        read: false,
+        navigateTo: '/daily-plan'
       }
     });
 

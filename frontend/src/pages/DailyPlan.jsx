@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { generateDailyPlan } from '../data/mockData';
 import {
   Sparkles, Trash2, Plus, Edit2, Check, X, Calendar,
   ClipboardList, Video, RefreshCw, Loader2, Link2, Clock,
-  Zap, Target, TrendingUp
+  Zap, Target, TrendingUp, Play, CheckCircle2
 } from 'lucide-react';
 import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
 
@@ -64,7 +65,7 @@ function SectionHeader({ icon: Icon, title, iconColor, count }) {
 export default function DailyPlan() {
   const { state, dispatch } = useApp();
   const {
-    currentUser, tasks, projects, escalations,
+    currentUser, tasks, projects, escalations, users,
     dailyPlanItems = [], meetings = [],
     integrations = { teamsConnected: false, outlookConnected: false },
     lastSyncTime
@@ -79,11 +80,89 @@ export default function DailyPlan() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [expandedMeetingId, setExpandedMeetingId] = useState(null);
 
+  // Interactive controls for progress updates & notes
+  const [taskControls, setTaskControls] = useState({});
+
+  // Search & Filter states for Manager/PMO roles
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [selectedTask, setSelectedTask] = useState(null);
+
+  const location = useLocation();
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const queryTaskId = params.get('taskId');
+    if (queryTaskId) {
+      const targetTask = tasks.find(t => t.id === queryTaskId);
+      if (targetTask) {
+        setSelectedTask(targetTask);
+      }
+    }
+  }, [location.search, tasks]);
+
+  const handleStartTask = (taskId) => {
+    dispatch({
+      type: 'START_TASK',
+      payload: { taskId, assigneeName: currentUser.name }
+    });
+  };
+
+  const handlePauseTask = (taskId) => {
+    dispatch({
+      type: 'PAUSE_TASK',
+      payload: { taskId, assigneeName: currentUser.name }
+    });
+  };
+
+  const handleResumeTask = (taskId) => {
+    dispatch({
+      type: 'RESUME_TASK',
+      payload: { taskId, assigneeName: currentUser.name }
+    });
+  };
+
+  const handleUpdateProgress = (taskId, progress, note) => {
+    dispatch({
+      type: 'UPDATE_TASK_PROGRESS_WITH_NOTE',
+      payload: { taskId, progress, note, assigneeName: currentUser.name }
+    });
+    // Clear note text after update
+    setTaskControls(prev => ({
+      ...prev,
+      [taskId]: { ...prev[taskId], note: '' }
+    }));
+  };
+
+  const handleCompleteTask = (taskId) => {
+    dispatch({
+      type: 'COMPLETE_TASK',
+      payload: { taskId, assigneeName: currentUser.name }
+    });
+  };
+
   if (!currentUser) return null;
+
+  const isManagerOrPMO = currentUser.role === 'Manager' || currentUser.role === 'PMO';
 
   const plan = generateDailyPlan(currentUser.id, tasks, projects, escalations);
   const isConnected = integrations.teamsConnected || integrations.outlookConnected;
   const myTasks = tasks.filter(t => t.assigneeId === currentUser.id);
+
+  // Filter tasks for Manager/PMO
+  const filteredTeamTasks = tasks.filter(t => {
+    const assignee = users.find(u => u.id === t.assigneeId);
+    const assigneeName = assignee ? assignee.name.toLowerCase() : 'unassigned';
+    const taskTitle = t.title.toLowerCase();
+    const matchesSearch = taskTitle.includes(searchTerm.toLowerCase()) || assigneeName.includes(searchTerm.toLowerCase());
+    
+    if (statusFilter === 'All') return matchesSearch;
+    if (statusFilter === 'Not Started') return matchesSearch && (t.status === 'To Do' || t.status === 'Not Started' || !t.status);
+    return matchesSearch && t.status === statusFilter;
+  });
+
+  const displayTasksCount = isManagerOrPMO ? filteredTeamTasks.length : myTasks.length;
+
   const pendingTasks = myTasks.filter(t => t.status !== 'Completed');
   const pendingCustom = dailyPlanItems.filter(i => i.status !== 'Completed');
   const completedToday = myTasks.filter(t => t.status === 'Completed').length + dailyPlanItems.filter(i => i.status === 'Completed').length;
@@ -122,7 +201,7 @@ export default function DailyPlan() {
     setTimeout(() => {
       dispatch({ type: 'SYNC_EXTERNAL_CALENDAR' });
       setIsSyncing(false);
-      dispatch({ type: 'ADD_NOTIFICATION', payload: { id: `notif_${Date.now()}`, type: 'task_update', priority: 'Normal', title: 'Calendar Synchronized', message: 'Retrieved latest Microsoft meetings.', timestamp: new Date().toISOString(), read: false } });
+      dispatch({ type: 'ADD_NOTIFICATION', payload: { id: `notif_${Date.now()}`, type: 'task_update', priority: 'Normal', title: 'Calendar Synchronized', message: 'Retrieved latest Microsoft meetings.', timestamp: new Date().toISOString(), read: false, navigateTo: '/daily-plan' } });
     }, 1200);
   };
 
@@ -221,94 +300,372 @@ export default function DailyPlan() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
           {/* Section 1 — Assigned Project Tasks */}
+          {/* Section 1 — Assigned Project Tasks */}
           <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '22px' }}>
-            <SectionHeader icon={Sparkles} title="Assigned Focus Tasks" iconColor="#818cf8" count={myTasks.length} />
+            <SectionHeader 
+              icon={Sparkles} 
+              title={isManagerOrPMO ? "Team Task Progress Tracker" : "Assigned Focus Tasks"} 
+              iconColor="#818cf8" 
+              count={displayTasksCount} 
+            />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {myTasks.length === 0 ? (
-                <div style={{ padding: '28px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', borderRadius: '8px', border: '1px dashed var(--border)' }}>
-                  No active project tasks allocated for today.
+              {isManagerOrPMO ? (
+                // Manager & PMO Progress Tracker Table
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  {/* Search/Filters */}
+                  <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginBottom: '8px' }}>
+                    <input 
+                      type="text"
+                      className="form-input"
+                      placeholder="Search task or developer..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      style={{ width: '180px', padding: '4px 8px', fontSize: '11px' }}
+                    />
+                    <select
+                      className="form-select"
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      style={{ width: '120px', padding: '4px 8px', fontSize: '11px' }}
+                    >
+                      <option value="All">All Statuses</option>
+                      <option value="Not Started">Not Started</option>
+                      <option value="In Progress">In Progress</option>
+                      <option value="Paused">Paused</option>
+                      <option value="Blocked">Blocked</option>
+                      <option value="Completed">Completed</option>
+                    </select>
+                  </div>
+
+                  <div className="table-container">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Task Name</th>
+                          <th>Assigned To</th>
+                          <th>Status</th>
+                          <th>Progress</th>
+                          <th>Start Time</th>
+                          <th>Due Date</th>
+                          <th>Last Updated</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredTeamTasks.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '11px', padding: '16px' }}>
+                              No team tasks found matching current filters.
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredTeamTasks.map(t => {
+                            const assignee = users.find(u => u.id === t.assigneeId);
+                            const statusLabel = (t.status === 'To Do' || !t.status) ? 'Not Started' : t.status;
+                            const getStatusBadgeClass = (status) => {
+                              switch (status) {
+                                case 'In Progress': return 'badge-success';
+                                case 'Paused': return 'badge-warning';
+                                case 'Completed': return 'badge-info';
+                                case 'Blocked': return 'badge-danger';
+                                case 'Review': return 'badge-purple';
+                                default: return 'badge-ghost';
+                              }
+                            };
+                            return (
+                              <tr key={t.id} style={{ cursor: 'pointer' }} onClick={() => setSelectedTask(t)}>
+                                <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{t.title}</td>
+                                <td>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <span className="avatar" style={{
+                                      width: '18px', height: '18px', borderRadius: '50%',
+                                      display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '9px', fontWeight: 600
+                                    }}>
+                                      {assignee ? assignee.avatar : 'UA'}
+                                    </span>
+                                    <span style={{ fontSize: '11px' }}>{assignee ? assignee.name : 'Unassigned'}</span>
+                                  </div>
+                                </td>
+                                <td>
+                                  <span className={`badge ${getStatusBadgeClass(t.status)}`} style={{ fontSize: '9px' }}>
+                                    {statusLabel}
+                                  </span>
+                                </td>
+                                <td>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)' }}>{t.progress || 0}%</span>
+                                    <div className="progress-bar" style={{ width: '60px', height: '4px' }}>
+                                      <div className="progress-fill" style={{ width: `${t.progress || 0}%`, backgroundColor: t.status === 'Completed' ? 'var(--success)' : 'var(--accent)' }} />
+                                    </div>
+                                  </div>
+                                </td>
+                                <td style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>
+                                  {t.startedAt ? new Date(t.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                                </td>
+                                <td style={{ fontSize: '10px' }}>{t.deadline}</td>
+                                <td style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>
+                                  {t.lastUpdated ? new Date(t.lastUpdated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                                </td>
+                                <td>
+                                  <button 
+                                    className="btn btn-ghost" 
+                                    style={{ fontSize: '9px', padding: '2px 6px', height: '20px' }}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedTask(t);
+                                    }}
+                                  >
+                                    Details
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               ) : (
-                myTasks.map(t => {
-                  const proj = projects.find(p => p.id === t.projectId);
-                  const isDone = t.status === 'Completed';
-                  const isBlocked = t.status === 'Blocked';
-                  return (
-                    <div key={t.id} style={{
-                      display: 'flex', alignItems: 'flex-start', gap: '14px',
-                      padding: '14px 16px', borderRadius: '10px',
-                      backgroundColor: isDone ? 'var(--bg-page)' : 'var(--bg-elevated)',
-                      border: `1px solid ${isBlocked ? 'rgba(248,81,73,0.3)' : 'var(--border)'}`,
-                      borderLeft: `4px solid ${isDone ? 'var(--border)' : isBlocked ? '#f85149' : '#818cf8'}`,
-                      opacity: isDone ? 0.65 : 1,
-                      transition: 'all 0.2s ease',
-                    }}>
-                      {/* Checkbox */}
-                      <button
-                        onClick={() => handleToggleTask(t)}
-                        title={isDone ? 'Mark incomplete' : 'Mark complete'}
-                        style={{
-                          width: '22px', height: '22px', borderRadius: '6px', flexShrink: 0, marginTop: '2px',
-                          border: `2px solid ${isDone ? '#38c172' : 'var(--border)'}`,
-                          backgroundColor: isDone ? '#38c172' : 'transparent',
-                          cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          transition: 'all 0.15s', padding: 0,
-                        }}
-                      >
-                        {isDone && <Check size={13} color="white" strokeWidth={3} />}
-                      </button>
+                // Team Member List workspace (Start, Pause, Slider, Notes)
+                myTasks.length === 0 ? (
+                  <div style={{ padding: '28px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', borderRadius: '8px', border: '1px dashed var(--border)' }}>
+                    No active project tasks allocated for today.
+                  </div>
+                ) : (
+                  myTasks.map(t => {
+                    const proj = projects.find(p => p.id === t.projectId);
+                    const isDone = t.status === 'Completed';
+                    const isBlocked = t.status === 'Blocked';
 
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        {/* Title row */}
-                        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', marginBottom: '6px' }}>
-                          <span style={{
-                            fontSize: '14px', fontWeight: 600, lineHeight: 1.4,
-                            color: isDone ? 'var(--text-muted)' : 'var(--text-primary)',
-                            textDecoration: isDone ? 'line-through' : 'none',
-                          }}>
-                            {t.title}
-                          </span>
-                          <PriorityPill priority={t.priority} />
-                        </div>
+                    // Set up default controls state values for each card
+                    const currentControls = taskControls[t.id] || { progress: t.progress || 0, note: '' };
+                    const setProgress = (val) => setTaskControls(prev => ({
+                      ...prev,
+                      [t.id]: { ...currentControls, progress: val }
+                    }));
+                    const setNote = (val) => setTaskControls(prev => ({
+                      ...prev,
+                      [t.id]: { ...currentControls, note: val }
+                    }));
 
-                        {/* Meta row */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', marginBottom: '8px' }}>
-                          {proj && (
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
-                              {proj.code}
+                    return (
+                      <div key={t.id} style={{
+                        display: 'flex', alignItems: 'flex-start', gap: '14px',
+                        padding: '14px 16px', borderRadius: '10px',
+                        backgroundColor: isDone ? 'var(--bg-page)' : 'var(--bg-elevated)',
+                        border: `1px solid ${isBlocked ? 'rgba(248,81,73,0.3)' : 'var(--border)'}`,
+                        borderLeft: `4px solid ${isDone ? 'var(--border)' : isBlocked ? '#f85149' : '#818cf8'}`,
+                        opacity: isDone ? 0.65 : 1,
+                        transition: 'all 0.2s ease',
+                      }}>
+                        {/* Interactive Status Indicator (Checkbox) */}
+                        <button
+                          onClick={() => {
+                            if (isDone) {
+                              dispatch({
+                                type: 'UPDATE_TASK_STATUS',
+                                payload: { id: t.id, status: 'In Progress' }
+                              });
+                            } else {
+                              handleCompleteTask(t.id);
+                            }
+                          }}
+                          title={isDone ? 'Mark incomplete' : 'Mark complete'}
+                          style={{
+                            width: '20px', height: '20px', borderRadius: '50%', flexShrink: 0, marginTop: '2px',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            border: `2px solid ${isDone ? '#38c172' : isBlocked ? '#f85149' : t.status === 'In Progress' ? '#818cf8' : 'var(--border)'}`,
+                            backgroundColor: isDone ? '#38c172' : 'transparent',
+                            cursor: 'pointer',
+                            padding: 0,
+                            outline: 'none',
+                            transition: 'all 0.15s'
+                          }}
+                        >
+                          {isDone && <Check size={11} color="white" strokeWidth={3} />}
+                        </button>
+
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          {/* Title row */}
+                          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', marginBottom: '6px' }}>
+                            <span style={{
+                              fontSize: '14px', fontWeight: 600, lineHeight: 1.4,
+                              color: isDone ? 'var(--text-muted)' : 'var(--text-primary)',
+                              textDecoration: isDone ? 'line-through' : 'none',
+                            }}>
+                              {t.title}
                             </span>
-                          )}
-                          <span style={{
-                            fontSize: '12px', fontWeight: 600,
-                            color: isBlocked ? '#f85149' : isDone ? '#38c172' : 'var(--text-secondary)',
-                          }}>
-                            {t.status}
-                          </span>
-                          <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <Clock size={12} style={{ flexShrink: 0 }} />
-                            {t.deadline}
-                          </span>
-                        </div>
-
-                        {/* Progress bar */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <div style={{ flex: 1, height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)' }}>
-                            <div style={{
-                              height: '100%', borderRadius: '3px',
-                              width: `${t.progress}%`,
-                              backgroundColor: isDone ? '#38c172' : isBlocked ? '#f85149' : '#818cf8',
-                              transition: 'width 0.4s ease',
-                            }} />
+                            <PriorityPill priority={t.priority} />
                           </div>
-                          <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', flexShrink: 0, minWidth: '30px' }}>
-                            {t.progress}%
-                          </span>
+
+                          {/* Meta row */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                            {proj && (
+                              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                                {proj.code}
+                              </span>
+                            )}
+                            <span style={{
+                              fontSize: '12px', fontWeight: 600,
+                              color: isBlocked ? '#f85149' : isDone ? '#38c172' : 'var(--text-secondary)',
+                            }}>
+                              {t.status}
+                            </span>
+                            <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <Clock size={12} style={{ flexShrink: 0 }} />
+                              {t.deadline}
+                            </span>
+                          </div>
+
+                          {/* Progress bar */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <div style={{ flex: 1, height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)' }}>
+                              <div style={{
+                                height: '100%', borderRadius: '3px',
+                                width: `${t.progress}%`,
+                                backgroundColor: isDone ? '#38c172' : isBlocked ? '#f85149' : '#818cf8',
+                                transition: 'width 0.4s ease',
+                              }} />
+                            </div>
+                            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', flexShrink: 0, minWidth: '30px' }}>
+                              {t.progress}%
+                            </span>
+                          </div>
+
+                          {/* Interactive Task Controls */}
+                          {!isDone && (
+                            <div style={{ 
+                              display: 'flex', 
+                              flexDirection: 'column', 
+                              gap: '12px', 
+                              marginTop: '12px',
+                              paddingTop: '12px',
+                              borderTop: '1px solid var(--border)'
+                            }}>
+                              {/* Buttons Row */}
+                              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                {(t.status === 'To Do' || t.status === 'Not Started' || !t.status) && (
+                                  <button 
+                                    className="btn btn-primary" 
+                                    style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', height: '32px' }}
+                                    onClick={() => handleStartTask(t.id)}
+                                  >
+                                    <Play size={11} fill="currentColor" /> Start Task
+                                  </button>
+                                )}
+
+                                {t.status === 'In Progress' && (
+                                  <>
+                                    <button 
+                                      className="btn btn-secondary" 
+                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-primary)' }}
+                                      onClick={() => handlePauseTask(t.id)}
+                                    >
+                                      Pause Work
+                                    </button>
+                                    <button 
+                                      className="btn btn-primary" 
+                                      style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', height: '32px' }}
+                                      onClick={() => handleCompleteTask(t.id)}
+                                    >
+                                      <Check size={11} /> Mark Completed
+                                    </button>
+                                  </>
+                                )}
+
+                                {t.status === 'Paused' && (
+                                  <>
+                                    <button 
+                                      className="btn btn-primary" 
+                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px' }}
+                                      onClick={() => handleResumeTask(t.id)}
+                                    >
+                                      Resume Work
+                                    </button>
+                                    <button 
+                                      className="btn btn-secondary" 
+                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-primary)' }}
+                                      onClick={() => handleCompleteTask(t.id)}
+                                    >
+                                      Mark Completed
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+
+                              {/* Progress Slider & Note Update */}
+                              {t.status && t.status !== 'To Do' && t.status !== 'Not Started' && t.status !== 'Completed' && (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', backgroundColor: 'var(--bg-page)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border)' }}>
+                                  
+                                  {/* Slider */}
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-secondary)' }}>
+                                      <span>Current Progress:</span>
+                                      <span style={{ fontWeight: 600, color: 'var(--accent)' }}>{currentControls.progress}%</span>
+                                    </div>
+                                    <input 
+                                      type="range"
+                                      min="0"
+                                      max="99"
+                                      value={currentControls.progress}
+                                      onChange={(e) => setProgress(parseInt(e.target.value))}
+                                      style={{ 
+                                        width: '100%', 
+                                        height: '6px', 
+                                        borderRadius: '3px',
+                                        cursor: 'pointer',
+                                        accentColor: 'var(--accent)'
+                                      }}
+                                    />
+                                  </div>
+
+                                  {/* Note & Save */}
+                                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
+                                    <input 
+                                      type="text"
+                                      className="form-input"
+                                      placeholder="Add progress update/note..."
+                                      value={currentControls.note}
+                                      onChange={(e) => setNote(e.target.value)}
+                                      style={{ 
+                                        flex: 1, 
+                                        padding: '6px 10px', 
+                                        fontSize: '12px',
+                                        borderRadius: '6px',
+                                        border: '1px solid var(--border)',
+                                        backgroundColor: 'var(--bg-surface)',
+                                        color: 'var(--text-primary)',
+                                        outline: 'none'
+                                      }}
+                                    />
+                                    <button 
+                                      className="btn btn-ghost"
+                                      style={{ 
+                                        fontSize: '11px', 
+                                        fontWeight: 600, 
+                                        padding: '6px 12px', 
+                                        height: '30px', 
+                                        border: '1px solid var(--border)',
+                                        borderRadius: '6px',
+                                        backgroundColor: 'var(--bg-surface)',
+                                        cursor: 'pointer'
+                                      }}
+                                      onClick={() => handleUpdateProgress(t.id, currentControls.progress, currentControls.note)}
+                                    >
+                                      Save Note
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
-                    </div>
-                  );
-                })
+                    );
+                  })
+                )
               )}
             </div>
           </div>
@@ -667,6 +1024,114 @@ export default function DailyPlan() {
           </div>
         </div>
       </div>
+
+      {/* Details Modal Overlay */}
+      {selectedTask && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
+        }}>
+          <div style={{
+            backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '8px',
+            width: '450px', padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px', position: 'relative'
+          }}>
+            <button 
+              style={{ position: 'absolute', top: '12px', right: '12px', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+              onClick={() => setSelectedTask(null)}
+            >
+              <X size={16} />
+            </button>
+
+            <div>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Task Details</span>
+              <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#fff', marginTop: '2px' }}>{selectedTask.title}</h3>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', fontSize: '11px', borderBottom: '1px solid var(--border)', paddingBottom: '12px' }}>
+              <div>
+                <span style={{ color: 'var(--text-secondary)' }}>Assignee:</span>
+                <div style={{ fontWeight: 500, color: '#fff', marginTop: '2px' }}>
+                  {users.find(u => u.id === selectedTask.assigneeId)?.name || 'Unassigned'}
+                </div>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-secondary)' }}>Status:</span>
+                <div style={{ marginTop: '2px' }}>
+                  <span className={`badge ${selectedTask.status === 'In Progress' ? 'badge-success' : selectedTask.status === 'Paused' ? 'badge-warning' : selectedTask.status === 'Completed' ? 'badge-info' : selectedTask.status === 'Blocked' ? 'badge-danger' : 'badge-ghost'}`}>
+                    {(selectedTask.status === 'To Do' || !selectedTask.status) ? 'Not Started' : selectedTask.status}
+                  </span>
+                </div>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-secondary)' }}>Start Time:</span>
+                <div style={{ fontWeight: 500, color: '#fff', marginTop: '2px' }}>
+                  {selectedTask.startedAt ? new Date(selectedTask.startedAt).toLocaleString() : 'Not Started'}
+                </div>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-secondary)' }}>Progress:</span>
+                <div style={{ fontWeight: 500, color: '#fff', marginTop: '2px' }}>
+                  {selectedTask.progress || 0}%
+                </div>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-secondary)' }}>Deadline:</span>
+                <div style={{ fontWeight: 500, color: '#fff', marginTop: '2px' }}>
+                  {selectedTask.deadline}
+                </div>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-secondary)' }}>Remaining Time:</span>
+                <div style={{ fontWeight: 500, color: 'var(--accent)', marginTop: '2px' }}>
+                  {(() => {
+                    if (!selectedTask.deadline) return 'No deadline';
+                    const deadline = new Date(selectedTask.deadline);
+                    const now = new Date();
+                    const diffTime = deadline - now;
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    if (diffDays < 0) return `${Math.abs(diffDays)} days overdue`;
+                    if (diffDays === 0) return 'Due today';
+                    return `${diffDays} days remaining`;
+                  })()}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ fontSize: '11px' }}>
+              <span style={{ color: 'var(--text-secondary)', display: 'block', marginBottom: '4px' }}>Task Description:</span>
+              <p style={{ margin: 0, color: 'var(--text-primary)', lineHeight: 1.4 }}>
+                {selectedTask.description || 'No description provided.'}
+              </p>
+            </div>
+
+            <div style={{ fontSize: '11px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Progress Logs & Notes:</span>
+              <div style={{
+                maxHeight: '150px', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: '6px',
+                padding: '10px', backgroundColor: 'var(--bg-elevated)', display: 'flex', flexDirection: 'column', gap: '8px'
+              }}>
+                {!selectedTask.progressNotes || selectedTask.progressNotes.length === 0 ? (
+                  <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>No progress logs recorded yet.</span>
+                ) : (
+                  selectedTask.progressNotes.map((note, index) => (
+                    <div key={index} style={{ borderBottom: index < selectedTask.progressNotes.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none', paddingBottom: '6px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)', fontSize: '9.5px', marginBottom: '2px' }}>
+                        <span>Progress: <strong>{note.progress}%</strong></span>
+                        <span>{new Date(note.timestamp).toLocaleString()}</span>
+                      </div>
+                      <span style={{ color: '#fff', lineHeight: 1.3 }}>{note.note}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
+              <button type="button" className="btn btn-ghost" onClick={() => setSelectedTask(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <MicrosoftLoginModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} onAccept={handleAuthAccept} platform={authPlatform} />
     </div>
