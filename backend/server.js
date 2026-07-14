@@ -34,6 +34,8 @@ const FALLBACK_DB_PATH = path.join(__dirname, 'db_fallback.json');
 
 const multer = require('multer');
 const pdfParse = require('pdf-parse');
+const XLSX = require('xlsx');
+const mammoth = require('mammoth');
 
 // Ensure upload directory exists
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
@@ -66,10 +68,11 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
 
     const { originalname, filename, mimetype, size, path: filePath } = req.file;
     const fileUrl = `http://localhost:5000/uploads/${filename}`;
+    const ext = path.extname(originalname).toLowerCase();
     
     let parsedText = '';
     
-    if (mimetype === 'application/pdf') {
+    if (ext === '.pdf') {
       try {
         const dataBuffer = fs.readFileSync(filePath);
         const data = await pdfParse(dataBuffer);
@@ -78,6 +81,41 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
         console.error('[Upload API] PDF parsing error:', parseErr);
         parsedText = 'Error parsing PDF text.';
       }
+    } else if (ext === '.docx') {
+      try {
+        const result = await mammoth.extractRawText({ path: filePath });
+        parsedText = result.value || '';
+      } catch (parseErr) {
+        console.error('[Upload API] DOCX parsing error:', parseErr);
+        parsedText = 'Error parsing Word Document text.';
+      }
+    } else if (ext === '.doc') {
+      parsedText = 'Old Word formats (.doc) are not fully supported. Please save as .docx for complete analysis.';
+    } else if (ext === '.xlsx' || ext === '.xls' || ext === '.csv') {
+      try {
+        const workbook = XLSX.readFile(filePath);
+        let sheetTexts = [];
+        workbook.SheetNames.forEach(sheetName => {
+          const sheet = workbook.Sheets[sheetName];
+          const sheetText = XLSX.utils.sheet_to_txt(sheet);
+          if (sheetText.trim()) {
+            sheetTexts.push(`--- Sheet: ${sheetName} ---\n${sheetText}`);
+          }
+        });
+        parsedText = sheetTexts.join('\n\n') || 'Empty spreadsheet.';
+      } catch (parseErr) {
+        console.error('[Upload API] Excel parsing error:', parseErr);
+        parsedText = 'Error parsing Excel spreadsheet.';
+      }
+    } else if (ext === '.txt') {
+      try {
+        parsedText = fs.readFileSync(filePath, 'utf8');
+      } catch (parseErr) {
+        console.error('[Upload API] Text file read error:', parseErr);
+        parsedText = 'Error reading text file.';
+      }
+    } else {
+      parsedText = `Uploaded a file of type: ${ext}. No automatic text extraction available.`;
     }
 
     res.json({

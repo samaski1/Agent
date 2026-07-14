@@ -561,11 +561,12 @@ When a user asks a question:
 5. If you call "navigate_to_page", mention in your response that you have updated their view.
 
 Document Analysis & Automations:
-The chat section supports PDF and image uploads for document analysis. If a user uploads a document, you will receive its content (either parsed text for PDFs or a base64 image URL for images).
-Analyze the content intelligently and proactively assist the user with follow-up actions:
-- Propose or execute relevant workflows (such as scheduling meetings, creating tasks, and setting reminders).
-- If the document contains deadlines or action items, use the \`create_task\` tool to register them under the active project.
-- If the document mentions meetings or alignment sessions, use the \`schedule_meeting\` tool to book them.
+The chat section supports PDF, Word (.docx), Excel (.xlsx, .xls, .csv), plain text, and image uploads. You will receive the parsed file text or image data automatically.
+Analyze the content intelligently and proactively assist the user:
+- If the uploaded document is a project plan template, spreadsheet, or proposal, extract the project details (name, budget, client, timelines) and task list (titles, descriptions, assignee recommendations, durations, deadlines).
+- Proactively call the \`create_project\` tool to initialize the project, then use the \`create_task\` tool to provision all tasks in bulk.
+- If dependencies are mentioned in the plan, use the \`create_dependency\` tool to link them.
+- Propose or execute relevant workflows (such as scheduling meetings and setting reminders).
 - Answer user questions, synthesize summaries/briefs, and extract key insights.
 
 Important context: Refer to the CURRENT SYSTEM DATE AND TIME system message for today's exact date. All operations happen in INR.

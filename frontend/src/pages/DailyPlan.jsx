@@ -471,8 +471,8 @@ export default function DailyPlan() {
             </div>
           )}
 
-          {/* Section 2 — Assigned Focus Tasks (for Team Members, or Managers/PMOs with personal tasks) */}
-          {(!isManagerOrPMO || myTasks.length > 0) && (
+          {/* Section 2 — Assigned Focus Tasks (shown for all user roles) */}
+          {true && (
             <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '22px' }}>
               <SectionHeader 
                 icon={Target} 
@@ -647,6 +647,32 @@ export default function DailyPlan() {
                                       onClick={() => handleResumeTask(t.id)}
                                     >
                                       Resume Work
+                                    </button>
+                                    <button 
+                                      className="btn btn-secondary" 
+                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-primary)' }}
+                                      onClick={toggleSlider}
+                                    >
+                                      {currentControls.showSlider ? 'Close Progress' : 'Change Progress'}
+                                    </button>
+                                    <button 
+                                      className="btn btn-secondary" 
+                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-primary)' }}
+                                      onClick={() => handleCompleteTask(t.id)}
+                                    >
+                                      Mark Completed
+                                    </button>
+                                  </>
+                                )}
+
+                                {t.status === 'Blocked' && (
+                                  <>
+                                    <button 
+                                      className="btn btn-primary" 
+                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px' }}
+                                      onClick={() => handleStartTask(t.id)}
+                                    >
+                                      Start Work
                                     </button>
                                     <button 
                                       className="btn btn-secondary" 

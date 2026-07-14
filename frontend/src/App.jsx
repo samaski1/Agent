@@ -25,6 +25,7 @@ import PMOAgentPage from './pages/PMOAgentPage';
 import Login from './pages/Login';
 import CalendarPage from './pages/CalendarPage';
 import BoardDeck from './pages/BoardDeck';
+import SilentMonitor from './pages/SilentMonitor';
 import { ShieldAlert } from 'lucide-react';
 import { useToast } from './components/Toast';
 
@@ -201,6 +202,7 @@ export default function App() {
                 <BoardDeck />
               </RouteGuard>
             } />
+            <Route path="/silent-monitor" element={<SilentMonitor />} />
           </Routes>
         </div>
       </div>

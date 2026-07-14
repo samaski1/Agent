@@ -502,10 +502,11 @@ I can perform system updates directly in response to your requests. Try using th
       return;
     }
 
-    // Edge Case: Validate file type (PDFs and Images only)
-    const allowedTypes = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
-    if (!allowedTypes.includes(file.type)) {
-      showToast('Unsupported file type. Please upload a PDF document or an Image.', 'warning');
+    // Edge Case: Validate file type (PDF, Word, Excel, CSV, Text, and Images)
+    const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+    const allowedExtensions = ['.pdf', '.png', '.jpeg', '.jpg', '.webp', '.gif', '.docx', '.doc', '.xlsx', '.xls', '.csv', '.txt'];
+    if (!allowedExtensions.includes(ext)) {
+      showToast('Unsupported file type. Please upload a PDF, Word document, Excel sheet, CSV, plain text, or Image.', 'warning');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
@@ -913,7 +914,7 @@ I can perform system updates directly in response to your requests. Try using th
               type="file" 
               ref={fileInputRef} 
               style={{ display: 'none' }} 
-              accept=".pdf,image/png,image/jpeg,image/jpg" 
+              accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt,image/png,image/jpeg,image/jpg" 
               onChange={handleFileChange}
             />
             <button 

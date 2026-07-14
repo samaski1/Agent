@@ -230,18 +230,20 @@ export default function Collaboration() {
                   <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
                     <strong style={{ color: 'var(--text-primary)' }}>{act.userName}</strong> {act.action} <span style={{ color: 'var(--text-primary)', fontWeight: 650 }}>{act.target}</span>
                   </div>
-                  <div style={{ 
-                    fontSize: '12px', 
-                    color: 'var(--text-muted)',
-                    backgroundColor: 'var(--bg-page)',
-                    border: '1px solid var(--border)',
-                    padding: '10px 14px',
-                    borderRadius: '8px',
-                    marginTop: '4px',
-                    lineHeight: 1.5
-                  }}>
-                    {act.detail}
-                  </div>
+                  {act.detail && (
+                    <div style={{ 
+                      fontSize: '12px', 
+                      color: 'var(--text-muted)',
+                      backgroundColor: 'var(--bg-page)',
+                      border: '1px solid var(--border)',
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      marginTop: '4px',
+                      lineHeight: 1.5
+                    }}>
+                      {act.detail}
+                    </div>
+                  )}
                   <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
                     <Calendar size={12} /> {new Date(act.timestamp).toLocaleString('en-IN')}
                   </span>

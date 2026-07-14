@@ -6,7 +6,7 @@ import {
   MessageSquare, GitMerge, ShieldAlert, AlertOctagon, Bell, 
   DollarSign, FileSpreadsheet, Database, BookOpen, Sparkles, 
   Settings, LogOut, ChevronLeft, ChevronRight, Bot, Calendar,
-  BarChart3, Presentation
+  BarChart3, Presentation, Eye
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -69,6 +69,7 @@ export default function Sidebar() {
         { path: '/analytics', label: 'Analytics', icon: BarChart3, badge: null, shortcut: 'N' },
         { path: '/reports', label: 'Reports', icon: FileSpreadsheet, badge: null },
         { path: '/board-deck', label: 'Board Deck', icon: Presentation, badge: null },
+        { path: '/silent-monitor', label: 'Silent Monitor', icon: Eye, badge: null },
         { path: '/audit-log', label: 'Audit Trail', icon: Database, badge: null },
         { path: '/knowledge-base', label: 'Knowledge Base', icon: BookOpen, badge: null },
         { path: '/daily-plan', label: 'Daily Plan', icon: Sparkles, badge: null },

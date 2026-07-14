@@ -23,6 +23,7 @@ const defaultState = {
   changeRequests: initialData.changeRequests,
   dailyPlanItems: [],
   taskCompletionHistory: initialData.taskCompletionHistory || [],
+  silentMonitorAlerts: [],
   meetings: initialData.meetings || [],
   integrations: { teamsConnected: true, outlookConnected: true },
   lastSyncTime: new Date().toISOString(),
@@ -210,6 +211,10 @@ function appReducer(state, action) {
 
     case 'DELETE_PROJECT':
       newState.projects = state.projects.filter(p => p.id !== action.payload);
+      break;
+
+    case 'SET_MONITOR_ALERTS':
+      newState.silentMonitorAlerts = action.payload || [];
       break;
 
     // Tasks

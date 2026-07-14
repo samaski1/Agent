@@ -499,13 +499,41 @@ function ManagerDashboard({ state, dispatch, navigate }) {
             {openEscalations.length}
           </span>
         </div>
-        <div className="metric-card">
+        <div className="metric-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/silent-monitor')}>
           <span className="metric-label">Blocked Tasks</span>
           <span className="metric-value" style={{ color: blockedTasks.length > 0 ? 'var(--warning)' : 'inherit' }}>
             {blockedTasks.length}
           </span>
         </div>
       </div>
+
+      {/* AI Silent Monitor Alert Banner */}
+      {state.silentMonitorAlerts && state.silentMonitorAlerts.length > 0 && (
+        <div
+          onClick={() => navigate('/silent-monitor')}
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '12px 16px', borderRadius: '10px', cursor: 'pointer',
+            backgroundColor: 'rgba(239,68,68,0.06)',
+            border: '1px solid rgba(239,68,68,0.3)',
+            transition: 'background 0.2s'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '14px' }}>👁️</span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#ef4444' }}>
+              AI Silent Monitor:
+            </span>
+            <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+              {state.silentMonitorAlerts.filter(a => a.classification === 'Critical Stall').length > 0 &&
+                `${state.silentMonitorAlerts.filter(a => a.classification === 'Critical Stall').length} Critical Stall${state.silentMonitorAlerts.filter(a => a.classification === 'Critical Stall').length !== 1 ? 's' : ''} · `
+              }
+              {state.silentMonitorAlerts.length} task{state.silentMonitorAlerts.length !== 1 ? 's' : ''} flagged as silent or stalled
+            </span>
+          </div>
+          <span style={{ fontSize: '11px', color: 'var(--accent-cyan)', fontWeight: 600 }}>View Monitor →</span>
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '20px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -968,6 +996,31 @@ function PmoDashboard({ state, navigate }) {
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Real-time health audits across commercial banking projects</p>
         </div>
       </div>
+
+      {/* AI Silent Monitor Alert Banner */}
+      {state.silentMonitorAlerts && state.silentMonitorAlerts.length > 0 && (
+        <div
+          onClick={() => navigate('/silent-monitor')}
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '12px 16px', borderRadius: '10px', cursor: 'pointer',
+            backgroundColor: 'rgba(239,68,68,0.06)',
+            border: '1px solid rgba(239,68,68,0.3)'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '14px' }}>👁️</span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#ef4444' }}>AI Silent Monitor:</span>
+            <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+              {state.silentMonitorAlerts.filter(a => a.classification === 'Critical Stall').length > 0 &&
+                `${state.silentMonitorAlerts.filter(a => a.classification === 'Critical Stall').length} Critical Stall${state.silentMonitorAlerts.filter(a => a.classification === 'Critical Stall').length !== 1 ? 's' : ''} · `
+              }
+              {state.silentMonitorAlerts.length} task{state.silentMonitorAlerts.length !== 1 ? 's' : ''} flagged as silent or stalled
+            </span>
+          </div>
+          <span style={{ fontSize: '11px', color: 'var(--accent-cyan)', fontWeight: 600 }}>View Monitor →</span>
+        </div>
+      )}
 
       <div className="grid-5">
         <div className="metric-card">
