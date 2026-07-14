@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import CreateTaskModal from '../components/CreateTaskModal';
 import TaskDetailModal from '../components/TaskDetailModal';
@@ -18,6 +18,7 @@ export default function Tasks() {
   const [activeTaskId, setActiveTaskId] = useState(null);
 
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -25,6 +26,9 @@ export default function Tasks() {
     if (queryTaskId) {
       setActiveTaskId(queryTaskId);
       setDetailModalOpen(true);
+    } else {
+      setDetailModalOpen(false);
+      setActiveTaskId(null);
     }
   }, [location.search]);
 
@@ -72,8 +76,7 @@ export default function Tasks() {
   });
 
   const handleOpenDetail = (taskId) => {
-    setActiveTaskId(taskId);
-    setDetailModalOpen(true);
+    navigate(`${location.pathname}?taskId=${taskId}`);
   };
 
   const getPriorityColor = (priority) => {
@@ -255,6 +258,7 @@ export default function Tasks() {
         onClose={() => {
           setDetailModalOpen(false);
           setActiveTaskId(null);
+          navigate(location.pathname, { replace: true });
         }}
         taskId={activeTaskId}
       />

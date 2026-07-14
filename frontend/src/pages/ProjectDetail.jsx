@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { getProjectHealthScore, predictProjectDelay } from '../utils/aiEngine';
 import { getProjectPlanningInsights, predictProjectRisks } from '../utils/learningEngine';
@@ -22,6 +22,19 @@ export default function ProjectDetail() {
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [activeTaskId, setActiveTaskId] = useState(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const queryTaskId = params.get('taskId');
+    if (queryTaskId) {
+      setActiveTaskId(queryTaskId);
+      setDetailModalOpen(true);
+    } else {
+      setDetailModalOpen(false);
+      setActiveTaskId(null);
+    }
+  }, [location.search]);
 
   const canEdit = currentUser?.role === 'PMO' || currentUser?.role === 'Manager';
 
@@ -69,8 +82,7 @@ export default function ProjectDetail() {
   };
 
   const handleOpenTask = (taskId) => {
-    setActiveTaskId(taskId);
-    setDetailModalOpen(true);
+    navigate(`${location.pathname}?taskId=${taskId}`);
   };
 
   return (
@@ -413,8 +425,7 @@ export default function ProjectDetail() {
       <TaskDetailModal 
         isOpen={detailModalOpen}
         onClose={() => {
-          setDetailModalOpen(false);
-          setActiveTaskId(null);
+          navigate(location.pathname, { replace: true });
         }}
         taskId={activeTaskId}
       />
