@@ -155,6 +155,41 @@ function writeFallbackDB(data) {
 }
 
 // ----------------------------------------------------
+// API ENDPOINT: AI GATEWAY PROXY
+// ----------------------------------------------------
+// Forwards chat-completion requests to the Deloitte organisation gateway.
+// Runs server-to-server so it is NOT subject to the browser CORS restriction
+// ("Disallowed CORS origin"), and keeps the API key off the client bundle.
+const AI_GATEWAY_URL = process.env.AI_GATEWAY_URL || 'https://chat.inuatintgenw.deloitte.com/api/chat/completions';
+const AI_API_KEY = process.env.AI_API_KEY || '';
+
+app.post('/api/ai/chat', async (req, res) => {
+  if (!AI_API_KEY) {
+    return res.status(500).json({ error: 'AI_API_KEY is not configured in the backend .env file.' });
+  }
+  try {
+    const upstream = await fetch(AI_GATEWAY_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${AI_API_KEY}`
+      },
+      body: JSON.stringify(req.body)
+    });
+
+    const bodyText = await upstream.text();
+    if (!upstream.ok) {
+      console.error(`[AI Proxy] Gateway responded ${upstream.status}: ${bodyText.slice(0, 300)}`);
+    }
+    // Pass the gateway's status and JSON body straight back to the frontend.
+    res.status(upstream.status).type('application/json').send(bodyText);
+  } catch (err) {
+    console.error('[AI Proxy] Request to gateway failed:', err.message);
+    res.status(502).json({ error: 'AI gateway request failed', detail: err.message });
+  }
+});
+
+// ----------------------------------------------------
 // API ENDPOINTS: SESSIONS
 // ----------------------------------------------------
 

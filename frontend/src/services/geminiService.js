@@ -1,7 +1,9 @@
-// OpenRouter AI Agent Orchestrator Integration
-
-const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const DEFAULT_MODEL = 'openai/gpt-4o-mini';
+// Deloitte Organisation AI Agent Orchestrator Integration
+// The gateway blocks direct browser calls (CORS: "Disallowed CORS origin"),
+// so requests are routed through our backend proxy, which injects the API key
+// server-side and forwards to https://chat.inuatintgenw.deloitte.com/api/chat/completions
+const OPENROUTER_URL = 'http://localhost:5000/api/ai/chat';
+const DEFAULT_MODEL = 'gptoss-120b-wishcode-intuat';
 
 // Define tools recognized by the OpenRouter AI model
 export const AGENT_TOOLS = [
@@ -666,10 +668,7 @@ ${msg.text || ''}`;
       const response = await fetch(OPENROUTER_URL, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`,
-          'HTTP-Referer': 'http://localhost:5173',
-          'X-Title': 'Nexus PMO'
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({
           model: DEFAULT_MODEL,
