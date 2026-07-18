@@ -2,8 +2,8 @@
 // The gateway blocks direct browser calls (CORS: "Disallowed CORS origin"),
 // so requests are routed through our backend proxy, which injects the API key
 // server-side and forwards to https://chat.inuatintgenw.deloitte.com/api/chat/completions
-const OPENROUTER_URL = 'http://localhost:5000/api/ai/chat';
-const DEFAULT_MODEL = 'gptoss-120b-wishcode-intuat';
+const OPENROUTER_URL = import.meta.env.VITE_AI_URL || 'http://localhost:5000/api/ai/chat';
+const DEFAULT_MODEL = import.meta.env.VITE_DEFAULT_MODEL || 'gptoss-120b-wishcode-intuat';
 
 // Define tools recognized by the OpenRouter AI model
 export const AGENT_TOOLS = [
@@ -665,11 +665,19 @@ ${msg.text || ''}`;
     while (loopCount < maxLoops) {
       loopCount++;
       
+      const headers = {
+        'Content-Type': 'application/json'
+      };
+
+      if (apiKey && apiKey !== 'backend-proxy') {
+        headers['Authorization'] = `Bearer ${apiKey}`;
+        headers['HTTP-Referer'] = 'http://localhost:5173';
+        headers['X-Title'] = 'Nexus PMO';
+      }
+
       const response = await fetch(OPENROUTER_URL, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers: headers,
         body: JSON.stringify({
           model: DEFAULT_MODEL,
           messages: messages,
