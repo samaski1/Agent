@@ -163,29 +163,53 @@ function writeFallbackDB(data) {
 const AI_GATEWAY_URL = process.env.AI_GATEWAY_URL || 'https://chat.inuatintgenw.deloitte.com/api/chat/completions';
 const AI_API_KEY = process.env.AI_API_KEY || '';
 
+const https = require('https');
+const url = require('url');
+
 app.post('/api/ai/chat', async (req, res) => {
   if (!AI_API_KEY) {
     return res.status(500).json({ error: 'AI_API_KEY is not configured in the backend .env file.' });
   }
   try {
-    const upstream = await fetch(AI_GATEWAY_URL, {
+    const parsedUrl = url.parse(AI_GATEWAY_URL);
+    const bodyString = JSON.stringify(req.body);
+
+    const reqOptions = {
+      hostname: parsedUrl.hostname,
+      port: parsedUrl.port || 443,
+      path: parsedUrl.path,
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${AI_API_KEY}`
+        'Authorization': `Bearer ${AI_API_KEY}`,
+        'Content-Length': Buffer.byteLength(bodyString)
       },
-      body: JSON.stringify(req.body)
+      rejectUnauthorized: false // Bypasses self-signed certificate/corporate proxy SSL decryption
+    };
+
+    const upstreamReq = https.request(reqOptions, (upstreamRes) => {
+      let data = '';
+      upstreamRes.on('data', (chunk) => {
+        data += chunk;
+      });
+      upstreamRes.on('end', () => {
+        if (upstreamRes.statusCode !== 200) {
+          console.error(`[AI Proxy] Gateway responded ${upstreamRes.statusCode}: ${data.slice(0, 300)}`);
+        }
+        res.status(upstreamRes.statusCode).type('application/json').send(data);
+      });
     });
 
-    const bodyText = await upstream.text();
-    if (!upstream.ok) {
-      console.error(`[AI Proxy] Gateway responded ${upstream.status}: ${bodyText.slice(0, 300)}`);
-    }
-    // Pass the gateway's status and JSON body straight back to the frontend.
-    res.status(upstream.status).type('application/json').send(bodyText);
+    upstreamReq.on('error', (err) => {
+      console.error('[AI Proxy] Request to gateway failed:', err.message);
+      res.status(502).json({ error: 'AI gateway request failed', detail: err.message });
+    });
+
+    upstreamReq.write(bodyString);
+    upstreamReq.end();
   } catch (err) {
-    console.error('[AI Proxy] Request to gateway failed:', err.message);
-    res.status(502).json({ error: 'AI gateway request failed', detail: err.message });
+    console.error('[AI Proxy] Setup failed:', err.message);
+    res.status(500).json({ error: 'Proxy initialization error', detail: err.message });
   }
 });
 
