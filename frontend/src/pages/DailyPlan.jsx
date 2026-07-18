@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { generateDailyPlan } from '../data/mockData';
 import {
-  Sparkles, Trash2, Plus, Edit2, Check, X, Calendar,
-  ClipboardList, Video, RefreshCw, Loader2, Link2, Clock,
-  Zap, Target, TrendingUp, Play, CheckCircle2, ChevronDown, ChevronRight
+  Zap, Target, TrendingUp, AlertTriangle, Info, XCircle,
+  HandMetal, CheckCircle2, PauseCircle, Sparkles, Trash2, Plus,
+  Edit2, Check, X, Calendar, ClipboardList, Video, Link2,
+  Clock, Loader2, RefreshCw, MessageSquare, Play,
+  ChevronDown, ChevronRight
 } from 'lucide-react';
 import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
+import { useToast } from '../components/Toast';
 
 const PRIORITY_CONFIG = {
   Critical: { color: '#f85149', bg: 'rgba(248,81,73,0.12)', border: 'rgba(248,81,73,0.35)', label: 'CRITICAL' },
@@ -32,9 +35,25 @@ function PriorityPill({ priority }) {
   );
 }
 
-function SectionHeader({ icon: Icon, title, iconColor, count }) {
+function SectionHeader({ icon: Icon, title, iconColor, count, isCollapsible, isCollapsed, onToggle }) {
+  const toggleContent = () => {
+    if (isCollapsible && onToggle) {
+      onToggle();
+    }
+  };
+
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+    <div 
+      style={{ 
+        display: 'flex', 
+        alignItems: 'center', 
+        justifyContent: 'space-between', 
+        marginBottom: isCollapsed ? '0px' : '16px',
+        cursor: isCollapsible ? 'pointer' : 'default',
+        userSelect: 'none'
+      }}
+      onClick={toggleContent}
+    >
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
         <div style={{
           width: '34px', height: '34px', borderRadius: '8px',
@@ -47,29 +66,55 @@ function SectionHeader({ icon: Icon, title, iconColor, count }) {
           {title}
         </span>
       </div>
-      {count !== undefined && (
-        <span style={{
-          fontSize: '12px', fontWeight: 700, fontFamily: 'var(--font-mono)',
-          padding: '3px 10px', borderRadius: '10px',
-          backgroundColor: 'var(--bg-page)',
-          border: '1px solid var(--border)',
-          color: 'var(--text-secondary)',
-        }}>
-          {count}
-        </span>
-      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        {count !== undefined && (
+          <span style={{
+            fontSize: '12px', fontWeight: 700, fontFamily: 'var(--font-mono)',
+            padding: '3px 10px', borderRadius: '10px',
+            backgroundColor: 'var(--bg-page)',
+            border: '1px solid var(--border)',
+            color: 'var(--text-secondary)',
+          }}>
+            {count}
+          </span>
+        )}
+        {isCollapsible && (
+          <button 
+            type="button"
+            style={{ 
+              background: 'none', border: 'none', color: 'var(--text-muted)', 
+              display: 'flex', alignItems: 'center', justifyContent: 'center', 
+              cursor: 'pointer', padding: '4px', borderRadius: '4px' 
+            }}
+          >
+            {isCollapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
 export default function DailyPlan() {
-  const { state, dispatch } = useApp();
+  const { state, rawState, dispatch } = useApp();
+  const { showToast } = useToast();
   const {
-    currentUser, tasks, projects, escalations, users,
-    dailyPlanItems = [], meetings = [],
+    currentUser, projects, escalations,
+    meetings = [],
     integrations = { teamsConnected: false, outlookConnected: false },
     lastSyncTime
   } = state;
+
+  const [selectedUserId, setSelectedUserId] = useState(currentUser?.id);
+  const [taskControls, setTaskControls] = useState({});
+  const [sectionsCollapsed, setSectionsCollapsed] = useState({
+    pendingRequests: false,
+    myRequests: false,
+    focusTasks: false,
+    customChecklist: false,
+    calendar: false,
+    escalations: false
+  });
 
   const [newItemTitle, setNewItemTitle] = useState('');
   const [newItemPriority, setNewItemPriority] = useState('Medium');
@@ -80,100 +125,57 @@ export default function DailyPlan() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [expandedMeetingId, setExpandedMeetingId] = useState(null);
 
-  // Interactive controls for progress updates & notes
-  const [taskControls, setTaskControls] = useState({});
+  // States for Adding Focus Task
+  const [newFocusTitle, setNewFocusTitle] = useState('');
+  const [newFocusProject, setNewFocusProject] = useState('');
+  const [newFocusPriority, setNewFocusPriority] = useState('Medium');
+  const [newFocusDeadline, setNewFocusDeadline] = useState('');
+  const [newFocusEstimate, setNewFocusEstimate] = useState('');
+  const [isAddingFocusTask, setIsAddingFocusTask] = useState(false);
 
-  // Search & Filter states for Manager/PMO roles
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
+  // States for Manager Review Actions
+  const [processingId, setProcessingId] = useState(null);
+  const [rejectingId, setRejectingId] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [commentingId, setCommentingId] = useState(null);
+  const [commentText, setCommentText] = useState('');
   const [selectedTask, setSelectedTask] = useState(null);
-  const [teamTrackerOpen, setTeamTrackerOpen] = useState(true);
 
   const location = useLocation();
   const navigate = useNavigate();
 
-  useEffect(() => {
+  React.useEffect(() => {
     const params = new URLSearchParams(location.search);
     const queryTaskId = params.get('taskId');
+    const allTasks = rawState.tasks || [];
     if (queryTaskId) {
-      const targetTask = tasks.find(t => t.id === queryTaskId);
+      const targetTask = allTasks.find(t => t.id === queryTaskId);
       if (targetTask) {
         setSelectedTask(targetTask);
       }
     } else {
       setSelectedTask(null);
     }
-  }, [location.search, tasks]);
+  }, [location.search, rawState.tasks]);
 
   const handleCloseModal = () => {
     navigate(location.pathname, { replace: true });
   };
 
-  const handleStartTask = (taskId) => {
-    dispatch({
-      type: 'START_TASK',
-      payload: { taskId, assigneeName: currentUser.name }
-    });
-  };
-
-  const handlePauseTask = (taskId) => {
-    dispatch({
-      type: 'PAUSE_TASK',
-      payload: { taskId, assigneeName: currentUser.name }
-    });
-  };
-
-  const handleResumeTask = (taskId) => {
-    dispatch({
-      type: 'RESUME_TASK',
-      payload: { taskId, assigneeName: currentUser.name }
-    });
-  };
-
-  const handleUpdateProgress = (taskId, progress, note) => {
-    dispatch({
-      type: 'UPDATE_TASK_PROGRESS_WITH_NOTE',
-      payload: { taskId, progress, note, assigneeName: currentUser.name }
-    });
-    // Clear note text and close slider after update
-    setTaskControls(prev => ({
-      ...prev,
-      [taskId]: { ...prev[taskId], note: '', showSlider: false }
-    }));
-  };
-
-  const handleCompleteTask = (taskId) => {
-    dispatch({
-      type: 'COMPLETE_TASK',
-      payload: { taskId, assigneeName: currentUser.name }
-    });
-  };
-
   if (!currentUser) return null;
 
-  const isManagerOrPMO = currentUser.role === 'Manager' || currentUser.role === 'PMO';
+  const allUsers = rawState.users || [];
+  const selectedUser = allUsers.find(u => u.id === selectedUserId) || currentUser;
 
-  const plan = generateDailyPlan(currentUser.id, tasks, projects, escalations);
+  const plan = generateDailyPlan(selectedUserId, rawState.tasks || [], rawState.projects || [], rawState.escalations || []);
   const isConnected = integrations.teamsConnected || integrations.outlookConnected;
-  const myTasks = tasks.filter(t => t.assigneeId === currentUser.id);
+  
+  const myTasks = (rawState.tasks || []).filter(t => t.assigneeId === selectedUserId);
+  const dailyPlanItems = (rawState.dailyPlanItems || []).filter(item => item.userId === selectedUserId);
 
-  // Filter tasks for Manager/PMO
-  const filteredTeamTasks = tasks.filter(t => {
-    const assignee = users.find(u => u.id === t.assigneeId);
-    const assigneeName = assignee ? assignee.name.toLowerCase() : 'unassigned';
-    const taskTitle = t.title.toLowerCase();
-    const matchesSearch = taskTitle.includes(searchTerm.toLowerCase()) || assigneeName.includes(searchTerm.toLowerCase());
-    
-    if (statusFilter === 'All') return matchesSearch;
-    if (statusFilter === 'Not Started') return matchesSearch && (t.status === 'To Do' || t.status === 'Not Started' || !t.status);
-    return matchesSearch && t.status === statusFilter;
-  });
-
-  const displayTasksCount = isManagerOrPMO ? filteredTeamTasks.length : myTasks.length;
-
-  const pendingTasks = myTasks.filter(t => t.status !== 'Completed');
+  const pendingTasks = myTasks.filter(t => t.status !== 'Completed' && t.approvalStatus !== 'Rejected');
   const pendingCustom = dailyPlanItems.filter(i => i.status !== 'Completed');
-  const completedToday = myTasks.filter(t => t.status === 'Completed').length + dailyPlanItems.filter(i => i.status === 'Completed').length;
+  const completedToday = myTasks.filter(t => t.status === 'Completed' && t.approvalStatus !== 'Rejected').length + dailyPlanItems.filter(i => i.status === 'Completed').length;
   const totalItems = myTasks.length + dailyPlanItems.length;
   const completionPct = totalItems > 0 ? Math.round((completedToday / totalItems) * 100) : 0;
 
@@ -184,7 +186,7 @@ export default function DailyPlan() {
   const handleAddCustomItem = (e) => {
     e.preventDefault();
     if (!newItemTitle.trim()) return;
-    dispatch({ type: 'ADD_PLAN_ITEM', payload: { id: `pi_${Date.now()}`, userId: currentUser.id, title: newItemTitle.trim(), priority: newItemPriority, status: 'To Do' } });
+    dispatch({ type: 'ADD_PLAN_ITEM', payload: { id: `pi_${Date.now()}`, userId: selectedUserId, title: newItemTitle.trim(), priority: newItemPriority, status: 'To Do' } });
     setNewItemTitle('');
   };
 
@@ -200,6 +202,98 @@ export default function DailyPlan() {
   };
   const handleDeleteCustomItem = (id) => dispatch({ type: 'DELETE_PLAN_ITEM', payload: id });
 
+  const notifyManagerAndPMO = (task, actionType, details = '') => {
+    const proj = projects.find(p => p.id === task.projectId);
+    if (!proj) return;
+
+    const recipients = new Set();
+    if (proj.managerId) recipients.add(proj.managerId);
+    if (proj.pmoId) recipients.add(proj.pmoId);
+
+    // If no specific manager, notify all managers and PMOs
+    if (recipients.size === 0) {
+      allUsers.filter(u => u.role === 'Manager' || u.role === 'PMO').forEach(u => recipients.add(u.id));
+    }
+
+    recipients.forEach(recipientId => {
+      dispatch({
+        type: 'ADD_NOTIFICATION',
+        payload: {
+          id: `n_act_${Date.now()}_${recipientId}_${Math.random()}`,
+          type: 'task_update',
+          priority: 'Normal',
+          title: `Task Update: ${task.title}`,
+          message: `${currentUser.name} ${actionType} on task "${task.title}" under ${proj.code}.${details ? ` Details: ${details}` : ''}`,
+          timestamp: new Date().toISOString(),
+          read: false,
+          recipientId,
+          projectId: proj.id,
+          navigateTo: '/daily-plan'
+        }
+      });
+    });
+  };
+
+  const handleStartTask = (taskId) => {
+    const task = (rawState.tasks || []).find(t => t.id === taskId);
+    dispatch({
+      type: 'START_TASK',
+      payload: { taskId, assigneeName: currentUser.name }
+    });
+    if (task) {
+      notifyManagerAndPMO(task, 'started work');
+    }
+  };
+
+  const handlePauseTask = (taskId) => {
+    const task = (rawState.tasks || []).find(t => t.id === taskId);
+    dispatch({
+      type: 'PAUSE_TASK',
+      payload: { taskId, assigneeName: currentUser.name }
+    });
+    if (task) {
+      notifyManagerAndPMO(task, 'paused work');
+    }
+  };
+
+  const handleResumeTask = (taskId) => {
+    const task = (rawState.tasks || []).find(t => t.id === taskId);
+    dispatch({
+      type: 'RESUME_TASK',
+      payload: { taskId, assigneeName: currentUser.name }
+    });
+    if (task) {
+      notifyManagerAndPMO(task, 'resumed work');
+    }
+  };
+
+  const handleUpdateProgress = (taskId, progress, note) => {
+    const task = (rawState.tasks || []).find(t => t.id === taskId);
+    dispatch({
+      type: 'UPDATE_TASK_PROGRESS_WITH_NOTE',
+      payload: { taskId, progress, note, assigneeName: currentUser.name }
+    });
+    if (task) {
+      notifyManagerAndPMO(task, 'updated progress', `reached ${progress}% with note: "${note}"`);
+    }
+    // Clear note text and hide slider after update
+    setTaskControls(prev => ({
+      ...prev,
+      [taskId]: { ...prev[taskId], note: '', showSlider: false }
+    }));
+  };
+
+  const handleCompleteTask = (taskId) => {
+    const task = (rawState.tasks || []).find(t => t.id === taskId);
+    dispatch({
+      type: 'COMPLETE_TASK',
+      payload: { taskId, assigneeName: currentUser.name }
+    });
+    if (task) {
+      notifyManagerAndPMO(task, 'completed task');
+    }
+  };
+
   const handleToggleTask = (task) => {
     dispatch({ type: 'UPDATE_TASK_STATUS', payload: { id: task.id, status: task.status === 'Completed' ? 'In Progress' : 'Completed' } });
   };
@@ -209,7 +303,7 @@ export default function DailyPlan() {
     setTimeout(() => {
       dispatch({ type: 'SYNC_EXTERNAL_CALENDAR' });
       setIsSyncing(false);
-      dispatch({ type: 'ADD_NOTIFICATION', payload: { id: `notif_${Date.now()}`, type: 'task_update', priority: 'Normal', title: 'Calendar Synchronized', message: 'Retrieved latest Microsoft meetings.', timestamp: new Date().toISOString(), read: false, navigateTo: '/daily-plan' } });
+      dispatch({ type: 'ADD_NOTIFICATION', payload: { id: `notif_${Date.now()}`, type: 'task_update', priority: 'Normal', title: 'Calendar Synchronized', message: 'Retrieved latest Microsoft meetings.', timestamp: new Date().toISOString(), read: false } });
     }, 1200);
   };
 
@@ -217,7 +311,342 @@ export default function DailyPlan() {
   const handleAuthAccept = (platform) => dispatch({ type: 'CONNECT_INTEGRATION', payload: platform });
 
   const handleImportActionItem = (meeting, actionItem) => {
-    dispatch({ type: 'ADD_PLAN_ITEM', payload: { id: `pi_${Date.now()}`, userId: currentUser.id, title: `[${meeting.platform}] ${actionItem.title}`, priority: 'High', status: 'To Do' } });
+    dispatch({ type: 'ADD_PLAN_ITEM', payload: { id: `pi_${Date.now()}`, userId: selectedUserId, title: `[${meeting.platform}] ${actionItem.title}`, priority: 'High', status: 'To Do' } });
+  };
+
+  const handleAddFocusTask = (e) => {
+    e.preventDefault();
+    if (!newFocusTitle.trim() || !newFocusProject) return;
+
+    const isManagerOrPMO = ['Manager', 'PMO'].includes(currentUser.role);
+    const newTaskId = `t_focus_${Date.now()}`;
+    
+    const newTask = {
+      id: newTaskId,
+      projectId: newFocusProject,
+      title: newFocusTitle.trim(),
+      description: `Added by ${currentUser.name} via Daily Plan`,
+      status: 'To Do',
+      priority: newFocusPriority,
+      assigneeId: selectedUserId,
+      deadline: newFocusDeadline,
+      progress: 0,
+      estimatedHours: parseInt(newFocusEstimate) || 0,
+      loggedHours: 0,
+      approvalStatus: isManagerOrPMO ? 'Approved' : 'Pending'
+    };
+
+    dispatch({ type: 'ADD_TASK', payload: newTask });
+
+    // Send notification/audit log
+    if (!isManagerOrPMO) {
+      // Create an Activity Request so it appears in Activity Requests page for manager review
+      const proj = projects.find(p => p.id === newFocusProject);
+      dispatch({
+        type: 'ADD_ACTIVITY_REQUEST',
+        payload: {
+          id: `ar_${Date.now()}`,
+          title: newFocusTitle.trim(),
+          description: `Focus task requested via Daily Plan under project "${proj?.name || newFocusProject}"`,
+          category: 'Small Enhancement',
+          relatedTaskId: null,
+          relatedTaskTitle: null,
+          projectId: newFocusProject,
+          estimatedHours: parseInt(newFocusEstimate) || 0,
+          requestedBy: currentUser.id,
+          requestedByName: currentUser.name,
+          requestedAt: new Date().toISOString(),
+          status: 'Pending',
+          reviewedBy: null,
+          reviewedByName: null,
+          reviewedAt: null,
+          rejectReason: null,
+          convertedTaskId: newTaskId
+        }
+      });
+
+      // Notify managers
+      const managers = allUsers.filter(u => u.role === 'Manager' || u.role === 'PMO');
+      managers.forEach(mgr => {
+        dispatch({
+          type: 'ADD_NOTIFICATION',
+          payload: {
+            id: `n_${Date.now()}_${mgr.id}`,
+            type: 'task_update',
+            priority: 'Normal',
+            title: 'Focus Task Approval Required',
+            message: `${currentUser.name} requested focus task: "${newFocusTitle.trim()}"`,
+            timestamp: new Date().toISOString(),
+            read: false,
+            projectId: newFocusProject,
+            navigateTo: '/activity-requests'
+          }
+        });
+      });
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'FOCUS_TASK_REQUESTED',
+          entity: `Task (${newTaskId})`,
+          detail: `${currentUser.name} requested focus task: "${newFocusTitle.trim()}"`,
+          ipAddress: '127.0.0.1'
+        }
+      });
+      
+      showToast('Focus task submitted to manager for approval.', 'info');
+    } else {
+      // Auto-approved since manager added it
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'FOCUS_TASK_ADDED_BY_MANAGER',
+          entity: `Task (${newTaskId})`,
+          detail: `Manager ${currentUser.name} added focus task: "${newFocusTitle.trim()}" directly for user ${selectedUser.name}`,
+          ipAddress: '127.0.0.1'
+        }
+      });
+
+      if (selectedUserId !== currentUser.id) {
+        dispatch({
+          type: 'ADD_NOTIFICATION',
+          payload: {
+            id: `n_${Date.now()}_assigned`,
+            type: 'task_update',
+            priority: 'Normal',
+            title: 'New Focus Task Assigned',
+            message: `Manager ${currentUser.name} added task "${newFocusTitle.trim()}" directly to your focus list.`,
+            timestamp: new Date().toISOString(),
+            read: false,
+            projectId: newFocusProject,
+            navigateTo: '/daily-plan'
+          }
+        });
+      }
+      
+      showToast('Focus task added to plan.', 'success');
+    }
+
+    setNewFocusTitle('');
+    setNewFocusPriority('Medium');
+    setNewFocusEstimate('');
+    setIsAddingFocusTask(false);
+  };
+
+  const handleApproveRequest = (request) => {
+    setProcessingId(request.id);
+    setTimeout(() => {
+      let finalTaskId = request.convertedTaskId;
+      if (request.convertedTaskId) {
+        const existingTask = (rawState.tasks || []).find(t => t.id === request.convertedTaskId);
+        const commentAppend = request.comment ? `\n\nManager Review Comment: ${request.comment}` : '';
+        dispatch({
+          type: 'UPDATE_TASK',
+          payload: { 
+            id: request.convertedTaskId, 
+            approvalStatus: 'Approved',
+            description: existingTask ? `${existingTask.description}${commentAppend}` : undefined
+          }
+        });
+      } else {
+        finalTaskId = `t_ar_${Date.now()}`;
+        const newTask = {
+          id: finalTaskId,
+          projectId: request.projectId || (projects[0]?.id || 'p1'),
+          title: `[Activity] ${request.title}`,
+          description: `${request.description || `Auto-generated from activity request by ${request.requestedByName}`}${request.comment ? `\n\nManager Review Comment: ${request.comment}` : ''}`,
+          status: 'To Do',
+          priority: 'Medium',
+          assigneeId: request.requestedBy,
+          deadline: new Date(Date.now() + 7 * 86400000).toISOString().substring(0, 10),
+          progress: 0,
+          tags: [request.category, 'Activity Request'],
+          dependsOn: request.relatedTaskId ? [request.relatedTaskId] : [],
+          estimatedHours: request.estimatedHours || 2,
+          loggedHours: 0,
+          approvalStatus: 'Approved'
+        };
+        dispatch({ type: 'ADD_TASK', payload: newTask });
+      }
+
+      dispatch({
+        type: 'UPDATE_ACTIVITY_REQUEST',
+        payload: {
+          id: request.id,
+          status: 'Approved',
+          reviewedBy: currentUser.id,
+          reviewedByName: currentUser.name,
+          reviewedAt: new Date().toISOString(),
+          convertedTaskId: finalTaskId
+        }
+      });
+
+      dispatch({
+        type: 'ADD_NOTIFICATION',
+        payload: {
+          id: `n_${Date.now()}_approved`,
+          type: 'task_update',
+          title: 'Activity Request Approved ✅',
+          message: `Your activity request "${request.title}" was approved by ${currentUser.name}. It's now a task in your queue.`,
+          timestamp: new Date().toISOString(),
+          read: false,
+          projectId: request.projectId,
+          navigateTo: '/daily-plan'
+        }
+      });
+
+      if (!request.convertedTaskId) {
+        dispatch({
+          type: 'ADD_PLAN_ITEM',
+          payload: {
+            id: `pi_${Date.now()}`,
+            userId: request.requestedBy,
+            title: `[Activity] ${request.title}`,
+            priority: 'Medium',
+            status: 'To Do'
+          }
+        });
+      }
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'ACTIVITY_REQUEST_APPROVED',
+          entity: `Activity Request (${request.id})`,
+          detail: `${currentUser.name} approved activity request "${request.title}" → Task ${finalTaskId}`,
+          ipAddress: '127.0.0.1'
+        }
+      });
+
+      showToast('Activity request approved successfully.', 'success');
+      setProcessingId(null);
+    }, 600);
+  };
+
+  const handleIdleRequest = (request) => {
+    setProcessingId(request.id);
+    setTimeout(() => {
+      if (request.convertedTaskId) {
+        dispatch({
+          type: 'UPDATE_TASK',
+          payload: { id: request.convertedTaskId, approvalStatus: 'Hold' }
+        });
+      }
+
+      dispatch({
+        type: 'UPDATE_ACTIVITY_REQUEST',
+        payload: {
+          id: request.id,
+          status: 'Idle',
+          reviewedBy: currentUser.id,
+          reviewedByName: currentUser.name,
+          reviewedAt: new Date().toISOString()
+        }
+      });
+
+      dispatch({
+        type: 'ADD_NOTIFICATION',
+        payload: {
+          id: `n_${Date.now()}_idle`,
+          type: 'ai_insight',
+          title: 'Activity Request Held ⏸️',
+          message: `Your activity request "${request.title}" has been placed on hold by ${currentUser.name}. It will be reviewed later.`,
+          timestamp: new Date().toISOString(),
+          read: false,
+          projectId: request.projectId,
+          navigateTo: '/daily-plan'
+        }
+      });
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'ACTIVITY_REQUEST_IDLE',
+          entity: `Activity Request (${request.id})`,
+          detail: `${currentUser.name} marked activity request "${request.title}" as Idle (held for later)`,
+          ipAddress: '127.0.0.1'
+        }
+      });
+
+      showToast('Activity request placed on hold (Idle).', 'info');
+      setProcessingId(null);
+    }, 400);
+  };
+
+  const handleRejectRequest = (request) => {
+    if (!rejectReason.trim()) return;
+    setProcessingId(request.id);
+    setTimeout(() => {
+      if (request.convertedTaskId) {
+        dispatch({
+          type: 'UPDATE_TASK',
+          payload: { id: request.convertedTaskId, approvalStatus: 'Rejected' }
+        });
+      }
+
+      dispatch({
+        type: 'UPDATE_ACTIVITY_REQUEST',
+        payload: {
+          id: request.id,
+          status: 'Rejected',
+          reviewedBy: currentUser.id,
+          reviewedByName: currentUser.name,
+          reviewedAt: new Date().toISOString(),
+          rejectReason: rejectReason.trim()
+        }
+      });
+
+      dispatch({
+        type: 'ADD_NOTIFICATION',
+        payload: {
+          id: `n_${Date.now()}_reject`,
+          type: 'escalation',
+          title: 'Activity Request Declined ❌',
+          message: `Your activity request "${request.title}" was declined by ${currentUser.name}. Reason: ${rejectReason.trim()}`,
+          timestamp: new Date().toISOString(),
+          read: false,
+          projectId: request.projectId,
+          navigateTo: '/daily-plan'
+        }
+      });
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'ACTIVITY_REQUEST_REJECTED',
+          entity: `Activity Request (${request.id})`,
+          detail: `${currentUser.name} declined activity request "${request.title}". Reason: ${rejectReason.trim()}`,
+          ipAddress: '127.0.0.1'
+        }
+      });
+
+      showToast('Activity request rejected.', 'error');
+      setRejectingId(null);
+      setRejectReason('');
+      setProcessingId(null);
+    }, 500);
+  };
+
+  const handleSaveComment = (request) => {
+    dispatch({
+      type: 'UPDATE_ACTIVITY_REQUEST',
+      payload: {
+        id: request.id,
+        comment: commentText.trim()
+      }
+    });
+    dispatch({
+      type: 'ADD_AUDIT_LOG',
+      payload: {
+        actionType: 'ACTIVITY_REQUEST_COMMENTED',
+        entity: `Activity Request (${request.id})`,
+        detail: `${currentUser.name} added comment to activity request "${request.title}": "${commentText.trim()}"`,
+        ipAddress: '127.0.0.1'
+      }
+    });
+    showToast('Comment saved successfully.', 'success');
+    setCommentingId(null);
+    setCommentText('');
   };
 
   return (
@@ -225,14 +654,41 @@ export default function DailyPlan() {
 
       {/* ── Page Header ── */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '20px', flexWrap: 'wrap' }}>
-        <div>
-          <h1 style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--text-primary)', marginBottom: '6px' }}>
-            Smart Daily Plan
-          </h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '3px' }}>
-            Good morning, <strong style={{ color: 'var(--text-primary)' }}>{currentUser.name}</strong>. Your AI-orchestrated focus plan for today.
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <h1 style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: 0 }}>
+              Smart Daily Plan
+            </h1>
+            {/* User Selector Dropdown for Managers/PMO */}
+            {['Manager', 'PMO'].includes(currentUser.role) && (
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: '8px',
+                backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)',
+                borderRadius: '8px', padding: '4px 10px'
+              }}>
+                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Viewing:</span>
+                <select
+                  value={selectedUserId}
+                  onChange={(e) => setSelectedUserId(e.target.value)}
+                  style={{
+                    backgroundColor: 'transparent', color: 'var(--text-primary)',
+                    border: 'none', fontSize: '12px', fontWeight: 700,
+                    outline: 'none', cursor: 'pointer', fontFamily: 'inherit'
+                  }}
+                >
+                  {allUsers.map(u => (
+                    <option key={u.id} value={u.id} style={{ backgroundColor: 'var(--bg-surface)' }}>
+                      {u.name} ({u.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
+            Focus plan for <strong style={{ color: 'var(--text-primary)' }}>{selectedUser.name}</strong> ({selectedUser.role}).
           </p>
-          <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+          <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: 0 }}>
             {todayStr}
           </p>
         </div>
@@ -307,253 +763,446 @@ export default function DailyPlan() {
         {/* ═══ LEFT COLUMN ═══ */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
-          {/* Section 1 — Team Tracker (only for Manager/PMO) */}
-          {/* Section 1 — Team Tracker (only for Manager/PMO) */}
-          {isManagerOrPMO && (
+          {/* Section: Pending Team Requests (Visible to Managers/PMO) */}
+          {['Manager', 'PMO'].includes(currentUser.role) && (
             <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '22px' }}>
-              <div 
-                onClick={() => setTeamTrackerOpen(!teamTrackerOpen)}
-                style={{ 
-                  cursor: 'pointer', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'space-between',
-                  marginBottom: teamTrackerOpen ? '16px' : '0',
-                  userSelect: 'none'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <div style={{
-                    width: '34px', height: '34px', borderRadius: '8px',
-                    backgroundColor: 'rgba(129,140,248,0.1)', border: '1px solid rgba(129,140,248,0.2)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                  }}>
-                    <Sparkles size={17} style={{ color: '#818cf8' }} />
-                  </div>
-                  <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
-                    Team Task Progress Tracker
-                  </span>
-                  <span style={{
-                    fontSize: '12px', fontWeight: 700, fontFamily: 'var(--font-mono)',
-                    padding: '3px 10px', borderRadius: '10px',
-                    backgroundColor: 'var(--bg-page)',
-                    border: '1px solid var(--border)',
-                    color: 'var(--text-secondary)',
-                  }}>
-                    {filteredTeamTasks.length}
-                  </span>
-                </div>
-                <div style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  {teamTrackerOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-                </div>
-              </div>
-
-              {teamTrackerOpen && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {/* Manager & PMO Progress Tracker Table */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    {/* Search/Filters */}
-                    <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginBottom: '8px' }}>
-                      <input 
-                        type="text"
-                        className="form-input"
-                        placeholder="Search task or developer..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        style={{ width: '180px', padding: '4px 8px', fontSize: '11px' }}
-                      />
-                      <select
-                        className="form-select"
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        style={{ width: '120px', padding: '4px 8px', fontSize: '11px' }}
-                      >
-                        <option value="All">All Statuses</option>
-                        <option value="Not Started">Not Started</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Paused">Paused</option>
-                        <option value="Blocked">Blocked</option>
-                        <option value="Completed">Completed</option>
-                      </select>
+              <SectionHeader 
+                icon={HandMetal} 
+                title="Pending Team Activity Requests" 
+                iconColor="var(--accent)" 
+                count={(rawState.activityRequests || []).filter(r => ['Pending', 'Idle'].includes(r.status)).length} 
+                isCollapsible={true}
+                isCollapsed={sectionsCollapsed.pendingRequests}
+                onToggle={() => setSectionsCollapsed(prev => ({ ...prev, pendingRequests: !prev.pendingRequests }))}
+              />
+              
+              {!sectionsCollapsed.pendingRequests && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {(rawState.activityRequests || []).filter(r => ['Pending', 'Idle'].includes(r.status)).length === 0 ? (
+                    <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', borderRadius: '8px', border: '1px dashed var(--border)' }}>
+                      No pending or held task or activity requests from the team.
                     </div>
+                  ) : (
+                    (rawState.activityRequests || []).filter(r => ['Pending', 'Idle'].includes(r.status)).map(req => {
+                      const reqProj = projects.find(p => p.id === req.projectId);
+                      return (
+                        <div key={req.id} style={{
+                          padding: '14px 16px', borderRadius: '10px',
+                          backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
+                          borderLeft: req.status === 'Idle' ? '4px solid #f6c23e' : '4px solid var(--accent)',
+                          display: 'flex', flexDirection: 'column', gap: '10px'
+                        }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                <span style={{
+                                  fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '4px',
+                                  backgroundColor: 'rgba(134,188,36,0.12)', color: 'var(--accent)',
+                                  border: '1px solid rgba(134,188,36,0.2)', textTransform: 'uppercase'
+                                }}>
+                                  {req.category}
+                                </span>
+                                {req.status === 'Idle' && (
+                                  <span style={{
+                                    fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px',
+                                    backgroundColor: 'rgba(246,194,62,0.12)', color: '#f6c23e',
+                                    border: '1px solid rgba(246,194,62,0.3)', textTransform: 'uppercase'
+                                  }}>
+                                    On Hold
+                                  </span>
+                                )}
+                                {req.estimatedHours > 0 && (
+                                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>
+                                    Est: {req.estimatedHours}h
+                                  </span>
+                                )}
+                              </div>
+                              <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '6px' }}>{req.title}</h3>
+                              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px', lineHeight: 1.4 }}>{req.description}</p>
+                              {req.comment && (
+                                <div style={{
+                                  marginTop: '8px', padding: '8px 12px', borderRadius: '6px',
+                                  backgroundColor: 'rgba(255, 255, 255, 0.03)', borderLeft: '3px solid var(--accent)',
+                                  fontSize: '12px', color: 'var(--text-secondary)'
+                                }}>
+                                  <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Manager Comment: </span>
+                                  {req.comment}
+                                </div>
+                              )}
+                            </div>
+                            
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', flexShrink: 0 }}>
+                              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>Requested by:</span>
+                              <span style={{ fontSize: '12px', color: 'var(--text-primary)', fontWeight: 700 }}>{req.requestedByName}</span>
+                            </div>
+                          </div>
 
-                    <div className="table-container">
-                      <table className="table">
-                        <thead>
-                          <tr>
-                            <th>Task Name</th>
-                            <th>Assigned To</th>
-                            <th>Status</th>
-                            <th>Progress</th>
-                            <th>Start Time</th>
-                            <th>Due Date</th>
-                            <th>Last Updated</th>
-                            <th>Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filteredTeamTasks.length === 0 ? (
-                            <tr>
-                              <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '11px', padding: '16px' }}>
-                                No team tasks found matching current filters.
-                              </td>
-                            </tr>
-                          ) : (
-                            filteredTeamTasks.map(t => {
-                              const assignee = users.find(u => u.id === t.assigneeId);
-                              const statusLabel = (t.status === 'To Do' || !t.status) ? 'Not Started' : t.status;
-                              const getStatusBadgeClass = (status) => {
-                                switch (status) {
-                                  case 'In Progress': return 'badge-success';
-                                  case 'Paused': return 'badge-warning';
-                                  case 'Completed': return 'badge-info';
-                                  case 'Blocked': return 'badge-danger';
-                                  case 'Review': return 'badge-purple';
-                                  default: return 'badge-ghost';
-                                }
-                              };
-                              return (
-                                <tr key={t.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`${location.pathname}?taskId=${t.id}`)}>
-                                  <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{t.title}</td>
-                                  <td>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                      <span className="avatar" style={{
-                                        width: '18px', height: '18px', borderRadius: '50%',
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '9px', fontWeight: 600
-                                      }}>
-                                        {assignee ? assignee.avatar : 'UA'}
-                                      </span>
-                                      <span style={{ fontSize: '11px' }}>{assignee ? assignee.name : 'Unassigned'}</span>
-                                    </div>
-                                  </td>
-                                  <td>
-                                    <span className={`badge ${getStatusBadgeClass(t.status)}`} style={{ fontSize: '9px' }}>
-                                      {statusLabel}
-                                    </span>
-                                  </td>
-                                  <td>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                      <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)' }}>{t.progress || 0}%</span>
-                                      <div className="progress-bar" style={{ width: '60px', height: '4px' }}>
-                                        <div className="progress-fill" style={{ width: `${t.progress || 0}%`, backgroundColor: t.status === 'Completed' ? 'var(--success)' : 'var(--accent)' }} />
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>
-                                    {t.startedAt ? new Date(t.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
-                                  </td>
-                                  <td style={{ fontSize: '10px' }}>{t.deadline}</td>
-                                  <td style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>
-                                    {t.lastUpdated ? new Date(t.lastUpdated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
-                                  </td>
-                                  <td>
-                                    <button 
-                                      className="btn btn-ghost" 
-                                      style={{ fontSize: '9px', padding: '2px 6px', height: '20px' }}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        navigate(`${location.pathname}?taskId=${t.id}`);
-                                      }}
-                                    >
-                                      Details
-                                    </button>
-                                  </td>
-                                </tr>
-                              );
-                            })
+                          {reqProj && (
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                              Project: {reqProj.code} — {reqProj.name}
+                            </div>
                           )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
+
+                          {/* Action buttons */}
+                          {commentingId === req.id ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '6px', borderTop: '1px solid var(--border)', paddingTop: '8px' }}>
+                              <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Add review comment:</span>
+                              <div style={{ display: 'flex', gap: '8px' }}>
+                                <input
+                                  type="text"
+                                  placeholder="Add review notes or comments..."
+                                  value={commentText}
+                                  onChange={e => setCommentText(e.target.value)}
+                                  style={{
+                                    flex: 1, padding: '6px 10px', borderRadius: '6px', fontSize: '12px',
+                                    border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)',
+                                    color: 'var(--text-primary)', outline: 'none'
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveComment(req)}
+                                  style={{
+                                    padding: '6px 12px', borderRadius: '6px', border: 'none',
+                                    backgroundColor: 'var(--accent)', color: 'white', fontSize: '11px', fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => { setCommentingId(null); setCommentText(''); }}
+                                  style={{
+                                    padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--border)',
+                                    backgroundColor: 'transparent', color: 'var(--text-secondary)', fontSize: '11px', fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          ) : rejectingId === req.id ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '6px', borderTop: '1px solid var(--border)', paddingTop: '8px' }}>
+                              <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Provide decline reason:</span>
+                              <div style={{ display: 'flex', gap: '8px' }}>
+                                <input
+                                  type="text"
+                                  placeholder="e.g. Scope change not approved yet"
+                                  value={rejectReason}
+                                  onChange={e => setRejectReason(e.target.value)}
+                                  style={{
+                                    flex: 1, padding: '6px 10px', borderRadius: '6px', fontSize: '12px',
+                                    border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)',
+                                    color: 'var(--text-primary)', outline: 'none'
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleRejectRequest(req)}
+                                  disabled={!rejectReason.trim() || processingId !== null}
+                                  style={{
+                                    padding: '6px 12px', borderRadius: '6px', border: 'none',
+                                    backgroundColor: '#f85149', color: 'white', fontSize: '11px', fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  Decline
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => { setRejectingId(null); setRejectReason(''); }}
+                                  style={{
+                                    padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--border)',
+                                    backgroundColor: 'transparent', color: 'var(--text-secondary)', fontSize: '11px', fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', borderTop: '1px solid var(--border)', paddingTop: '8px', marginTop: '4px' }}>
+                              <button
+                                type="button"
+                                onClick={() => handleApproveRequest(req)}
+                                disabled={processingId !== null}
+                                style={{
+                                  padding: '5px 12px', borderRadius: '6px', border: 'none',
+                                  backgroundColor: 'rgba(56, 193, 114, 0.15)', color: '#38c172',
+                                  fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+                                  display: 'flex', alignItems: 'center', gap: '4px'
+                                }}
+                              >
+                                <CheckCircle2 size={12} /> Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleIdleRequest(req)}
+                                disabled={processingId !== null || req.status === 'Idle'}
+                                style={{
+                                  padding: '5px 12px', borderRadius: '6px', border: 'none',
+                                  backgroundColor: req.status === 'Idle' ? 'rgba(246, 194, 62, 0.3)' : 'rgba(246, 194, 62, 0.15)',
+                                  color: '#f6c23e',
+                                  fontSize: '11px', fontWeight: 600, cursor: req.status === 'Idle' ? 'default' : 'pointer',
+                                  display: 'flex', alignItems: 'center', gap: '4px'
+                                }}
+                              >
+                                <PauseCircle size={12} /> {req.status === 'Idle' ? 'Held' : 'Hold'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCommentingId(req.id);
+                                  setCommentText(req.comment || '');
+                                }}
+                                disabled={processingId !== null}
+                                style={{
+                                  padding: '5px 12px', borderRadius: '6px', border: '1px solid var(--border)',
+                                  backgroundColor: 'transparent', color: 'var(--text-secondary)',
+                                  fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+                                  display: 'flex', alignItems: 'center', gap: '4px'
+                                }}
+                              >
+                                <MessageSquare size={12} /> Comment
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setRejectingId(req.id)}
+                                disabled={processingId !== null}
+                                style={{
+                                  padding: '5px 12px', borderRadius: '6px', border: 'none',
+                                  backgroundColor: 'rgba(248, 81, 73, 0.15)', color: '#f85149',
+                                  fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+                                  display: 'flex', alignItems: 'center', gap: '4px'
+                                }}
+                              >
+                                <XCircle size={12} /> Decline
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               )}
             </div>
           )}
 
-          {/* Section 2 — Assigned Focus Tasks (shown for all user roles) */}
-          {true && (
+          {/* Section: My Requested Activities (Visible to Team Members) */}
+          {currentUser.role === 'Team Member' && (
             <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '22px' }}>
               <SectionHeader 
-                icon={Target} 
-                title="Your Assigned Focus Tasks" 
-                iconColor="#818cf8" 
-                count={myTasks.length} 
+                icon={HandMetal} 
+                title="My Requested Activities" 
+                iconColor="var(--accent)" 
+                count={(rawState.activityRequests || []).filter(r => r.requestedBy === currentUser.id).length} 
+                isCollapsible={true}
+                isCollapsed={sectionsCollapsed.myRequests}
+                onToggle={() => setSectionsCollapsed(prev => ({ ...prev, myRequests: !prev.myRequests }))}
               />
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {myTasks.length === 0 ? (
-                  <div style={{ padding: '28px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', borderRadius: '8px', border: '1px dashed var(--border)' }}>
-                    No personal project tasks allocated for today.
+              
+              {!sectionsCollapsed.myRequests && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {(rawState.activityRequests || []).filter(r => r.requestedBy === currentUser.id).length === 0 ? (
+                  <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', borderRadius: '8px', border: '1px dashed var(--border)' }}>
+                    No submitted activity or focus task requests yet.
                   </div>
                 ) : (
-                  myTasks.map(t => {
-                    const proj = projects.find(p => p.id === t.projectId);
-                    const isDone = t.status === 'Completed';
-                    const isBlocked = t.status === 'Blocked';
-
-                    // Set up default controls state values for each card
-                    const currentControls = taskControls[t.id] || { progress: t.progress || 0, note: '', showSlider: false };
-                    const setProgress = (val) => setTaskControls(prev => ({
-                      ...prev,
-                      [t.id]: { ...currentControls, progress: val }
-                    }));
-                    const setNote = (val) => setTaskControls(prev => ({
-                      ...prev,
-                      [t.id]: { ...currentControls, note: val }
-                    }));
-                    const toggleSlider = () => setTaskControls(prev => ({
-                      ...prev,
-                      [t.id]: { ...currentControls, showSlider: !currentControls.showSlider }
-                    }));
-
+                  (rawState.activityRequests || []).filter(r => r.requestedBy === currentUser.id).map(req => {
+                    const reqProj = projects.find(p => p.id === req.projectId);
                     return (
-                      <div key={t.id} style={{
-                        display: 'flex', alignItems: 'flex-start', gap: '14px',
+                      <div key={req.id} style={{
                         padding: '14px 16px', borderRadius: '10px',
-                        backgroundColor: isDone ? 'var(--bg-page)' : 'var(--bg-elevated)',
-                        border: `1px solid ${isBlocked ? 'rgba(248,81,73,0.3)' : 'var(--border)'}`,
-                        borderLeft: `4px solid ${isDone ? 'var(--border)' : isBlocked ? '#f85149' : '#818cf8'}`,
-                        opacity: isDone ? 0.65 : 1,
-                        transition: 'all 0.2s ease',
+                        backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
+                        borderLeft: req.status === 'Approved' ? '4px solid #38c172' : req.status === 'Rejected' ? '4px solid #f85149' : req.status === 'Idle' ? '4px solid #f6c23e' : '4px solid #818cf8',
+                        display: 'flex', flexDirection: 'column', gap: '10px'
                       }}>
-                        {/* Interactive Status Indicator (Checkbox) */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                              <span style={{
+                                fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '4px',
+                                backgroundColor: 'rgba(134,188,36,0.12)', color: 'var(--accent)',
+                                border: '1px solid rgba(134,188,36,0.2)', textTransform: 'uppercase'
+                              }}>
+                                {req.category}
+                              </span>
+                              <span style={{
+                                fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px',
+                                backgroundColor: req.status === 'Approved' ? 'rgba(56,193,114,0.12)' : req.status === 'Rejected' ? 'rgba(248,81,73,0.12)' : req.status === 'Idle' ? 'rgba(246,194,62,0.12)' : 'rgba(129,140,248,0.12)',
+                                color: req.status === 'Approved' ? '#38c172' : req.status === 'Rejected' ? '#f85149' : req.status === 'Idle' ? '#f6c23e' : '#818cf8',
+                                border: req.status === 'Approved' ? '1px solid rgba(56,193,114,0.3)' : req.status === 'Rejected' ? '1px solid rgba(248,81,73,0.3)' : req.status === 'Idle' ? '1px solid rgba(246,194,62,0.3)' : '1px solid rgba(129,140,248,0.3)',
+                                textTransform: 'uppercase'
+                              }}>
+                                {req.status === 'Idle' ? 'On Hold' : req.status}
+                              </span>
+                              {req.estimatedHours > 0 && (
+                                <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>
+                                  Est: {req.estimatedHours}h
+                                </span>
+                              )}
+                            </div>
+                            <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '6px' }}>{req.title}</h3>
+                            <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px', lineHeight: 1.4 }}>{req.description}</p>
+                            
+                            {req.comment && (
+                              <div style={{
+                                marginTop: '8px', padding: '8px 12px', borderRadius: '6px',
+                                backgroundColor: 'rgba(255, 255, 255, 0.03)', borderLeft: '3px solid var(--accent)',
+                                fontSize: '12px', color: 'var(--text-secondary)'
+                              }}>
+                                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Manager Comment: </span>
+                                {req.comment}
+                              </div>
+                            )}
+                            {req.rejectReason && (
+                              <div style={{
+                                marginTop: '8px', padding: '8px 12px', borderRadius: '6px',
+                                backgroundColor: 'rgba(248, 81, 73, 0.05)', borderLeft: '3px solid #f85149',
+                                fontSize: '12px', color: 'var(--text-secondary)'
+                              }}>
+                                <span style={{ fontWeight: 700, color: '#f85149' }}>Decline Reason: </span>
+                                {req.rejectReason}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {reqProj && (
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                            Project: {reqProj.code} — {reqProj.name}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Section 1 — Assigned Project Tasks */}
+          <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '22px' }}>
+            <SectionHeader 
+              icon={Sparkles} 
+              title="Assigned Focus Tasks" 
+              iconColor="#818cf8" 
+              count={myTasks.length} 
+              isCollapsible={true}
+              isCollapsed={sectionsCollapsed.focusTasks}
+              onToggle={() => setSectionsCollapsed(prev => ({ ...prev, focusTasks: !prev.focusTasks }))}
+            />
+
+            {!sectionsCollapsed.focusTasks && (
+              <>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '14px' }}>
+              {myTasks.length === 0 ? (
+                <div style={{ padding: '28px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', borderRadius: '8px', border: '1px dashed var(--border)' }}>
+                  No active project tasks allocated for today.
+                </div>
+              ) : (
+                myTasks.map(t => {
+                  const proj = projects.find(p => p.id === t.projectId);
+                  const isDone = t.status === 'Completed';
+                  const isBlocked = t.status === 'Blocked';
+                  const isPendingApproval = t.approvalStatus === 'Pending';
+                  const isOnHold = t.approvalStatus === 'Hold';
+                  const isRejected = t.approvalStatus === 'Rejected';
+                  
+                  // Disable checking off unless approved
+                  const checkboxDisabled = isPendingApproval || isOnHold || isRejected;
+
+                  // Border and background styles
+                  let cardBg = isDone ? 'var(--bg-page)' : 'var(--bg-elevated)';
+                  let cardBorder = isBlocked ? 'rgba(248,81,73,0.3)' : 'var(--border)';
+                  let cardBorderLeftColor = isDone ? 'var(--border)' : isBlocked ? '#f85149' : '#818cf8';
+
+                  if (isPendingApproval) {
+                    cardBg = 'rgba(255, 140, 0, 0.03)';
+                    cardBorder = '1px dashed rgba(255, 140, 0, 0.4)';
+                    cardBorderLeftColor = '#ff8c00';
+                  } else if (isOnHold) {
+                    cardBg = 'rgba(246, 194, 62, 0.03)';
+                    cardBorder = '1px dashed rgba(246, 194, 62, 0.4)';
+                    cardBorderLeftColor = '#f6c23e';
+                  } else if (isRejected) {
+                    cardBg = 'rgba(248, 81, 73, 0.02)';
+                    cardBorder = '1px solid rgba(248, 81, 73, 0.2)';
+                    cardBorderLeftColor = '#f85149';
+                  }
+
+                  return (
+                    <div key={t.id} style={{
+                      display: 'flex', flexDirection: 'column', gap: '10px',
+                      padding: '14px 16px', borderRadius: '10px',
+                      backgroundColor: cardBg,
+                      border: `1px solid ${cardBorder}`,
+                      borderLeft: `4px solid ${cardBorderLeftColor}`,
+                      opacity: isDone ? 0.65 : 1,
+                      transition: 'all 0.2s ease',
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
+                        {/* Checkbox button */}
                         <button
                           onClick={() => {
-                            if (isDone) {
-                              dispatch({
-                                type: 'UPDATE_TASK_STATUS',
-                                payload: { id: t.id, status: 'In Progress' }
-                              });
-                            } else {
-                              handleCompleteTask(t.id);
+                            if (checkboxDisabled) {
+                              showToast('This task is locked until manager approval.', 'warning');
+                              return;
                             }
+                            handleToggleTask(t);
                           }}
-                          title={isDone ? 'Mark incomplete' : 'Mark complete'}
+                          disabled={checkboxDisabled}
+                          title={checkboxDisabled ? 'Locked (Requires approval)' : isDone ? 'Mark incomplete' : 'Mark complete'}
                           style={{
-                            width: '20px', height: '20px', borderRadius: '50%', flexShrink: 0, marginTop: '2px',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            border: `2px solid ${isDone ? '#38c172' : isBlocked ? '#f85149' : t.status === 'In Progress' ? '#818cf8' : 'var(--border)'}`,
+                            width: '22px', height: '22px', borderRadius: '6px', flexShrink: 0, marginTop: '2px',
+                            border: `2px solid ${isDone ? '#38c172' : checkboxDisabled ? 'rgba(255,255,255,0.1)' : 'var(--border)'}`,
                             backgroundColor: isDone ? '#38c172' : 'transparent',
-                            cursor: 'pointer',
-                            padding: 0,
-                            outline: 'none',
-                            transition: 'all 0.15s'
+                            cursor: checkboxDisabled ? 'not-allowed' : 'pointer', 
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            transition: 'all 0.15s', padding: 0,
+                            opacity: checkboxDisabled ? 0.5 : 1
                           }}
                         >
-                          {isDone && <Check size={11} color="white" strokeWidth={3} />}
+                          {isDone ? (
+                            <Check size={13} color="white" strokeWidth={3} />
+                          ) : checkboxDisabled ? (
+                            <Clock size={11} style={{ color: 'var(--text-muted)' }} />
+                          ) : null}
                         </button>
 
                         <div style={{ flex: 1, minWidth: 0 }}>
                           {/* Title row */}
                           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', marginBottom: '6px' }}>
-                            <span style={{
-                              fontSize: '14px', fontWeight: 600, lineHeight: 1.4,
-                              color: isDone ? 'var(--text-muted)' : 'var(--text-primary)',
-                              textDecoration: isDone ? 'line-through' : 'none',
-                            }}>
-                              {t.title}
-                            </span>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                              <span style={{
+                                fontSize: '14px', fontWeight: 600, lineHeight: 1.4,
+                                color: isDone ? 'var(--text-muted)' : 'var(--text-primary)',
+                                textDecoration: isDone ? 'line-through' : 'none',
+                              }}>
+                                {t.title}
+                              </span>
+                              {/* Task Approval Badges */}
+                              {isPendingApproval && (
+                                <span style={{ fontSize: '10px', color: '#ff8c00', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                  <AlertTriangle size={11} /> PENDING MANAGER APPROVAL
+                                </span>
+                              )}
+                              {isOnHold && (
+                                <span style={{ fontSize: '10px', color: '#f6c23e', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                  <Info size={11} /> ON HOLD
+                                </span>
+                              )}
+                              {isRejected && (
+                                <span style={{ fontSize: '10px', color: '#f85149', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                  <XCircle size={11} /> REJECTED BY MANAGER
+                                </span>
+                              )}
+                            </div>
                             <PriorityPill priority={t.priority} />
                           </div>
 
@@ -574,39 +1223,38 @@ export default function DailyPlan() {
                               <Clock size={12} style={{ flexShrink: 0 }} />
                               {t.deadline}
                             </span>
+                            {t.estimatedHours > 0 && (
+                              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                                Est: {t.estimatedHours}h
+                              </span>
+                            )}
                           </div>
 
                           {/* Progress bar */}
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <div style={{ flex: 1, height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)' }}>
-                              <div style={{
-                                height: '100%', borderRadius: '3px',
-                                width: `${t.progress}%`,
-                                backgroundColor: isDone ? '#38c172' : isBlocked ? '#f85149' : '#818cf8',
-                                transition: 'width 0.4s ease',
-                              }} />
+                          {!isPendingApproval && !isRejected && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                              <div style={{ flex: 1, height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)' }}>
+                                <div style={{
+                                  height: '100%', borderRadius: '3px',
+                                  width: `${t.progress}%`,
+                                  backgroundColor: isDone ? '#38c172' : isBlocked ? '#f85149' : '#818cf8',
+                                  transition: 'width 0.4s ease',
+                                }} />
+                              </div>
+                              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', flexShrink: 0, minWidth: '30px' }}>
+                                {t.progress}%
+                              </span>
                             </div>
-                            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', flexShrink: 0, minWidth: '30px' }}>
-                              {t.progress}%
-                            </span>
-                          </div>
+                          )}
 
-                          {/* Interactive Task Controls */}
-                          {!isDone && (
-                            <div style={{ 
-                              display: 'flex', 
-                              flexDirection: 'column', 
-                              gap: '12px', 
-                              marginTop: '12px',
-                              paddingTop: '12px',
-                              borderTop: '1px solid var(--border)'
-                            }}>
-                              {/* Buttons Row */}
-                              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                          {/* Interactive Task Controls for Team Members & Assigned users */}
+                          {!isDone && !isPendingApproval && !isOnHold && !isRejected && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
+                              <div style={{ display: 'flex', gap: '8px' }}>
                                 {(t.status === 'To Do' || t.status === 'Not Started' || !t.status) && (
                                   <button 
                                     className="btn btn-primary" 
-                                    style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', height: '32px' }}
+                                    style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', border: 'none', backgroundColor: 'var(--accent)', color: 'white', fontWeight: 600 }}
                                     onClick={() => handleStartTask(t.id)}
                                   >
                                     <Play size={11} fill="currentColor" /> Start Task
@@ -616,25 +1264,31 @@ export default function DailyPlan() {
                                 {t.status === 'In Progress' && (
                                   <>
                                     <button 
-                                      className="btn btn-secondary" 
-                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-primary)' }}
+                                      className="btn btn-ghost" 
+                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', fontWeight: 600 }}
                                       onClick={() => handlePauseTask(t.id)}
                                     >
-                                      Pause Work
+                                      Pause
                                     </button>
                                     <button 
-                                      className="btn btn-secondary" 
-                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-primary)' }}
-                                      onClick={toggleSlider}
+                                      className="btn btn-ghost" 
+                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', fontWeight: 600 }}
+                                      onClick={() => {
+                                        const currentControls = taskControls[t.id] || { progress: t.progress || 0, note: '', showSlider: false };
+                                        setTaskControls(prev => ({
+                                          ...prev,
+                                          [t.id]: { ...currentControls, showSlider: !currentControls.showSlider }
+                                        }));
+                                      }}
                                     >
-                                      {currentControls.showSlider ? 'Close Progress' : 'Change Progress'}
+                                      {(taskControls[t.id]?.showSlider) ? 'Close Progress' : 'Change Progress'}
                                     </button>
                                     <button 
                                       className="btn btn-primary" 
-                                      style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 12px', height: '32px' }}
+                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: 'none', backgroundColor: '#38c172', color: 'white', cursor: 'pointer', fontWeight: 600 }}
                                       onClick={() => handleCompleteTask(t.id)}
                                     >
-                                      <Check size={11} /> Mark Completed
+                                      <CheckCircle2 size={11} /> Mark Completed
                                     </button>
                                   </>
                                 )}
@@ -643,47 +1297,14 @@ export default function DailyPlan() {
                                   <>
                                     <button 
                                       className="btn btn-primary" 
-                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px' }}
+                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: 'none', backgroundColor: 'var(--accent)', color: 'white', cursor: 'pointer', fontWeight: 600 }}
                                       onClick={() => handleResumeTask(t.id)}
                                     >
-                                      Resume Work
+                                      Resume
                                     </button>
-                                    <button 
-                                      className="btn btn-secondary" 
-                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-primary)' }}
-                                      onClick={toggleSlider}
-                                    >
-                                      {currentControls.showSlider ? 'Close Progress' : 'Change Progress'}
-                                    </button>
-                                    <button 
-                                      className="btn btn-secondary" 
-                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-primary)' }}
-                                      onClick={() => handleCompleteTask(t.id)}
-                                    >
-                                      Mark Completed
-                                    </button>
-                                  </>
-                                )}
-
-                                {t.status === 'Blocked' && (
-                                  <>
                                     <button 
                                       className="btn btn-primary" 
-                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px' }}
-                                      onClick={() => handleStartTask(t.id)}
-                                    >
-                                      Start Work
-                                    </button>
-                                    <button 
-                                      className="btn btn-secondary" 
-                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-primary)' }}
-                                      onClick={toggleSlider}
-                                    >
-                                      {currentControls.showSlider ? 'Close Progress' : 'Change Progress'}
-                                    </button>
-                                    <button 
-                                      className="btn btn-secondary" 
-                                      style={{ fontSize: '11px', padding: '6px 12px', height: '32px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-primary)' }}
+                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: 'none', backgroundColor: '#38c172', color: 'white', cursor: 'pointer', fontWeight: 600 }}
                                       onClick={() => handleCompleteTask(t.id)}
                                     >
                                       Mark Completed
@@ -692,66 +1313,54 @@ export default function DailyPlan() {
                                 )}
                               </div>
 
-                              {/* Progress Slider & Note Update */}
-                              {t.status && t.status !== 'To Do' && t.status !== 'Not Started' && t.status !== 'Completed' && currentControls.showSlider && (
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', backgroundColor: 'var(--bg-page)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border)' }}>
-                                  
-                                  {/* Slider */}
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-secondary)' }}>
-                                      <span>Current Progress:</span>
-                                      <span style={{ fontWeight: 600, color: 'var(--accent)' }}>{currentControls.progress}%</span>
+                              {taskControls[t.id]?.showSlider && (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', backgroundColor: 'var(--bg-elevated)', padding: '10px', borderRadius: '6px', marginTop: '4px' }}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-secondary)' }}>
+                                      <span>Adjust Completion Percentage:</span>
+                                      <strong>{taskControls[t.id]?.progress || t.progress || 0}%</strong>
                                     </div>
                                     <input 
                                       type="range"
                                       min="0"
-                                      max="99"
-                                      value={currentControls.progress}
-                                      onChange={(e) => setProgress(parseInt(e.target.value))}
-                                      style={{ 
-                                        width: '100%', 
-                                        height: '6px', 
-                                        borderRadius: '3px',
-                                        cursor: 'pointer',
-                                        accentColor: 'var(--accent)'
+                                      max="100"
+                                      value={taskControls[t.id]?.progress || t.progress || 0}
+                                      onChange={(e) => {
+                                        const val = parseInt(e.target.value);
+                                        const currentControls = taskControls[t.id] || { progress: t.progress || 0, note: '', showSlider: false };
+                                        setTaskControls(prev => ({
+                                          ...prev,
+                                          [t.id]: { ...currentControls, progress: val }
+                                        }));
+                                        if (val === 100) {
+                                          handleCompleteTask(t.id);
+                                        }
                                       }}
+                                      style={{ width: '100%', cursor: 'pointer' }}
                                     />
                                   </div>
 
-                                  {/* Note & Save */}
-                                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
+                                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                     <input 
                                       type="text"
-                                      className="form-input"
                                       placeholder="Add progress update/note..."
-                                      value={currentControls.note}
-                                      onChange={(e) => setNote(e.target.value)}
-                                      style={{ 
-                                        flex: 1, 
-                                        padding: '6px 10px', 
-                                        fontSize: '12px',
-                                        borderRadius: '6px',
-                                        border: '1px solid var(--border)',
-                                        backgroundColor: 'var(--bg-surface)',
-                                        color: 'var(--text-primary)',
-                                        outline: 'none'
+                                      value={taskControls[t.id]?.note || ''}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        const currentControls = taskControls[t.id] || { progress: t.progress || 0, note: '', showSlider: false };
+                                        setTaskControls(prev => ({
+                                          ...prev,
+                                          [t.id]: { ...currentControls, note: val }
+                                        }));
                                       }}
+                                      style={{ flex: 1, padding: '4px 8px', fontSize: '11px', borderRadius: '5px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)', outline: 'none' }}
                                     />
                                     <button 
                                       className="btn btn-ghost"
-                                      style={{ 
-                                        fontSize: '11px', 
-                                        fontWeight: 600, 
-                                        padding: '6px 12px', 
-                                        height: '30px', 
-                                        border: '1px solid var(--border)',
-                                        borderRadius: '6px',
-                                        backgroundColor: 'var(--bg-surface)',
-                                        cursor: 'pointer'
-                                      }}
-                                      onClick={() => handleUpdateProgress(t.id, currentControls.progress, currentControls.note)}
+                                      style={{ fontSize: '10px', padding: '4px 8px', borderRadius: '5px', border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text-primary)', cursor: 'pointer' }}
+                                      onClick={() => handleUpdateProgress(t.id, taskControls[t.id]?.progress || t.progress || 0, taskControls[t.id]?.note || '')}
                                     >
-                                      Save Note
+                                      Save Update
                                     </button>
                                   </div>
                                 </div>
@@ -760,18 +1369,235 @@ export default function DailyPlan() {
                           )}
                         </div>
                       </div>
-                    );
-                  })
-                )}
-              </div>
+
+                      {/* Manager Decision Console inside task card */}
+                      {['Manager', 'PMO'].includes(currentUser.role) && (isPendingApproval || isOnHold || isRejected) && (
+                        <div style={{
+                          display: 'flex', alignItems: 'center', gap: '8px',
+                          marginTop: '4px', paddingTop: '8px', borderTop: '1px solid var(--border)',
+                          justifyContent: 'flex-end'
+                        }}>
+                          <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginRight: 'auto', fontWeight: 600 }}>
+                            Manager Actions:
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              dispatch({ type: 'UPDATE_TASK', payload: { id: t.id, approvalStatus: 'Approved' } });
+                              showToast('Task approved successfully.', 'success');
+                            }}
+                            style={{
+                              padding: '4px 10px', borderRadius: '5px', border: 'none',
+                              backgroundColor: 'rgba(56, 193, 114, 0.15)', color: '#38c172',
+                              fontSize: '11px', fontWeight: 600, cursor: 'pointer'
+                            }}
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              dispatch({ type: 'UPDATE_TASK', payload: { id: t.id, approvalStatus: 'Hold' } });
+                              showToast('Task placed on hold.', 'info');
+                            }}
+                            style={{
+                              padding: '4px 10px', borderRadius: '5px', border: 'none',
+                              backgroundColor: 'rgba(246, 194, 62, 0.15)', color: '#f6c23e',
+                              fontSize: '11px', fontWeight: 600, cursor: 'pointer'
+                            }}
+                          >
+                            Hold
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              dispatch({ type: 'UPDATE_TASK', payload: { id: t.id, approvalStatus: 'Rejected' } });
+                              showToast('Task request rejected.', 'error');
+                            }}
+                            style={{
+                              padding: '4px 10px', borderRadius: '5px', border: 'none',
+                              backgroundColor: 'rgba(248, 81, 73, 0.15)', color: '#f85149',
+                              fontSize: '11px', fontWeight: 600, cursor: 'pointer'
+                            }}
+                          >
+                            Reject
+                          </button>
+                          {isRejected && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                dispatch({ type: 'DELETE_TASK', payload: t.id });
+                                showToast('Rejected task deleted.', 'success');
+                              }}
+                              style={{
+                                padding: '4px 10px', borderRadius: '5px', border: 'none',
+                                backgroundColor: 'transparent', color: '#f85149',
+                                fontSize: '11px', fontWeight: 600, cursor: 'pointer'
+                              }}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
+
+            {/* Request/Add Focus Task Form inside Section 1 */}
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: '16px', marginTop: '16px' }}>
+              {isAddingFocusTask ? (
+                <form onSubmit={handleAddFocusTask} style={{
+                  padding: '16px', borderRadius: '10px',
+                  backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
+                  display: 'flex', flexDirection: 'column', gap: '12px'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {currentUser.role === 'Team Member' ? 'Request Focus Task' : 'Add Focus Task'}
+                    </span>
+                    <button type="button" onClick={() => setIsAddingFocusTask(false)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+                      <X size={16} style={{ color: 'var(--text-muted)' }} />
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>TASK TITLE</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Sub-task for Sun Dharma"
+                      value={newFocusTitle}
+                      onChange={e => setNewFocusTitle(e.target.value)}
+                      required
+                      style={{
+                        padding: '8px 12px', borderRadius: '6px', fontSize: '13px',
+                        border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)', outline: 'none'
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>PROJECT</label>
+                      <select
+                        value={newFocusProject}
+                        onChange={e => setNewFocusProject(e.target.value)}
+                        required
+                        style={{
+                          padding: '8px 10px', borderRadius: '6px', fontSize: '13px',
+                          border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-primary)', outline: 'none'
+                        }}
+                      >
+                        <option value="">Select Project</option>
+                        {projects.map(p => (
+                          <option key={p.id} value={p.id}>{p.code} - {p.name}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>PRIORITY</label>
+                      <select
+                        value={newFocusPriority}
+                        onChange={e => setNewFocusPriority(e.target.value)}
+                        style={{
+                          padding: '8px 10px', borderRadius: '6px', fontSize: '13px',
+                          border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-primary)', outline: 'none'
+                        }}
+                      >
+                        {['Critical', 'High', 'Medium', 'Low'].map(p => (
+                          <option key={p} value={p}>{p}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>DEADLINE</label>
+                      <input
+                        type="date"
+                        value={newFocusDeadline}
+                        onChange={e => setNewFocusDeadline(e.target.value)}
+                        required
+                        style={{
+                          padding: '8px 12px', borderRadius: '6px', fontSize: '13px',
+                          border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-primary)', outline: 'none'
+                        }}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <label style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>EST. HOURS</label>
+                      <input
+                        type="number"
+                        placeholder="e.g. 4"
+                        value={newFocusEstimate}
+                        onChange={e => setNewFocusEstimate(e.target.value)}
+                        style={{
+                          padding: '8px 12px', borderRadius: '6px', fontSize: '13px',
+                          border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-primary)', outline: 'none'
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <button type="submit" style={{
+                    padding: '8px 16px', borderRadius: '6px', border: 'none',
+                    backgroundColor: '#818cf8', color: 'white', fontSize: '13px',
+                    fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
+                    marginTop: '4px'
+                  }}>
+                    {currentUser.role === 'Team Member' ? 'Submit for Approval' : 'Add Task'}
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAddingFocusTask(true);
+                    if (projects.length > 0) setNewFocusProject(projects[0].id);
+                    setNewFocusDeadline(new Date(Date.now() + 86400000).toISOString().substring(0, 10)); // tomorrow
+                  }}
+                  style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                    padding: '10px 14px', borderRadius: '8px', border: '1px dashed var(--border)',
+                    backgroundColor: 'var(--bg-page)', color: 'var(--text-secondary)',
+                    fontSize: '13px', fontWeight: 600, cursor: 'pointer', width: '100%',
+                    transition: 'all 0.25s'
+                  }}
+                >
+                  <Plus size={15} />
+                  {currentUser.role === 'Team Member' ? 'Request focus task...' : 'Add focus task to plan...'}
+                </button>
+              )}
+            </div>
+          </>
           )}
+        </div>
 
-          {/* Section 2 — Custom Checklist */}
-          <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '22px' }}>
-            <SectionHeader icon={ClipboardList} title="Custom Daily Checklist" iconColor="#38c172" count={dailyPlanItems.length} />
+        {/* Section 2 — Custom Checklist */}
+        <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '22px' }}>
+          <SectionHeader 
+            icon={ClipboardList} 
+            title="Custom Daily Checklist" 
+            iconColor="#38c172" 
+            count={dailyPlanItems.length} 
+            isCollapsible={true}
+            isCollapsed={sectionsCollapsed.customChecklist}
+            onToggle={() => setSectionsCollapsed(prev => ({ ...prev, customChecklist: !prev.customChecklist }))}
+          />
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {!sectionsCollapsed.customChecklist && (
+            <>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {dailyPlanItems.length === 0 ? (
                 <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', borderRadius: '8px', border: '1px dashed var(--border)' }}>
                   No custom items yet. Add one below.
@@ -889,13 +1715,24 @@ export default function DailyPlan() {
                 </button>
               </form>
             </div>
-          </div>
+          </>
+          )}
+        </div>
 
           {/* Section 3 — Escalations */}
           {plan.escalations.length > 0 && (
             <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid rgba(248,81,73,0.25)', borderRadius: '12px', padding: '22px' }}>
-              <SectionHeader icon={Zap} title="Pending Escalations" iconColor="#f85149" count={plan.escalations.length} />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <SectionHeader 
+                icon={Zap} 
+                title="Pending Escalations" 
+                iconColor="#f85149" 
+                count={plan.escalations.length} 
+                isCollapsible={true}
+                isCollapsed={sectionsCollapsed.escalations}
+                onToggle={() => setSectionsCollapsed(prev => ({ ...prev, escalations: !prev.escalations }))}
+              />
+              {!sectionsCollapsed.escalations && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {plan.escalations.map(esc => (
                   <div key={esc.id} style={{
                     padding: '14px 16px', borderRadius: '10px',
@@ -920,7 +1757,8 @@ export default function DailyPlan() {
                     </span>
                   </div>
                 ))}
-              </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -982,17 +1820,18 @@ export default function DailyPlan() {
 
           {/* Synced Calendar */}
           <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '20px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Calendar size={18} style={{ color: '#818cf8' }} />
-                <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>Synced Calendar</span>
-              </div>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', padding: '3px 8px', border: '1px solid var(--border)', borderRadius: '5px', fontWeight: 600 }}>
-                M365
-              </span>
-            </div>
+            <SectionHeader 
+              icon={Calendar} 
+              title="Synced Calendar" 
+              iconColor="#818cf8" 
+              isCollapsible={true}
+              isCollapsed={sectionsCollapsed.calendar}
+              onToggle={() => setSectionsCollapsed(prev => ({ ...prev, calendar: !prev.calendar }))}
+            />
 
-            {!isConnected ? (
+            {!sectionsCollapsed.calendar && (
+              <>
+                {!isConnected ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6, textAlign: 'center' }}>
                   Sync Microsoft Outlook & Teams meetings with your daily workspace checklist.
@@ -1116,11 +1955,13 @@ export default function DailyPlan() {
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: '10px', fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center' }}>
                   Manage integrations in <span style={{ color: 'var(--accent)', cursor: 'pointer', fontWeight: 600 }}>Settings</span>
                 </div>
-              </div>
-            )}
-          </div>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </div>
+    </div>
 
       {/* Details Modal Overlay */}
       {selectedTask && (
@@ -1148,7 +1989,7 @@ export default function DailyPlan() {
               <div>
                 <span style={{ color: 'var(--text-secondary)' }}>Assignee:</span>
                 <div style={{ fontWeight: 500, color: '#fff', marginTop: '2px' }}>
-                  {users.find(u => u.id === selectedTask.assigneeId)?.name || 'Unassigned'}
+                  {allUsers.find(u => u.id === selectedTask.assigneeId)?.name || 'Unassigned'}
                 </div>
               </div>
               <div>

@@ -46,7 +46,6 @@ export default function Settings() {
     dispatch({
       type: 'ADD_NOTIFICATION',
       payload: {
-        id: `notif_${Date.now()}`,
         type: 'ai_insight',
         priority: 'Normal',
         title: `Microsoft ${platform === 'teams' ? 'Teams' : 'Outlook'} connected`,

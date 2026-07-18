@@ -492,10 +492,16 @@ export function buildToolHandlers(state, dispatch, navigate) {
     },
 
     async create_task({ projectId, title, description, priority, assigneeId, deadline, estimatedHours }) {
-      const proj = state.projects.find(p => p.id === projectId || p.code === projectId);
-      if (!proj) return { error: `Project not found: ${projectId}` };
+      let targetProjId = projectId;
+      if (!targetProjId && state.projects && state.projects.length > 0) {
+        targetProjId = state.projects[0].id;
+      }
+      const proj = state.projects.find(p => p.id === targetProjId || p.code === targetProjId);
+      if (!proj) return { error: `Project not found: ${projectId || 'default'}` };
       
       const newTaskId = `t_${Date.now()}`;
+      const isManagerOrPMO = ['Manager', 'PMO'].includes(state.currentUser?.role);
+      const finalAssigneeId = assigneeId || (state.currentUser ? state.currentUser.id : '');
       const taskObj = {
         id: newTaskId,
         projectId: proj.id,
@@ -503,18 +509,64 @@ export function buildToolHandlers(state, dispatch, navigate) {
         description: description || '',
         status: 'To Do',
         priority: priority || 'Medium',
-        assigneeId: assigneeId || '',
+        assigneeId: finalAssigneeId,
         deadline: deadline || todayStr,
         progress: 0,
         estimatedHours: parseInt(estimatedHours) || 20,
         loggedHours: 0,
-        tags: []
+        tags: [],
+        approvalStatus: isManagerOrPMO ? 'Approved' : 'Pending'
       };
 
       dispatch({
         type: 'ADD_TASK',
         payload: taskObj
       });
+
+      if (!isManagerOrPMO) {
+        // Also create an Activity Request so it appears in the manager's Activity Requests page
+        const activityRequestId = `ar_${Date.now()}`;
+        dispatch({
+          type: 'ADD_ACTIVITY_REQUEST',
+          payload: {
+            id: activityRequestId,
+            title: title,
+            description: description || `Sub-task requested via AI Orchestrator under project "${proj.name}"`,
+            category: 'Small Enhancement',
+            relatedTaskId: null,
+            relatedTaskTitle: null,
+            projectId: proj.id,
+            estimatedHours: parseInt(estimatedHours) || 20,
+            requestedBy: state.currentUser?.id || finalAssigneeId,
+            requestedByName: state.currentUser?.name || 'Team Member',
+            requestedAt: new Date().toISOString(),
+            status: 'Pending',
+            reviewedBy: null,
+            reviewedByName: null,
+            reviewedAt: null,
+            rejectReason: null,
+            convertedTaskId: newTaskId
+          }
+        });
+
+        const managers = (state.users || []).filter(u => u.role === 'Manager' || u.role === 'PMO');
+        managers.forEach(mgr => {
+          dispatch({
+            type: 'ADD_NOTIFICATION',
+            payload: {
+              id: `n_${Date.now()}_${mgr.id}`,
+              type: 'task_update',
+              priority: 'Normal',
+              title: 'Focus Task Approval Required',
+              message: `${state.currentUser?.name || 'A team member'} requested focus task: "${title}"`,
+              timestamp: new Date().toISOString(),
+              read: false,
+              projectId: proj.id,
+              navigateTo: '/activity-requests'
+            }
+          });
+        });
+      }
 
       dispatch({
         type: 'ADD_AUDIT_LOG',
@@ -526,7 +578,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
         }
       });
 
-      if (assigneeId) {
+      if (finalAssigneeId) {
         dispatch({
           type: 'ADD_NOTIFICATION',
           payload: {
@@ -538,7 +590,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
             timestamp: new Date().toISOString(),
             priority: 'Normal',
             read: false,
-            navigateTo: '/tasks'
+            navigateTo: '/daily-plan'
           }
         });
       }

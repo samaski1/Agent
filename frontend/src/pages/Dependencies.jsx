@@ -91,7 +91,6 @@ export default function Dependencies() {
       dispatch({
         type: 'ADD_NOTIFICATION',
         payload: {
-          id: `notif_rec_${Date.now()}`,
           type: 'task_update',
           priority: 'High',
           title: '⚡ Autonomous Recovery Action Executed',
@@ -150,7 +149,6 @@ export default function Dependencies() {
     dispatch({
       type: 'ADD_NOTIFICATION',
       payload: {
-        id: `blocker_nudge_${Date.now()}`,
         type: 'escalation',
         title: '⚠️ Critical Dependency Delay Warning',
         message: customWarningMsg.trim(),

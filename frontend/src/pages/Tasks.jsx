@@ -14,23 +14,11 @@ export default function Tasks() {
   const [selectedAssignee, setSelectedAssignee] = useState('All');
   
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [detailModalOpen, setDetailModalOpen] = useState(false);
-  const [activeTaskId, setActiveTaskId] = useState(null);
-
   const location = useLocation();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const queryTaskId = params.get('taskId');
-    if (queryTaskId) {
-      setActiveTaskId(queryTaskId);
-      setDetailModalOpen(true);
-    } else {
-      setDetailModalOpen(false);
-      setActiveTaskId(null);
-    }
-  }, [location.search]);
+  const queryParams = new URLSearchParams(location.search);
+  const activeTaskId = queryParams.get('taskId');
+  const detailModalOpen = !!activeTaskId;
 
   const columns = ['To Do', 'In Progress', 'Blocked', 'Review', 'Completed'];
 
@@ -256,8 +244,6 @@ export default function Tasks() {
       <TaskDetailModal 
         isOpen={detailModalOpen}
         onClose={() => {
-          setDetailModalOpen(false);
-          setActiveTaskId(null);
           navigate(location.pathname, { replace: true });
         }}
         taskId={activeTaskId}

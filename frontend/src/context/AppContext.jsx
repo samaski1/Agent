@@ -25,6 +25,7 @@ const defaultState = {
   taskCompletionHistory: initialData.taskCompletionHistory || [],
   silentMonitorAlerts: [],
   meetings: initialData.meetings || [],
+  activityRequests: [],
   integrations: { teamsConnected: true, outlookConnected: true },
   lastSyncTime: new Date().toISOString(),
   sidebarCollapsed: false,
@@ -86,6 +87,9 @@ const getInitialState = () => {
     }
     if (!stateObj.taskCompletionHistory) {
       stateObj.taskCompletionHistory = initialData.taskCompletionHistory || [];
+    }
+    if (!stateObj.activityRequests) {
+      stateObj.activityRequests = [];
     }
 
     // Force sync when projects schema transitions to Sun Dharma, UPK, Rallip
@@ -572,10 +576,14 @@ function appReducer(state, action) {
       newState.dependencies = state.dependencies.filter(d => d.id !== action.payload);
       break;
 
-    // Notifications
-    case 'ADD_NOTIFICATION':
-      newState.notifications = [action.payload, ...state.notifications];
+    case 'ADD_NOTIFICATION': {
+      const notif = { ...action.payload };
+      if (!notif.id) {
+        notif.id = `notif_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+      }
+      newState.notifications = [notif, ...state.notifications];
       break;
+    }
 
     case 'MARK_NOTIFICATION_READ':
       newState.notifications = state.notifications.map(n => n.id === action.payload ? { ...n, read: true } : n);
@@ -677,6 +685,17 @@ function appReducer(state, action) {
 
     case 'DELETE_PLAN_ITEM':
       newState.dailyPlanItems = (state.dailyPlanItems || []).filter(item => item.id !== action.payload);
+      break;
+
+    // Activity Requests
+    case 'ADD_ACTIVITY_REQUEST':
+      newState.activityRequests = [action.payload, ...(state.activityRequests || [])];
+      break;
+
+    case 'UPDATE_ACTIVITY_REQUEST':
+      newState.activityRequests = (state.activityRequests || []).map(r =>
+        r.id === action.payload.id ? { ...r, ...action.payload } : r
+      );
       break;
 
     // Microsoft Outlook & Teams Integrations
@@ -910,5 +929,5 @@ export function useApp() {
     notifications: selectNotifications(state),
   };
   
-  return { state: scopedState, dispatch };
+  return { state: scopedState, rawState: state, dispatch };
 }

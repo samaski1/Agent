@@ -251,11 +251,11 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'create_task',
-      description: 'Create a new task node under a project and log audit entry.',
+      description: "Create a new task node under a project (defaults to the first project if not specified) and assign it to a user. If the user asks to add a task to their 'assigned focus tasks' or 'focus assigned tasks' in the daily plan, you MUST call this tool with assigneeId set to the current user's ID, rather than using add_daily_plan_item.",
       parameters: {
         type: 'object',
         properties: {
-          projectId: { type: 'string', description: 'The project ID (e.g. p1).' },
+          projectId: { type: 'string', description: 'Optional project ID (e.g. p1). Defaults to the first active project if not specified.' },
           title: { type: 'string', description: 'Title of the task.' },
           description: { type: 'string', description: 'Detailed description.' },
           priority: { type: 'string', enum: ['Critical', 'High', 'Medium', 'Low'] },
@@ -263,7 +263,7 @@ export const AGENT_TOOLS = [
           deadline: { type: 'string', description: 'Due date in YYYY-MM-DD format.' },
           estimatedHours: { type: 'integer', description: 'Total estimated hours.' }
         },
-        required: ['projectId', 'title']
+        required: ['title']
       }
     }
   },

@@ -17,9 +17,9 @@
   --text-secondary: #d4d4d8;
   --text-muted: #9ca3af;
 
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-dim: rgba(59, 130, 246, 0.1);
+  --accent: #86BC24;
+  --accent-hover: #71a61e;
+  --accent-dim: rgba(134, 188, 36, 0.1);
   --success: #10b981;
   --success-dim: rgba(16, 185, 129, 0.1);
   --warning: #f59e0b;
@@ -46,7 +46,7 @@
   --card-foreground: #fafafa;
   --popover: #18181b;
   --popover-foreground: #fafafa;
-  --primary: #3b82f6;
+  --primary: #86BC24;
   --primary-foreground: #fafafa;
   --secondary: #27272a;
   --secondary-foreground: #fafafa;
@@ -55,7 +55,7 @@
   --accent-foreground: #fafafa;
   --destructive: #ef4444;
   --input: #27272a;
-  --ring: #3b82f6;
+  --ring: #86BC24;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -89,7 +89,7 @@ body.light-theme {
   --card-foreground: #09090b;
   --popover: #ffffff;
   --popover-foreground: #09090b;
-  --primary: #3b82f6;
+  --primary: #86BC24;
   --primary-foreground: #ffffff;
   --secondary: #f4f4f5;
   --secondary-foreground: #09090b;
@@ -98,9 +98,9 @@ body.light-theme {
   --accent-foreground: #09090b;
   --destructive: #ef4444;
   --input: #e4e4e7;
-  --ring: #3b82f6;
+  --ring: #86BC24;
 
-  --accent-dim: rgba(59, 130, 246, 0.05);
+  --accent-dim: rgba(134, 188, 36, 0.05);
   --success-dim: rgba(16, 185, 129, 0.05);
   --warning-dim: rgba(245, 158, 11, 0.05);
   --danger-dim: rgba(239, 68, 68, 0.05);
@@ -136,7 +136,7 @@ body {
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--border-hover);
+  background: var(--accent);
 }
 
 /* Layout */
@@ -289,7 +289,7 @@ body {
 .sidebar-badge.highlight {
   background-color: var(--accent-dim);
   color: var(--accent);
-  border: 1px solid rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(134, 188, 36, 0.2);
 }
 
 .sidebar-footer {
@@ -845,6 +845,14 @@ body {
   flex-direction: column;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
   animation: modalContentShow 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  overflow: hidden;
+}
+
+.modal form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
 }
 
 .modal-header {
@@ -863,7 +871,7 @@ body {
 
 .modal-body {
   padding: 20px;
-  overflow-y: auto;
+  overflow-y: scroll;
   flex: 1;
 }
 
@@ -1028,8 +1036,8 @@ body {
 }
 
 .message-user {
-  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
-  border: 1px solid rgba(59, 130, 246, 0.3);
+  background: linear-gradient(135deg, #86BC24 0%, #71a61e 100%);
+  border: 1px solid rgba(134, 188, 36, 0.3);
   color: #ffffff !important;
   align-self: flex-end;
 }
@@ -1058,7 +1066,7 @@ body {
   bottom: 0;
   border-radius: 12px;
   padding: 1px;
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(124, 58, 237, 0.15), transparent);
+  background: linear-gradient(135deg, rgba(134, 188, 36, 0.15), rgba(124, 58, 237, 0.15), transparent);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -1167,9 +1175,9 @@ body {
   font-family: var(--font-mono);
   font-size: 11px;
   padding: 2px 5px;
-  background-color: rgba(59, 130, 246, 0.1);
-  border: 1px solid rgba(59, 130, 246, 0.2);
-  color: #60a5fa;
+  background-color: rgba(134, 188, 36, 0.1);
+  border: 1px solid rgba(134, 188, 36, 0.2);
+  color: #a2e022;
   border-radius: 4px;
 }
 
@@ -1405,7 +1413,7 @@ body.light-theme .message-assistant {
 }
 
 body.light-theme .message-assistant::before {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.08), rgba(124, 58, 237, 0.08), transparent);
+  background: linear-gradient(135deg, rgba(134, 188, 36, 0.08), rgba(124, 58, 237, 0.08), transparent);
 }
 
 body.light-theme .chat-table-container {
@@ -1427,9 +1435,9 @@ body.light-theme .chat-table tr:hover td {
 }
 
 body.light-theme .inline-code {
-  color: #1d4ed8;
-  background-color: rgba(59, 130, 246, 0.05);
-  border-color: rgba(59, 130, 246, 0.15);
+  color: #71a61e;
+  background-color: rgba(134, 188, 36, 0.05);
+  border-color: rgba(134, 188, 36, 0.15);
 }
 
 /* Global strong/bold element optimization for better legibility */

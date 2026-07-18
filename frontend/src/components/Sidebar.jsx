@@ -85,26 +85,37 @@ export default function Sidebar() {
 
   return (
     <div className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
-      <Link to="/" className="sidebar-header" style={{ textDecoration: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 8px', marginBottom: '24px' }}>
-        <Cpu size={20} style={{ color: 'var(--accent-cyan)', flexShrink: 0 }} />
+      <Link to="/" className="sidebar-header" style={{ textDecoration: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 8px', marginBottom: '24px' }}>
+        <Cpu size={26} style={{ color: 'var(--accent)', flexShrink: 0 }} />
         {!sidebarCollapsed && (
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', lineHeight: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', lineHeight: 1 }}>
             <span style={{ 
-              fontWeight: 700, 
-              fontSize: '17px', 
-              letterSpacing: '-0.02em', 
+              fontWeight: 800, 
+              fontSize: '24px', 
+              letterSpacing: '-0.04em', 
               color: 'var(--text-primary)'
             }}>
-              NEXUS
+              Deloitte
             </span>
+            <span style={{ 
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              backgroundColor: 'var(--accent)',
+              display: 'inline-block',
+              marginLeft: '2px',
+              alignSelf: 'flex-end',
+              transform: 'translateY(-3px)'
+            }} />
             <span style={{ 
               fontSize: '11px', 
               fontWeight: 600, 
-              color: 'var(--accent-cyan)',
-              letterSpacing: '0.05em',
+              color: 'var(--text-muted)',
+              letterSpacing: '0.1em',
+              marginLeft: '8px',
               fontFamily: 'var(--font-mono)'
             }}>
-              AGENT
+              PMO
             </span>
           </div>
         )}

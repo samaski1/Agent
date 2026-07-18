@@ -21,7 +21,6 @@ export default function Resources() {
     dispatch({
       type: 'ADD_NOTIFICATION',
       payload: {
-        id: `notif_${Date.now()}`,
         type: 'deadline',
         title: `Pending Work Reminder`,
         message: `${currentUser.name} (Manager) sent a reminder to check your pending tasks: ${memberPendingTasks.map(t => t.title).join(', ')}.`,

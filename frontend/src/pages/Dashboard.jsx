@@ -219,108 +219,7 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', backgroundColor: 'var(--bg-elevated)', padding: '10px', borderRadius: '6px' }}>
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        {(t.status === 'To Do' || t.status === 'Not Started' || !t.status) && (
-                          <button 
-                            className="btn btn-primary" 
-                            style={{ flex: 1, fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
-                            onClick={() => handleStartTask(t.id)}
-                          >
-                            <Play size={12} /> Start Task
-                          </button>
-                        )}
-
-                        {t.status === 'In Progress' && (
-                          <>
-                            <button 
-                              className="btn btn-ghost" 
-                              style={{ flex: 1, fontSize: '11px' }}
-                              onClick={() => handlePauseTask(t.id)}
-                            >
-                              Pause
-                            </button>
-                            <button 
-                              className="btn btn-primary" 
-                              style={{ flex: 1, fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
-                              onClick={() => handleCompleteTask(t.id)}
-                            >
-                              <CheckCircle2 size={12} /> Mark as Completed
-                            </button>
-                          </>
-                        )}
-
-                        {t.status === 'Paused' && (
-                          <>
-                            <button 
-                              className="btn btn-primary" 
-                              style={{ flex: 1, fontSize: '11px' }}
-                              onClick={() => handleResumeTask(t.id)}
-                            >
-                              Resume
-                            </button>
-                            <button 
-                              className="btn btn-primary" 
-                              style={{ flex: 1, fontSize: '11px' }}
-                              onClick={() => handleCompleteTask(t.id)}
-                            >
-                              Mark as Completed
-                            </button>
-                          </>
-                        )}
-                      </div>
-
-                      {t.status && t.status !== 'To Do' && t.status !== 'Not Started' && t.status !== 'Completed' && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderTop: '1px solid var(--border)', paddingTop: '8px', marginTop: '4px' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-secondary)' }}>
-                              <span>Adjust Completion Percentage:</span>
-                              <strong>{currentControls.progress}%</strong>
-                            </div>
-                            <input 
-                              type="range"
-                              min="0"
-                              max="99"
-                              value={currentControls.progress}
-                              onChange={(e) => setProgress(parseInt(e.target.value))}
-                              style={{ width: '100%' }}
-                            />
-                          </div>
-
-                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                            <input 
-                              type="text"
-                              className="form-input"
-                              placeholder="Add progress update/note..."
-                              value={currentControls.note}
-                              onChange={(e) => setNote(e.target.value)}
-                              style={{ flex: 1, padding: '4px 8px', fontSize: '11px' }}
-                            />
-                            <button 
-                              className="btn btn-ghost"
-                              style={{ fontSize: '10px', padding: '4px 8px' }}
-                              onClick={() => handleUpdateProgress(t.id, currentControls.progress, currentControls.note)}
-                            >
-                              Save Update
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {t.progressNotes && t.progressNotes.length > 0 && (
-                      <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '3px', borderTop: '1px solid var(--border)', paddingTop: '8px' }}>
-                        <strong>Progress History:</strong>
-                        {t.progressNotes.slice(0, 3).map((n, nIdx) => (
-                          <div key={nIdx} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <span>• {n.note} ({n.progress}%)</span>
-                            <span>{new Date(n.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-muted)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-muted)', marginTop: '8px' }}>
                       <span>Deadline: {t.deadline}</span>
                     </div>
                   </div>
@@ -421,7 +320,6 @@ function ManagerDashboard({ state, dispatch, navigate }) {
     dispatch({
       type: 'ADD_NOTIFICATION',
       payload: {
-        id: `notif_${Date.now()}`,
         type: 'deadline',
         title: `Pending Work Reminder`,
         message: `${currentUser.name} (Manager) sent a reminder to check your pending tasks: ${memberPendingTasks.map(t => t.title).join(', ')}.`,

@@ -18,23 +18,12 @@ export default function ProjectDetail() {
 
   const project = projects.find(p => p.id === id || p.code === id);
   const [activeTab, setActiveTab] = useState('Overview');
-  
-  const [detailModalOpen, setDetailModalOpen] = useState(false);
-  const [activeTaskId, setActiveTaskId] = useState(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  
   const location = useLocation();
-
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const queryTaskId = params.get('taskId');
-    if (queryTaskId) {
-      setActiveTaskId(queryTaskId);
-      setDetailModalOpen(true);
-    } else {
-      setDetailModalOpen(false);
-      setActiveTaskId(null);
-    }
-  }, [location.search]);
+  const queryParams = new URLSearchParams(location.search);
+  const activeTaskId = queryParams.get('taskId');
+  const detailModalOpen = !!activeTaskId;
 
   const canEdit = currentUser?.role === 'PMO' || currentUser?.role === 'Manager';
 
