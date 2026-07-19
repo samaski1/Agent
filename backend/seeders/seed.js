@@ -16,7 +16,14 @@ const {
   KnowledgeArticle, 
   Vendor, 
   ChangeRequest, 
-  Meeting 
+  Meeting,
+  Assumption,
+  Issue,
+  Program,
+  Benefit,
+  Document,
+  DocumentVersion,
+  Contract
 } = require('../models/index');
 
 // Static Initial Seed Data derived from frontend/src/data/mockData.js
@@ -50,6 +57,7 @@ const seedProjects = [
     clientName: 'IndusBank Retail Assets division',
     tags: ['Credit Line', 'Risk Assessment', 'Underwriting'],
     teamIds: ['u2', 'u3', 'u8'],
+    programId: 'pr1',
     milestones: [
       { id: 'm1_1', title: 'Architecture Scoping Signoff', dueDate: '2026-04-10', status: 'Completed' },
       { id: 'm1_2', title: 'Bureau Scoring Integration', dueDate: '2026-07-15', status: 'In Progress' },
@@ -74,6 +82,7 @@ const seedProjects = [
     clientName: 'IndusBank Payments Group',
     tags: ['UPI Payments', 'Database Clusters', 'Failover API'],
     teamIds: ['u2', 'u3', 'u7', 'u4'],
+    programId: 'pr1',
     milestones: [
       { id: 'm2_1', title: 'VPC Provisioning Chennai', dueDate: '2026-02-28', status: 'Completed' },
       { id: 'm2_2', title: 'Reconciliation Engine Beta', dueDate: '2026-05-20', status: 'Completed' },
@@ -98,6 +107,7 @@ const seedProjects = [
     clientName: 'IndusBank Wealth Operations',
     tags: ['UI/UX', 'Mutual Funds', 'Corporate Payouts'],
     teamIds: ['u7', 'u6', 'u3'],
+    programId: 'pr2',
     milestones: [
       { id: 'm3_1', title: 'Customer UX Focus Group', dueDate: '2025-12-15', status: 'Completed' },
       { id: 'm3_2', title: 'Figma High-Fi Mockups', dueDate: '2026-02-28', status: 'Completed' },
@@ -253,8 +263,49 @@ const seedMeetings = [
     synced: true,
     actionItems: [
       { id: 'ma3_1', title: 'Draft technical architecture diagram', assigneeId: 'u2', status: 'Pending' }
+    ],
+    meetingType: 'Steering Committee',
+    agenda: '1. Review project migration progress to PostgreSQL\n2. Align budget approvals\n3. Address critical API latency issue.',
+    decisionsMade: [
+      { id: 'dec1', decision: 'Proceed with Supabase online deployment', rationale: 'Minimizes local installation friction and enables multi-system team access.', approvedBy: 'u1' }
     ]
   }
+];
+
+const seedPrograms = [
+  { id: 'pr1', name: 'Digital Banking Transformation', description: 'Transforming core systems into digital payment networks.', status: 'Active', ownerId: 'u2' },
+  { id: 'pr2', name: 'Regulatory & Compliance', description: 'Ensuring audit compliance across regional bank mandates.', status: 'Active', ownerId: 'u1' }
+];
+
+const seedAssumptions = [
+  { id: 'as1', projectId: 'p1', text: 'Assumed client sandbox environments will be provisioned by the client IT team in Week 2.', category: 'Infrastructure', status: 'Draft', ownerId: 'u2', targetValidationDate: '2026-04-15' },
+  { id: 'as2', projectId: 'p2', text: 'Assumed core payments cluster handles high concurrency load testing up to 5000 tps.', category: 'Performance', status: 'Validated', ownerId: 'u3', targetValidationDate: '2026-05-10' }
+];
+
+const seedIssues = [
+  { id: 'is1', projectId: 'p1', title: 'Bureau API integration latency exceeds SLA limits', detail: 'The CIBIL response time is averaging 1200ms, which is above the 500ms RBI recommendation.', status: 'Open', severity: 'Critical', raisedById: 'u3', assignedToId: 'u2', resolutionPlan: 'Implement secondary memcached caching layer.', dateRaised: '2026-05-02' },
+  { id: 'is2', projectId: 'p2', title: 'Database schema locking issues during transaction testing', detail: 'Row locks detected on unified payment kernel schema.', status: 'Resolved', severity: 'High', raisedById: 'u2', assignedToId: 'u3', resolutionPlan: 'Optimize transactional isolation levels in Sequelize.', dateRaised: '2026-05-15', dateResolved: '2026-05-20' }
+];
+
+const seedBenefits = [
+  { id: 'bf1', projectId: 'p1', metricName: 'Credit evaluation cycle time reduction', targetValue: 'Reduce from 5 days to under 2 hours', actualValue: '1.8 hours achieved', measurementDate: '2026-11-30', status: 'Achieved', ownerId: 'u1' },
+  { id: 'bf2', projectId: 'p2', metricName: 'UPI transaction routing failure rate', targetValue: 'Under 0.01%', actualValue: null, measurementDate: '2026-09-15', status: 'Pending', ownerId: 'u2' }
+];
+
+const seedDocuments = [
+  { id: 'doc1', projectId: 'p1', name: 'Sun Dharma Technical Specifications.pdf', filePath: '/uploads/p1/Sun_Dharma_Tech_Specs.pdf', version: 2, status: 'Approved', uploadedBy: 'u2' },
+  { id: 'doc2', projectId: 'p2', name: 'Disaster Recovery Failover Plan.docx', filePath: '/uploads/p2/DR_Failover_Plan_v1.docx', version: 1, status: 'Under Review', uploadedBy: 'u3' }
+];
+
+const seedDocumentVersions = [
+  { id: 'ver1_1', documentId: 'doc1', version: 1, filePath: '/uploads/p1/v1_Sun_Dharma_Tech_Specs.pdf', uploadedBy: 'u2', changeNote: 'Initial draft' },
+  { id: 'ver1_2', documentId: 'doc1', version: 2, filePath: '/uploads/p1/Sun_Dharma_Tech_Specs.pdf', uploadedBy: 'u2', changeNote: 'Incorporated security audit adjustments' },
+  { id: 'ver2_1', documentId: 'doc2', version: 1, filePath: '/uploads/p2/DR_Failover_Plan_v1.docx', uploadedBy: 'u3', changeNote: 'Initial SOW upload' }
+];
+
+const seedContracts = [
+  { id: 'ct1', vendorId: 'v1', projectId: 'p1', title: 'TCS Staff Aug SOW - Credits', value: 1500000, startDate: '2026-03-01', endDate: '2026-10-31', status: 'Active', renewalDeadline: '2026-09-30', actualSpend: 600000 },
+  { id: 'ct2', vendorId: 'v2', projectId: 'p2', title: 'Cognizant Database Architecture Consulting', value: 3000000, startDate: '2026-01-15', endDate: '2026-08-30', status: 'Active', renewalDeadline: '2026-07-31', actualSpend: 1200000 }
 ];
 
 async function runSeed() {
@@ -345,6 +396,31 @@ async function runSeed() {
     // 15. Seed Task Completion History
     console.log('[Seeder] Seeding Task Completion History...');
     await TaskCompletionHistory.bulkCreate(seedTaskCompletionHistory);
+
+    // 16. Seed Programs
+    console.log('[Seeder] Seeding Programs...');
+    await Program.bulkCreate(seedPrograms);
+
+    // 17. Seed Assumptions
+    console.log('[Seeder] Seeding Assumptions...');
+    await Assumption.bulkCreate(seedAssumptions);
+
+    // 18. Seed Issues
+    console.log('[Seeder] Seeding Issues...');
+    await Issue.bulkCreate(seedIssues);
+
+    // 19. Seed Benefits
+    console.log('[Seeder] Seeding Benefits...');
+    await Benefit.bulkCreate(seedBenefits);
+
+    // 20. Seed Documents & Versions
+    console.log('[Seeder] Seeding Documents & Versions...');
+    await Document.bulkCreate(seedDocuments);
+    await DocumentVersion.bulkCreate(seedDocumentVersions);
+
+    // 21. Seed Contracts
+    console.log('[Seeder] Seeding Contracts...');
+    await Contract.bulkCreate(seedContracts);
 
     console.log('[Seeder] Database seeding completed successfully!');
     process.exit(0);

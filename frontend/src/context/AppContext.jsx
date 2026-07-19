@@ -26,6 +26,12 @@ const defaultState = {
   silentMonitorAlerts: [],
   meetings: [],
   activityRequests: [],
+  assumptions: [],
+  issues: [],
+  programs: [],
+  benefits: [],
+  documents: [],
+  contracts: [],
   integrations: { teamsConnected: true, outlookConnected: true },
   lastSyncTime: new Date().toISOString(),
   sidebarCollapsed: false,
@@ -664,6 +670,66 @@ function appReducer(state, action) {
       newState.meetings = (state.meetings || []).filter(m => m.id !== action.payload);
       break;
 
+    case 'ADD_ASSUMPTION':
+      newState.assumptions = [action.payload, ...(state.assumptions || [])];
+      break;
+    case 'UPDATE_ASSUMPTION':
+      newState.assumptions = (state.assumptions || []).map(x => x.id === action.payload.id ? action.payload : x);
+      break;
+    case 'DELETE_ASSUMPTION':
+      newState.assumptions = (state.assumptions || []).filter(x => x.id !== action.payload);
+      break;
+
+    case 'ADD_ISSUE':
+      newState.issues = [action.payload, ...(state.issues || [])];
+      break;
+    case 'UPDATE_ISSUE':
+      newState.issues = (state.issues || []).map(x => x.id === action.payload.id ? action.payload : x);
+      break;
+    case 'DELETE_ISSUE':
+      newState.issues = (state.issues || []).filter(x => x.id !== action.payload);
+      break;
+
+    case 'ADD_PROGRAM':
+      newState.programs = [action.payload, ...(state.programs || [])];
+      break;
+    case 'UPDATE_PROGRAM':
+      newState.programs = (state.programs || []).map(x => x.id === action.payload.id ? action.payload : x);
+      break;
+    case 'DELETE_PROGRAM':
+      newState.programs = (state.programs || []).filter(x => x.id !== action.payload);
+      break;
+
+    case 'ADD_BENEFIT':
+      newState.benefits = [action.payload, ...(state.benefits || [])];
+      break;
+    case 'UPDATE_BENEFIT':
+      newState.benefits = (state.benefits || []).map(x => x.id === action.payload.id ? action.payload : x);
+      break;
+    case 'DELETE_BENEFIT':
+      newState.benefits = (state.benefits || []).filter(x => x.id !== action.payload);
+      break;
+
+    case 'ADD_DOCUMENT':
+      newState.documents = [action.payload, ...(state.documents || [])];
+      break;
+    case 'UPDATE_DOCUMENT':
+      newState.documents = (state.documents || []).map(x => x.id === action.payload.id ? action.payload : x);
+      break;
+    case 'DELETE_DOCUMENT':
+      newState.documents = (state.documents || []).filter(x => x.id !== action.payload);
+      break;
+
+    case 'ADD_CONTRACT':
+      newState.contracts = [action.payload, ...(state.contracts || [])];
+      break;
+    case 'UPDATE_CONTRACT':
+      newState.contracts = (state.contracts || []).map(x => x.id === action.payload.id ? action.payload : x);
+      break;
+    case 'DELETE_CONTRACT':
+      newState.contracts = (state.contracts || []).filter(x => x.id !== action.payload);
+      break;
+
     default:
       return state;
   }
@@ -704,7 +770,13 @@ export function AppProvider({ children }) {
         meetings,
         dailyPlanItems,
         taskHistory,
-        activityRequests
+        activityRequests,
+        assumptions,
+        issues,
+        programs,
+        benefits,
+        documents,
+        contracts
       ] = await Promise.all([
         api.get('/projects'),
         api.get('/tasks'),
@@ -722,7 +794,13 @@ export function AppProvider({ children }) {
         api.get('/meetings'),
         api.get('/daily-plan'),
         api.get('/task-history'),
-        api.get('/activity-requests')
+        api.get('/activity-requests'),
+        api.get('/assumptions'),
+        api.get('/issues'),
+        api.get('/programs'),
+        api.get('/benefits'),
+        api.get('/documents'),
+        api.get('/contracts')
       ]);
 
       // Convert budgets array to budgetData object keyed by project id
@@ -756,7 +834,13 @@ export function AppProvider({ children }) {
           meetings,
           dailyPlanItems,
           taskCompletionHistory: taskHistory,
-          activityRequests
+          activityRequests,
+          assumptions,
+          issues,
+          programs,
+          benefits,
+          documents,
+          contracts
         }
       });
     } catch (err) {
@@ -1029,6 +1113,96 @@ export function AppProvider({ children }) {
         case 'ADD_ACTIVITY': {
           const newAct = await api.post('/activity-feed', action.payload);
           dispatch({ type: 'ADD_ACTIVITY', payload: newAct });
+          break;
+        }
+        case 'ADD_ASSUMPTION': {
+          const res = await api.post('/assumptions', action.payload);
+          dispatch({ type: 'ADD_ASSUMPTION', payload: res });
+          break;
+        }
+        case 'UPDATE_ASSUMPTION': {
+          const res = await api.put(`/assumptions/${action.payload.id}`, action.payload);
+          dispatch({ type: 'UPDATE_ASSUMPTION', payload: res });
+          break;
+        }
+        case 'DELETE_ASSUMPTION': {
+          await api.delete(`/assumptions/${action.payload}`);
+          dispatch(action);
+          break;
+        }
+        case 'ADD_ISSUE': {
+          const res = await api.post('/issues', action.payload);
+          dispatch({ type: 'ADD_ISSUE', payload: res });
+          break;
+        }
+        case 'UPDATE_ISSUE': {
+          const res = await api.put(`/issues/${action.payload.id}`, action.payload);
+          dispatch({ type: 'UPDATE_ISSUE', payload: res });
+          break;
+        }
+        case 'DELETE_ISSUE': {
+          await api.delete(`/issues/${action.payload}`);
+          dispatch(action);
+          break;
+        }
+        case 'ADD_PROGRAM': {
+          const res = await api.post('/programs', action.payload);
+          dispatch({ type: 'ADD_PROGRAM', payload: res });
+          break;
+        }
+        case 'UPDATE_PROGRAM': {
+          const res = await api.put(`/programs/${action.payload.id}`, action.payload);
+          dispatch({ type: 'UPDATE_PROGRAM', payload: res });
+          break;
+        }
+        case 'DELETE_PROGRAM': {
+          await api.delete(`/programs/${action.payload}`);
+          dispatch(action);
+          break;
+        }
+        case 'ADD_BENEFIT': {
+          const res = await api.post('/benefits', action.payload);
+          dispatch({ type: 'ADD_BENEFIT', payload: res });
+          break;
+        }
+        case 'UPDATE_BENEFIT': {
+          const res = await api.put(`/benefits/${action.payload.id}`, action.payload);
+          dispatch({ type: 'UPDATE_BENEFIT', payload: res });
+          break;
+        }
+        case 'DELETE_BENEFIT': {
+          await api.delete(`/benefits/${action.payload}`);
+          dispatch(action);
+          break;
+        }
+        case 'ADD_DOCUMENT': {
+          const res = await api.post('/documents', action.payload);
+          dispatch({ type: 'ADD_DOCUMENT', payload: res });
+          break;
+        }
+        case 'ADD_DOCUMENT_VERSION': {
+          const res = await api.post(`/documents/${action.payload.documentId}/version`, action.payload);
+          dispatch({ type: 'UPDATE_DOCUMENT', payload: res });
+          break;
+        }
+        case 'DELETE_DOCUMENT': {
+          await api.delete(`/documents/${action.payload}`);
+          dispatch(action);
+          break;
+        }
+        case 'ADD_CONTRACT': {
+          const res = await api.post('/contracts', action.payload);
+          dispatch({ type: 'ADD_CONTRACT', payload: res });
+          break;
+        }
+        case 'UPDATE_CONTRACT': {
+          const res = await api.put(`/contracts/${action.payload.id}`, action.payload);
+          dispatch({ type: 'UPDATE_CONTRACT', payload: res });
+          break;
+        }
+        case 'DELETE_CONTRACT': {
+          await api.delete(`/contracts/${action.payload}`);
+          dispatch(action);
           break;
         }
         default: {

@@ -18,6 +18,15 @@ const Meeting = require('./Meeting');
 const DailyPlanItem = require('./DailyPlanItem');
 const ActivityRequest = require('./ActivityRequest');
 
+// New Models for Advanced Governance
+const Assumption = require('./Assumption');
+const Issue = require('./Issue');
+const Program = require('./Program');
+const Benefit = require('./Benefit');
+const Document = require('./Document');
+const DocumentVersion = require('./DocumentVersion');
+const Contract = require('./Contract');
+
 // --- Associations ---
 
 // Project - Milestone
@@ -71,6 +80,38 @@ ActivityRequest.belongsTo(User, { foreignKey: 'requestedBy', as: 'requester' });
 Dependency.belongsTo(Task, { foreignKey: 'fromTaskId', as: 'fromTask', onDelete: 'CASCADE' });
 Dependency.belongsTo(Task, { foreignKey: 'toTaskId', as: 'toTask', onDelete: 'CASCADE' });
 
+// Program - Project
+Program.hasMany(Project, { foreignKey: 'programId', as: 'projects', onDelete: 'SET NULL' });
+Project.belongsTo(Program, { foreignKey: 'programId', as: 'program' });
+
+// Project - Assumption
+Project.hasMany(Assumption, { foreignKey: 'projectId', as: 'assumptions', onDelete: 'CASCADE' });
+Assumption.belongsTo(Project, { foreignKey: 'projectId', as: 'project' });
+
+// Project - Issue
+Project.hasMany(Issue, { foreignKey: 'projectId', as: 'issues', onDelete: 'CASCADE' });
+Issue.belongsTo(Project, { foreignKey: 'projectId', as: 'project' });
+
+// Project - Benefit
+Project.hasMany(Benefit, { foreignKey: 'projectId', as: 'benefits', onDelete: 'CASCADE' });
+Benefit.belongsTo(Project, { foreignKey: 'projectId', as: 'project' });
+
+// Project - Document
+Project.hasMany(Document, { foreignKey: 'projectId', as: 'documents', onDelete: 'CASCADE' });
+Document.belongsTo(Project, { foreignKey: 'projectId', as: 'project' });
+
+// Document - DocumentVersion
+Document.hasMany(DocumentVersion, { foreignKey: 'documentId', as: 'versions', onDelete: 'CASCADE' });
+DocumentVersion.belongsTo(Document, { foreignKey: 'documentId', as: 'document' });
+
+// Vendor - Contract
+Vendor.hasMany(Contract, { foreignKey: 'vendorId', as: 'contracts', onDelete: 'CASCADE' });
+Contract.belongsTo(Vendor, { foreignKey: 'vendorId', as: 'vendor' });
+
+// Project - Contract
+Project.hasMany(Contract, { foreignKey: 'projectId', as: 'contracts', onDelete: 'CASCADE' });
+Contract.belongsTo(Project, { foreignKey: 'projectId', as: 'project' });
+
 module.exports = {
   sequelize,
   User,
@@ -90,5 +131,12 @@ module.exports = {
   ChangeRequest,
   Meeting,
   DailyPlanItem,
-  ActivityRequest
+  ActivityRequest,
+  Assumption,
+  Issue,
+  Program,
+  Benefit,
+  Document,
+  DocumentVersion,
+  Contract
 };

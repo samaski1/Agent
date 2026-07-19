@@ -50,6 +50,18 @@ const Meeting = sequelize.define('Meeting', {
   actionItems: {
     type: DataTypes.JSON,
     defaultValue: []
+  },
+  meetingType: {
+    type: DataTypes.STRING,
+    defaultValue: 'Daily Standup' // 'Steering Committee', 'Governance Board', 'Daily Standup', 'Architecture Board'
+  },
+  agenda: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  decisionsMade: {
+    type: DataTypes.JSON,
+    defaultValue: [] // Array of { id, decision, rationale, approvedBy }
   }
 }, {
   tableName: 'meetings',

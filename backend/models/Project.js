@@ -71,6 +71,10 @@ const Project = sequelize.define('Project', {
   teamIds: {
     type: DataTypes.JSON,
     defaultValue: []
+  },
+  programId: {
+    type: DataTypes.STRING,
+    allowNull: true
   }
 }, {
   tableName: 'projects',

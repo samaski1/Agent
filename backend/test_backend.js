@@ -19,12 +19,21 @@ const {
   ChangeRequest, 
   Meeting,
   DailyPlanItem,
-  ActivityRequest
+  ActivityRequest,
+  Document,
+  DocumentVersion,
+  Program,
+  Assumption,
+  Issue,
+  Benefit,
+  Contract
 } = require('./models/index');
 
 // Import Route Handlers for direct unit testing
 const tasksRouter = require('./routes/tasks');
 const authRouter = require('./routes/auth');
+const changeRequestsRouter = require('./routes/change-requests');
+const documentsRouter = require('./routes/documents');
 
 // Seed mock data for verification
 const seedUsers = [
@@ -196,6 +205,109 @@ async function runTests() {
       console.log('✔ COMPLETE_TASK successful transaction commit: SUCCESS');
     } else {
       throw new Error(`COMPLETE_TASK db updates incorrect. Status: ${dbTaskEnd.status}, Notes: ${dbTaskEnd.progressNotes.length}, History: ${dbHistoryEnd.length}, Logs: ${dbAuditLogsEnd.length}, Notifs: ${dbNotificationsEnd.length}`);
+    }
+
+    // 6. Test CCB Authority Gating
+    console.log('[Test API] Testing CCB AUTHORITY GATING on Change Requests...');
+    const createCRHandler = findRouteHandler(changeRequestsRouter, '/', 'POST');
+    const approveCRHandler = findRouteHandler(changeRequestsRouter, '/:id/approve', 'POST');
+    
+    // Create change request > ₹25L (requires Leadership level approval)
+    const { req: crPostReq, res: crPostRes } = mockReqRes({
+      body: {
+        projectId: 'p1',
+        title: 'Emergency API Infrastructure Upgrade',
+        description: 'Adding auto-scaling database nodes due to latency spikes.',
+        costImpact: 3500000 // ₹35L -> Requires Leadership approval
+      }
+    });
+    
+    await createCRHandler(crPostReq, crPostRes);
+    
+    if (crPostRes.statusCode !== 201) {
+      throw new Error(`Failed to create change request. Code: ${crPostRes.statusCode}`);
+    }
+    
+    const crId = crPostRes.body.id;
+    if (crPostRes.body.authorityLevelRequired !== 'Leadership') {
+      throw new Error(`CCB authority calculation incorrect. Expected Leadership, got: ${crPostRes.body.authorityLevelRequired}`);
+    }
+    
+    // Attempt approval as Manager (should be blocked)
+    const { req: crApproveMgrReq, res: crApproveMgrRes } = mockReqRes({
+      params: { id: crId },
+      user: { id: 'u3', name: 'Sachin Maski', role: 'Manager' }, // Managers cannot approve Leadership level changes
+      body: { approved: true, rationale: 'Looks good to me.' }
+    });
+    
+    await approveCRHandler(crApproveMgrReq, crApproveMgrRes);
+    if (crApproveMgrRes.statusCode !== 403) {
+      throw new Error(`CCB Authority gate failed! Expected 403 Forbidden for Manager role on ₹35L change request, got: ${crApproveMgrRes.statusCode}`);
+    }
+    console.log('✔ CCB Authority Gate (Blocked insufficient role): SUCCESS');
+    
+    // Approve as Leadership (should succeed)
+    const { req: crApproveLeadReq, res: crApproveLeadRes } = mockReqRes({
+      params: { id: crId },
+      user: { id: 'u1', name: 'Thrishin Anchan', role: 'Leadership' }, // Leadership can approve anything
+      body: { approved: true, rationale: 'Approved in CCB meeting on 2026-07-19.' }
+    });
+    
+    await approveCRHandler(crApproveLeadReq, crApproveLeadRes);
+    if (crApproveLeadRes.statusCode !== 200) {
+      throw new Error(`CCB approval failed for authorized role. Code: ${crApproveLeadRes.statusCode}`);
+    }
+    
+    const dbCR = await ChangeRequest.findByPk(crId);
+    if (dbCR.status === 'Approved' && dbCR.finalApproverId === 'u1' && dbCR.rationale === 'Approved in CCB meeting on 2026-07-19.') {
+      console.log('✔ CCB Authority Gate (Allowed authorized role & logged decisions): SUCCESS');
+    } else {
+      throw new Error(`CCB DB state updates incorrect. Status: ${dbCR.status}, Approver: ${dbCR.finalApproverId}, Rationale: ${dbCR.rationale}`);
+    }
+
+    // 7. Test Document Repository and Version Control
+    console.log('[Test API] Testing DOCUMENT VERSION CONTROL...');
+    const createDocHandler = findRouteHandler(documentsRouter, '/', 'POST');
+    const versionDocHandler = findRouteHandler(documentsRouter, '/:id/version', 'POST');
+    
+    // Create initial document (version 1)
+    const { req: docReq, res: docRes } = mockReqRes({
+      body: {
+        projectId: 'p1',
+        name: 'Technical_Spec_v1.pdf',
+        filePath: '/uploads/p1/Technical_Spec_v1.pdf',
+        changeNote: 'Initial SOW Upload'
+      }
+    });
+    
+    await createDocHandler(docReq, docRes);
+    if (docRes.statusCode !== 201) {
+      throw new Error(`Failed to create document. Code: ${docRes.statusCode}`);
+    }
+    
+    const documentId = docRes.body.id;
+    
+    // Upload version 2
+    const { req: docVerReq, res: docVerRes } = mockReqRes({
+      params: { id: documentId },
+      body: {
+        filePath: '/uploads/p1/Technical_Spec_v2.pdf',
+        changeNote: 'Updated schema diagrams'
+      }
+    });
+    
+    await versionDocHandler(docVerReq, docVerRes);
+    if (docVerRes.statusCode !== 200) {
+      throw new Error(`Failed to create document version. Code: ${docVerRes.statusCode}`);
+    }
+    
+    const dbDoc = await Document.findByPk(documentId);
+    const dbDocVersions = await DocumentVersion.findAll({ where: { documentId: documentId } });
+    
+    if (dbDoc.version === 2 && dbDoc.filePath === '/uploads/p1/Technical_Spec_v2.pdf' && dbDocVersions.length === 2) {
+      console.log('✔ Document Version Control increments and history logs: SUCCESS');
+    } else {
+      throw new Error(`Document versioning updates incorrect. Document Version: ${dbDoc.version}, FilePath: ${dbDoc.filePath}, Version Records Count: ${dbDocVersions.length}`);
     }
 
     console.log('\n====================================================');

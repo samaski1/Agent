@@ -31,9 +31,29 @@ const ChangeRequest = sequelize.define('ChangeRequest', {
     type: DataTypes.STRING,
     allowNull: true
   },
+  costImpact: {
+    type: DataTypes.BIGINT,
+    defaultValue: 0
+  },
   approvalChain: {
     type: DataTypes.JSON,
     defaultValue: []
+  },
+  authorityLevelRequired: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  decisionDate: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  rationale: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  finalApproverId: {
+    type: DataTypes.STRING,
+    allowNull: true
   }
 }, {
   tableName: 'change_requests',

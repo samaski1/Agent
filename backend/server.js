@@ -663,6 +663,14 @@ const activityFeedRoutes = require('./routes/activity-feed');
 const activityRequestsRoutes = require('./routes/activity-requests');
 const taskHistoryRoutes = require('./routes/task-history');
 
+// New Routes for Advanced PMO Governance
+const assumptionsRoutes = require('./routes/assumptions');
+const issuesRoutes = require('./routes/issues');
+const programsRoutes = require('./routes/programs');
+const benefitsRoutes = require('./routes/benefits');
+const documentsRoutes = require('./routes/documents');
+const contractsRoutes = require('./routes/contracts');
+
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/projects', projectsRoutes);
@@ -681,6 +689,14 @@ app.use('/api/daily-plan', dailyPlanRoutes);
 app.use('/api/activity-feed', activityFeedRoutes);
 app.use('/api/activity-requests', activityRequestsRoutes);
 app.use('/api/task-history', taskHistoryRoutes);
+
+// New mounted endpoints
+app.use('/api/assumptions', assumptionsRoutes);
+app.use('/api/issues', issuesRoutes);
+app.use('/api/programs', programsRoutes);
+app.use('/api/benefits', benefitsRoutes);
+app.use('/api/documents', documentsRoutes);
+app.use('/api/contracts', contractsRoutes);
 
 // Initialize PostgreSQL connection
 sequelize.authenticate()
