@@ -1,0 +1,52 @@
+const express = require('express');
+const router = express.Router();
+const { KnowledgeArticle, AuditLog } = require('../models/index');
+const { verifyToken } = require('../middleware/auth');
+
+router.get('/', verifyToken, async (req, res) => {
+  try {
+    const articles = await KnowledgeArticle.findAll({ order: [['createdAt', 'DESC']] });
+    res.json(articles);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to fetch knowledge articles.' });
+  }
+});
+
+router.post('/', verifyToken, async (req, res) => {
+  const { title, category, type, preview, content, author, tags } = req.body;
+  const kbId = `kb_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+  const ipAddress = req.ip || req.connection.remoteAddress;
+
+  try {
+    const article = await KnowledgeArticle.create({
+      id: kbId,
+      title,
+      category,
+      type: type || 'Guide',
+      preview,
+      content,
+      author: author || req.user.name,
+      tags: tags || [],
+      views: 0,
+      createdDate: new Date().toISOString().substring(0, 10)
+    });
+
+    await AuditLog.create({
+      id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+      timestamp: new Date().toISOString(),
+      userId: req.user.id,
+      actionType: 'ADD_KNOWLEDGE',
+      entity: `KnowledgeArticle (${kbId})`,
+      detail: `Created knowledge base article: "${title}".`,
+      ipAddress
+    });
+
+    res.status(201).json(article);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to create article.' });
+  }
+});
+
+module.exports = router;

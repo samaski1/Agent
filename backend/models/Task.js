@@ -1,0 +1,99 @@
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
+
+const Task = sequelize.define('Task', {
+  id: {
+    type: DataTypes.STRING,
+    primaryKey: true,
+    allowNull: false
+  },
+  projectId: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  title: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  description: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  status: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  priority: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  assigneeId: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  deadline: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  progress: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0
+  },
+  estimatedHours: {
+    type: DataTypes.FLOAT,
+    defaultValue: 0
+  },
+  loggedHours: {
+    type: DataTypes.FLOAT,
+    defaultValue: 0
+  },
+  tags: {
+    type: DataTypes.JSON,
+    defaultValue: []
+  },
+  dependsOn: {
+    type: DataTypes.JSON,
+    defaultValue: []
+  },
+  complexity: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  taskType: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  startedAt: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  completedAt: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  delayReason: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  reassignmentCount: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0
+  },
+  lastActivityAt: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  lastUpdated: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  progressNotes: {
+    type: DataTypes.JSON,
+    defaultValue: []
+  }
+}, {
+  tableName: 'tasks',
+  timestamps: true
+});
+
+module.exports = Task;

@@ -1,0 +1,80 @@
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
+
+const Project = sequelize.define('Project', {
+  id: {
+    type: DataTypes.STRING,
+    primaryKey: true,
+    allowNull: false
+  },
+  name: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  code: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    unique: true
+  },
+  description: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  status: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  health: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  priority: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  progress: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0
+  },
+  budget: {
+    type: DataTypes.BIGINT,
+    defaultValue: 0
+  },
+  spent: {
+    type: DataTypes.BIGINT,
+    defaultValue: 0
+  },
+  startDate: {
+    type: DataTypes.STRING, // Store as string to match format in frontend or DATEONLY
+    allowNull: true
+  },
+  endDate: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  managerId: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  pmoId: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  clientName: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  tags: {
+    type: DataTypes.JSON,
+    defaultValue: []
+  },
+  teamIds: {
+    type: DataTypes.JSON,
+    defaultValue: []
+  }
+}, {
+  tableName: 'projects',
+  timestamps: true
+});
+
+module.exports = Project;

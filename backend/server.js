@@ -1,7 +1,10 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
+const helmet = require('helmet');
 const { Session, Message } = require('./models');
+const { sequelize } = require('./models/index');
 require('dotenv').config();
 
 // Bypass corporate network SSL interceptors/proxies
@@ -9,8 +12,27 @@ process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
 const app = express();
 
-app.use(cors());
+// Secure Express headers (excluding CSP for client asset compat)
+app.use(helmet({ contentSecurityPolicy: false }));
+
+// Configure CORS to support credentialed cookie exchange across ports
+const allowedOrigins = ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:3001', 'http://127.0.0.1:3000', 'http://127.0.0.1:5173'];
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.indexOf(origin) === -1) {
+      if (origin.startsWith('http://localhost:')) {
+        return callback(null, true);
+      }
+      return callback(null, false); // Block other domains in production
+    }
+    return callback(null, true);
+  },
+  credentials: true
+}));
+
 app.use(express.json());
+app.use(cookieParser());
 
 // Load database connection URI with a local fallback
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/pmo_db';
@@ -620,6 +642,61 @@ app.post('/api/predict-eta', (req, res) => {
     // Write error, close listener handles it
   }
 });
+
+// --- PostgreSQL REST API Routes ---
+const authRoutes = require('./routes/auth');
+const usersRoutes = require('./routes/users');
+const projectsRoutes = require('./routes/projects');
+const tasksRoutes = require('./routes/tasks');
+const dependenciesRoutes = require('./routes/dependencies');
+const risksRoutes = require('./routes/risks');
+const escalationsRoutes = require('./routes/escalations');
+const notificationsRoutes = require('./routes/notifications');
+const budgetRoutes = require('./routes/budget');
+const auditLogsRoutes = require('./routes/audit-logs');
+const knowledgeBaseRoutes = require('./routes/knowledge-base');
+const vendorsRoutes = require('./routes/vendors');
+const changeRequestsRoutes = require('./routes/change-requests');
+const meetingsRoutes = require('./routes/meetings');
+const dailyPlanRoutes = require('./routes/daily-plan');
+const activityFeedRoutes = require('./routes/activity-feed');
+const activityRequestsRoutes = require('./routes/activity-requests');
+const taskHistoryRoutes = require('./routes/task-history');
+
+app.use('/api/auth', authRoutes);
+app.use('/api/users', usersRoutes);
+app.use('/api/projects', projectsRoutes);
+app.use('/api/tasks', tasksRoutes);
+app.use('/api/dependencies', dependenciesRoutes);
+app.use('/api/risks', risksRoutes);
+app.use('/api/escalations', escalationsRoutes);
+app.use('/api/notifications', notificationsRoutes);
+app.use('/api/budget', budgetRoutes);
+app.use('/api/audit-logs', auditLogsRoutes);
+app.use('/api/knowledge-base', knowledgeBaseRoutes);
+app.use('/api/vendors', vendorsRoutes);
+app.use('/api/change-requests', changeRequestsRoutes);
+app.use('/api/meetings', meetingsRoutes);
+app.use('/api/daily-plan', dailyPlanRoutes);
+app.use('/api/activity-feed', activityFeedRoutes);
+app.use('/api/activity-requests', activityRequestsRoutes);
+app.use('/api/task-history', taskHistoryRoutes);
+
+// Initialize PostgreSQL connection
+sequelize.authenticate()
+  .then(() => {
+    console.log('[Database] Connected to PostgreSQL successfully!');
+    // Sync models in development mode
+    if (process.env.NODE_ENV !== 'production') {
+      sequelize.sync({ alter: true })
+        .then(() => console.log('[Database] PostgreSQL models synchronized.'))
+        .catch(err => console.error('[Database] PostgreSQL sync failed:', err));
+    }
+  })
+  .catch((err) => {
+    console.warn('[Database] PostgreSQL connection failed! Make sure DATABASE_URL is correct.');
+    console.warn(err.message);
+  });
 
 // Serve static frontend production build if it exists (Serverwise Single-Port Mode)
 const frontendDistPath = path.join(__dirname, '../frontend/dist');

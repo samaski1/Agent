@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useReducer, useEffect } from 'react';
-import * as initialData from '../data/mockData';
+import React, { createContext, useContext, useReducer, useEffect, useState } from 'react';
+import { api } from '../services/api';
 
 const AppContext = createContext();
 
@@ -8,23 +8,23 @@ const STORAGE_KEY_USER = 'pmo_user_linear_v2';
 
 const defaultState = {
   currentUser: null,
-  projects: initialData.projects,
-  tasks: initialData.tasks,
-  users: initialData.users,
-  risks: initialData.risks,
-  escalations: initialData.escalations,
-  notifications: initialData.notifications,
-  dependencies: initialData.dependencies,
-  activityFeed: initialData.activityFeed,
-  auditLog: initialData.auditLog,
-  knowledgeBase: initialData.knowledgeBase,
-  budgetData: initialData.budgetData,
-  vendors: initialData.vendors,
-  changeRequests: initialData.changeRequests,
+  projects: [],
+  tasks: [],
+  users: [],
+  risks: [],
+  escalations: [],
+  notifications: [],
+  dependencies: [],
+  activityFeed: [],
+  auditLog: [],
+  knowledgeBase: [],
+  budgetData: {},
+  vendors: [],
+  changeRequests: [],
   dailyPlanItems: [],
-  taskCompletionHistory: initialData.taskCompletionHistory || [],
+  taskCompletionHistory: [],
   silentMonitorAlerts: [],
-  meetings: initialData.meetings || [],
+  meetings: [],
   activityRequests: [],
   integrations: { teamsConnected: true, outlookConnected: true },
   lastSyncTime: new Date().toISOString(),
@@ -34,108 +34,22 @@ const defaultState = {
   theme: 'dark'
 };
 
-// Load initial state from localStorage / sessionStorage or default
+// Load UI preferences from localStorage
 const getInitialState = () => {
+  const stateObj = { ...defaultState };
   try {
     const storedState = localStorage.getItem(STORAGE_KEY_STATE);
-    const storedUser = sessionStorage.getItem(STORAGE_KEY_USER);
-    
-    let stateObj;
     if (storedState) {
-      try {
-        stateObj = JSON.parse(storedState);
-      } catch (parseErr) {
-        stateObj = JSON.parse(JSON.stringify(defaultState));
-      }
-      // Explicitly delete currentUser if it got saved in storedState by an old version
-      if (stateObj) {
-        delete stateObj.currentUser;
-      } else {
-        stateObj = JSON.parse(JSON.stringify(defaultState));
-      }
-    } else {
-      stateObj = JSON.parse(JSON.stringify(defaultState));
+      const parsed = JSON.parse(storedState);
+      if (parsed.theme) stateObj.theme = parsed.theme;
+      if (parsed.sidebarCollapsed !== undefined) stateObj.sidebarCollapsed = parsed.sidebarCollapsed;
+      if (parsed.aiAdvisorOpen !== undefined) stateObj.aiAdvisorOpen = parsed.aiAdvisorOpen;
+      if (parsed.activeProjectId !== undefined) stateObj.activeProjectId = parsed.activeProjectId;
     }
-    
-    // Explicitly start with null current user
-    stateObj.currentUser = null;
-    
-    if (storedUser && storedUser !== 'undefined') {
-      try {
-        const parsedUser = JSON.parse(storedUser);
-        if (parsedUser && parsedUser.id) {
-          const match = initialData.users.find(u => u.id === parsedUser.id);
-          stateObj.currentUser = match || null;
-        }
-      } catch (parseErr) {
-        console.error('[AppContext] Failed to parse storedUser:', parseErr);
-      }
-    }
-    
-    if (!stateObj.theme) {
-      stateObj.theme = 'dark';
-    }
-    // Backfill MS Integrations fields if they do not exist
-    if (!stateObj.meetings) {
-      stateObj.meetings = initialData.meetings || [];
-    }
-    if (!stateObj.integrations) {
-      stateObj.integrations = { teamsConnected: true, outlookConnected: true };
-    }
-    if (!stateObj.lastSyncTime) {
-      stateObj.lastSyncTime = new Date().toISOString();
-    }
-    if (!stateObj.taskCompletionHistory) {
-      stateObj.taskCompletionHistory = initialData.taskCompletionHistory || [];
-    }
-    if (!stateObj.activityRequests) {
-      stateObj.activityRequests = [];
-    }
-
-    // Force sync when projects schema transitions to Sun Dharma, UPK, Rallip
-    const hasOldSchema = stateObj.projects && stateObj.projects.some(p => !['IND-SUD', 'IND-UPK', 'IND-RLP'].includes(p.code));
-    if (hasOldSchema) {
-      const currentTheme = stateObj.theme;
-      const currentUser = stateObj.currentUser;
-      stateObj = JSON.parse(JSON.stringify(defaultState));
-      stateObj.currentUser = currentUser;
-      stateObj.theme = currentTheme;
-      
-      const { currentUser: _, sidebarCollapsed, aiAdvisorOpen, ...persistentLists } = stateObj;
-      localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(persistentLists));
-    }
-
-    // Always override users from mockData so profile/email changes are never stale from cache
-    stateObj.users = initialData.users;
-
-    // Sync new tasks and dependencies from mockData so they appear immediately
-    if (stateObj.tasks) {
-      const existingTaskIds = new Set(stateObj.tasks.map(t => t.id));
-      initialData.tasks.forEach(t => {
-        if (!existingTaskIds.has(t.id)) {
-          stateObj.tasks.push(t);
-        }
-      });
-    } else {
-      stateObj.tasks = initialData.tasks;
-    }
-
-    if (stateObj.dependencies) {
-      const existingDepIds = new Set(stateObj.dependencies.map(d => d.id));
-      initialData.dependencies.forEach(d => {
-        if (!existingDepIds.has(d.id)) {
-          stateObj.dependencies.push(d);
-        }
-      });
-    } else {
-      stateObj.dependencies = initialData.dependencies;
-    }
-
-    return stateObj;
   } catch (error) {
-    console.error('Failed to parse localStorage state:', error);
-    return JSON.parse(JSON.stringify(defaultState));
+    console.error('Failed to parse localStorage UI settings:', error);
   }
+  return stateObj;
 };
 
 function appReducer(state, action) {
@@ -143,6 +57,12 @@ function appReducer(state, action) {
   const timestamp = new Date().toISOString();
 
   switch (action.type) {
+    case 'INITIALIZE_DATA':
+      return {
+        ...state,
+        ...action.payload
+      };
+
     case 'SET_USER':
       newState.currentUser = action.payload;
       sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(action.payload));
@@ -748,20 +668,111 @@ function appReducer(state, action) {
       return state;
   }
 
-  // Save updated state lists to localStorage
-  const { currentUser, sidebarCollapsed, aiAdvisorOpen, ...persistentLists } = newState;
-  localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(persistentLists));
+  // Save UI preferences only to localStorage
+  const uiSettings = {
+    theme: newState.theme,
+    sidebarCollapsed: newState.sidebarCollapsed,
+    aiAdvisorOpen: newState.aiAdvisorOpen,
+    activeProjectId: newState.activeProjectId
+  };
+  localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(uiSettings));
 
   return newState;
 }
 
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, null, getInitialState);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Sync state modifications to STORAGE_KEY_STATE
+  // Helper to load all PMO entities from database
+  const fetchAllData = async () => {
+    try {
+      const [
+        projects,
+        tasks,
+        users,
+        risks,
+        escalations,
+        notifications,
+        dependencies,
+        activityFeed,
+        auditLogs,
+        knowledgeBase,
+        budgets,
+        vendors,
+        changeRequests,
+        meetings,
+        dailyPlanItems,
+        taskHistory,
+        activityRequests
+      ] = await Promise.all([
+        api.get('/projects'),
+        api.get('/tasks'),
+        api.get('/users'),
+        api.get('/risks'),
+        api.get('/escalations'),
+        api.get('/notifications'),
+        api.get('/dependencies'),
+        api.get('/activity-feed'),
+        api.get('/audit-logs'),
+        api.get('/knowledge-base'),
+        api.get('/budget'),
+        api.get('/vendors'),
+        api.get('/change-requests'),
+        api.get('/meetings'),
+        api.get('/daily-plan'),
+        api.get('/task-history'),
+        api.get('/activity-requests')
+      ]);
+
+      // Convert budgets array to budgetData object keyed by project id
+      const budgetData = {};
+      budgets.forEach(b => {
+        budgetData[b.projectId] = {
+          total: parseInt(b.total),
+          spent: parseInt(b.spent),
+          monthlyBurn: parseInt(b.monthlyBurn),
+          monthsRemaining: b.monthsRemaining,
+          categories: b.categories
+        };
+      });
+
+      dispatch({
+        type: 'INITIALIZE_DATA',
+        payload: {
+          projects,
+          tasks,
+          users,
+          risks,
+          escalations,
+          notifications,
+          dependencies,
+          activityFeed,
+          auditLog: auditLogs,
+          knowledgeBase,
+          budgetData,
+          vendors,
+          changeRequests,
+          meetings,
+          dailyPlanItems,
+          taskCompletionHistory: taskHistory,
+          activityRequests
+        }
+      });
+    } catch (err) {
+      console.error('[AppContext] Failed to synchronize PMO data:', err);
+    }
+  };
+
+  // Sync state modifications for UI-only variables to localStorage
   useEffect(() => {
-    const { currentUser, sidebarCollapsed, aiAdvisorOpen, ...persistentLists } = state;
-    localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(persistentLists));
+    const uiSettings = {
+      theme: state.theme,
+      sidebarCollapsed: state.sidebarCollapsed,
+      aiAdvisorOpen: state.aiAdvisorOpen,
+      activeProjectId: state.activeProjectId
+    };
+    localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(uiSettings));
     
     // Synchronize document theme class
     if (state.theme === 'light') {
@@ -769,19 +780,304 @@ export function AppProvider({ children }) {
     } else {
       document.body.classList.remove('light-theme');
     }
-  }, [state]);
+  }, [state.theme, state.sidebarCollapsed, state.aiAdvisorOpen, state.activeProjectId]);
 
-  // Synchronize currentUser change directly to STORAGE_KEY_USER
+  // Initial authentication check on load
+  useEffect(() => {
+    const checkSession = async () => {
+      try {
+        // Fetch login profiles first for the Login Page card selectors
+        const profiles = await api.get('/users/login-profiles');
+        dispatch({ type: 'INITIALIZE_DATA', payload: { users: profiles } });
+
+        const user = await api.get('/auth/me');
+        if (user) {
+          dispatch({ type: 'SET_USER_DIRECT', payload: user });
+          // fetchAllData will run in the currentUser effect
+        } else {
+          setIsLoading(false);
+        }
+      } catch (err) {
+        setIsLoading(false);
+      }
+    };
+    checkSession();
+  }, []);
+
+  // Fetch all workspace data when user becomes authenticated
   useEffect(() => {
     if (state.currentUser) {
-      sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(state.currentUser));
+      setIsLoading(true);
+      fetchAllData().finally(() => {
+        setIsLoading(false);
+      });
     } else {
-      sessionStorage.removeItem(STORAGE_KEY_USER);
+      setIsLoading(false);
     }
-  }, [state.currentUser]);
+  }, [state.currentUser?.id]);
+
+  // customDispatch interceptor implementing "wait for DB commit -> update state" flow
+  const customDispatch = async (action) => {
+    try {
+      switch (action.type) {
+        case 'SET_USER_DIRECT': {
+          dispatch({ type: 'SET_USER', payload: action.payload });
+          break;
+        }
+        case 'SET_USER': {
+          // Perform backend login first (sets HTTP-only cookie)
+          const res = await api.post('/auth/login', { email: action.payload.email });
+          if (res.success) {
+            dispatch({ type: 'SET_USER', payload: res.user });
+          }
+          break;
+        }
+        case 'LOGOUT': {
+          await api.post('/auth/logout');
+          dispatch(action);
+          break;
+        }
+        case 'ADD_PROJECT': {
+          const newProject = await api.post('/projects', action.payload);
+          dispatch({ type: 'ADD_PROJECT', payload: newProject });
+          break;
+        }
+        case 'UPDATE_PROJECT': {
+          const updated = await api.put(`/projects/${action.payload.id}`, action.payload);
+          dispatch({ type: 'UPDATE_PROJECT', payload: updated });
+          break;
+        }
+        case 'UPDATE_BUDGET': {
+          await api.put(`/budget/${action.payload.projectId}`, action.payload.updates);
+          dispatch({ type: 'UPDATE_BUDGET', payload: action.payload });
+          break;
+        }
+        case 'DELETE_PROJECT': {
+          await api.delete(`/projects/${action.payload}`);
+          dispatch(action);
+          break;
+        }
+        case 'ADD_TASK': {
+          const newTask = await api.post('/tasks', action.payload);
+          dispatch({ type: 'ADD_TASK', payload: newTask });
+          break;
+        }
+        case 'UPDATE_TASK': {
+          const updated = await api.put(`/tasks/${action.payload.id}`, action.payload);
+          dispatch({ type: 'UPDATE_TASK', payload: updated });
+          break;
+        }
+        case 'START_TASK': {
+          const updated = await api.post(`/tasks/${action.payload.taskId}/start`);
+          dispatch({ type: 'UPDATE_TASK', payload: updated });
+          const [notifs, logs] = await Promise.all([api.get('/notifications'), api.get('/audit-logs')]);
+          dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs, auditLog: logs } });
+          break;
+        }
+        case 'UPDATE_TASK_PROGRESS_WITH_NOTE': {
+          const updated = await api.post(`/tasks/${action.payload.taskId}/progress`, {
+            progress: action.payload.progress,
+            note: action.payload.note
+          });
+          dispatch({ type: 'UPDATE_TASK', payload: updated });
+          const [notifs, logs] = await Promise.all([api.get('/notifications'), api.get('/audit-logs')]);
+          dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs, auditLog: logs } });
+          break;
+        }
+        case 'COMPLETE_TASK': {
+          const updated = await api.post(`/tasks/${action.payload.taskId}/complete`);
+          dispatch({ type: 'UPDATE_TASK', payload: updated });
+          const [notifs, logs, history] = await Promise.all([
+            api.get('/notifications'),
+            api.get('/audit-logs'),
+            api.get('/task-history')
+          ]);
+          dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs, auditLog: logs, taskCompletionHistory: history } });
+          break;
+        }
+        case 'PAUSE_TASK': {
+          const updated = await api.post(`/tasks/${action.payload.taskId}/pause`);
+          dispatch({ type: 'UPDATE_TASK', payload: updated });
+          const [notifs, logs] = await Promise.all([api.get('/notifications'), api.get('/audit-logs')]);
+          dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs, auditLog: logs } });
+          break;
+        }
+        case 'RESUME_TASK': {
+          const updated = await api.post(`/tasks/${action.payload.taskId}/resume`);
+          dispatch({ type: 'UPDATE_TASK', payload: updated });
+          const [notifs, logs] = await Promise.all([api.get('/notifications'), api.get('/audit-logs')]);
+          dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs, auditLog: logs } });
+          break;
+        }
+        case 'UPDATE_TASK_STATUS': {
+          const updated = await api.put(`/tasks/${action.payload.id}`, { status: action.payload.status });
+          dispatch({ type: 'UPDATE_TASK', payload: updated });
+          if (action.payload.status === 'Completed') {
+            const history = await api.get('/task-history');
+            dispatch({ type: 'INITIALIZE_DATA', payload: { taskCompletionHistory: history } });
+          }
+          break;
+        }
+        case 'CLOSE_TASK': {
+          const updated = await api.post(`/tasks/${action.payload}/complete`);
+          dispatch({ type: 'UPDATE_TASK', payload: updated });
+          const history = await api.get('/task-history');
+          dispatch({ type: 'INITIALIZE_DATA', payload: { taskCompletionHistory: history } });
+          break;
+        }
+        case 'REASSIGN_TASK': {
+          const updated = await api.put(`/tasks/${action.payload.id}`, { assigneeId: action.payload.newAssigneeId });
+          dispatch({ type: 'UPDATE_TASK', payload: updated });
+          break;
+        }
+        case 'DELETE_TASK': {
+          await api.delete(`/tasks/${action.payload}`);
+          dispatch(action);
+          break;
+        }
+        case 'ADD_DEPENDENCY': {
+          const newDep = await api.post('/dependencies', action.payload);
+          dispatch({ type: 'ADD_DEPENDENCY', payload: newDep });
+          break;
+        }
+        case 'DELETE_DEPENDENCY': {
+          await api.delete(`/dependencies/${action.payload}`);
+          dispatch(action);
+          break;
+        }
+        case 'ADD_NOTIFICATION': {
+          const newNotif = await api.post('/notifications', action.payload);
+          dispatch({ type: 'ADD_NOTIFICATION', payload: newNotif });
+          break;
+        }
+        case 'MARK_NOTIFICATION_READ': {
+          const updated = await api.put(`/notifications/${action.payload}/read`);
+          dispatch({ type: 'MARK_NOTIFICATION_READ', payload: action.payload });
+          break;
+        }
+        case 'MARK_ALL_NOTIFICATIONS_READ': {
+          await api.put('/notifications/read-all');
+          dispatch(action);
+          break;
+        }
+        case 'ADD_ESCALATION': {
+          const newEsc = await api.post('/escalations', action.payload);
+          dispatch({ type: 'ADD_ESCALATION', payload: newEsc });
+          break;
+        }
+        case 'UPDATE_ESCALATION': {
+          const updated = await api.put(`/escalations/${action.payload.id}`, action.payload);
+          dispatch({ type: 'UPDATE_ESCALATION', payload: updated });
+          break;
+        }
+        case 'RESOLVE_ESCALATION': {
+          const escId = typeof action.payload === 'string' ? action.payload : action.payload.id;
+          const updated = await api.post(`/escalations/${escId}/resolve`);
+          dispatch({ type: 'UPDATE_ESCALATION', payload: updated });
+          break;
+        }
+        case 'ADD_RISK': {
+          const newRisk = await api.post('/risks', action.payload);
+          dispatch({ type: 'ADD_RISK', payload: newRisk });
+          break;
+        }
+        case 'UPDATE_RISK': {
+          const updated = await api.put(`/risks/${action.payload.id}`, action.payload);
+          dispatch({ type: 'UPDATE_RISK', payload: updated });
+          break;
+        }
+        case 'ADD_PLAN_ITEM': {
+          const newItem = await api.post('/daily-plan', action.payload);
+          dispatch({ type: 'ADD_PLAN_ITEM', payload: newItem });
+          break;
+        }
+        case 'UPDATE_PLAN_ITEM': {
+          const updated = await api.put(`/daily-plan/${action.payload.id}`, action.payload);
+          dispatch({ type: 'UPDATE_PLAN_ITEM', payload: updated });
+          break;
+        }
+        case 'DELETE_PLAN_ITEM': {
+          await api.delete(`/daily-plan/${action.payload}`);
+          dispatch(action);
+          break;
+        }
+        case 'ADD_ACTIVITY_REQUEST': {
+          const newReq = await api.post('/activity-requests', action.payload);
+          dispatch({ type: 'ADD_ACTIVITY_REQUEST', payload: newReq });
+          break;
+        }
+        case 'UPDATE_ACTIVITY_REQUEST': {
+          const updated = await api.put(`/activity-requests/${action.payload.id}`, action.payload);
+          dispatch({ type: 'UPDATE_ACTIVITY_REQUEST', payload: updated });
+          break;
+        }
+        case 'SCHEDULE_MEETING': {
+          const newMeeting = await api.post('/meetings', action.payload);
+          dispatch({ type: 'SCHEDULE_MEETING', payload: newMeeting });
+          break;
+        }
+        case 'UPDATE_MEETING': {
+          const updated = await api.put(`/meetings/${action.payload.id}`, action.payload);
+          dispatch({ type: 'UPDATE_MEETING', payload: updated });
+          break;
+        }
+        case 'DELETE_MEETING': {
+          await api.delete(`/meetings/${action.payload}`);
+          dispatch(action);
+          break;
+        }
+        case 'ADD_ACTIVITY': {
+          const newAct = await api.post('/activity-feed', action.payload);
+          dispatch({ type: 'ADD_ACTIVITY', payload: newAct });
+          break;
+        }
+        default: {
+          dispatch(action);
+          break;
+        }
+      }
+    } catch (err) {
+      console.error(`[AppContext Action Failed] ${action.type}:`, err.message);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100vh',
+        backgroundColor: '#0b0f19',
+        color: '#ffffff',
+        fontFamily: 'sans-serif'
+      }}>
+        <div className="animate-spin" style={{
+          width: '40px',
+          height: '40px',
+          borderRadius: '50%',
+          border: '3px solid rgba(255,255,255,0.1)',
+          borderTopColor: '#3b82f6',
+          marginBottom: '16px'
+        }} />
+        <span style={{ fontSize: '13px', color: '#9ca3af', fontWeight: 500 }}>
+          Synchronizing secure PMO database session...
+        </span>
+        <style>{`
+          @keyframes spin {
+            to { transform: rotate(360deg); }
+          }
+          .animate-spin {
+            animation: spin 1s linear infinite;
+          }
+        `}</style>
+      </div>
+    );
+  }
 
   return (
-    <AppContext.Provider value={{ state, dispatch }}>
+    <AppContext.Provider value={{ state, dispatch: customDispatch }}>
       {children}
     </AppContext.Provider>
   );

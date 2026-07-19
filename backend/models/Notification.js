@@ -1,0 +1,55 @@
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
+
+const Notification = sequelize.define('Notification', {
+  id: {
+    type: DataTypes.STRING,
+    primaryKey: true,
+    allowNull: false
+  },
+  type: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  title: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  message: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  projectId: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  taskId: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  timestamp: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  priority: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  read: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false
+  },
+  recipientId: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  navigateTo: {
+    type: DataTypes.STRING,
+    allowNull: true
+  }
+}, {
+  tableName: 'notifications',
+  timestamps: true
+});
+
+module.exports = Notification;
