@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+let activeApiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 const handleResponse = async (response) => {
   if (!response.ok) {
@@ -42,9 +42,27 @@ const getAuthHeaders = () => {
   return headers;
 };
 
+const resilientFetch = async (endpoint, options) => {
+  try {
+    const res = await fetch(`${activeApiBase}${endpoint}`, options);
+    return res;
+  } catch (err) {
+    // If port 5000 fails to connect, attempt fallback to port 5001
+    if (activeApiBase.includes(':5000')) {
+      const fallbackBase = activeApiBase.replace(':5000', ':5001');
+      try {
+        const res = await fetch(`${fallbackBase}${endpoint}`, options);
+        activeApiBase = fallbackBase;
+        return res;
+      } catch (fallbackErr) {}
+    }
+    throw err;
+  }
+};
+
 export const api = {
   get: async (endpoint) => {
-    const response = await fetch(`${API_BASE}${endpoint}`, {
+    const response = await resilientFetch(endpoint, {
       method: 'GET',
       headers: getAuthHeaders(),
       credentials: 'include' // Required for HttpOnly cookies
@@ -53,7 +71,7 @@ export const api = {
   },
 
   post: async (endpoint, data) => {
-    const response = await fetch(`${API_BASE}${endpoint}`, {
+    const response = await resilientFetch(endpoint, {
       method: 'POST',
       headers: getAuthHeaders(),
       credentials: 'include',
@@ -63,7 +81,7 @@ export const api = {
   },
 
   put: async (endpoint, data) => {
-    const response = await fetch(`${API_BASE}${endpoint}`, {
+    const response = await resilientFetch(endpoint, {
       method: 'PUT',
       headers: getAuthHeaders(),
       credentials: 'include',
@@ -73,7 +91,7 @@ export const api = {
   },
 
   delete: async (endpoint) => {
-    const response = await fetch(`${API_BASE}${endpoint}`, {
+    const response = await resilientFetch(endpoint, {
       method: 'DELETE',
       headers: getAuthHeaders(),
       credentials: 'include'

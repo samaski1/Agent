@@ -1,8 +1,9 @@
 const express = require('express');
-const mongoose = require('mongoose');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const helmet = require('helmet');
+const fs = require('fs');
+const path = require('path');
 const { 
   sequelize, 
   Session, 
@@ -37,25 +38,7 @@ app.use(cors({
 app.use(express.json());
 app.use(cookieParser());
 
-// Load database connection URI with a local fallback
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/pmo_db';
-const PORT = process.env.PORT || 5000;
-
-console.log(`[Database] Attempting connection to: ${MONGODB_URI.replace(/:([^@]+)@/, ':****@')}`);
-
-// Disable query buffering to fail fast if DB connection is offline/failed
-mongoose.set('bufferCommands', false);
-
-mongoose.connect(MONGODB_URI)
-  .then(() => console.log('[Database] Connected to MongoDB successfully!'))
-  .catch((err) => {
-    console.error('[Database] Connection failure! Make sure MongoDB is running.');
-    console.error(err);
-  });
-
-const fs = require('fs');
-const path = require('path');
-const FALLBACK_DB_PATH = path.join(__dirname, 'db_fallback.json');
+const PORT = parseInt(process.env.PORT || '5000', 10);
 
 const multer = require('multer');
 const pdfParse = require('pdf-parse');
@@ -612,7 +595,20 @@ if (fs.existsSync(frontendDistPath)) {
   });
 }
 
-// Start listening
-app.listen(PORT, () => {
-  console.log(`[Server] Backend microservice running on port ${PORT}`);
-});
+// Start listening with automatic port fallback if port is in use
+function startServer(portToTry) {
+  const server = app.listen(portToTry, () => {
+    console.log(`[Server] Backend microservice running on port ${portToTry}`);
+  });
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.warn(`[Server] Port ${portToTry} is currently in use. Trying fallback port ${portToTry + 1}...`);
+      startServer(portToTry + 1);
+    } else {
+      console.error('[Server] Fatal server error:', err);
+    }
+  });
+}
+
+startServer(PORT);
