@@ -16,9 +16,16 @@ export default function Login() {
     { name: 'Leadership', id: 'u5', icon: Crown, title: 'Executive Committee (C-Suite)' }
   ];
 
+  const defaultUsersMap = {
+    u1: { id: 'u1', name: 'Thrishin Anchan', role: 'PMO', avatar: 'TA', email: 'thrishin.anchan@gmail.com', department: 'PMO', skills: ['Portfolio Management', 'Risk Auditing', 'Budget Optimization'], workload: 72, available: true },
+    u2: { id: 'u2', name: 'Pratik Deshmukh', role: 'Manager', avatar: 'PD', email: 'pratik.deshmukh@gmail.com', department: 'Engineering', skills: ['Backend Architecture', 'Node.js', 'Core Banking Systems'], workload: 85, available: true },
+    u3: { id: 'u3', name: 'Sachin Maski', role: 'Team Member', avatar: 'SM', email: 'sachin.maski@gmail.com', department: 'Engineering', skills: ['React', 'TypeScript', 'Tailwind', 'REST APIs'], workload: 60, available: true },
+    u5: { id: 'u5', name: 'Pritish Naik', role: 'Leadership', avatar: 'PN', email: 'pritish.naik@gmail.com', department: 'C-Suite', skills: ['Strategy', 'Capital Allocations', 'Risk Acceptance'], workload: 30, available: true }
+  };
+
   const handleLogin = () => {
     if (!selectedRole) return;
-    const targetUser = users.find(u => u.id === selectedRole.id);
+    const targetUser = (users && users.length > 0 ? users.find(u => u.id === selectedRole.id) : null) || defaultUsersMap[selectedRole.id];
     if (targetUser) {
       dispatch({
         type: 'SET_USER',
@@ -44,8 +51,10 @@ export default function Login() {
       <div className="login-card">
         <div className="login-title-group">
           <div style={{ display: 'flex', alignItems: 'center', justifySelf: 'center', gap: '8px', marginBottom: '8px' }}>
-            <Cpu size={24} style={{ color: 'var(--text-primary)' }} />
-            <span style={{ fontSize: '18px', fontWeight: 700, letterSpacing: '-0.02em' }}>NEXUS PMO</span>
+            <Cpu size={24} style={{ color: '#86bc25' }} />
+            <span style={{ fontSize: '20px', fontWeight: 900, letterSpacing: '-0.02em' }}>
+              Deloitte<span style={{ color: '#86bc25' }}>.</span> <span style={{ fontWeight: 300 }}>PMO</span>
+            </span>
           </div>
           <span className="login-subtitle">Select your enterprise role profile to continue</span>
         </div>

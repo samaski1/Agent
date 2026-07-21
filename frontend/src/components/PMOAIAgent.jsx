@@ -205,9 +205,132 @@ const parseMarkdown = (text) => {
   }
   
   flushAll('final');
-  
   return elements;
 };
+
+function AIChatLoadingBubble() {
+  const [msgIndex, setMsgIndex] = useState(0);
+  const telemetryLines = [
+    "Analyzing query context & PMO parameters...",
+    "Scanning Deloitte PostgreSQL database clusters...",
+    "Evaluating KNN Estimation & Risk Audit models...",
+    "Synthesizing executive briefing response..."
+  ];
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setMsgIndex((prev) => (prev + 1) % telemetryLines.length);
+    }, 1100);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div style={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: '12px',
+      padding: '12px 16px',
+      borderRadius: '12px',
+      backgroundColor: 'rgba(15, 23, 42, 0.85)',
+      border: '1px solid rgba(134, 188, 37, 0.4)',
+      boxShadow: '0 4px 20px rgba(134, 188, 37, 0.15)',
+      margin: '8px 0',
+      maxWidth: '85%',
+      backdropFilter: 'blur(10px)',
+      boxSizing: 'border-box'
+    }}>
+      {/* Avatar Icon */}
+      <div style={{
+        position: 'relative',
+        width: '32px',
+        height: '32px',
+        borderRadius: '50%',
+        backgroundColor: 'rgba(134, 188, 37, 0.15)',
+        border: '1px solid rgba(134, 188, 37, 0.5)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0
+      }}>
+        <Sparkles size={16} style={{ color: '#86bc25', filter: 'drop-shadow(0 0 6px rgba(134, 188, 37, 0.8))' }} />
+        <span style={{
+          position: 'absolute',
+          top: '0px',
+          right: '0px',
+          width: '7px',
+          height: '7px',
+          borderRadius: '50%',
+          backgroundColor: '#86bc25',
+          boxShadow: '0 0 8px #86bc25',
+          animation: 'aiPulseDot 1.2s infinite alternate'
+        }} />
+      </div>
+
+      {/* Middle Text Column */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ fontSize: '12px', fontWeight: 700, color: '#ffffff', letterSpacing: '0.01em' }}>
+            Deloitte AI Orchestrator
+          </span>
+          <span style={{ 
+            fontSize: '9px', 
+            fontWeight: 800, 
+            color: '#86bc25', 
+            backgroundColor: 'rgba(134, 188, 37, 0.12)', 
+            padding: '1px 5px', 
+            borderRadius: '4px',
+            border: '1px solid rgba(134, 188, 37, 0.3)',
+            letterSpacing: '0.05em'
+          }}>
+            THINKING
+          </span>
+        </div>
+
+        <span style={{ 
+          fontSize: '11px', 
+          color: '#86bc25', 
+          fontWeight: 500,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          lineHeight: '1.3'
+        }}>
+          {telemetryLines[msgIndex]}
+        </span>
+      </div>
+
+      {/* Right Equalizer Waves */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '3px', height: '16px', flexShrink: 0 }}>
+        <span className="ai-eq-bar bar-1" />
+        <span className="ai-eq-bar bar-2" />
+        <span className="ai-eq-bar bar-3" />
+        <span className="ai-eq-bar bar-4" />
+      </div>
+
+      <style>{`
+        .ai-eq-bar {
+          width: 3px;
+          border-radius: 3px;
+          background: linear-gradient(180deg, #86bc25 0%, #10b981 100%);
+          animation: aiWave 0.9s ease-in-out infinite alternate;
+        }
+        .bar-1 { height: 8px; animation-delay: 0s; }
+        .bar-2 { height: 16px; animation-delay: 0.2s; }
+        .bar-3 { height: 12px; animation-delay: 0.4s; }
+        .bar-4 { height: 6px; animation-delay: 0.6s; }
+
+        @keyframes aiWave {
+          0% { transform: scaleY(0.4); opacity: 0.5; }
+          100% { transform: scaleY(1.1); opacity: 1; filter: drop-shadow(0 0 4px rgba(134, 188, 37, 0.8)); }
+        }
+        @keyframes aiPulseDot {
+          0% { transform: scale(0.8); opacity: 0.6; }
+          100% { transform: scale(1.3); opacity: 1; }
+        }
+      `}</style>
+    </div>
+  );
+}
 
 export default function PMOAIAgent({ embedded = false }) {
   const { state, dispatch } = useApp();
@@ -845,12 +968,7 @@ I can perform system updates directly in response to your requests. Try using th
             </div>
           ))}
 
-          {loading && (
-            <div className="message-bubble message-assistant" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Bot size={16} className="spin" style={{ color: 'var(--warning)' }} />
-              <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Orchestrator compiling pipeline...</span>
-            </div>
-          )}
+          {loading && <AIChatLoadingBubble />}
           <div ref={messagesEndRef} />
         </div>
 

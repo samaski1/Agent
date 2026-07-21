@@ -26,8 +26,13 @@ const Benefit = require('./Benefit');
 const Document = require('./Document');
 const DocumentVersion = require('./DocumentVersion');
 const Contract = require('./Contract');
+const Session = require('./Session');
+const Message = require('./Message');
 
 // --- Associations ---
+
+Session.hasMany(Message, { foreignKey: 'sessionId', as: 'messages', onDelete: 'CASCADE' });
+Message.belongsTo(Session, { foreignKey: 'sessionId', as: 'session' });
 
 // Project - Milestone
 Project.hasMany(Milestone, { foreignKey: 'projectId', as: 'milestoneList', onDelete: 'CASCADE' });
@@ -138,5 +143,7 @@ module.exports = {
   Benefit,
   Document,
   DocumentVersion,
-  Contract
+  Contract,
+  Session,
+  Message
 };

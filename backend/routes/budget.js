@@ -3,8 +3,8 @@ const router = express.Router();
 const { BudgetAllocation, Project, AuditLog, sequelize } = require('../models/index');
 const { verifyToken, requireRole } = require('../middleware/auth');
 
-// GET all budgets (PMO, Leadership, Manager)
-router.get('/', verifyToken, requireRole(['PMO', 'Leadership', 'Manager']), async (req, res) => {
+// GET all budgets (PMO, Leadership, Manager, Team Member)
+router.get('/', verifyToken, requireRole(['PMO', 'Leadership', 'Manager', 'Team Member']), async (req, res) => {
   try {
     const budgets = await BudgetAllocation.findAll();
     res.json(budgets);

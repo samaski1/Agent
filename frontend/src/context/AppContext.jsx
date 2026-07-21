@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useReducer, useEffect, useState } from 'react';
+import { Cpu } from 'lucide-react';
 import { api } from '../services/api';
 
 const AppContext = createContext();
@@ -40,7 +41,7 @@ const defaultState = {
   theme: 'dark'
 };
 
-// Load UI preferences from localStorage
+// Load UI preferences & session state from localStorage/sessionStorage
 const getInitialState = () => {
   const stateObj = { ...defaultState };
   try {
@@ -52,8 +53,13 @@ const getInitialState = () => {
       if (parsed.aiAdvisorOpen !== undefined) stateObj.aiAdvisorOpen = parsed.aiAdvisorOpen;
       if (parsed.activeProjectId !== undefined) stateObj.activeProjectId = parsed.activeProjectId;
     }
+
+    const storedUser = sessionStorage.getItem(STORAGE_KEY_USER) || localStorage.getItem(STORAGE_KEY_USER);
+    if (storedUser) {
+      stateObj.currentUser = JSON.parse(storedUser);
+    }
   } catch (error) {
-    console.error('Failed to parse localStorage UI settings:', error);
+    console.error('Failed to parse localStorage UI/user settings:', error);
   }
   return stateObj;
 };
@@ -74,9 +80,18 @@ function appReducer(state, action) {
       sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(action.payload));
       break;
 
+    case 'UPDATE_USER_PROFILE': {
+      const updatedUser = { ...state.currentUser, ...action.payload };
+      newState.currentUser = updatedUser;
+      newState.users = (state.users || []).map(u => u.id === updatedUser.id ? updatedUser : u);
+      sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(updatedUser));
+      break;
+    }
+
     case 'LOGOUT':
       newState.currentUser = null;
       sessionStorage.removeItem(STORAGE_KEY_USER);
+      localStorage.removeItem(STORAGE_KEY_USER);
       break;
 
     case 'TOGGLE_THEME':
@@ -746,6 +761,247 @@ function appReducer(state, action) {
   return newState;
 }
 
+function FullPageLoader({ theme = 'dark' }) {
+  const [progress, setProgress] = useState(12);
+  const [msgIndex, setMsgIndex] = useState(0);
+  const isLight = theme === 'light';
+
+  const telemetryLines = [
+    "[INIT] Initializing Deloitte PMO Enterprise Core...",
+    "[DB] Establishing PostgreSQL secure connection pool...",
+    "[RAID] Indexing Risks, Assumptions, Issues & Dependencies...",
+    "[CCB] Validating Change Request approval authority gates...",
+    "[AI] Calibrating Estimation Engine & KNN learning models...",
+    "[READY] Launching Deloitte Executive Dashboard..."
+  ];
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 98) return 98;
+        const bump = Math.floor(Math.random() * 15) + 8;
+        return Math.min(prev + bump, 98);
+      });
+    }, 280);
+
+    const msgTimer = setInterval(() => {
+      setMsgIndex((prev) => (prev + 1) % telemetryLines.length);
+    }, 700);
+
+    return () => {
+      clearInterval(interval);
+      clearInterval(msgTimer);
+    };
+  }, []);
+
+  const bg = isLight ? '#f8fafc' : '#070913';
+  const textColor = isLight ? '#0f172a' : '#ffffff';
+  const subTextColor = isLight ? '#475569' : '#94a3b8';
+  const cardBg = isLight ? 'rgba(255, 255, 255, 0.9)' : 'rgba(15, 23, 42, 0.75)';
+  const borderColor = isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.12)';
+
+  return (
+    <div style={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: '100vh',
+      width: '100vw',
+      backgroundColor: bg,
+      backgroundImage: isLight 
+        ? 'radial-gradient(circle at 50% 45%, rgba(134, 188, 37, 0.1) 0%, rgba(248, 250, 252, 1) 75%)'
+        : 'radial-gradient(circle at 50% 45%, rgba(134, 188, 37, 0.16) 0%, rgba(16, 185, 129, 0.06) 40%, rgba(7, 9, 19, 1) 80%)',
+      color: textColor,
+      fontFamily: 'system-ui, -apple-system, sans-serif',
+      position: 'fixed',
+      inset: 0,
+      zIndex: 99999,
+      overflow: 'hidden',
+      transition: 'all 0.3s ease'
+    }}>
+      {/* Background Ambient Grid */}
+      <div className={`loader-ambient-grid ${isLight ? 'light' : ''}`} />
+
+      {/* Central Deloitte Radar Orb */}
+      <div style={{ position: 'relative', width: '130px', height: '130px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '32px', zIndex: 2 }}>
+        {/* Radar Ring 1 */}
+        <div style={{
+          position: 'absolute',
+          inset: '-12px',
+          borderRadius: '50%',
+          border: '1px solid rgba(134, 188, 37, 0.25)',
+          animation: 'radarPulse 2.4s ease-in-out infinite'
+        }} />
+
+        {/* Radar Ring 2 - Dashed Counter Spinner */}
+        <div style={{
+          position: 'absolute',
+          inset: '-4px',
+          borderRadius: '50%',
+          border: '2px dashed rgba(134, 188, 37, 0.45)',
+          animation: 'radarSpinRev 10s linear infinite'
+        }} />
+
+        {/* Radar Ring 3 - Glowing Green Arc */}
+        <div style={{
+          position: 'absolute',
+          inset: '2px',
+          borderRadius: '50%',
+          border: '3px solid transparent',
+          borderTopColor: '#86bc25',
+          borderRightColor: '#10b981',
+          animation: 'radarSpinFor 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite',
+          boxShadow: '0 0 20px rgba(134, 188, 37, 0.4)'
+        }} />
+
+        {/* Glass Core */}
+        <div style={{
+          width: '78px',
+          height: '78px',
+          borderRadius: '50%',
+          backgroundColor: isLight ? 'rgba(255, 255, 255, 0.95)' : 'rgba(15, 23, 42, 0.9)',
+          backdropFilter: 'blur(12px)',
+          border: `1px solid ${borderColor}`,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          boxShadow: isLight ? '0 10px 30px rgba(134, 188, 37, 0.2)' : 'inset 0 0 20px rgba(134, 188, 37, 0.25), 0 10px 30px rgba(0,0,0,0.6)',
+          zIndex: 3
+        }}>
+          <Cpu size={28} style={{ color: '#86bc25', filter: 'drop-shadow(0 0 10px rgba(134, 188, 37, 0.9))', animation: 'coreBeat 1.4s ease-in-out infinite alternate' }} />
+          <span style={{ fontSize: '11px', fontWeight: 800, color: textColor, marginTop: '2px', fontFamily: 'monospace' }}>
+            {progress}%
+          </span>
+        </div>
+      </div>
+
+      {/* Deloitte Brand Header */}
+      <div style={{ textAlign: 'center', marginBottom: '20px', zIndex: 2 }}>
+        <div style={{
+          fontSize: '30px',
+          fontWeight: 900,
+          letterSpacing: '-0.02em',
+          color: textColor,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '2px'
+        }}>
+          <span>Deloitte</span>
+          <span style={{ color: '#86bc25', fontSize: '38px', lineHeight: '0.4', fontWeight: 900 }}>.</span>
+          <span style={{ fontWeight: 300, marginLeft: '8px', opacity: 0.9, fontSize: '24px', letterSpacing: '0.08em' }}>PMO</span>
+        </div>
+      </div>
+
+      {/* Shimmer Progress Track */}
+      <div style={{
+        width: '260px',
+        height: '4px',
+        backgroundColor: isLight ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.08)',
+        borderRadius: '999px',
+        marginBottom: '20px',
+        position: 'relative',
+        overflow: 'hidden',
+        border: `1px solid ${borderColor}`,
+        zIndex: 2
+      }}>
+        <div style={{
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          width: `${progress}%`,
+          borderRadius: '999px',
+          background: 'linear-gradient(90deg, #86bc25 0%, #10b981 100%)',
+          boxShadow: '0 0 12px rgba(134, 188, 37, 0.8)',
+          transition: 'width 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+        }} />
+      </div>
+
+      {/* Live Terminal Telemetry Ticker */}
+      <div style={{
+        backgroundColor: cardBg,
+        border: `1px solid ${borderColor}`,
+        borderRadius: '8px',
+        padding: '8px 16px',
+        maxWidth: '420px',
+        width: '90%',
+        textAlign: 'center',
+        boxShadow: isLight ? '0 4px 15px rgba(0,0,0,0.05)' : '0 4px 20px rgba(0,0,0,0.3)',
+        zIndex: 2,
+        backdropFilter: 'blur(10px)'
+      }}>
+        <div style={{
+          fontSize: '11px',
+          fontWeight: 600,
+          fontFamily: 'SFMono-Regular, Consolas, monospace',
+          color: '#86bc25',
+          letterSpacing: '0.02em',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis'
+        }}>
+          {telemetryLines[msgIndex]}
+        </div>
+      </div>
+
+      {/* Security pill at bottom */}
+      <div style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '8px',
+        marginTop: '32px',
+        padding: '5px 14px',
+        borderRadius: '999px',
+        backgroundColor: cardBg,
+        border: `1px solid ${borderColor}`,
+        fontSize: '11px',
+        fontWeight: 600,
+        color: subTextColor,
+        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)',
+        zIndex: 2
+      }}>
+        <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#86bc25', boxShadow: '0 0 8px #86bc25', animation: 'coreBeat 1s infinite alternate' }} />
+        Deloitte Enterprise AI Gateway Active
+      </div>
+
+      <style>{`
+        @keyframes radarSpinFor {
+          to { transform: rotate(360deg); }
+        }
+        @keyframes radarSpinRev {
+          to { transform: rotate(-360deg); }
+        }
+        @keyframes radarPulse {
+          0% { transform: scale(0.92); opacity: 0.3; }
+          50% { transform: scale(1.15); opacity: 0.8; }
+          100% { transform: scale(0.92); opacity: 0.3; }
+        }
+        @keyframes coreBeat {
+          0% { transform: scale(0.92); filter: drop-shadow(0 0 6px rgba(134, 188, 37, 0.6)); }
+          100% { transform: scale(1.08); filter: drop-shadow(0 0 14px rgba(134, 188, 37, 1)); }
+        }
+        .loader-ambient-grid {
+          position: absolute;
+          inset: 0;
+          background-size: 36px 36px;
+          background-image: 
+            linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+          mask-image: radial-gradient(circle at 50% 50%, black 30%, transparent 85%);
+          pointer-events: none;
+        }
+        .loader-ambient-grid.light {
+          background-image: 
+            linear-gradient(to right, rgba(0, 0, 0, 0.03) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
+        }
+      `}</style>
+    </div>
+  );
+}
+
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, null, getInitialState);
   const [isLoading, setIsLoading] = useState(true);
@@ -778,29 +1034,29 @@ export function AppProvider({ children }) {
         documents,
         contracts
       ] = await Promise.all([
-        api.get('/projects'),
-        api.get('/tasks'),
-        api.get('/users'),
-        api.get('/risks'),
-        api.get('/escalations'),
-        api.get('/notifications'),
-        api.get('/dependencies'),
-        api.get('/activity-feed'),
-        api.get('/audit-logs'),
-        api.get('/knowledge-base'),
-        api.get('/budget'),
-        api.get('/vendors'),
-        api.get('/change-requests'),
-        api.get('/meetings'),
-        api.get('/daily-plan'),
-        api.get('/task-history'),
-        api.get('/activity-requests'),
-        api.get('/assumptions'),
-        api.get('/issues'),
-        api.get('/programs'),
-        api.get('/benefits'),
-        api.get('/documents'),
-        api.get('/contracts')
+        api.get('/projects').catch(err => { console.warn('Failed /projects:', err); return []; }),
+        api.get('/tasks').catch(err => { console.warn('Failed /tasks:', err); return []; }),
+        api.get('/users').catch(err => { console.warn('Failed /users:', err); return []; }),
+        api.get('/risks').catch(err => { console.warn('Failed /risks:', err); return []; }),
+        api.get('/escalations').catch(err => { console.warn('Failed /escalations:', err); return []; }),
+        api.get('/notifications').catch(err => { console.warn('Failed /notifications:', err); return []; }),
+        api.get('/dependencies').catch(err => { console.warn('Failed /dependencies:', err); return []; }),
+        api.get('/activity-feed').catch(err => { console.warn('Failed /activity-feed:', err); return []; }),
+        api.get('/audit-logs').catch(err => { console.warn('Failed /audit-logs:', err); return []; }),
+        api.get('/knowledge-base').catch(err => { console.warn('Failed /knowledge-base:', err); return []; }),
+        api.get('/budget').catch(err => { console.warn('Failed /budget:', err); return []; }),
+        api.get('/vendors').catch(err => { console.warn('Failed /vendors:', err); return []; }),
+        api.get('/change-requests').catch(err => { console.warn('Failed /change-requests:', err); return []; }),
+        api.get('/meetings').catch(err => { console.warn('Failed /meetings:', err); return []; }),
+        api.get('/daily-plan').catch(err => { console.warn('Failed /daily-plan:', err); return []; }),
+        api.get('/task-history').catch(err => { console.warn('Failed /task-history:', err); return []; }),
+        api.get('/activity-requests').catch(err => { console.warn('Failed /activity-requests:', err); return []; }),
+        api.get('/assumptions').catch(err => { console.warn('Failed /assumptions:', err); return []; }),
+        api.get('/issues').catch(err => { console.warn('Failed /issues:', err); return []; }),
+        api.get('/programs').catch(err => { console.warn('Failed /programs:', err); return []; }),
+        api.get('/benefits').catch(err => { console.warn('Failed /benefits:', err); return []; }),
+        api.get('/documents').catch(err => { console.warn('Failed /documents:', err); return []; }),
+        api.get('/contracts').catch(err => { console.warn('Failed /contracts:', err); return []; })
       ]);
 
       // Convert budgets array to budgetData object keyed by project id
@@ -874,14 +1130,38 @@ export function AppProvider({ children }) {
         const profiles = await api.get('/users/login-profiles');
         dispatch({ type: 'INITIALIZE_DATA', payload: { users: profiles } });
 
-        const user = await api.get('/auth/me');
-        if (user) {
-          dispatch({ type: 'SET_USER_DIRECT', payload: user });
-          // fetchAllData will run in the currentUser effect
-        } else {
-          setIsLoading(false);
+        // Check per-tab sessionStorage FIRST for tab isolation
+        const tabUserRaw = sessionStorage.getItem(STORAGE_KEY_USER);
+        if (tabUserRaw) {
+          const tabUser = JSON.parse(tabUserRaw);
+          if (tabUser && tabUser.id) {
+            dispatch({ type: 'SET_USER_DIRECT', payload: tabUser });
+            setIsLoading(false);
+            return;
+          }
+        }
+
+        // Fallback to /auth/me or localStorage if no tab-specific user exists
+        try {
+          const user = await api.get('/auth/me');
+          if (user && user.id) {
+            dispatch({ type: 'SET_USER_DIRECT', payload: user });
+          }
+        } catch (authErr) {
+          const storedUserRaw = localStorage.getItem(STORAGE_KEY_USER);
+          if (storedUserRaw) {
+            const storedUser = JSON.parse(storedUserRaw);
+            if (storedUser && storedUser.email) {
+              const res = await api.post('/auth/login', { email: storedUser.email });
+              if (res && res.user) {
+                dispatch({ type: 'SET_USER_DIRECT', payload: res.user });
+              }
+            }
+          }
         }
       } catch (err) {
+        console.error('[Session Check Error]:', err);
+      } finally {
         setIsLoading(false);
       }
     };
@@ -1216,38 +1496,7 @@ export function AppProvider({ children }) {
   };
 
   if (isLoading) {
-    return (
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100vh',
-        backgroundColor: '#0b0f19',
-        color: '#ffffff',
-        fontFamily: 'sans-serif'
-      }}>
-        <div className="animate-spin" style={{
-          width: '40px',
-          height: '40px',
-          borderRadius: '50%',
-          border: '3px solid rgba(255,255,255,0.1)',
-          borderTopColor: '#3b82f6',
-          marginBottom: '16px'
-        }} />
-        <span style={{ fontSize: '13px', color: '#9ca3af', fontWeight: 500 }}>
-          Synchronizing secure PMO database session...
-        </span>
-        <style>{`
-          @keyframes spin {
-            to { transform: rotate(360deg); }
-          }
-          .animate-spin {
-            animation: spin 1s linear infinite;
-          }
-        `}</style>
-      </div>
-    );
+    return <FullPageLoader theme={state?.theme || 'dark'} />;
   }
 
   return (

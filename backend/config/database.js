@@ -9,9 +9,19 @@ if (!databaseUrl && !isTest) {
   console.warn('[Database] DATABASE_URL is not set in your .env file! PostgreSQL features will fail until this is configured.');
 }
 
-const sequelize = isTest
-  ? new Sequelize('sqlite::memory:', { logging: false })
-  : new Sequelize(databaseUrl || 'postgres://localhost:5432/postgres', {
+const isPlaceholder = !databaseUrl || databaseUrl.includes('[YOUR-PROJECT-REF]') || databaseUrl.includes('[YOUR-PASSWORD]');
+
+if (isPlaceholder && !isTest) {
+  console.log('\x1b[33m%s\x1b[0m', '[Database] No active cloud DATABASE_URL. Using local SQLite storage file: backend/database.sqlite for testing.');
+}
+
+const sequelize = (isTest || isPlaceholder)
+  ? new Sequelize({
+      dialect: 'sqlite',
+      storage: isTest ? ':memory:' : path.join(__dirname, '../database.sqlite'),
+      logging: false
+    })
+  : new Sequelize(databaseUrl, {
       dialect: 'postgres',
       logging: false,
       dialectOptions: {

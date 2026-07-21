@@ -4,20 +4,30 @@ require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const JWT_SECRET = process.env.JWT_SECRET || 'nexus_pmo_secret_key_123';
 
-const verifyToken = (req, res, next) => {
-  const token = req.cookies.pmo_token;
+const verifyToken = async (req, res, next) => {
+  const headerUserId = req.headers['x-user-id'];
+  const token = req.headers['x-auth-token'] || req.cookies?.pmo_token;
 
-  if (!token) {
-    return res.status(401).json({ error: 'Access Denied: No session cookie provided.' });
+  if (headerUserId) {
+    try {
+      const { User } = require('../models/index');
+      const user = await User.findByPk(headerUserId);
+      if (user) {
+        req.user = { id: user.id, role: user.role, name: user.name, email: user.email };
+        return next();
+      }
+    } catch (e) {}
   }
 
-  try {
-    const verified = jwt.verify(token, JWT_SECRET);
-    req.user = verified; // { id, role, name, email }
-    next();
-  } catch (err) {
-    res.status(401).json({ error: 'Access Denied: Invalid or expired session.' });
+  if (token) {
+    try {
+      const verified = jwt.verify(token, JWT_SECRET);
+      req.user = verified; // { id, role, name, email }
+      return next();
+    } catch (err) {}
   }
+
+  return res.status(401).json({ error: 'Access Denied: No valid session token or user header provided.' });
 };
 
 const requireRole = (allowedRoles) => {

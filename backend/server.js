@@ -3,8 +3,11 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const helmet = require('helmet');
-const { Session, Message } = require('./models');
-const { sequelize } = require('./models/index');
+const { 
+  sequelize, 
+  Session, 
+  Message 
+} = require('./models/index');
 require('dotenv').config();
 
 // Bypass corporate network SSL interceptors/proxies
@@ -153,29 +156,6 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
   }
 });
 
-// Helper to read JSON fallback database
-function readFallbackDB() {
-  try {
-    if (!fs.existsSync(FALLBACK_DB_PATH)) {
-      return { sessions: [], messages: [] };
-    }
-    const data = fs.readFileSync(FALLBACK_DB_PATH, 'utf8');
-    return JSON.parse(data || '{"sessions":[],"messages":[]}');
-  } catch (err) {
-    console.error('[Fallback DB] Error reading file:', err);
-    return { sessions: [], messages: [] };
-  }
-}
-
-// Helper to write JSON fallback database
-function writeFallbackDB(data) {
-  try {
-    fs.writeFileSync(FALLBACK_DB_PATH, JSON.stringify(data, null, 2), 'utf8');
-  } catch (err) {
-    console.error('[Fallback DB] Error writing file:', err);
-  }
-}
-
 // ----------------------------------------------------
 // API ENDPOINT: AI GATEWAY PROXY
 // ----------------------------------------------------
@@ -236,100 +216,74 @@ app.post('/api/ai/chat', async (req, res) => {
 });
 
 // ----------------------------------------------------
-// API ENDPOINTS: SESSIONS
+// API ENDPOINTS: SESSIONS (SUPABASE POSTGRESQL)
 // ----------------------------------------------------
 
 // Get all chat sessions for a specific user
 app.get('/api/sessions/:userId', async (req, res) => {
   const { userId } = req.params;
-  if (mongoose.connection.readyState === 1) {
-    try {
-      const list = await Session.find({ userId }).sort({ lastActive: -1 });
-      return res.json(list);
-    } catch (err) {
-      console.warn('[Database] Query failed, falling back to local file:', err.message);
-    }
+  try {
+    const list = await Session.findAll({ 
+      where: { userId }, 
+      order: [['lastActive', 'DESC']] 
+    });
+    res.json(list);
+  } catch (err) {
+    console.error('[Supabase DB] Error fetching sessions:', err.message);
+    res.status(500).json({ error: 'Failed to fetch chat sessions.' });
   }
-  // Fallback
-  const db = readFallbackDB();
-  const list = db.sessions.filter(s => s.userId === userId)
-    .sort((a, b) => new Date(b.lastActive) - new Date(a.lastActive));
-  res.json(list);
 });
 
 // Create a new session (or update if already exists)
 app.post('/api/sessions', async (req, res) => {
   const { id, userId, title } = req.body;
-  if (mongoose.connection.readyState === 1) {
-    try {
-      let sessionObj = await Session.findOne({ id });
-      if (sessionObj) {
-        sessionObj.title = title;
-        sessionObj.lastActive = new Date();
-        await sessionObj.save();
-      } else {
-        sessionObj = new Session({ id, userId, title, lastActive: new Date() });
-        await sessionObj.save();
-      }
-      return res.status(201).json(sessionObj);
-    } catch (err) {
-      console.warn('[Database] Save failed, falling back to local file:', err.message);
+  try {
+    let [sessionObj, created] = await Session.findOrCreate({
+      where: { id },
+      defaults: { id, userId, title, lastActive: new Date() }
+    });
+    if (!created) {
+      sessionObj.title = title;
+      sessionObj.lastActive = new Date();
+      await sessionObj.save();
     }
+    res.status(201).json(sessionObj);
+  } catch (err) {
+    console.error('[Supabase DB] Error saving session:', err.message);
+    res.status(500).json({ error: 'Failed to save chat session.' });
   }
-  // Fallback
-  const db = readFallbackDB();
-  let sessionObj = db.sessions.find(s => s.id === id);
-  if (sessionObj) {
-    sessionObj.title = title;
-    sessionObj.lastActive = new Date().toISOString();
-  } else {
-    sessionObj = { id, userId, title, lastActive: new Date().toISOString() };
-    db.sessions.push(sessionObj);
-  }
-  writeFallbackDB(db);
-  res.status(201).json(sessionObj);
 });
 
 // Delete a session and its transcript history
 app.delete('/api/sessions/:id', async (req, res) => {
   const sessionId = req.params.id;
-  if (mongoose.connection.readyState === 1) {
-    try {
-      await Session.deleteOne({ id: sessionId });
-      await Message.deleteMany({ sessionId });
-      return res.json({ success: true, message: `Session ${sessionId} deleted.` });
-    } catch (err) {
-      console.warn('[Database] Delete failed, falling back to local file:', err.message);
-    }
+  try {
+    await Message.destroy({ where: { sessionId } });
+    await Session.destroy({ where: { id: sessionId } });
+    res.json({ success: true, message: `Session ${sessionId} deleted.` });
+  } catch (err) {
+    console.error('[Supabase DB] Error deleting session:', err.message);
+    res.status(500).json({ error: 'Failed to delete chat session.' });
   }
-  // Fallback
-  const db = readFallbackDB();
-  db.sessions = db.sessions.filter(s => s.id !== sessionId);
-  db.messages = db.messages.filter(m => m.sessionId !== sessionId);
-  writeFallbackDB(db);
-  res.json({ success: true, message: `Session ${sessionId} deleted.` });
 });
 
 // ----------------------------------------------------
-// API ENDPOINTS: MESSAGES
+// API ENDPOINTS: MESSAGES (SUPABASE POSTGRESQL)
 // ----------------------------------------------------
 
 // Get transcript for a session
 app.get('/api/messages/:sessionId', async (req, res) => {
   const { sessionId } = req.params;
-  if (mongoose.connection.readyState === 1) {
-    try {
-      const list = await Message.find({ sessionId }).sort({ timestamp: 1 });
-      return res.json(list);
-    } catch (err) {
-      console.warn('[Database] Query failed, falling back to local file:', err.message);
-    }
+  try {
+    const list = await Message.findAll({ 
+      where: { sessionId }, 
+      order: [['timestamp', 'ASC']] 
+    });
+    res.json(list);
+  } catch (err) {
+    console.error('[Supabase DB] Error fetching messages:', err.message);
+    res.status(500).json({ error: 'Failed to fetch messages.' });
   }
-  // Fallback
-  const db = readFallbackDB();
-  const list = db.messages.filter(m => m.sessionId === sessionId)
-    .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-  res.json(list);
 });
 
 // Save a new message
@@ -338,136 +292,67 @@ app.post('/api/messages', async (req, res) => {
   const msgId = id || `msg_${sender}_${Date.now()}`;
   const timestamp = new Date();
 
-  if (mongoose.connection.readyState === 1) {
-    try {
-      const msg = new Message({
+  try {
+    const [msg, created] = await Message.findOrCreate({
+      where: { id: msgId },
+      defaults: {
         id: msgId,
         sessionId,
-        userId,
         sender,
         text,
         toolLogs: toolLogs || [],
         attachment,
         timestamp
-      });
-      await msg.save();
-      
-      await Session.updateOne(
-        { id: sessionId },
-        { $set: { lastActive: new Date() } }
-      );
-      return res.status(201).json(msg);
-    } catch (err) {
-      console.warn('[Database] Save failed, falling back to local file:', err.message);
-    }
+      }
+    });
+
+    await Session.update(
+      { lastActive: timestamp },
+      { where: { id: sessionId } }
+    );
+
+    res.status(201).json(msg);
+  } catch (err) {
+    console.error('[Supabase DB] Error saving message:', err.message);
+    res.status(500).json({ error: 'Failed to save message.' });
   }
-  // Fallback
-  const db = readFallbackDB();
-  const msgObj = {
-    id: msgId,
-    sessionId,
-    userId,
-    sender,
-    text,
-    toolLogs: toolLogs || [],
-    attachment,
-    timestamp: timestamp.toISOString()
-  };
-  db.messages = db.messages.filter(m => m.id !== msgId);
-  db.messages.push(msgObj);
-  
-  const sessionObj = db.sessions.find(s => s.id === sessionId);
-  if (sessionObj) {
-    sessionObj.lastActive = new Date().toISOString();
-  }
-  writeFallbackDB(db);
-  res.status(201).json(msgObj);
 });
 
-// Bulk update / sync sessions list (used for migrating local state to MongoDB)
+// Bulk update / sync sessions list
 app.post('/api/sessions/bulk-sync', async (req, res) => {
   const { userId, sessions } = req.body;
   if (!sessions || !Array.isArray(sessions)) {
     return res.status(400).json({ error: 'Sessions array required.' });
   }
 
-  // Always sync to fallback local database first
-  const db = readFallbackDB();
-  for (const session of sessions) {
-    let existingSession = db.sessions.find(s => s.id === session.id);
-    if (existingSession) {
-      existingSession.title = session.title;
-      existingSession.lastActive = new Date().toISOString();
-    } else {
-      db.sessions.push({
+  try {
+    for (const session of sessions) {
+      await Session.upsert({
         id: session.id,
         userId,
         title: session.title,
-        lastActive: new Date().toISOString()
+        lastActive: new Date()
       });
-    }
 
-    if (session.messages && Array.isArray(session.messages)) {
-      for (const msg of session.messages) {
-        let existingMsg = db.messages.find(m => m.id === msg.id);
-        const msgObj = {
-          id: msg.id,
-          sessionId: session.id,
-          userId,
-          sender: msg.sender,
-          text: msg.text,
-          toolLogs: msg.toolLogs || [],
-          attachment: msg.attachment || null,
-          timestamp: msg.timestamp || new Date().toISOString()
-        };
-        if (existingMsg) {
-          Object.assign(existingMsg, msgObj);
-        } else {
-          db.messages.push(msgObj);
+      if (session.messages && Array.isArray(session.messages)) {
+        for (const msg of session.messages) {
+          await Message.upsert({
+            id: msg.id,
+            sessionId: session.id,
+            sender: msg.sender,
+            text: msg.text,
+            toolLogs: msg.toolLogs || [],
+            attachment: msg.attachment || null,
+            timestamp: msg.timestamp || new Date()
+          });
         }
       }
     }
+    res.json({ success: true, message: 'Sessions synced to Supabase.' });
+  } catch (err) {
+    console.error('[Supabase DB] Error bulk syncing sessions:', err.message);
+    res.status(500).json({ error: 'Failed to bulk sync sessions.' });
   }
-  writeFallbackDB(db);
-
-  // Sync to MongoDB if connected
-  if (mongoose.connection.readyState === 1) {
-    try {
-      for (const session of sessions) {
-        await Session.updateOne(
-          { id: session.id },
-          { $set: { id: session.id, userId, title: session.title, lastActive: new Date() } },
-          { upsert: true }
-        );
-        
-        if (session.messages && Array.isArray(session.messages)) {
-          for (const msg of session.messages) {
-            await Message.updateOne(
-              { id: msg.id },
-              { 
-                $set: { 
-                  id: msg.id,
-                  sessionId: session.id,
-                  userId,
-                  sender: msg.sender,
-                  text: msg.text,
-                  toolLogs: msg.toolLogs || [],
-                  attachment: msg.attachment || null,
-                  timestamp: msg.timestamp ? new Date(msg.timestamp) : new Date()
-                } 
-              },
-              { upsert: true }
-            );
-          }
-        }
-      }
-      return res.json({ success: true, message: 'Bulk sessions synced successfully to MongoDB.' });
-    } catch (err) {
-      console.warn('[Database] Bulk sync to MongoDB failed:', err.message);
-    }
-  }
-
-  res.json({ success: true, message: 'Bulk sessions synced successfully to local database.' });
 });
 
 // Endpoint for receiving client-side diagnostic logs

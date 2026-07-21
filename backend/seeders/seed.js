@@ -207,7 +207,8 @@ const seedBudgetData = {
 };
 
 const seedVendors = [
-  { id: 'v1', name: 'TCS Digital Assets', service: 'Contract Developer Provisioning', activeResources: 5, slaScore: 94, deliveryHistory: '94% on-time milestone delivery. Highly stable resource retention.', riskScore: 'Low', criticalDependency: 'Loan disbursal engine integrations.' }
+  { id: 'v1', name: 'TCS Digital Assets', service: 'Contract Developer Provisioning', activeResources: 5, slaScore: 94, deliveryHistory: '94% on-time milestone delivery. Highly stable resource retention.', riskScore: 'Low', criticalDependency: 'Loan disbursal engine integrations.' },
+  { id: 'v2', name: 'Cognizant Technology Solutions', service: 'Core Database Infrastructure', activeResources: 3, slaScore: 97, deliveryHistory: '97% SLA compliance on disaster recovery audits.', riskScore: 'Low', criticalDependency: 'Failover Payment kernel.' }
 ];
 
 const seedChangeRequests = [
@@ -326,6 +327,10 @@ async function runSeed() {
     }));
     await User.bulkCreate(hashedUsers);
 
+    // Seed Programs (Must run before Projects to resolve FK constraints)
+    console.log('[Seeder] Seeding Programs...');
+    await Program.bulkCreate(seedPrograms);
+
     // 2. Seed Projects & Milestones
     console.log('[Seeder] Seeding Projects and Milestones...');
     for (const projData of seedProjects) {
@@ -396,10 +401,6 @@ async function runSeed() {
     // 15. Seed Task Completion History
     console.log('[Seeder] Seeding Task Completion History...');
     await TaskCompletionHistory.bulkCreate(seedTaskCompletionHistory);
-
-    // 16. Seed Programs
-    console.log('[Seeder] Seeding Programs...');
-    await Program.bulkCreate(seedPrograms);
 
     // 17. Seed Assumptions
     console.log('[Seeder] Seeding Assumptions...');

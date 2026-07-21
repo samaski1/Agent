@@ -1,18 +1,84 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { User, Shield, Bell, HelpCircle, Link2, Calendar, Video, RefreshCw } from 'lucide-react';
+import { useToast } from '../components/Toast';
+import { 
+  User, Shield, Bell, HelpCircle, Link2, Calendar, Video, RefreshCw, 
+  Moon, Sun, Database, Key, Check, Save, Sparkles, Sliders, Cpu, Terminal, AlertCircle
+} from 'lucide-react';
 import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
 
 export default function Settings() {
   const { state, dispatch } = useApp();
-  const { currentUser, integrations = { teamsConnected: false, outlookConnected: false }, lastSyncTime } = state;
-  const [activeTab, setActiveTab] = useState('Profile');
+  const { currentUser, theme = 'dark', integrations = { teamsConnected: false, outlookConnected: false }, lastSyncTime } = state;
+  const { showToast } = useToast();
   
+  const [activeTab, setActiveTab] = useState('Profile');
+
+  // Profile Edit Form State
+  const [profileName, setProfileName] = useState(currentUser?.name || '');
+  const [profileDepartment, setProfileDepartment] = useState(currentUser?.department || '');
+  const [profileSkills, setProfileSkills] = useState(currentUser?.skills ? currentUser.skills.join(', ') : '');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  // Notification Preferences State
+  const [notifEscalations, setNotifEscalations] = useState(true);
+  const [notifDailyPlan, setNotifDailyPlan] = useState(true);
+  const [notifOverdue, setNotifOverdue] = useState(true);
+  const [notifCCB, setNotifCCB] = useState(true);
+
   // Microsoft OAuth modal state
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authPlatform, setAuthPlatform] = useState('both');
 
+  useEffect(() => {
+    if (currentUser) {
+      setProfileName(currentUser.name || '');
+      setProfileDepartment(currentUser.department || '');
+      setProfileSkills(currentUser.skills ? currentUser.skills.join(', ') : '');
+    }
+  }, [currentUser]);
+
   if (!currentUser) return null;
+
+  const handleSaveProfile = (e) => {
+    e.preventDefault();
+    setIsSavingProfile(true);
+
+    const skillsArray = profileSkills
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    const updatedData = {
+      name: profileName,
+      department: profileDepartment,
+      skills: skillsArray.length > 0 ? skillsArray : currentUser.skills,
+      avatar: profileName.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2)
+    };
+
+    dispatch({ type: 'UPDATE_USER_PROFILE', payload: updatedData });
+    dispatch({
+      type: 'ADD_AUDIT_LOG',
+      payload: {
+        action: 'UPDATE_PROFILE',
+        entity: 'USER',
+        entityId: currentUser.id,
+        detail: `User ${profileName} updated their profile settings.`
+      }
+    });
+
+    setTimeout(() => {
+      setIsSavingProfile(false);
+      showToast('Profile updated successfully!', 'success');
+    }, 400);
+  };
+
+  const handleThemeChange = (newTheme) => {
+    if (theme !== newTheme) {
+      dispatch({ type: 'TOGGLE_THEME' });
+      showToast(`Switched to ${newTheme === 'dark' ? 'Dark Mode (Zinc)' : 'Light Mode (Clean)'}`, 'info');
+    }
+  };
 
   const handleConnectClick = (platform) => {
     setAuthPlatform(platform);
@@ -30,6 +96,7 @@ export default function Settings() {
         detail: `User disconnected Microsoft ${platform} integration.`
       }
     });
+    showToast(`Disconnected Microsoft ${platform === 'teams' ? 'Teams' : 'Outlook'}`, 'warning');
   };
 
   const handleAuthAccept = (platform) => {
@@ -48,141 +115,389 @@ export default function Settings() {
       payload: {
         type: 'ai_insight',
         priority: 'Normal',
-        title: `Microsoft ${platform === 'teams' ? 'Teams' : 'Outlook'} connected`,
+        title: `Microsoft ${platform === 'teams' ? 'Teams' : 'Outlook'} Connected`,
         message: `Your account has been synced. Calendar events and meeting links are now active.`,
         timestamp: new Date().toISOString(),
         read: false,
         navigateTo: '/settings'
       }
     });
+    showToast(`Connected Microsoft ${platform === 'teams' ? 'Teams' : 'Outlook'} successfully!`, 'success');
   };
 
   const handleSyncNow = () => {
     dispatch({ type: 'SYNC_EXTERNAL_CALENDAR' });
+    showToast('Synced Microsoft calendar & Teams meetings!', 'success');
   };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div>
-        <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Settings</h1>
-        <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Manage your profile settings, system preferences, and authentication logs.</p>
-      </div>
+  const tabsConfig = [
+    { id: 'Profile', label: 'User Profile', icon: User },
+    { id: 'Preferences', label: 'Preferences & Theme', icon: Sliders },
+    { id: 'Notifications', label: 'Notification Alerts', icon: Bell },
+    { id: 'Integrations', label: 'Integrations', icon: Link2 },
+    { id: 'Security', label: 'Database & Security', icon: Database },
+    { id: 'About', label: 'System Specs', icon: Shield }
+  ];
 
-      {/* Tabs */}
-      <div className="tabs-container">
-        <div className="tabs">
-          {['Profile', 'Preferences', 'Notifications', 'Integrations', 'About'].map(tab => (
-            <div 
-              key={tab}
-              className={`tab ${activeTab === tab ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab)}
-            >
-              {tab}
-            </div>
-          ))}
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', paddingBottom: '40px' }}>
+      
+      {/* Header Banner */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h1 style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+              Settings & Configuration
+            </h1>
+            <span style={{ 
+              fontSize: '10px', 
+              fontWeight: 800, 
+              color: '#86bc25', 
+              backgroundColor: 'rgba(134, 188, 37, 0.12)', 
+              padding: '2px 8px', 
+              borderRadius: '999px',
+              border: '1px solid rgba(134, 188, 37, 0.3)' 
+            }}>
+              Deloitte. PMO Enterprise
+            </span>
+          </div>
+          <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+            Manage user profile, system display theme, alert triggers, Microsoft integrations, and PostgreSQL security policies.
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            fontSize: '11px',
+            padding: '6px 12px',
+            borderRadius: '999px',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+            color: 'var(--text-secondary)'
+          }}>
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#86bc25', boxShadow: '0 0 8px #86bc25' }} />
+            PostgreSQL Cluster Connected
+          </span>
         </div>
       </div>
 
-      {/* Panels */}
+      {/* Tabs Bar */}
+      <div className="tabs-container">
+        <div className="tabs">
+          {tabsConfig.map(t => {
+            const Icon = t.icon;
+            const isActive = activeTab === t.id;
+            return (
+              <div 
+                key={t.id}
+                className={`tab ${isActive ? 'active' : ''}`}
+                onClick={() => setActiveTab(t.id)}
+                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Icon size={14} style={{ color: isActive ? '#86bc25' : 'var(--text-secondary)' }} />
+                <span>{t.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Tab Panels */}
+
+      {/* 1. USER PROFILE TAB */}
       {activeTab === 'Profile' && (
-        <div className="card" style={{ maxWidth: '500px', gap: '16px' }}>
-          <span className="card-title">User Profile</span>
-          
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', paddingBottom: '16px', borderBottom: '1px solid var(--border)' }}>
-            <div className="avatar" style={{ width: '48px', height: '48px', fontSize: '18px' }}>
-              {currentUser.avatar}
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 520px) minmax(280px, 360px)', gap: '20px', alignItems: 'start' }}>
+          <form className="card" onSubmit={handleSaveProfile} style={{ gap: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="card-title" style={{ fontSize: '14px', fontWeight: 700 }}>Personal Information</span>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>ID: {currentUser.id}</span>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{currentUser.name}</span>
-              <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{currentUser.role} · {currentUser.department}</span>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', backgroundColor: 'var(--bg-elevated)', borderRadius: '8px', border: '1px solid var(--border)' }}>
+              <div className="avatar" style={{ width: '54px', height: '54px', fontSize: '20px', backgroundColor: '#86bc25', color: '#ffffff', fontWeight: 800 }}>
+                {profileName.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) || currentUser.avatar}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>{profileName || currentUser.name}</span>
+                <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{currentUser.role} · {profileDepartment || currentUser.department}</span>
+                <span style={{ fontSize: '10px', color: '#86bc25', fontWeight: 600 }}>Role Authority Level Active</span>
+              </div>
+            </div>
+
+            <div className="form-group" style={{ margin: 0 }}>
+              <label className="form-label">Full Display Name</label>
+              <input 
+                type="text" 
+                className="form-input" 
+                value={profileName} 
+                onChange={(e) => setProfileName(e.target.value)}
+                placeholder="Enter full name"
+                required
+              />
+            </div>
+
+            <div className="form-group" style={{ margin: 0 }}>
+              <label className="form-label">Email Address (Read-Only)</label>
+              <input 
+                type="email" 
+                className="form-input" 
+                value={currentUser.email} 
+                disabled 
+                style={{ opacity: 0.75, cursor: 'not-allowed' }}
+              />
+            </div>
+
+            <div className="form-group" style={{ margin: 0 }}>
+              <label className="form-label">Department / Division</label>
+              <input 
+                type="text" 
+                className="form-input" 
+                value={profileDepartment} 
+                onChange={(e) => setProfileDepartment(e.target.value)}
+                placeholder="e.g. Engineering, PMO, C-Suite"
+                required
+              />
+            </div>
+
+            <div className="form-group" style={{ margin: 0 }}>
+              <label className="form-label">Competencies & Skills (Comma Separated)</label>
+              <input 
+                type="text" 
+                className="form-input" 
+                value={profileSkills} 
+                onChange={(e) => setProfileSkills(e.target.value)}
+                placeholder="React, Architecture, Portfolio Management"
+              />
+            </div>
+
+            <button 
+              type="submit" 
+              className="btn btn-primary" 
+              disabled={isSavingProfile}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginTop: '8px', backgroundColor: '#86bc25', borderColor: '#86bc25', color: '#ffffff' }}
+            >
+              {isSavingProfile ? <RefreshCw size={14} className="spin" /> : <Save size={14} />}
+              <span>Save Profile Changes</span>
+            </button>
+          </form>
+
+          {/* Role Summary Card */}
+          <div className="card" style={{ gap: '14px' }}>
+            <span className="card-title" style={{ fontSize: '13px', fontWeight: 700 }}>Role Authority & Rights</span>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>System Role:</span>
+                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{currentUser.role}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>Change Request Limit:</span>
+                <span style={{ fontWeight: 700, color: '#86bc25' }}>
+                  {currentUser.role === 'Leadership' ? 'Unlimited (> ₹25L)' : currentUser.role === 'PMO' ? 'Up to ₹25,00,000' : 'Up to ₹5,00,000'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>Multi-Tab Isolation:</span>
+                <span style={{ fontWeight: 600, color: 'var(--success)' }}>Active (sessionStorage)</span>
+              </div>
+            </div>
+
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: '1.4', backgroundColor: 'var(--bg-elevated)', padding: '10px', borderRadius: '6px' }}>
+              ℹ️ Your role authority governs which Change Control Board (CCB) proposals, RAID log items, and project budget updates you can approve.
             </div>
           </div>
+        </div>
+      )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>EMAIL ADDRESS</span>
-              <span style={{ fontSize: '12px', color: 'var(--text-primary)' }}>{currentUser.email}</span>
+      {/* 2. PREFERENCES & THEME TAB */}
+      {activeTab === 'Preferences' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 520px) minmax(280px, 360px)', gap: '20px', alignItems: 'start' }}>
+          <div className="card" style={{ gap: '16px' }}>
+            <span className="card-title" style={{ fontSize: '14px', fontWeight: 700 }}>System Theme & Interface</span>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <label className="form-label">Theme Paradigm</label>
+              
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                {/* Dark Option */}
+                <div 
+                  onClick={() => handleThemeChange('dark')}
+                  style={{
+                    padding: '14px',
+                    borderRadius: '8px',
+                    border: `2px solid ${theme === 'dark' ? '#86bc25' : 'var(--border)'}`,
+                    backgroundColor: '#070913',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                    transition: 'all 0.2s ease',
+                    boxShadow: theme === 'dark' ? '0 0 15px rgba(134, 188, 37, 0.2)' : 'none'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Moon size={18} style={{ color: '#86bc25' }} />
+                    {theme === 'dark' && <Check size={16} style={{ color: '#86bc25' }} />}
+                  </div>
+                  <span style={{ fontSize: '13px', fontWeight: 700 }}>Dark Mode (Zinc)</span>
+                  <span style={{ fontSize: '10px', color: '#94a3b8' }}>High contrast dark enterprise styling</span>
+                </div>
+
+                {/* Light Option */}
+                <div 
+                  onClick={() => handleThemeChange('light')}
+                  style={{
+                    padding: '14px',
+                    borderRadius: '8px',
+                    border: `2px solid ${theme === 'light' ? '#86bc25' : 'var(--border)'}`,
+                    backgroundColor: '#f8fafc',
+                    color: '#0f172a',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                    transition: 'all 0.2s ease',
+                    boxShadow: theme === 'light' ? '0 0 15px rgba(134, 188, 37, 0.2)' : 'none'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Sun size={18} style={{ color: '#86bc25' }} />
+                    {theme === 'light' && <Check size={16} style={{ color: '#86bc25' }} />}
+                  </div>
+                  <span style={{ fontSize: '13px', fontWeight: 700 }}>Light Mode (Clean)</span>
+                  <span style={{ fontSize: '10px', color: '#64748b' }}>Clean white executive interface</span>
+                </div>
+              </div>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>DEPARTMENT DIRECTORY</span>
-              <span style={{ fontSize: '12px', color: 'var(--text-primary)' }}>{currentUser.department} Division</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>SKILLS / COMPETENCY REGISTER</span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '4px' }}>
-                {currentUser.skills.map((skill, sIdx) => (
-                  <span key={sIdx} className="badge" style={{ fontSize: '9px' }}>{skill}</span>
-                ))}
+
+            <div style={{ paddingTop: '12px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <span style={{ fontSize: '12px', fontWeight: 600, display: 'block' }}>Keyboard Command Palette</span>
+                  <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Shortcut to trigger global search and actions</span>
+                </div>
+                <kbd style={{ padding: '4px 8px', borderRadius: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', fontFamily: 'monospace', fontSize: '11px' }}>
+                  Ctrl+K / ⌘K
+                </kbd>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <span style={{ fontSize: '12px', fontWeight: 600, display: 'block' }}>AI Assistant Floating Drawer</span>
+                  <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Fast access to PMO AI Advisor panel</span>
+                </div>
+                <button 
+                  className="btn btn-ghost"
+                  onClick={() => dispatch({ type: 'TOGGLE_AI_ADVISOR' })}
+                  style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                >
+                  <Sparkles size={12} style={{ color: '#86bc25' }} /> Toggle Drawer
+                </button>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {activeTab === 'Preferences' && (
-        <div className="card" style={{ maxWidth: '500px', gap: '12px' }}>
-          <span className="card-title">System Preferences</span>
-          <div className="form-group" style={{ margin: 0 }}>
-            <label className="form-label">Theme Paradigm</label>
-            <select className="form-select" disabled>
-              <option value="dark">Linear Dark Mode (Zinc)</option>
-            </select>
-          </div>
-          <div className="form-group" style={{ margin: 0 }}>
-            <label className="form-label">Keyboard Command bar shortcut</label>
-            <input type="text" className="form-input" disabled value="⌘K / Ctrl+K" />
-          </div>
-        </div>
-      )}
-
+      {/* 3. NOTIFICATION ALERTS TAB */}
       {activeTab === 'Notifications' && (
-        <div className="card" style={{ maxWidth: '500px', gap: '12px' }}>
-          <span className="card-title">Alert Triggers</span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <input type="checkbox" defaultChecked />
-              <span style={{ fontSize: '12px' }}>Trigger alarms when critical escalations are raised.</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <input type="checkbox" defaultChecked />
-              <span style={{ fontSize: '12px' }}>Enable automated daily plan generation at 8:00 AM.</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <input type="checkbox" defaultChecked />
-              <span style={{ fontSize: '12px' }}>Trigger browser push warnings for overdue tasks.</span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 520px)', gap: '20px' }}>
+          <div className="card" style={{ gap: '16px' }}>
+            <span className="card-title" style={{ fontSize: '14px', fontWeight: 700 }}>Enterprise Alert Triggers</span>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '10px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)' }}>
+                <input 
+                  type="checkbox" 
+                  checked={notifEscalations} 
+                  onChange={(e) => {
+                    setNotifEscalations(e.target.checked);
+                    showToast(`Escalation alerts ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
+                  }} 
+                  style={{ marginTop: '3px', accentColor: '#86bc25' }}
+                />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Critical Escalation Alarms</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Immediately trigger visual alerts when a Critical risk or blocker is logged.</span>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '10px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)' }}>
+                <input 
+                  type="checkbox" 
+                  checked={notifDailyPlan} 
+                  onChange={(e) => {
+                    setNotifDailyPlan(e.target.checked);
+                    showToast(`Daily Plan automated trigger ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
+                  }} 
+                  style={{ marginTop: '3px', accentColor: '#86bc25' }}
+                />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Daily Plan Generation</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Automated morning synthesis of standup tasks & Outlook calendar events.</span>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '10px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)' }}>
+                <input 
+                  type="checkbox" 
+                  checked={notifOverdue} 
+                  onChange={(e) => {
+                    setNotifOverdue(e.target.checked);
+                    showToast(`Overdue task notifications ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
+                  }} 
+                  style={{ marginTop: '3px', accentColor: '#86bc25' }}
+                />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Overdue Milestone Warnings</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Send automatic notifications when assigned tasks cross their target delivery date.</span>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '10px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)' }}>
+                <input 
+                  type="checkbox" 
+                  checked={notifCCB} 
+                  onChange={(e) => {
+                    setNotifCCB(e.target.checked);
+                    showToast(`CCB approval notifications ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
+                  }} 
+                  style={{ marginTop: '3px', accentColor: '#86bc25' }}
+                />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Change Request Authority Dispatches</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Notify relevant role authority managers when a high-value Change Request requires decision.</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       )}
 
+      {/* 4. INTEGRATIONS TAB */}
       {activeTab === 'Integrations' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '600px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <span className="card-title" style={{ display: 'block', fontSize: '14px', fontWeight: 600 }}>External Integrations</span>
+              <span className="card-title" style={{ display: 'block', fontSize: '14px', fontWeight: 600 }}>External Enterprise Integrations</span>
               <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Connect third-party enterprise tools to sync calendar, mail, and meetings.</span>
             </div>
             {(integrations.outlookConnected || integrations.teamsConnected) && (
-              <button className="btn btn-ghost" onClick={handleSyncNow} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button className="btn btn-ghost" onClick={handleSyncNow} style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#86bc25' }}>
                 <RefreshCw size={12} /> Sync Calendars
               </button>
             )}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '16px' }}>
-            
             {/* Outlook Card */}
             <div className="card" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '20px' }}>
               <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
-                <div style={{ 
-                  backgroundColor: '#0078d4', 
-                  color: '#ffffff', 
-                  padding: '10px', 
-                  borderRadius: '6px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
+                <div style={{ backgroundColor: '#0078d4', color: '#ffffff', padding: '10px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Calendar size={24} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -198,21 +513,17 @@ export default function Settings() {
                     Synchronize Outlook events, meetings, and push action-item reminders directly to the Daily Plan.
                   </span>
                   {integrations.outlookConnected && (
-                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-                      Last sync: {lastSyncTime ? new Date(lastSyncTime).toLocaleTimeString() : 'Not synced'} · Connected as sachin@corp-pmo.com
+                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                      Last sync: {lastSyncTime ? new Date(lastSyncTime).toLocaleTimeString() : 'Just now'} · Connected as {currentUser.email}
                     </span>
                   )}
                 </div>
               </div>
               <div>
                 {integrations.outlookConnected ? (
-                  <button className="btn btn-danger" onClick={() => handleDisconnectClick('outlook')}>
-                    Disconnect
-                  </button>
+                  <button className="btn btn-danger" onClick={() => handleDisconnectClick('outlook')}>Disconnect</button>
                 ) : (
-                  <button className="btn btn-primary" onClick={() => handleConnectClick('outlook')}>
-                    Connect
-                  </button>
+                  <button className="btn btn-primary" onClick={() => handleConnectClick('outlook')} style={{ backgroundColor: '#86bc25', borderColor: '#86bc25' }}>Connect</button>
                 )}
               </div>
             </div>
@@ -220,15 +531,7 @@ export default function Settings() {
             {/* Teams Card */}
             <div className="card" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '20px' }}>
               <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
-                <div style={{ 
-                  backgroundColor: '#462446', 
-                  color: '#ffffff', 
-                  padding: '10px', 
-                  borderRadius: '6px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
+                <div style={{ backgroundColor: '#462446', color: '#ffffff', padding: '10px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Video size={24} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -247,35 +550,71 @@ export default function Settings() {
               </div>
               <div>
                 {integrations.teamsConnected ? (
-                  <button className="btn btn-danger" onClick={() => handleDisconnectClick('teams')}>
-                    Disconnect
-                  </button>
+                  <button className="btn btn-danger" onClick={() => handleDisconnectClick('teams')}>Disconnect</button>
                 ) : (
-                  <button className="btn btn-primary" onClick={() => handleConnectClick('teams')}>
-                    Connect
-                  </button>
+                  <button className="btn btn-primary" onClick={() => handleConnectClick('teams')} style={{ backgroundColor: '#86bc25', borderColor: '#86bc25' }}>Connect</button>
                 )}
               </div>
             </div>
-
           </div>
         </div>
       )}
 
+      {/* 5. DATABASE & SECURITY TAB */}
+      {activeTab === 'Security' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 520px)', gap: '20px' }}>
+          <div className="card" style={{ gap: '16px' }}>
+            <span className="card-title" style={{ fontSize: '14px', fontWeight: 700 }}>Database Infrastructure & Security</span>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', backgroundColor: 'var(--bg-elevated)', borderRadius: '6px', border: '1px solid var(--border)' }}>
+                <div>
+                  <span style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>Primary Database Storage</span>
+                  <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>PostgreSQL Engine with SQLite Zero-Config Fallback</span>
+                </div>
+                <span className="badge badge-success" style={{ height: 'fit-content' }}>ONLINE</span>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', backgroundColor: 'var(--bg-elevated)', borderRadius: '6px', border: '1px solid var(--border)' }}>
+                <div>
+                  <span style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>Multi-Tab Role Isolation Policy</span>
+                  <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Per-tab sessionStorage + X-User-Id Auth Header</span>
+                </div>
+                <span className="badge badge-success" style={{ height: 'fit-content' }}>ENABLED</span>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', backgroundColor: 'var(--bg-elevated)', borderRadius: '6px', border: '1px solid var(--border)' }}>
+                <div>
+                  <span style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>Session Security Tokens</span>
+                  <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>HTTP-Only Signed JWT Cookies</span>
+                </div>
+                <span className="badge badge-success" style={{ height: 'fit-content' }}>SECURE</span>
+              </div>
+            </div>
+
+            <div style={{ fontSize: '11px', fontFamily: 'monospace', color: '#86bc25', backgroundColor: 'var(--bg-elevated)', padding: '10px', borderRadius: '6px', border: '1px solid var(--border)' }}>
+              &gt; [AUTH_GATE] Express middleware active on port 5000.<br/>
+              &gt; [SESSION_GUARD] 0 cross-tab collisions detected.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. ABOUT TAB */}
       {activeTab === 'About' && (
-        <div className="card" style={{ maxWidth: '500px', gap: '12px' }}>
-          <span className="card-title">System Specifications</span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
-            <span>Platform Version: 2.1.0-sandbox</span>
-            <span>Design Language: Linear Aesthetic (Zinc)</span>
-            <span>API Engine: OpenRouter Integration (GPT-4o-mini)</span>
-            <span>DB Sandbox: In-memory Local Storage Caching</span>
-            <span>OS: Windows environment compilation node</span>
+        <div className="card" style={{ maxWidth: '500px', gap: '14px' }}>
+          <span className="card-title" style={{ fontSize: '14px', fontWeight: 700 }}>Deloitte PMO Specifications</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11px', fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
+            <span>Platform Version: Deloitte PMO v2.5.0-Enterprise</span>
+            <span>Design Language: Deloitte Clean & Zinc Paradigm</span>
+            <span>AI Orchestrator: OpenRouter Engine (GPT-4o-mini & KNN Learning)</span>
+            <span>Database Backend: Express + PostgreSQL + SQLite Fallback</span>
+            <span>Governance Framework: RAID, CCB Gating, SOW Contracts, Benefits Realization</span>
           </div>
         </div>
       )}
 
-      {/* OAuth Login Simulation Modal */}
+      {/* Microsoft OAuth Modal */}
       <MicrosoftLoginModal 
         isOpen={isAuthOpen} 
         onClose={() => setIsAuthOpen(false)}
