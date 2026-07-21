@@ -110,7 +110,11 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
             sheetTexts.push(`--- Sheet: ${sheetName} ---\n${sheetText}`);
           }
         });
-        parsedText = sheetTexts.join('\n\n') || 'Empty spreadsheet.';
+        let rawText = sheetTexts.join('\n\n') || 'Empty spreadsheet.';
+        if (rawText.length > 30000) {
+          rawText = rawText.substring(0, 30000) + `\n\n...[Spreadsheet content capped to first 30,000 characters for optimal AI analysis.]`;
+        }
+        parsedText = rawText;
       } catch (parseErr) {
         console.error('[Upload API] Excel parsing error:', parseErr);
         parsedText = 'Error parsing Excel spreadsheet.';

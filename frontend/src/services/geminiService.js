@@ -639,10 +639,16 @@ Active User: ${appState.currentUser ? `${appState.currentUser.name} (${appState.
           content = `[Image attachment: ${att.name} (failed to load)]\n\n${msg.text || ''}`;
         }
       } else if (att.fileType === 'application/pdf' || att.parsedText) {
+        const rawText = att.parsedText || '';
+        const maxCharLimit = 30000;
+        const truncatedText = rawText.length > maxCharLimit 
+          ? rawText.substring(0, maxCharLimit) + `\n\n...[Note: Extracted text truncated to first 30,000 characters (${rawText.length} total chars) to fit model context bounds.]`
+          : rawText;
+
         content = `[Document: ${att.name} (Size: ${Math.round(att.size / 1024)} KB)
 Extracted Text:
 ---START---
-${att.parsedText || ''}
+${truncatedText}
 ---END---]
 
 ${msg.text || ''}`;
@@ -682,7 +688,8 @@ ${msg.text || ''}`;
           model: DEFAULT_MODEL,
           messages: messages,
           tools: AGENT_TOOLS,
-          tool_choice: 'auto'
+          tool_choice: 'auto',
+          max_tokens: 2048
         })
       });
 
@@ -773,7 +780,7 @@ ${msg.text || ''}`;
   } catch (error) {
     console.error('API Error in callGeminiAgent:', error);
     return {
-      text: `Failed to connect with OpenRouter. Technical reason: ${error.message}. Please verify your API key configuration.`,
+      text: `Failed to connect with Deloitte AI Gateway. Technical reason: ${error.message}. Please verify your network connection.`,
       toolLogs
     };
   }
