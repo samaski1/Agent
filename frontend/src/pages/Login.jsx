@@ -2,10 +2,13 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Cpu, Shield, Briefcase, Code, Crown } from 'lucide-react';
+import { useMsal } from "@azure/msal-react";
+import { loginRequest } from "../authConfig";
 
 export default function Login() {
   const { state, dispatch } = useApp();
   const navigate = useNavigate();
+  const { instance } = useMsal();
   const { users } = state;
   const [selectedRole, setSelectedRole] = useState(null);
   const [isTeamsAuthenticating, setIsTeamsAuthenticating] = useState(false);
@@ -52,25 +55,41 @@ export default function Login() {
     navigate('/');
   };
 
-  const handleTeamsLogin = () => {
+  const handleTeamsLogin = async () => {
     setIsTeamsAuthenticating(true);
     setTeamsStep(1);
 
-    // Step 1: Redirect simulation
-    setTimeout(() => {
+    try {
+      // Step 1: Trigger Microsoft Sign-In popup window
+      const loginResponse = await instance.loginPopup(loginRequest);
+      const account = loginResponse.account;
+      
       setTeamsStep(2);
-    }, 1000);
 
-    // Step 2: Session creation
-    setTimeout(() => {
-      setTeamsStep(3);
-    }, 2200);
+      // Step 2: Build local user payload from MS claims
+      setTimeout(() => {
+        setTeamsStep(3);
+        
+        setTimeout(() => {
+          const authenticatedUser = {
+            id: `ms_${account.localAccountId}`,
+            name: account.name,
+            email: account.username,
+            role: "Team Member", // Default role
+            avatar: account.name.split(" ").map(n => n[0]).join(""),
+            department: "Engineering",
+            workload: 0,
+            available: true
+          };
 
-    // Step 3: Complete login
-    setTimeout(() => {
-      const defaultTeamsUser = defaultUsersMap.u3; // Logs in as Sachin Maski
-      performLogin(defaultTeamsUser, 'MICROSOFT_TEAMS_SSO');
-    }, 3200);
+          performLogin(authenticatedUser, 'MICROSOFT_TEAMS_SSO');
+        }, 1000);
+      }, 1000);
+
+    } catch (error) {
+      console.error("Microsoft Teams SSO login failed:", error);
+      setIsTeamsAuthenticating(false);
+    }
   };
 
   return (
@@ -119,7 +138,7 @@ export default function Login() {
             {rolesConfig.map(role => {
               const Icon = role.icon;
               const isSelected = selectedRole?.id === role.id;
-              const matchedUser = users.find(u => u.id === role.id);
+              const matchedUser = (users || []).find(u => u.id === role.id);
               return (
                 <div 
                   key={role.id}
