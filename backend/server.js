@@ -161,7 +161,11 @@ app.post('/api/ai/chat', async (req, res) => {
   }
   try {
     const parsedUrl = url.parse(AI_GATEWAY_URL);
-    const bodyString = JSON.stringify(req.body);
+    const payload = {
+      ...req.body,
+      max_tokens: 2048
+    };
+    const bodyString = JSON.stringify(payload);
 
     const reqOptions = {
       hostname: parsedUrl.hostname,

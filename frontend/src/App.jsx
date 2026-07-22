@@ -26,6 +26,7 @@ import Login from './pages/Login';
 import CalendarPage from './pages/CalendarPage';
 import BoardDeck from './pages/BoardDeck';
 import SilentMonitor from './pages/SilentMonitor';
+import ActivityRequests from './pages/ActivityRequests';
 import { ShieldAlert } from 'lucide-react';
 import { useToast } from './components/Toast';
 
@@ -203,6 +204,11 @@ export default function App() {
               </RouteGuard>
             } />
             <Route path="/silent-monitor" element={<SilentMonitor />} />
+            <Route path="/activity-requests" element={
+              <RouteGuard allowedRoles={['Team Member', 'Manager', 'PMO', 'Leadership']}>
+                <ActivityRequests />
+              </RouteGuard>
+            } />
           </Routes>
         </div>
       </div>

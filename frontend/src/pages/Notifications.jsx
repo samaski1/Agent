@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { 
   Bell, AlertTriangle, CheckCircle, Zap, DollarSign, Check, 
   Send, Clock, User, AlertOctagon, Info, Sparkles, Trash2, Eye,
-  ExternalLink, ArrowRight
+  ExternalLink, ArrowRight, X, FolderKanban, CheckSquare, Shield
 } from 'lucide-react';
 import SendReminderModal from '../components/SendReminderModal';
 import { useToast } from '../components/Toast';
@@ -13,15 +13,24 @@ export default function Notifications() {
   const { state, dispatch } = useApp();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const { notifications, projects, tasks = [], currentUser } = state;
+  const { notifications = [], projects = [], tasks = [], currentUser } = state;
   const [filter, setFilter] = useState('All');
   const [showReminderModal, setShowReminderModal] = useState(false);
+  const [selectedNotif, setSelectedNotif] = useState(null);
 
   const isManager = currentUser?.role === 'Manager';
 
   const handleMarkRead = (id, title) => {
     dispatch({ type: 'MARK_NOTIFICATION_READ', payload: id });
     showToast(`Marked "${title}" as read`, 'info');
+  };
+
+  const handleDeleteNotif = (id, title) => {
+    dispatch({ type: 'DELETE_NOTIFICATION', payload: id });
+    showToast(`Deleted notification "${title}"`, 'info');
+    if (selectedNotif?.id === id) {
+      setSelectedNotif(null);
+    }
   };
 
   const handleMarkAllRead = () => {
@@ -81,10 +90,16 @@ export default function Notifications() {
     let path = notif.navigateTo;
     let tId = notif.taskId;
 
-    if (!path) {
+    const title = notif.title ? notif.title.toLowerCase() : '';
+    const message = notif.message ? notif.message.toLowerCase() : '';
+
+    // Override if it is about a task approval or request
+    if (title.includes('approval') || title.includes('request') || message.includes('requested focus task') || message.includes('approval')) {
+      path = '/activity-requests';
+    }
+
+    if (!path || path === '/notifications') {
       const type = notif.type;
-      const title = notif.title ? notif.title.toLowerCase() : '';
-      const message = notif.message ? notif.message.toLowerCase() : '';
 
       if (type === 'escalation' || title.includes('escalation') || title.includes('blocker') || title.includes('failure')) {
         path = '/escalations';
@@ -116,7 +131,7 @@ export default function Notifications() {
       }
     }
 
-    // Role-based path overriding
+    // Role-based path safety
     if (currentUser?.role === 'Team Member') {
       const blockedPaths = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck', '/projects'];
       const basePath = path.split('?')[0];
@@ -134,7 +149,7 @@ export default function Notifications() {
   };
 
   const getRouteLabel = (resolvedPath) => {
-    if (!resolvedPath) return null;
+    if (!resolvedPath) return 'View Details';
     const route = resolvedPath.split('?')[0];
     const labels = {
       '/daily-plan': 'Daily Plan',
@@ -150,13 +165,20 @@ export default function Notifications() {
     };
     return labels[route] || route.replace('/', '').replace(/-/g, ' ');
   };
-
   const handleNavigate = (resolvedPath, notif) => {
+    if (!notif.read) {
+      dispatch({ type: 'MARK_NOTIFICATION_READ', payload: notif.id });
+    }
     if (resolvedPath) {
-      if (!notif.read) {
-        dispatch({ type: 'MARK_NOTIFICATION_READ', payload: notif.id });
+      const basePath = resolvedPath.split('?')[0];
+      if (basePath === '/notifications') {
+        setSelectedNotif(notif);
+      } else {
+        showToast(`Navigating to ${getRouteLabel(resolvedPath)}...`, 'info');
+        navigate(resolvedPath);
       }
-      navigate(resolvedPath);
+    } else {
+      setSelectedNotif(notif);
     }
   };
 
@@ -172,7 +194,7 @@ export default function Notifications() {
         <div>
           <h1 style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>Notification Center</h1>
           <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Real-time workspace alerts, compliance updates, and autonomous agency reports.
+            Real-time workspace alerts, compliance updates, and autonomous agency reports (Synced to Supabase Cloud).
           </p>
         </div>
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -180,113 +202,150 @@ export default function Notifications() {
             <button
               className="btn btn-primary"
               onClick={() => setShowReminderModal(true)}
-              style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px' }}
+              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
             >
-              <Send size={13} />
-              Send Reminder
+              <Send size={14} /> Send Team Nudge
             </button>
           )}
+
           {unreadCount > 0 && (
-            <button 
-              className="btn" 
-              onClick={handleMarkAllRead} 
-              style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 16px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+            <button
+              className="btn btn-secondary"
+              onClick={handleMarkAllRead}
+              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
             >
-              <Check size={14} /> Mark all read
+              <Check size={14} /> Mark All Read ({unreadCount})
             </button>
           )}
         </div>
       </div>
 
-      {/* Metrics board */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
-        {[
-          { label: 'Unread Alerts', value: unreadCount, sub: 'Needs attention', color: unreadCount > 0 ? '#818cf8' : 'var(--text-muted)' },
-          { label: 'Critical Paths', value: criticalCount, sub: 'Milestone delays', color: criticalCount > 0 ? '#f85149' : 'var(--text-muted)' },
-          { label: 'High Priority', value: highCount, sub: 'Action required', color: highCount > 0 ? '#ff8c00' : 'var(--text-muted)' },
-          { label: 'Broadcasts', value: notifications.length, sub: 'Telemetry feed', color: 'var(--accent)' }
-        ].map((m, idx) => (
-          <div key={idx} style={{
-            padding: '16px 20px',
-            borderRadius: '12px',
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px'
-          }}>
-            <span style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              {m.label}
-            </span>
-            <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: m.color, lineHeight: 1 }}>
-              {m.value}
-            </span>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{m.sub}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Manager quick announcement helper */}
-      {isManager && (
+      {/* Overview Stat Badges */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+        gap: '12px'
+      }}>
         <div style={{
+          padding: '16px',
+          borderRadius: '10px',
+          border: '1px solid var(--border)',
+          backgroundColor: 'var(--bg-surface)',
           display: 'flex',
           alignItems: 'center',
-          gap: '12px',
-          padding: '14px 18px',
-          borderRadius: '10px',
-          backgroundColor: 'rgba(129,140,248,0.06)',
-          border: '1px solid rgba(129,140,248,0.18)',
+          gap: '14px'
         }}>
-          <Sparkles size={16} style={{ color: '#818cf8', flexShrink: 0 }} />
-          <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-            You are logged in as a <strong>Manager</strong>. You have administrative access to broadcast reminder nudges. 
-            {sentReminders.length > 0 && (
-              <span> You have sent <strong style={{ color: '#818cf8' }}>{sentReminders.length} reminder(s)</strong> to team members.</span>
-            )}
-          </p>
+          <div style={{
+            width: '40px',
+            height: '40px',
+            borderRadius: '8px',
+            backgroundColor: 'rgba(134, 188, 37, 0.12)',
+            border: '1px solid rgba(134, 188, 37, 0.3)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#86bc25'
+          }}>
+            <Bell size={20} />
+          </div>
+          <div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>{notifications.length}</div>
+            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Total System Alerts</div>
+          </div>
         </div>
-      )}
 
-      {/* Tab Switcher */}
-      <div className="tabs-container" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '1px' }}>
-        <div className="tabs" style={{ display: 'flex', gap: '8px' }}>
-          {tabs.map(t => (
-            <button
-              key={t}
-              className={`tab ${filter === t ? 'active' : ''}`}
-              onClick={() => setFilter(t)}
-              style={{
-                padding: '10px 18px',
-                fontSize: '13px',
-                fontWeight: 600,
-                border: 'none',
-                background: 'transparent',
-                color: filter === t ? 'var(--text-primary)' : 'var(--text-muted)',
-                borderBottom: filter === t ? '2px solid var(--accent)' : '2px solid transparent',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              {t}
-              {t === 'Sent Reminders' && sentReminders.length > 0 && (
-                <span style={{
-                  fontSize: '10px',
-                  fontWeight: 700,
-                  padding: '2px 8px',
-                  borderRadius: '10px',
-                  backgroundColor: 'rgba(129,140,248,0.15)',
-                  color: '#818cf8',
-                  fontFamily: 'var(--font-mono)'
-                }}>
-                  {sentReminders.length}
-                </span>
-              )}
-            </button>
-          ))}
+        <div style={{
+          padding: '16px',
+          borderRadius: '10px',
+          border: '1px solid var(--border)',
+          backgroundColor: 'var(--bg-surface)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '14px'
+        }}>
+          <div style={{
+            width: '40px',
+            height: '40px',
+            borderRadius: '8px',
+            backgroundColor: unreadCount > 0 ? 'rgba(255, 140, 0, 0.12)' : 'var(--bg-page)',
+            border: `1px solid ${unreadCount > 0 ? 'rgba(255, 140, 0, 0.3)' : 'var(--border)'}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: unreadCount > 0 ? '#ff8c00' : 'var(--text-muted)'
+          }}>
+            <Zap size={20} />
+          </div>
+          <div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>{unreadCount}</div>
+            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Unread Alerts</div>
+          </div>
         </div>
+
+        <div style={{
+          padding: '16px',
+          borderRadius: '10px',
+          border: '1px solid var(--border)',
+          backgroundColor: 'var(--bg-surface)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '14px'
+        }}>
+          <div style={{
+            width: '40px',
+            height: '40px',
+            borderRadius: '8px',
+            backgroundColor: criticalCount > 0 ? 'rgba(248, 81, 73, 0.12)' : 'var(--bg-page)',
+            border: `1px solid ${criticalCount > 0 ? 'rgba(248, 81, 73, 0.3)' : 'var(--border)'}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: criticalCount > 0 ? '#f85149' : 'var(--text-muted)'
+          }}>
+            <AlertOctagon size={20} />
+          </div>
+          <div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>{criticalCount + highCount}</div>
+            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>High Priority Blockers</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs Filter */}
+      <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
+        {tabs.map(t => (
+          <button
+            key={t}
+            onClick={() => setFilter(t)}
+            style={{
+              padding: '6px 14px',
+              borderRadius: '6px',
+              border: 'none',
+              backgroundColor: filter === t ? 'var(--bg-elevated)' : 'transparent',
+              color: filter === t ? 'var(--text-primary)' : 'var(--text-secondary)',
+              fontSize: '12px',
+              fontWeight: filter === t ? 600 : 400,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px'
+            }}
+          >
+            {t}
+            {t === 'Unread' && unreadCount > 0 && (
+              <span style={{
+                backgroundColor: '#ff8c00',
+                color: 'white',
+                fontSize: '10px',
+                fontWeight: 700,
+                padding: '0 6px',
+                borderRadius: '10px'
+              }}>
+                {unreadCount}
+              </span>
+            )}
+          </button>
+        ))}
       </div>
 
       {/* Feed Container */}
@@ -315,9 +374,10 @@ export default function Notifications() {
               <div
                 key={notif.id}
                 onClick={() => {
-                  if (resolvedPath) {
-                    handleNavigate(resolvedPath, notif);
+                  if (!notif.read) {
+                    dispatch({ type: 'MARK_NOTIFICATION_READ', payload: notif.id });
                   }
+                  setSelectedNotif(notif);
                 }}
                 style={{
                   display: 'flex',
@@ -330,12 +390,10 @@ export default function Notifications() {
                   transition: 'all 0.15s ease',
                   borderLeft: `4px solid ${notif.read ? 'var(--border)' : pConfig.color}`,
                   boxShadow: notif.read ? 'none' : '0 4px 12px rgba(0,0,0,0.08)',
-                  cursor: resolvedPath ? 'pointer' : 'default'
+                  cursor: 'pointer'
                 }}
                 onMouseEnter={e => {
-                  if (resolvedPath) {
-                    e.currentTarget.style.borderColor = 'var(--accent)';
-                  }
+                  e.currentTarget.style.borderColor = 'var(--accent)';
                 }}
                 onMouseLeave={e => {
                   e.currentTarget.style.borderColor = 'var(--border)';
@@ -465,73 +523,189 @@ export default function Notifications() {
                 {/* Action Buttons */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignSelf: 'center', flexShrink: 0 }}>
                   {/* Navigate Button */}
-                  {resolvedPath && (
-                    <button 
-                      onClick={(e) => { e.stopPropagation(); handleNavigate(resolvedPath, notif); }}
-                      title={`Open in ${getRouteLabel(resolvedPath)}`}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: '6px',
-                        border: '1px solid var(--accent)',
-                        backgroundColor: 'transparent',
-                        color: 'var(--accent)',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        transition: 'all 0.15s ease',
-                        whiteSpace: 'nowrap'
-                      }}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.backgroundColor = 'var(--accent)';
-                        e.currentTarget.style.color = 'white';
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.backgroundColor = 'transparent';
-                        e.currentTarget.style.color = 'var(--accent)';
-                      }}
-                    >
-                      View <ArrowRight size={12} />
-                    </button>
-                  )}
-
-                  {/* Mark Read Button */}
-                  {!notif.read && !isSentReminder && (
-                    <button 
-                      onClick={(e) => { e.stopPropagation(); handleMarkRead(notif.id, notif.title); }}
-                      title="Mark as Read"
-                      style={{
-                        padding: '6px',
-                        borderRadius: '6px',
-                        border: 'none',
-                        backgroundColor: 'transparent',
-                        color: 'var(--text-muted)',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        transition: 'all 0.15s ease'
-                      }}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.backgroundColor = 'var(--bg-page)';
-                        e.currentTarget.style.color = 'var(--accent)';
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.backgroundColor = 'transparent';
-                        e.currentTarget.style.color = 'var(--text-muted)';
-                      }}
-                    >
-                      <Check size={14} />
-                    </button>
-                  )}
+                  <button 
+                    onClick={(e) => { e.stopPropagation(); handleNavigate(resolvedPath, notif); }}
+                    title={`Open in ${getRouteLabel(resolvedPath)}`}
+                    style={{
+                      padding: '6px 14px',
+                      borderRadius: '6px',
+                      border: '1px solid var(--accent)',
+                      backgroundColor: 'var(--accent)',
+                      color: 'white',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      transition: 'all 0.15s ease',
+                      whiteSpace: 'nowrap'
+                    }}
+                    onMouseEnter={e => {
+                      e.currentTarget.style.opacity = 0.9;
+                    }}
+                    onMouseLeave={e => {
+                      e.currentTarget.style.opacity = 1;
+                    }}
+                  >
+                    View <ArrowRight size={12} />
+                  </button>
                 </div>
               </div>
             );
           })
         )}
       </div>
+
+      {/* Interactive Notification Detail Modal */}
+      {selectedNotif && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.65)',
+          backdropFilter: 'blur(4px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          padding: '16px'
+        }}>
+          <div style={{
+            width: '100%',
+            maxWidth: '520px',
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border)',
+            borderRadius: '12px',
+            boxShadow: '0 20px 40px rgba(0,0,0,0.4)',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column'
+          }}>
+            {/* Header */}
+            <div style={{
+              padding: '18px 24px',
+              borderBottom: '1px solid var(--border)',
+              display: 'flex',
+              justify: 'space-between',
+              alignItems: 'center',
+              backgroundColor: 'var(--bg-elevated)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '6px',
+                  backgroundColor: getPriorityConfig(selectedNotif.priority).bg,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  {getNotificationIcon(selectedNotif.type)}
+                </div>
+                <div>
+                  <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Notification Inspection</h3>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Synced from Supabase Cloud</span>
+                </div>
+              </div>
+              <button 
+                onClick={() => setSelectedNotif(null)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
+                  padding: '4px'
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {selectedNotif.title}
+                </span>
+                {selectedNotif.priority && (
+                  <span style={{
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    padding: '3px 10px',
+                    borderRadius: '4px',
+                    color: getPriorityConfig(selectedNotif.priority).color,
+                    backgroundColor: getPriorityConfig(selectedNotif.priority).bg,
+                    border: `1px solid ${getPriorityConfig(selectedNotif.priority).border}`
+                  }}>
+                    {selectedNotif.priority.toUpperCase()}
+                  </span>
+                )}
+              </div>
+
+              <div style={{
+                padding: '14px',
+                borderRadius: '8px',
+                backgroundColor: 'var(--bg-page)',
+                border: '1px solid var(--border)',
+                fontSize: '13px',
+                color: 'var(--text-secondary)',
+                lineHeight: 1.6
+              }}>
+                {selectedNotif.message}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '12px', color: 'var(--text-secondary)' }}>
+                <div>
+                  <strong>Category:</strong> <span style={{ textTransform: 'capitalize' }}>{selectedNotif.type}</span>
+                </div>
+                <div>
+                  <strong>Timestamp:</strong> {new Date(selectedNotif.timestamp).toLocaleString()}
+                </div>
+                {selectedNotif.projectId && (
+                  <div style={{ gridColumn: 'span 2' }}>
+                    <strong>Project ID:</strong> {selectedNotif.projectId}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div style={{
+              padding: '16px 24px',
+              borderTop: '1px solid var(--border)',
+              display: 'flex',
+              justify: 'flex-end',
+              alignItems: 'center',
+              backgroundColor: 'var(--bg-elevated)',
+              gap: '10px'
+            }}>
+              <button
+                className="btn btn-ghost"
+                onClick={() => setSelectedNotif(null)}
+              >
+                Close
+              </button>
+
+              {resolveNotificationRoute(selectedNotif) && resolveNotificationRoute(selectedNotif).split('?')[0] !== '/notifications' && (
+                <button
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const path = resolveNotificationRoute(selectedNotif);
+                    setSelectedNotif(null);
+                    handleNavigate(path, selectedNotif);
+                  }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                >
+                  Open in {getRouteLabel(resolveNotificationRoute(selectedNotif))} <ArrowRight size={14} />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Broadcast Reminder Modal */}
       {showReminderModal && (

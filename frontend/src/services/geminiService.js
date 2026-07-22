@@ -3,7 +3,7 @@
 // so requests are routed through our backend proxy, which injects the API key
 // server-side and forwards to https://chat.inuatintgenw.deloitte.com/api/chat/completions
 const OPENROUTER_URL = import.meta.env.VITE_AI_URL || 'http://localhost:5000/api/ai/chat';
-const DEFAULT_MODEL = import.meta.env.VITE_DEFAULT_MODEL || 'gptoss-120b-wishcode-intuat';
+const DEFAULT_MODEL = import.meta.env.VITE_DEFAULT_MODEL || 'google/gemini-2.0-flash-001';
 
 // Define tools recognized by the OpenRouter AI model
 export const AGENT_TOOLS = [
@@ -622,7 +622,9 @@ Active User: ${appState.currentUser ? `${appState.currentUser.name} (${appState.
   messages.push({ role: 'system', content: SYSTEM_PROMPT });
   messages.push(contextMessage);
 
-  for (const msg of chatHistory) {
+  const recentHistory = chatHistory.length > 12 ? chatHistory.slice(-12) : chatHistory;
+
+  for (const msg of recentHistory) {
     const role = msg.sender === 'user' ? 'user' : 'assistant';
     let content = msg.text || '';
 
@@ -640,9 +642,9 @@ Active User: ${appState.currentUser ? `${appState.currentUser.name} (${appState.
         }
       } else if (att.fileType === 'application/pdf' || att.parsedText) {
         const rawText = att.parsedText || '';
-        const maxCharLimit = 30000;
+        const maxCharLimit = 12000;
         const truncatedText = rawText.length > maxCharLimit 
-          ? rawText.substring(0, maxCharLimit) + `\n\n...[Note: Extracted text truncated to first 30,000 characters (${rawText.length} total chars) to fit model context bounds.]`
+          ? rawText.substring(0, maxCharLimit) + `\n\n...[Note: Extracted text capped to first 12,000 characters (${rawText.length} total chars) to preserve model prompt token allowance.]`
           : rawText;
 
         content = `[Document: ${att.name} (Size: ${Math.round(att.size / 1024)} KB)

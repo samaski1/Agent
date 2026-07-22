@@ -674,7 +674,16 @@ I can perform system updates directly in response to your requests. Try using th
       sender: 'user',
       text: text || `Uploaded document: ${attachment?.name || 'file'}`,
       timestamp: new Date().toISOString(),
-      ...(attachment && { attachment })
+      ...(attachment && { 
+        attachment: {
+          ...attachment,
+          ...(attachment.parsedText && {
+            parsedText: attachment.parsedText.length > 12000
+              ? attachment.parsedText.substring(0, 12000) + '\n\n...[Spreadsheet content capped to first 12,000 characters for optimal AI analysis.]'
+              : attachment.parsedText
+          })
+        }
+      })
     };
 
     setAttachment(null);

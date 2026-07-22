@@ -534,6 +534,10 @@ function appReducer(state, action) {
       newState.notifications = state.notifications.map(n => ({ ...n, read: true }));
       break;
 
+    case 'DELETE_NOTIFICATION':
+      newState.notifications = state.notifications.filter(n => n.id !== action.payload);
+      break;
+
     // Escalations
     case 'ADD_ESCALATION':
       newState.escalations = [action.payload, ...state.escalations];
@@ -1322,6 +1326,11 @@ export function AppProvider({ children }) {
         case 'MARK_ALL_NOTIFICATIONS_READ': {
           await api.put('/notifications/read-all');
           dispatch(action);
+          break;
+        }
+        case 'DELETE_NOTIFICATION': {
+          await api.delete(`/notifications/${action.payload}`);
+          dispatch({ type: 'DELETE_NOTIFICATION', payload: action.payload });
           break;
         }
         case 'ADD_ESCALATION': {
