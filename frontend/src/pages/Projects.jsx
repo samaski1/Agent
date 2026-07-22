@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import CreateProjectModal from '../components/CreateProjectModal';
 import { Plus, Calendar, DollarSign, ArrowRight, FolderKanban } from 'lucide-react';
+import { Card } from '@heroui/react';
 
 export default function Projects() {
   const { state } = useApp();
@@ -69,13 +70,13 @@ export default function Projects() {
         {filteredProjects.map(p => {
           const spentPct = Math.round((p.spent / p.budget) * 100);
           return (
-            <div 
+            <Card 
               key={p.id} 
-              className="card"
+              className="card transition-all duration-300 hover:scale-[1.01] hover:shadow-lg border border-[var(--border)] bg-[var(--bg-card)]"
               onClick={() => navigate(`/projects/${p.id}`)}
               style={{ cursor: 'pointer' }}
             >
-              <div className="card-header">
+              <Card.Header className="card-header p-0 flex justify-between items-center bg-transparent">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ 
                     fontFamily: 'var(--font-mono)', 
@@ -92,52 +93,46 @@ export default function Projects() {
                   {getPriorityBadge(p.priority)}
                 </div>
                 {getHealthBadge(p.health)}
-              </div>
+              </Card.Header>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="card-title">{p.name}</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 500 }}>Client: {p.clientName}</span>
-              </div>
-
-              <span className="card-body" style={{ 
-                display: '-webkit-box', 
-                WebkitLineClamp: 2, 
-                WebkitBoxOrient: 'vertical', 
-                overflow: 'hidden',
-                height: '36px' 
-              }}>
-                {p.description}
-              </span>
-
-              {/* Progress */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Deliverables Progress</span>
-                  <span style={{ fontFamily: 'var(--font-mono)' }}>{p.progress}%</span>
+              <Card.Content className="p-0 flex flex-col gap-3 bg-transparent">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <Card.Title className="card-title text-base font-semibold leading-tight">{p.name}</Card.Title>
+                  <Card.Description style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 500 }}>Client: {p.clientName}</Card.Description>
                 </div>
-                <div className="progress-bar">
-                  <div className="progress-fill" style={{ width: `${p.progress}%` }} />
-                </div>
-              </div>
 
-              {/* Metrics summary */}
-              <div style={{ 
-                display: 'flex', 
-                justifyContent: 'space-between', 
-                borderTop: '1px solid var(--border)',
-                paddingTop: '12px',
-                marginTop: '4px',
-                fontSize: '11px',
-                color: 'var(--text-muted)'
-              }}>
+                <span className="card-body" style={{ 
+                  display: '-webkit-box', 
+                  WebkitLineClamp: 2, 
+                  WebkitBoxOrient: 'vertical', 
+                  overflow: 'hidden',
+                  height: '36px',
+                  fontSize: '13px'
+                }}>
+                  {p.description}
+                </span>
+
+                {/* Progress */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Deliverables Progress</span>
+                    <span style={{ fontFamily: 'var(--font-mono)' }}>{p.progress}%</span>
+                  </div>
+                  <div className="progress-bar">
+                    <div className="progress-fill" style={{ width: `${p.progress}%` }} />
+                  </div>
+                </div>
+              </Card.Content>
+
+              <Card.Footer className="card-footer p-0 flex justify-between border-t border-[var(--border)] pt-3 mt-1 bg-transparent text-[11px] text-[var(--text-muted)]">
                 <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <Calendar size={12} /> {p.endDate}
                 </span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <DollarSign size={12} /> INR {p.spent / 100000}L spent ({spentPct}%)
                 </span>
-              </div>
-            </div>
+              </Card.Footer>
+            </Card>
           );
         })}
       </div>
