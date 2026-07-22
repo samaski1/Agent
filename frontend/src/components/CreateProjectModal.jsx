@@ -3,68 +3,84 @@ import { useApp } from '../context/AppContext';
 import { X } from 'lucide-react';
 
 export default function CreateProjectModal({ isOpen, onClose }) {
-  const { dispatch } = useApp();
+  const { state, dispatch } = useApp();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
     description: '',
     priority: 'Medium',
     startDate: '2026-06-20',
     endDate: '2026-12-31',
-    budget: '',
+    budget: '5000000',
     clientName: ''
   });
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name) return;
+    if (!formData.name.trim()) return;
 
-    // Generate project code from name
-    const words = formData.name.split(' ');
-    const codePrefix = words.map(w => w[0] || '').join('').toUpperCase().substring(0, 3);
-    const code = `IND-${codePrefix || 'PRJ'}`;
+    setIsSubmitting(true);
+    setErrorMsg(null);
 
-    const newId = `p_${Date.now()}`;
-    const projectObj = {
-      id: newId,
-      name: formData.name,
-      code,
-      description: formData.description,
-      status: 'Planning',
-      health: 'On Track',
-      priority: formData.priority,
-      progress: 0,
-      budget: parseFloat(formData.budget) || 1000000,
-      spent: 0,
-      startDate: formData.startDate,
-      endDate: formData.endDate,
-      managerId: 'u2', // Default assignee manager
-      pmoId: 'u1',
-      clientName: formData.clientName || 'IndusBank Portfolio Group',
-      tags: ['New Project'],
-      milestones: [
-        { id: `m_${newId}_1`, title: 'Kickoff and Scoping', dueDate: formData.startDate, status: 'In Progress' }
-      ],
-      teamIds: ['u2', 'u3']
-    };
+    try {
+      const words = formData.name.trim().split(' ').filter(Boolean);
+      const codePrefix = words.map(w => w[0] || '').join('').toUpperCase().substring(0, 3);
+      const code = `IND-${codePrefix || 'PRJ'}-${Math.floor(100 + Math.random() * 900)}`;
 
-    dispatch({
-      type: 'ADD_PROJECT',
-      payload: projectObj
-    });
+      const currentUser = state?.currentUser;
+      const managerId = currentUser?.role === 'Manager' ? currentUser.id : (state?.users?.find(u => u.role === 'Manager')?.id || 'u2');
+      const pmoId = currentUser?.role === 'PMO' ? currentUser.id : (state?.users?.find(u => u.role === 'PMO')?.id || 'u1');
+      const activeUserId = currentUser?.id || managerId;
 
-    dispatch({
-      type: 'ADD_AUDIT_LOG',
-      payload: {
-        actionType: 'CREATE_PROJECT',
-        entity: `Project (${newId})`,
-        detail: `Created project: "${formData.name}" (Code: ${code}).`,
-        ipAddress: '192.168.10.12'
-      }
-    });
+      const newId = `p_${Date.now()}`;
+      const projectObj = {
+        id: newId,
+        name: formData.name.trim(),
+        code,
+        description: formData.description.trim(),
+        status: 'Planning',
+        health: 'On Track',
+        priority: formData.priority,
+        progress: 0,
+        budget: parseFloat(formData.budget) || 1000000,
+        spent: 0,
+        startDate: formData.startDate,
+        endDate: formData.endDate,
+        managerId,
+        pmoId,
+        clientName: formData.clientName.trim() || 'IndusBank Portfolio Group',
+        tags: ['New Project'],
+        milestones: [
+          { id: `m_${newId}_1`, title: 'Kickoff and Scoping', dueDate: formData.startDate, status: 'In Progress' }
+        ],
+        teamIds: Array.from(new Set([managerId, pmoId, activeUserId].filter(Boolean)))
+      };
 
-    onClose();
+      await dispatch({
+        type: 'ADD_PROJECT',
+        payload: projectObj
+      });
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'CREATE_PROJECT',
+          entity: `Project (${newId})`,
+          detail: `Created project: "${formData.name}" (Code: ${code}).`,
+          ipAddress: '192.168.10.12'
+        }
+      });
+
+      setIsSubmitting(false);
+      onClose();
+    } catch (err) {
+      console.error('Project creation failed:', err);
+      setErrorMsg(err.message || 'Failed to create project. Please try again.');
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -78,6 +94,11 @@ export default function CreateProjectModal({ isOpen, onClose }) {
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
+            {errorMsg && (
+              <div style={{ padding: '10px 14px', marginBottom: '14px', borderRadius: '6px', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#f87171', fontSize: '13px' }}>
+                {errorMsg}
+              </div>
+            )}
             <div className="form-group">
               <label className="form-label">Project Name</label>
               <input 
@@ -161,8 +182,10 @@ export default function CreateProjectModal({ isOpen, onClose }) {
             </div>
           </div>
           <div className="modal-footer">
-            <button type="button" className="btn" onClick={onClose}>Cancel</button>
-            <button type="submit" className="btn btn-primary">Create Project</button>
+            <button type="button" className="btn" onClick={onClose} disabled={isSubmitting}>Cancel</button>
+            <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+              {isSubmitting ? 'Creating Project...' : 'Create Project'}
+            </button>
           </div>
         </form>
       </div>

@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { Project, BudgetAllocation, AuditLog, Milestone, sequelize } = require('../models/index');
+const { Project, BudgetAllocation, AuditLog, Milestone, Notification, sequelize } = require('../models/index');
 const { verifyToken, requireRole } = require('../middleware/auth');
 
 // GET all projects
@@ -46,11 +46,29 @@ router.get('/:id', verifyToken, async (req, res) => {
   }
 });
 
-// POST create project (PMO / Manager only) (TRANSACTION RULE)
-router.post('/', verifyToken, requireRole(['PMO', 'Manager']), async (req, res) => {
-  const { name, code, description, status, health, priority, budget, spent, startDate, endDate, managerId, pmoId, clientName, tags, teamIds } = req.body;
-  const projectId = `p_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+// POST create project (PMO / Manager / Leadership) (TRANSACTION RULE)
+router.post('/', verifyToken, requireRole(['PMO', 'Manager', 'Leadership']), async (req, res) => {
+  const { id, name, code, description, status, health, priority, budget, spent, startDate, endDate, managerId, pmoId, clientName, tags, teamIds } = req.body;
+  const projectId = id || `p_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const ipAddress = req.ip || req.connection.remoteAddress;
+
+  // Ensure unique code to prevent Supabase PostgreSQL unique constraint errors
+  let finalCode = code || `IND-${(name || 'PRJ').substring(0, 3).toUpperCase()}`;
+  const existingProjWithCode = await Project.findOne({ where: { code: finalCode } });
+  if (existingProjWithCode) {
+    finalCode = `${finalCode}-${Math.floor(100 + Math.random() * 900)}`;
+  }
+
+  const assignedManagerId = managerId || req.user.id;
+  const assignedPmoId = pmoId || (req.user.role === 'PMO' ? req.user.id : 'u1');
+
+  // Build team IDs containing manager, PMO, and creator
+  const uniqueTeamIds = Array.from(new Set([
+    ...(Array.isArray(teamIds) ? teamIds : []),
+    assignedManagerId,
+    assignedPmoId,
+    req.user.id
+  ].filter(Boolean)));
 
   const t = await sequelize.transaction();
 
@@ -59,7 +77,7 @@ router.post('/', verifyToken, requireRole(['PMO', 'Manager']), async (req, res) 
     const project = await Project.create({
       id: projectId,
       name,
-      code,
+      code: finalCode,
       description,
       status: status || 'Planning',
       health: health || 'On Track',
@@ -69,11 +87,11 @@ router.post('/', verifyToken, requireRole(['PMO', 'Manager']), async (req, res) 
       spent: spent || 0,
       startDate,
       endDate,
-      managerId,
-      pmoId,
+      managerId: assignedManagerId,
+      pmoId: assignedPmoId,
       clientName,
       tags: tags || [],
-      teamIds: teamIds || []
+      teamIds: uniqueTeamIds
     }, { transaction: t });
 
     // 2. Create BudgetAllocation
@@ -94,9 +112,26 @@ router.post('/', verifyToken, requireRole(['PMO', 'Manager']), async (req, res) 
       userId: req.user.id,
       actionType: 'CREATE_PROJECT',
       entity: `Project (${projectId})`,
-      detail: `Project "${name}" (${code}) provisioned. Initial budget allocations set.`,
+      detail: `Project "${name}" (${finalCode}) provisioned. Initial budget allocations set.`,
       ipAddress
     }, { transaction: t });
+
+    // 4. Create Notifications for manager and PMO
+    const recipients = new Set([assignedManagerId, assignedPmoId].filter(Boolean));
+    for (const recipientId of recipients) {
+      await Notification.create({
+        id: `notif_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+        type: 'project_creation',
+        title: 'New Project Provisioned',
+        message: `Project "${name}" (${finalCode}) has been successfully provisioned.`,
+        projectId: projectId,
+        timestamp: new Date().toISOString(),
+        priority: 'High',
+        read: false,
+        recipientId,
+        navigateTo: '/projects'
+      }, { transaction: t });
+    }
 
     await t.commit();
     
@@ -107,7 +142,7 @@ router.post('/', verifyToken, requireRole(['PMO', 'Manager']), async (req, res) 
   } catch (err) {
     await t.rollback();
     console.error('[Transaction Failed] CREATE_PROJECT failed, rolled back:', err);
-    res.status(500).json({ error: 'Failed to create project. Transaction rolled back.' });
+    res.status(500).json({ error: 'Failed to create project: ' + err.message });
   }
 });
 

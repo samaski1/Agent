@@ -1,4 +1,4 @@
-let activeApiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+let activeApiBase = import.meta.env.VITE_API_URL || '/api';
 
 const handleResponse = async (response) => {
   if (!response.ok) {
@@ -19,8 +19,11 @@ const handleResponse = async (response) => {
   }
 
   try {
-    return await response.json();
+    const text = await response.text();
+    if (!text || text.trim() === '') return null;
+    return JSON.parse(text);
   } catch (e) {
+    console.error('[api.js] Failed to parse response JSON:', e);
     return null;
   }
 };
@@ -43,21 +46,9 @@ const getAuthHeaders = () => {
 };
 
 const resilientFetch = async (endpoint, options) => {
-  try {
-    const res = await fetch(`${activeApiBase}${endpoint}`, options);
-    return res;
-  } catch (err) {
-    // If port 5000 fails to connect, attempt fallback to port 5001
-    if (activeApiBase.includes(':5000')) {
-      const fallbackBase = activeApiBase.replace(':5000', ':5001');
-      try {
-        const res = await fetch(`${fallbackBase}${endpoint}`, options);
-        activeApiBase = fallbackBase;
-        return res;
-      } catch (fallbackErr) {}
-    }
-    throw err;
-  }
+  const apiBase = import.meta.env.VITE_API_URL || '/api';
+  const res = await fetch(`${apiBase}${endpoint}`, options);
+  return res;
 };
 
 export const api = {

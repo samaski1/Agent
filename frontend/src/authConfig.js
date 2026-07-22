@@ -9,7 +9,7 @@ export const msalConfig = {
     // The image had it truncated: 136c9e6d-8a24-495a-b036-74ec2e14d5...
     authority: `https://login.microsoftonline.com/${import.meta.env.VITE_AZURE_TENANT_ID || 'organizations'}`, 
     
-    redirectUri: window.location.origin,
+    redirectUri: window.location.origin + '/redirect.html',
     postLogoutRedirectUri: window.location.origin,
   },
   cache: {

@@ -216,67 +216,88 @@ export const meetings = [
     description: 'Daily synchronization to align on active tasks, discuss dependency blocks, and review milestone progress.',
     link: 'https://teams.microsoft.com/l/meetup-join/standup-sun-dharma',
     synced: true,
-    actionItems: [
-      { id: 'ma1_1', title: 'Review API gateway routing constraints', assigneeId: 'u3', status: 'Pending' },
-      { id: 'ma1_2', title: 'Update infrastructure credentials on development server', assigneeId: 'u4', status: 'Pending' }
-    ]
+    budget: 15000000, // INR 1.5 Crores
+    spent: 6200000,
+    startDate: '2026-03-01',
+    endDate: '2026-10-31',
+    managerId: 'u2',
+    pmoId: 'u1',
+    clientName: 'IndusBank Retail Assets division',
+    tags: ['Credit Line', 'Risk Assessment', 'Underwriting'],
+    milestones: [
+      { id: 'm1_1', title: 'Architecture Scoping Signoff', dueDate: '2026-04-10', status: 'Completed' },
+      { id: 'm1_2', title: 'Bureau Scoring Integration', dueDate: '2026-07-15', status: 'In Progress' },
+      { id: 'm1_3', title: 'UAT Pilot Release', dueDate: '2026-09-30', status: 'Planning' },
+    ],
+    teamIds: ['u2', 'u3', 'u8']
   },
   {
-    id: 'm2',
-    subject: 'UPK Milestone Review',
-    date: '2026-06-24',
-    startTime: '02:00 PM',
-    endTime: '03:00 PM',
-    platform: 'Teams',
-    organizer: 'Pratik Deshmukh',
-    attendees: ['Thrishin Anchan', 'Sachin Maski', 'Ananya Roy'],
-    description: 'Alignment session to review UX design layouts for the mobile client and merchant dashboards.',
-    link: 'https://teams.microsoft.com/l/meetup-join/upk-milestone-review',
-    synced: true,
-    actionItems: [
-      { id: 'ma2_1', title: 'Add dark mode toggle assets to Figma asset folder', assigneeId: 'u6', status: 'Pending' },
-      { id: 'ma2_2', title: 'Optimize client state management selectors', assigneeId: 'u3', status: 'Pending' }
-    ]
+    id: 'p2',
+    name: 'Unified Payment Kernel (UPK)',
+    code: 'IND-UPK',
+    description: 'Modernizing core payment routing APIs to support high-throughput UPI transactions, optimize database read gates, and configure disaster failover loops across Chennai and Mumbai databases.',
+    status: 'In Progress',
+    health: 'At Risk',
+    priority: 'Critical',
+    progress: 62,
+    budget: 28000000, // INR 2.8 Crores
+    spent: 18500000,
+    startDate: '2026-01-15',
+    endDate: '2026-08-30',
+    managerId: 'u2',
+    pmoId: 'u1',
+    clientName: 'IndusBank Payments Group',
+    tags: ['UPI Payments', 'Database Clusters', 'Failover API'],
+    milestones: [
+      { id: 'm2_1', title: 'VPC Provisioning Chennai', dueDate: '2026-02-28', status: 'Completed' },
+      { id: 'm2_2', title: 'Reconciliation Engine Beta', dueDate: '2026-05-20', status: 'Completed' },
+      { id: 'm2_3', title: 'High-Concurrency Load Testing', dueDate: '2026-07-10', status: 'In Progress' },
+    ],
+    teamIds: ['u2', 'u3', 'u7', 'u4']
   },
   {
-    id: 'm3',
-    subject: 'Rallip Architecture Board Review',
-    date: '2026-06-25',
-    startTime: '11:00 AM',
-    endTime: '12:00 PM',
-    platform: 'Outlook',
-    organizer: 'Pritish Naik',
-    attendees: ['Thrishin Anchan', 'Pratik Deshmukh', 'Sachin Maski'],
-    description: 'Outlook Calendar sync event: Executive architecture steering committee alignment on data schema migration.',
-    link: '',
-    synced: true,
-    actionItems: [
-      { id: 'ma3_1', title: 'Draft technical architecture diagram', assigneeId: 'u2', status: 'Pending' }
-    ]
+    id: 'p3',
+    name: 'Rallip Customer Wealth Portal',
+    code: 'IND-RLP',
+    description: 'Consolidating mutual funds, equity trades, and savings accounts into a single-pane client portal, incorporating Batched Tax reporting and automated regional payouts.',
+    status: 'Planning',
+    health: 'Delayed',
+    priority: 'Medium',
+    progress: 28,
+    budget: 9000000, // INR 90 Lakhs
+    spent: 7800000,
+    startDate: '2025-11-01',
+    endDate: '2026-08-15',
+    managerId: 'u7',
+    pmoId: 'u1',
+    clientName: 'IndusBank Wealth Operations',
+    tags: ['UI/UX', 'Mutual Funds', 'Corporate Payouts'],
+    milestones: [
+      { id: 'm3_1', title: 'Customer UX Focus Group', dueDate: '2025-12-15', status: 'Completed' },
+      { id: 'm3_2', title: 'Figma High-Fi Mockups', dueDate: '2026-02-28', status: 'Completed' },
+      { id: 'm3_3', title: 'Frontend Component Assembly', dueDate: '2026-06-15', status: 'In Progress' },
+    ],
+    teamIds: ['u7', 'u6', 'u3']
   }
 ];
 
-export function generateDailyPlan(userId, tasksList = tasks, projectsList = projects, escalationsList = escalations) {
-  const user = users.find(u => u.id === userId);
+export function generateDailyPlan(userId, tasksList = [], projectsList = [], escalationsList = [], usersList = []) {
+  const userListToUse = (usersList && usersList.length > 0) ? usersList : users;
+  const user = userListToUse.find(u => u.id === userId);
   if (!user) return null;
 
-  // Filter tasks assigned to user
-  const userTasks = tasksList.filter(t => t.assigneeId === userId && t.status !== 'Completed');
-  
-  // Filter active escalations assigned to user
-  const userEscalations = escalationsList.filter(esc => esc.assignedToId === userId && esc.status !== 'Resolved');
+  const userTasks = (tasksList || []).filter(t => t.assigneeId === userId && t.status !== 'Completed');
+  const userEscalations = (escalationsList || []).filter(esc => esc.assignedToId === userId && esc.status !== 'Resolved');
 
-  // Generate focus items list
   const focusItems = userTasks.map(t => {
-    const proj = projectsList.find(p => p.id === t.projectId);
-    
+    const proj = (projectsList || []).find(p => p.id === t.projectId);
     let aiNote = 'On track to meet deadline.';
     if (t.status === 'Blocked') {
-      aiNote = `CRITICAL: Blocked by task dependencies. Resolve blockers to resume progress.`;
-    } else if (new Date(t.deadline) < new Date()) {
+      aiNote = 'CRITICAL: Blocked by task dependencies. Resolve blockers to resume progress.';
+    } else if (t.deadline && new Date(t.deadline) < new Date()) {
       aiNote = `OVERDUE: Priority resolution required. Past due since ${t.deadline}.`;
     } else if (t.priority === 'Critical') {
-      aiNote = `High-importance task impacting critical path milestones.`;
+      aiNote = 'High-importance task impacting critical path milestones.';
     }
 
     return {
@@ -291,7 +312,6 @@ export function generateDailyPlan(userId, tasksList = tasks, projectsList = proj
     };
   });
 
-  // Blocked tasks
   const blockedCount = userTasks.filter(t => t.status === 'Blocked').length;
 
   return {
@@ -311,7 +331,7 @@ export function generateDailyPlan(userId, tasksList = tasks, projectsList = proj
       title: esc.title,
       priority: esc.priority,
       status: esc.status,
-      raisedBy: users.find(u => u.id === esc.raisedById)?.name || 'Unknown',
+      raisedBy: (userListToUse.find(u => u.id === esc.raisedById))?.name || 'Unknown',
       dueDate: esc.dueDate
     }))
   };

@@ -4,8 +4,10 @@ import { X, Clock, UserPlus, HeartPulse } from 'lucide-react';
 import { recommendBestResource, getSelfHealingActions } from '../utils/learningEngine';
 
 export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = '' }) {
-  const { state, dispatch } = useApp();
-  const { projects, users, taskCompletionHistory = [] } = state;
+  const { state, rawState, dispatch } = useApp();
+  const projects = rawState?.projects || [];
+  const users = rawState?.users || [];
+  const taskCompletionHistory = rawState?.taskCompletionHistory || [];
 
   const [formData, setFormData] = useState({
     title: '',
@@ -18,6 +20,18 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
     estimatedHours: '20',
     tagsInput: ''
   });
+
+  useEffect(() => {
+    if (projects.length > 0 && !formData.projectId) {
+      setFormData(prev => ({ ...prev, projectId: defaultProjectId || projects[0].id }));
+    }
+  }, [projects, defaultProjectId]);
+
+  useEffect(() => {
+    if (users.length > 0 && !formData.assigneeId) {
+      setFormData(prev => ({ ...prev, assigneeId: users[0].id }));
+    }
+  }, [users]);
 
   const [etaSuggestion, setEtaSuggestion] = useState(null);
   const [resourceRecommendations, setResourceRecommendations] = useState(null);
@@ -228,6 +242,8 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
           timestamp: new Date().toISOString(),
           priority: 'Normal',
           read: false,
+          recipientId: formData.assigneeId,
+          taskId: newId,
           navigateTo: '/tasks'
         }
       });

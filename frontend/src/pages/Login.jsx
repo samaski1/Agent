@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Cpu, Shield, Briefcase, Code, Crown } from 'lucide-react';
-import { useMsal } from "@azure/msal-react";
-import { loginRequest } from "../authConfig";
+import { PublicClientApplication } from "@azure/msal-browser";
+import { msalConfig, loginRequest } from "../authConfig";
+import { api } from '../services/api';
 
 export default function Login() {
   const { state, dispatch } = useApp();
   const navigate = useNavigate();
-  const { instance } = useMsal();
   const { users } = state;
   const [selectedRole, setSelectedRole] = useState(null);
   const [isTeamsAuthenticating, setIsTeamsAuthenticating] = useState(false);
@@ -36,23 +36,37 @@ export default function Login() {
     }
   };
 
-  const performLogin = (user, method) => {
-    dispatch({
-      type: 'SET_USER',
-      payload: user
-    });
-
-    dispatch({
-      type: 'ADD_AUDIT_LOG',
-      payload: {
-        actionType: 'LOGIN',
-        entity: 'Session',
-        detail: `User ${user.name} signed in via ${method} as ${user.role}.`,
-        ipAddress: '192.168.10.12'
+  const performLogin = async (user, method) => {
+    try {
+      let activeUser = user;
+      try {
+        const res = await api.post('/auth/login', { email: user.email });
+        if (res && res.success && res.user) {
+          activeUser = res.user;
+        }
+      } catch (authErr) {
+        console.warn('Backend auth check fallback:', authErr);
       }
-    });
 
-    navigate('/');
+      dispatch({
+        type: 'SET_USER_DIRECT',
+        payload: activeUser
+      });
+
+      dispatch({
+        type: 'ADD_AUDIT_LOG',
+        payload: {
+          actionType: 'LOGIN',
+          entity: 'Session',
+          detail: `User ${activeUser.name} signed in via ${method} as ${activeUser.role}.`,
+          ipAddress: '192.168.10.12'
+        }
+      });
+
+      navigate('/');
+    } catch (err) {
+      console.error('Login error:', err);
+    }
   };
 
   const handleTeamsLogin = async () => {
@@ -60,31 +74,48 @@ export default function Login() {
     setTeamsStep(1);
 
     try {
-      // Step 1: Trigger Microsoft Sign-In popup window
-      const loginResponse = await instance.loginPopup(loginRequest);
+      // Step 1: Instantiate and initialize PublicClientApplication directly
+      const pca = new PublicClientApplication(msalConfig);
+      await pca.initialize();
+
+      // Step 2: Trigger Microsoft Sign-In popup window
+      const loginResponse = await pca.loginPopup(loginRequest);
       const account = loginResponse.account;
       
       setTeamsStep(2);
 
-      // Step 2: Build local user payload from MS claims
-      setTimeout(() => {
+      // Step 3: Register/Login the user on the backend
+      const res = await api.post('/auth/microsoft-login', {
+        email: account.username,
+        name: account.name,
+        localAccountId: account.localAccountId
+      });
+
+      if (res && res.success) {
         setTeamsStep(3);
         
         setTimeout(() => {
-          const authenticatedUser = {
-            id: `ms_${account.localAccountId}`,
-            name: account.name,
-            email: account.username,
-            role: "Team Member", // Default role
-            avatar: account.name.split(" ").map(n => n[0]).join(""),
-            department: "Engineering",
-            workload: 0,
-            available: true
-          };
+          // Perform local state setup directly without double api call
+          dispatch({
+            type: 'SET_USER_DIRECT',
+            payload: res.user
+          });
+          
+          dispatch({
+            type: 'ADD_AUDIT_LOG',
+            payload: {
+              actionType: 'LOGIN',
+              entity: 'Session',
+              detail: `User ${res.user.name} signed in via MICROSOFT_TEAMS_SSO as ${res.user.role}.`,
+              ipAddress: '192.168.10.12'
+            }
+          });
 
-          performLogin(authenticatedUser, 'MICROSOFT_TEAMS_SSO');
+          navigate('/');
         }, 1000);
-      }, 1000);
+      } else {
+        throw new Error("Backend authentication failed.");
+      }
 
     } catch (error) {
       console.error("Microsoft Teams SSO login failed:", error);
@@ -138,7 +169,7 @@ export default function Login() {
             {rolesConfig.map(role => {
               const Icon = role.icon;
               const isSelected = selectedRole?.id === role.id;
-              const matchedUser = (users || []).find(u => u.id === role.id);
+              const matchedUser = (users && users.length > 0 ? users.find(u => u.id === role.id) : null) || defaultUsersMap[role.id];
               return (
                 <div 
                   key={role.id}

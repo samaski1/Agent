@@ -17,6 +17,7 @@ const {
   Vendor, 
   ChangeRequest, 
   Meeting,
+  DailyPlanItem,
   Assumption,
   Issue,
   Program,
@@ -129,7 +130,9 @@ const seedTasks = [
   { id: 't10', projectId: 'p1', title: 'Implement backend API endpoints for commercial lending', description: 'Develop endpoints for business loans evaluation processes.', status: 'Blocked', priority: 'Critical', assigneeId: 'u8', deadline: '2026-07-05', progress: 10, estimatedHours: 60, loggedHours: 6, tags: ['API', 'Sun Dharma'], dependsOn: ['t9'], complexity: 'High', taskType: 'API', startedAt: '2026-06-15T09:00:00Z', completedAt: null, delayReason: 'Dependency blocked', reassignmentCount: 0, lastActivityAt: '2026-07-05T09:00:00Z' },
   { id: 't11', projectId: 'p1', title: 'Develop React frontend forms for commercial lending', description: 'Create responsive forms for loan applicants and management views.', status: 'Blocked', priority: 'High', assigneeId: 'u4', deadline: '2026-07-15', progress: 0, estimatedHours: 45, loggedHours: 0, tags: ['Frontend', 'Sun Dharma'], dependsOn: ['t10'], complexity: 'Medium', taskType: 'Frontend', startedAt: null, completedAt: null, delayReason: 'Dependency blocked', reassignmentCount: 0 },
   { id: 't12', projectId: 'p2', title: 'UPI Gateway Performance Tuning', description: 'Optimize request routing and connection pooling for the payments gateway.', status: 'To Do', priority: 'High', assigneeId: 'u3', deadline: '2026-06-23', progress: 0, estimatedHours: 30, loggedHours: 15, tags: ['UPI', 'UPK'], complexity: 'High', taskType: 'DevOps', startedAt: null, completedAt: null, delayReason: null, reassignmentCount: 0 },
-  { id: 't13', projectId: 'p2', title: 'Verify PMO Audit Lending Compliance', description: 'Verify payments routing complies with PMO audit lending rules.', status: 'Blocked', priority: 'Critical', assigneeId: 'u1', deadline: '2026-07-08', progress: 0, estimatedHours: 20, loggedHours: 0, tags: ['Compliance', 'Audit'], dependsOn: ['t12'], complexity: 'Low', taskType: 'Documentation', startedAt: null, completedAt: null, delayReason: 'Dependency blocked', reassignmentCount: 0, lastActivityAt: '2026-07-03T09:00:00Z' }
+  { id: 't13', projectId: 'p2', title: 'Verify PMO Audit Lending Compliance', description: 'Verify payments routing complies with PMO audit lending rules.', status: 'Blocked', priority: 'Critical', assigneeId: 'u1', deadline: '2026-07-08', progress: 0, estimatedHours: 20, loggedHours: 0, tags: ['Compliance', 'Audit'], dependsOn: ['t12'], complexity: 'Low', taskType: 'Documentation', startedAt: null, completedAt: null, delayReason: 'Dependency blocked', reassignmentCount: 0, lastActivityAt: '2026-07-03T09:00:00Z' },
+  { id: 't14', projectId: 'p3', title: 'Audit wealth advisory risk parameters', description: 'Review high net worth profiles against modern regulatory compliance guides.', status: 'In Progress', priority: 'High', assigneeId: 'u5', deadline: '2026-07-28', progress: 50, estimatedHours: 30, loggedHours: 15, tags: ['Compliance', 'Risk'], complexity: 'Medium', taskType: 'Documentation', startedAt: '2026-07-01T09:00:00Z', completedAt: null, delayReason: null, reassignmentCount: 0 },
+  { id: 't15', projectId: 'p3', title: 'Optimize portfolio allocation API calculations', description: 'Address latency bottleneck in heavy portfolio risk scenarios.', status: 'To Do', priority: 'High', assigneeId: 'u7', deadline: '2026-07-25', progress: 0, estimatedHours: 40, loggedHours: 0, tags: ['API', 'Wealth'], complexity: 'High', taskType: 'API', startedAt: null, completedAt: null, delayReason: null, reassignmentCount: 0 }
 ];
 
 const seedTaskCompletionHistory = [
@@ -309,6 +312,36 @@ const seedContracts = [
   { id: 'ct2', vendorId: 'v2', projectId: 'p2', title: 'Cognizant Database Architecture Consulting', value: 3000000, startDate: '2026-01-15', endDate: '2026-08-30', status: 'Active', renewalDeadline: '2026-07-31', actualSpend: 1200000 }
 ];
 
+const seedDailyPlanItems = [
+  // u1 Thrishin
+  { id: 'dp_u1_1', userId: 'u1', title: 'Review compliance documents for Sun Dharma', completed: true, priority: 'High' },
+  { id: 'dp_u1_2', userId: 'u1', title: 'Prepare PMO audit review slides', completed: false, priority: 'Medium' },
+  { id: 'dp_u1_3', userId: 'u1', title: 'Sync with Pratik on UPI milestone blocks', completed: false, priority: 'High' },
+  // u2 Pratik
+  { id: 'dp_u2_1', userId: 'u2', title: 'Fix heap memory leak under high concurrency', completed: false, priority: 'High' },
+  { id: 'dp_u2_2', userId: 'u2', title: 'Approve change requests for database migrations', completed: true, priority: 'Medium' },
+  { id: 'dp_u2_3', userId: 'u2', title: 'Mentor Priyanshu on unit test setup', completed: false, priority: 'Low' },
+  // u3 Sachin
+  { id: 'dp_u3_1', userId: 'u3', title: 'Implement JWT token resets', completed: true, priority: 'High' },
+  { id: 'dp_u3_2', userId: 'u3', title: 'Integrate mutual fund tax layout CSV parser', completed: false, priority: 'High' },
+  { id: 'dp_u3_3', userId: 'u3', title: 'Update React components styling', completed: false, priority: 'Low' },
+  // u4 Priyanshu
+  { id: 'dp_u4_1', userId: 'u4', title: 'Write interest calculator unit tests', completed: false, priority: 'Medium' },
+  { id: 'dp_u4_2', userId: 'u4', title: 'Refactor frontend loan application form', completed: true, priority: 'Medium' },
+  // u5 Pritish
+  { id: 'dp_u5_1', userId: 'u5', title: 'Review wealth advisory risk profiles', completed: false, priority: 'High' },
+  { id: 'dp_u5_2', userId: 'u5', title: 'Approve Q3 technical budget roadmap', completed: true, priority: 'High' },
+  // u6 Rohit
+  { id: 'dp_u6_1', userId: 'u6', title: 'Design mobile views for wealth advisory dashboard', completed: true, priority: 'Medium' },
+  { id: 'dp_u6_2', userId: 'u6', title: 'Refine icons and assets on Figma boards', completed: false, priority: 'Low' },
+  // u7 Shreya
+  { id: 'dp_u7_1', userId: 'u7', title: 'Optimize allocation API response latency', completed: false, priority: 'High' },
+  { id: 'dp_u7_2', userId: 'u7', title: 'Conduct team performance reviews', completed: true, priority: 'Medium' },
+  // u8 Amit
+  { id: 'dp_u8_1', userId: 'u8', title: 'Integrate CIBIL scoring API endpoints', completed: true, priority: 'High' },
+  { id: 'dp_u8_2', userId: 'u8', title: 'Design microservices communication architecture', completed: false, priority: 'High' }
+];
+
 async function runSeed() {
   try {
     console.log('[Seeder] Starting database sync and seeding...');
@@ -422,6 +455,10 @@ async function runSeed() {
     // 21. Seed Contracts
     console.log('[Seeder] Seeding Contracts...');
     await Contract.bulkCreate(seedContracts);
+
+    // 22. Seed Daily Plan Items
+    console.log('[Seeder] Seeding Daily Plan Items...');
+    await DailyPlanItem.bulkCreate(seedDailyPlanItems);
 
     console.log('[Seeder] Database seeding completed successfully!');
     process.exit(0);

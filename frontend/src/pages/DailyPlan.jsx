@@ -191,7 +191,8 @@ export default function DailyPlan() {
   };
 
   const handleToggleCustomItem = (item) => {
-    dispatch({ type: 'UPDATE_PLAN_ITEM', payload: { id: item.id, status: item.status === 'Completed' ? 'To Do' : 'Completed' } });
+    const nextCompleted = !(item.completed || item.status === 'Completed');
+    dispatch({ type: 'UPDATE_PLAN_ITEM', payload: { id: item.id, completed: nextCompleted, status: nextCompleted ? 'Completed' : 'Pending' } });
   };
 
   const handleStartEdit = (item) => { setEditingItemId(item.id); setEditingTitleText(item.title); };
@@ -1605,7 +1606,7 @@ export default function DailyPlan() {
               ) : (
                 dailyPlanItems.map(item => {
                   const isEditing = editingItemId === item.id;
-                  const isDone = item.status === 'Completed';
+                  const isDone = item.completed === true || item.status === 'Completed';
                   return (
                     <div key={item.id} style={{
                       display: 'flex', alignItems: 'center', gap: '14px',

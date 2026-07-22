@@ -3,14 +3,22 @@ const router = Router = express.Router();
 const { DailyPlanItem, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 
-// GET items for current user
+// GET items for current user (or queried user for PMO/Managers)
 router.get('/', verifyToken, async (req, res) => {
   try {
+    const targetUserId = (['PMO', 'Manager', 'Leadership'].includes(req.user.role) && req.query.userId) ? req.query.userId : req.user.id;
     const items = await DailyPlanItem.findAll({
-      where: { userId: req.user.id },
+      where: { userId: targetUserId },
       order: [['createdAt', 'ASC']]
     });
-    res.json(items);
+    
+    const formatted = items.map(item => {
+      const data = item.toJSON();
+      data.status = data.completed ? 'Completed' : 'Pending';
+      return data;
+    });
+
+    res.json(formatted);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to fetch checklist items.' });
@@ -19,9 +27,11 @@ router.get('/', verifyToken, async (req, res) => {
 
 // POST create custom item
 router.post('/', verifyToken, async (req, res) => {
-  const { title, priority, completed } = req.body;
+  const { title, priority, completed, status } = req.body;
   const itemId = `dp_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const ipAddress = req.ip || req.connection.remoteAddress;
+
+  const isCompleted = completed === true || status === 'Completed';
 
   try {
     const item = await DailyPlanItem.create({
@@ -29,7 +39,7 @@ router.post('/', verifyToken, async (req, res) => {
       userId: req.user.id,
       title,
       priority: priority || 'Medium',
-      completed: completed || false
+      completed: isCompleted
     });
 
     await AuditLog.create({
@@ -42,7 +52,9 @@ router.post('/', verifyToken, async (req, res) => {
       ipAddress
     });
 
-    res.status(201).json(item);
+    const data = item.toJSON();
+    data.status = data.completed ? 'Completed' : 'Pending';
+    res.status(201).json(data);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to create daily plan item.' });
@@ -60,7 +72,15 @@ router.put('/:id', verifyToken, async (req, res) => {
     });
     if (!item) return res.status(404).json({ error: 'Checklist item not found.' });
 
-    await item.update(req.body);
+    const updates = { ...req.body };
+    if (req.body.status !== undefined) {
+      updates.completed = req.body.status === 'Completed';
+    }
+    if (req.body.completed !== undefined) {
+      updates.completed = req.body.completed === true;
+    }
+
+    await item.update(updates);
 
     await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
@@ -72,7 +92,9 @@ router.put('/:id', verifyToken, async (req, res) => {
       ipAddress
     });
 
-    res.json(item);
+    const data = item.toJSON();
+    data.status = data.completed ? 'Completed' : 'Pending';
+    res.json(data);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to update checklist item.' });

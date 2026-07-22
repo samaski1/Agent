@@ -104,12 +104,17 @@ export default function App() {
 
   // Redirect to login if user session is not authenticated
   useEffect(() => {
+    if (location.pathname === '/redirect.html') return;
     if (!currentUser && location.pathname !== '/login') {
       navigate('/login');
     } else if (currentUser && location.pathname === '/login') {
       navigate('/');
     }
   }, [currentUser, location.pathname, navigate]);
+
+  if (location.pathname === '/redirect.html') {
+    return null;
+  }
 
   if (!currentUser && location.pathname !== '/login') {
     return null; // Awaiting redirect

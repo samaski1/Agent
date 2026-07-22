@@ -111,20 +111,27 @@ function appReducer(state, action) {
       break;
 
     // Projects
-    case 'ADD_PROJECT':
-      newState.projects = [action.payload, ...state.projects];
+    case 'ADD_PROJECT': {
+      const newProj = {
+        ...action.payload,
+        budget: parseInt(action.payload.budget || 0),
+        spent: parseInt(action.payload.spent || 0),
+        milestones: Array.isArray(action.payload.milestones) ? action.payload.milestones : []
+      };
+      newState.projects = [newProj, ...state.projects.filter(p => p.id !== newProj.id)];
       // Sync budgetData as well
       newState.budgetData = {
         ...state.budgetData,
-        [action.payload.id]: {
-          total: action.payload.budget,
+        [newProj.id]: {
+          total: newProj.budget,
           spent: 0,
-          monthlyBurn: Math.round(action.payload.budget / 6),
+          monthlyBurn: Math.round(newProj.budget / 6),
           monthsRemaining: 6,
-          categories: { design: 0, development: action.payload.budget, qa: 0, infrastructure: 0, management: 0 }
+          categories: { design: 0, development: newProj.budget, qa: 0, infrastructure: 0, management: 0 }
         }
       };
       break;
+    }
 
     case 'UPDATE_PROJECT':
       newState.projects = state.projects.map(p => p.id === action.payload.id ? { ...p, ...action.payload } : p);
@@ -1038,9 +1045,9 @@ export function AppProvider({ children }) {
         documents,
         contracts
       ] = await Promise.all([
-        api.get('/projects').catch(err => { console.warn('Failed /projects:', err); return []; }),
-        api.get('/tasks').catch(err => { console.warn('Failed /tasks:', err); return []; }),
-        api.get('/users').catch(err => { console.warn('Failed /users:', err); return []; }),
+        api.get('/projects').then(r => { console.log('[fetchAllData] /projects returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }).catch(err => { console.warn('Failed /projects:', err.message); return []; }),
+        api.get('/tasks').then(r => { console.log('[fetchAllData] /tasks returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }).catch(err => { console.warn('Failed /tasks:', err.message); return []; }),
+        api.get('/users').then(r => { console.log('[fetchAllData] /users returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }).catch(err => { console.warn('Failed /users:', err.message); return []; }),
         api.get('/risks').catch(err => { console.warn('Failed /risks:', err); return []; }),
         api.get('/escalations').catch(err => { console.warn('Failed /escalations:', err); return []; }),
         api.get('/notifications').catch(err => { console.warn('Failed /notifications:', err); return []; }),
@@ -1063,44 +1070,75 @@ export function AppProvider({ children }) {
         api.get('/contracts').catch(err => { console.warn('Failed /contracts:', err); return []; })
       ]);
 
+      const ensureArray = (data) => Array.isArray(data) ? data : [];
+
+      const safeProjects = ensureArray(projects);
+      const safeTasks = ensureArray(tasks);
+      const safeUsers = ensureArray(users);
+      const safeRisks = ensureArray(risks);
+      const safeEscalations = ensureArray(escalations);
+      const safeNotifications = ensureArray(notifications);
+      const safeDependencies = ensureArray(dependencies);
+      const safeActivityFeed = ensureArray(activityFeed);
+      const safeAuditLogs = ensureArray(auditLogs);
+      const safeKnowledgeBase = ensureArray(knowledgeBase);
+      const safeVendors = ensureArray(vendors);
+      const safeChangeRequests = ensureArray(changeRequests);
+      const safeMeetings = ensureArray(meetings);
+      const safeDailyPlanItems = ensureArray(dailyPlanItems);
+      const safeTaskHistory = ensureArray(taskHistory);
+      const safeActivityRequests = ensureArray(activityRequests);
+      const safeAssumptions = ensureArray(assumptions);
+      const safeIssues = ensureArray(issues);
+      const safePrograms = ensureArray(programs);
+      const safeBenefits = ensureArray(benefits);
+      const safeDocuments = ensureArray(documents);
+      const safeContracts = ensureArray(contracts);
+
       // Convert budgets array to budgetData object keyed by project id
       const budgetData = {};
-      budgets.forEach(b => {
-        budgetData[b.projectId] = {
-          total: parseInt(b.total),
-          spent: parseInt(b.spent),
-          monthlyBurn: parseInt(b.monthlyBurn),
-          monthsRemaining: b.monthsRemaining,
-          categories: b.categories
-        };
-      });
+      if (Array.isArray(budgets)) {
+        budgets.forEach(b => {
+          if (b && b.projectId) {
+            budgetData[b.projectId] = {
+              total: parseInt(b.total || 0),
+              spent: parseInt(b.spent || 0),
+              monthlyBurn: parseInt(b.monthlyBurn || 0),
+              monthsRemaining: b.monthsRemaining || 0,
+              categories: b.categories || []
+            };
+          }
+        });
+      }
+
+      console.log('[fetchAllData] Results - projects:', safeProjects.length, 'tasks:', safeTasks.length, 'users:', safeUsers.length);
 
       dispatch({
         type: 'INITIALIZE_DATA',
         payload: {
-          projects,
-          tasks,
-          users,
-          risks,
-          escalations,
-          notifications,
-          dependencies,
-          activityFeed,
-          auditLog: auditLogs,
-          knowledgeBase,
+          projects: safeProjects,
+          tasks: safeTasks,
+          users: safeUsers,
+          risks: safeRisks,
+          escalations: safeEscalations,
+          notifications: safeNotifications,
+          dependencies: safeDependencies,
+          activityFeed: safeActivityFeed,
+          auditLog: safeAuditLogs,
+          knowledgeBase: safeKnowledgeBase,
           budgetData,
-          vendors,
-          changeRequests,
-          meetings,
-          dailyPlanItems,
-          taskCompletionHistory: taskHistory,
-          activityRequests,
-          assumptions,
-          issues,
-          programs,
-          benefits,
-          documents,
-          contracts
+          vendors: safeVendors,
+          changeRequests: safeChangeRequests,
+          meetings: safeMeetings,
+          dailyPlanItems: safeDailyPlanItems,
+          taskCompletionHistory: safeTaskHistory,
+          activityRequests: safeActivityRequests,
+          assumptions: safeAssumptions,
+          issues: safeIssues,
+          programs: safePrograms,
+          benefits: safeBenefits,
+          documents: safeDocuments,
+          contracts: safeContracts
         }
       });
     } catch (err) {
@@ -1184,6 +1222,31 @@ export function AppProvider({ children }) {
     }
   }, [state.currentUser?.id]);
 
+  // Background interval polling for real-time notification updates from backend
+  useEffect(() => {
+    if (!state?.currentUser) return;
+    const intervalId = setInterval(async () => {
+      try {
+        const [notifs, logs, reqs] = await Promise.all([
+          api.get('/notifications'),
+          api.get('/audit-logs'),
+          api.get('/activity-requests')
+        ]);
+        dispatch({ 
+          type: 'INITIALIZE_DATA', 
+          payload: { 
+            notifications: notifs, 
+            auditLog: logs,
+            activityRequests: reqs
+          } 
+        });
+      } catch (err) {
+        console.warn('[Background Sync] Failed to refresh real-time notifications/logs/requests:', err);
+      }
+    }, 4000); // refresh every 4 seconds
+    return () => clearInterval(intervalId);
+  }, [state?.currentUser?.id]);
+
   // customDispatch interceptor implementing "wait for DB commit -> update state" flow
   const customDispatch = async (action) => {
     try {
@@ -1201,7 +1264,11 @@ export function AppProvider({ children }) {
           break;
         }
         case 'LOGOUT': {
-          await api.post('/auth/logout');
+          try {
+            await api.post('/auth/logout');
+          } catch (err) {
+            console.warn('Backend logout warning:', err);
+          }
           dispatch(action);
           break;
         }
@@ -1518,73 +1585,82 @@ export function AppProvider({ children }) {
 export function selectProjects(state) {
   if (!state) return [];
   const { currentUser, projects } = state;
-  if (!currentUser) return projects;
+  const safeProjects = Array.isArray(projects) ? projects : [];
+  if (!currentUser) return safeProjects;
   
   if (currentUser.role === 'Team Member') {
-    return projects.filter(p => p.teamIds?.includes(currentUser.id));
+    return safeProjects.filter(p => p.teamIds?.includes(currentUser.id));
   }
   if (currentUser.role === 'Manager') {
-    return projects.filter(p => p.managerId === currentUser.id);
+    return safeProjects.filter(p => p.managerId === currentUser.id || p.pmoId === currentUser.id || p.teamIds?.includes(currentUser.id));
   }
-  return projects;
+  return safeProjects;
 }
 
 export function selectTasks(state) {
   if (!state) return [];
-  const { currentUser, tasks } = state;
-  if (!currentUser) return tasks;
+  const { currentUser, tasks, projects } = state;
+  const safeTasks = Array.isArray(tasks) ? tasks : [];
+  const safeProjects = Array.isArray(projects) ? projects : [];
+  if (!currentUser) return safeTasks;
   
   if (currentUser.role === 'Team Member') {
-    return tasks.filter(t => t.assigneeId === currentUser.id);
+    return safeTasks.filter(t => t.assigneeId === currentUser.id);
   }
   if (currentUser.role === 'Manager') {
-    const managedProjectIds = state.projects.filter(p => p.managerId === currentUser.id).map(p => p.id);
-    return tasks.filter(t => managedProjectIds.includes(t.projectId));
+    const managedProjectIds = safeProjects.filter(p => p.managerId === currentUser.id).map(p => p.id);
+    return safeTasks.filter(t => managedProjectIds.includes(t.projectId));
   }
-  return tasks;
+  return safeTasks;
 }
 
 export function selectRisks(state) {
   if (!state) return [];
-  const { currentUser, risks } = state;
-  if (!currentUser) return risks;
+  const { currentUser, risks, projects } = state;
+  const safeRisks = Array.isArray(risks) ? risks : [];
+  const safeProjects = Array.isArray(projects) ? projects : [];
+  if (!currentUser) return safeRisks;
   
   if (currentUser.role === 'Team Member') {
-    const assignedProjectIds = state.projects.filter(p => p.teamIds?.includes(currentUser.id)).map(p => p.id);
-    return risks.filter(r => assignedProjectIds.includes(r.projectId));
+    const assignedProjectIds = safeProjects.filter(p => p.teamIds?.includes(currentUser.id)).map(p => p.id);
+    return safeRisks.filter(r => assignedProjectIds.includes(r.projectId));
   }
   if (currentUser.role === 'Manager') {
-    const managedProjectIds = state.projects.filter(p => p.managerId === currentUser.id).map(p => p.id);
-    return risks.filter(r => managedProjectIds.includes(r.projectId));
+    const managedProjectIds = safeProjects.filter(p => p.managerId === currentUser.id).map(p => p.id);
+    return safeRisks.filter(r => managedProjectIds.includes(r.projectId));
   }
-  return risks;
+  return safeRisks;
 }
 
 export function selectEscalations(state) {
   if (!state) return [];
-  const { currentUser, escalations } = state;
-  if (!currentUser) return escalations;
+  const { currentUser, escalations, projects } = state;
+  const safeEscalations = Array.isArray(escalations) ? escalations : [];
+  const safeProjects = Array.isArray(projects) ? projects : [];
+  if (!currentUser) return safeEscalations;
   
   if (currentUser.role === 'Team Member') {
-    const assignedProjectIds = state.projects.filter(p => p.teamIds?.includes(currentUser.id)).map(p => p.id);
-    return escalations.filter(e => assignedProjectIds.includes(e.projectId));
+    const assignedProjectIds = safeProjects.filter(p => p.teamIds?.includes(currentUser.id)).map(p => p.id);
+    return safeEscalations.filter(e => assignedProjectIds.includes(e.projectId));
   }
   if (currentUser.role === 'Manager') {
-    const managedProjectIds = state.projects.filter(p => p.managerId === currentUser.id).map(p => p.id);
-    return escalations.filter(e => managedProjectIds.includes(e.projectId));
+    const managedProjectIds = safeProjects.filter(p => p.managerId === currentUser.id).map(p => p.id);
+    return safeEscalations.filter(e => managedProjectIds.includes(e.projectId));
   }
-  return escalations;
+  return safeEscalations;
 }
 
 export function selectUsers(state) {
   if (!state) return [];
-  const { currentUser, users } = state;
-  if (!currentUser) return users;
+  const { currentUser, users, projects } = state;
+  const safeUsers = Array.isArray(users) ? users : [];
+  const safeProjects = Array.isArray(projects) ? projects : [];
+  if (!currentUser) return safeUsers;
   
   if (currentUser.role === 'Team Member') {
-    const assignedProjectIds = state.projects.filter(p => p.teamIds?.includes(currentUser.id)).map(p => p.id);
+    const assignedProjectIds = safeProjects.filter(p => p.teamIds?.includes(currentUser.id)).map(p => p.id);
     const coWorkerIds = new Set();
-    state.projects.forEach(p => {
+    safeProjects.forEach(p => {
       if (assignedProjectIds.includes(p.id)) {
         p.teamIds?.forEach(id => coWorkerIds.add(id));
         if (p.managerId) coWorkerIds.add(p.managerId);
@@ -1592,50 +1668,45 @@ export function selectUsers(state) {
       }
     });
     coWorkerIds.add(currentUser.id);
-    return users
+    return safeUsers
       .filter(u => coWorkerIds.has(u.id))
       .map(u => u.id === currentUser.id ? u : { ...u, workload: null });
   }
   if (currentUser.role === 'Manager') {
-    const managedProjectIds = state.projects.filter(p => p.managerId === currentUser.id).map(p => p.id);
+    const managedProjectIds = safeProjects.filter(p => p.managerId === currentUser.id).map(p => p.id);
     const teamUserIds = new Set();
-    state.projects.forEach(p => {
+    safeProjects.forEach(p => {
       if (managedProjectIds.includes(p.id)) {
         p.teamIds?.forEach(id => teamUserIds.add(id));
       }
     });
     teamUserIds.add(currentUser.id);
-    return users.filter(u => teamUserIds.has(u.id) || u.role === 'PMO' || u.role === 'Manager');
+    return safeUsers.filter(u => teamUserIds.has(u.id) || u.role === 'PMO' || u.role === 'Manager');
   }
-  return users;
+  return safeUsers;
 }
 
 export function selectDailyPlanItems(state) {
   if (!state) return [];
   const { currentUser, dailyPlanItems } = state;
-  if (!currentUser) return dailyPlanItems || [];
-  return (dailyPlanItems || []).filter(item => item.userId === currentUser.id);
+  const safeDailyPlanItems = Array.isArray(dailyPlanItems) ? dailyPlanItems : [];
+  if (!currentUser) return safeDailyPlanItems;
+  return safeDailyPlanItems.filter(item => item.userId === currentUser.id);
 }
 
 export function selectNotifications(state) {
   if (!state) return [];
   const { currentUser, notifications } = state;
-  if (!currentUser) return notifications;
+  const safeNotifications = Array.isArray(notifications) ? notifications : [];
+  if (!currentUser) return safeNotifications;
 
   if (currentUser.role === 'Team Member') {
-    // Team members see: general notifications (no recipientId) + reminders sent to them
-    return notifications.filter(n =>
+    return safeNotifications.filter(n =>
       !n.recipientId || n.recipientId === currentUser.id
     );
   }
 
-  if (currentUser.role === 'Manager') {
-    // Managers see all notifications + reminders they sent
-    return notifications;
-  }
-
-  // PMO, Leadership: see all
-  return notifications;
+  return safeNotifications;
 }
 
 export function useApp() {
@@ -1646,13 +1717,18 @@ export function useApp() {
   const { state, dispatch } = context;
   if (!state) return context;
   
+  console.log('[DEBUG useApp] raw users:', state.users?.length, 'raw projects:', state.projects?.length, 'currentUser:', state.currentUser?.name, 'role:', state.currentUser?.role);
+  const scopedProjects = selectProjects(state);
+  const scopedUsers = selectUsers(state);
+  console.log('[DEBUG useApp] scoped users:', scopedUsers?.length, 'scoped projects:', scopedProjects?.length);
+
   const scopedState = {
     ...state,
-    projects: selectProjects(state),
+    projects: scopedProjects,
     tasks: selectTasks(state),
     risks: selectRisks(state),
     escalations: selectEscalations(state),
-    users: selectUsers(state),
+    users: scopedUsers,
     dailyPlanItems: selectDailyPlanItems(state),
     notifications: selectNotifications(state),
   };
