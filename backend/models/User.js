@@ -43,6 +43,27 @@ const User = sequelize.define('User', {
   available: {
     type: DataTypes.BOOLEAN,
     defaultValue: true
+  },
+  external_id: {
+    type: DataTypes.STRING,
+    unique: true,
+    allowNull: true
+  },
+  external_provider: {
+    type: DataTypes.STRING,
+    defaultValue: 'microsoft'
+  },
+  avatar_url: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  job_title: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  last_login: {
+    type: DataTypes.DATE,
+    allowNull: true
   }
 }, {
   tableName: 'users',

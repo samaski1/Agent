@@ -82,38 +82,68 @@ let lastNotifiedUserId = undefined;
 
 export default function App() {
   const { state } = useApp();
-  const { currentUser } = state;
+  const { currentUser, isLoading } = state;
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useToast();
- 
-  // Debug session on load/change
+
+  // Toast welcome when logged in
   useEffect(() => {
     if (currentUser) {
       if (lastNotifiedUserId === currentUser.id) return;
       lastNotifiedUserId = currentUser.id;
-      showToast(`Logged in as: ${currentUser.name} (${currentUser.role})`, 'success');
+      showToast(`Logged in as ${currentUser.name} (${currentUser.role})`, 'success');
       console.log('[App.jsx Debug] Logged in as:', currentUser);
     } else {
-      if (lastNotifiedUserId === 'none') return;
       lastNotifiedUserId = 'none';
-      showToast('No active session. Please authenticate.', 'info');
-      console.log('[App.jsx Debug] No active session.');
     }
   }, [currentUser?.id]);
 
   // Redirect to login if user session is not authenticated
   useEffect(() => {
+    if (isLoading) return; // Wait until initial session check completes
     if (location.pathname === '/redirect.html') return;
+    if (location.search.includes('sso_success=true') || location.search.includes('user_data=')) return;
+
     if (!currentUser && location.pathname !== '/login') {
       navigate('/login');
     } else if (currentUser && location.pathname === '/login') {
       navigate('/');
     }
-  }, [currentUser, location.pathname, navigate]);
+  }, [currentUser, isLoading, location.pathname, location.search, navigate]);
 
   if (location.pathname === '/redirect.html') {
     return null;
+  }
+
+  // Show loading indicator while session check or SSO payload is processing
+  if (isLoading || location.search.includes('sso_success=true') || location.search.includes('user_data=')) {
+    if (!currentUser && location.pathname !== '/login') {
+      return (
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: '100vh',
+          backgroundColor: '#151521',
+          color: '#ffffff',
+          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+        }}>
+          <div style={{
+            width: '36px',
+            height: '36px',
+            border: '3px solid rgba(134, 188, 37, 0.2)',
+            borderTop: '3px solid #86bc25',
+            borderRadius: '50%',
+            animation: 'spin 1s linear infinite',
+            marginBottom: '16px'
+          }} />
+          <div style={{ fontSize: '14px', fontWeight: 600 }}>Authenticating Microsoft SSO session...</div>
+          <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
+        </div>
+      );
+    }
   }
 
   if (!currentUser && location.pathname !== '/login') {

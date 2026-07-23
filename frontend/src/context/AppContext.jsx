@@ -75,6 +75,7 @@ function appReducer(state, action) {
         ...action.payload
       };
 
+    case 'SET_USER_DIRECT':
     case 'SET_USER':
       newState.currentUser = action.payload;
       sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(action.payload));
@@ -1168,7 +1169,30 @@ export function AppProvider({ children }) {
   useEffect(() => {
     const checkSession = async () => {
       try {
-        // Fetch login profiles first for the Login Page card selectors
+        // 1. Check for incoming Microsoft SSO redirect payload FIRST
+        if (window.location.search.includes('sso_success=true')) {
+          const urlParams = new URLSearchParams(window.location.search);
+          const userDataParam = urlParams.get('user_data');
+          if (userDataParam) {
+            try {
+              const ssoUser = JSON.parse(decodeURIComponent(userDataParam));
+              if (ssoUser && ssoUser.id) {
+                sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(ssoUser));
+                localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(ssoUser));
+                dispatch({ type: 'SET_USER_DIRECT', payload: ssoUser });
+                setIsLoading(false);
+                window.history.replaceState({}, document.title, window.location.pathname);
+                return;
+              }
+            } catch (e) {
+              console.error('Failed to parse SSO user_data:', e);
+            }
+          }
+          sessionStorage.removeItem(STORAGE_KEY_USER);
+          localStorage.removeItem(STORAGE_KEY_USER);
+        }
+
+        // Fetch login profiles for selector cards
         const profiles = await api.get('/users/login-profiles');
         dispatch({ type: 'INITIALIZE_DATA', payload: { users: profiles } });
 
@@ -1192,12 +1216,20 @@ export function AppProvider({ children }) {
         } catch (authErr) {
           const storedUserRaw = localStorage.getItem(STORAGE_KEY_USER);
           if (storedUserRaw) {
-            const storedUser = JSON.parse(storedUserRaw);
-            if (storedUser && storedUser.email) {
-              const res = await api.post('/auth/login', { email: storedUser.email });
-              if (res && res.user) {
-                dispatch({ type: 'SET_USER_DIRECT', payload: res.user });
+            try {
+              const storedUser = JSON.parse(storedUserRaw);
+              if (storedUser && storedUser.email) {
+                const res = await api.post('/auth/login', { email: storedUser.email });
+                if (res && res.user) {
+                  dispatch({ type: 'SET_USER_DIRECT', payload: res.user });
+                } else {
+                  localStorage.removeItem(STORAGE_KEY_USER);
+                  sessionStorage.removeItem(STORAGE_KEY_USER);
+                }
               }
+            } catch (e) {
+              localStorage.removeItem(STORAGE_KEY_USER);
+              sessionStorage.removeItem(STORAGE_KEY_USER);
             }
           }
         }
@@ -1210,14 +1242,18 @@ export function AppProvider({ children }) {
     checkSession();
   }, []);
 
-  // Fetch all workspace data when user becomes authenticated
+  // Fetch all workspace data ONCE when user becomes authenticated
+  const fetchedUserRef = React.useRef(null);
+
   useEffect(() => {
-    if (state.currentUser) {
+    if (state.currentUser && state.currentUser.id !== fetchedUserRef.current) {
+      fetchedUserRef.current = state.currentUser.id;
       setIsLoading(true);
       fetchAllData().finally(() => {
         setIsLoading(false);
       });
-    } else {
+    } else if (!state.currentUser) {
+      fetchedUserRef.current = null;
       setIsLoading(false);
     }
   }, [state.currentUser?.id]);
@@ -1227,23 +1263,17 @@ export function AppProvider({ children }) {
     if (!state?.currentUser) return;
     const intervalId = setInterval(async () => {
       try {
-        const [notifs, logs, reqs] = await Promise.all([
-          api.get('/notifications'),
-          api.get('/audit-logs'),
-          api.get('/activity-requests')
-        ]);
-        dispatch({ 
-          type: 'INITIALIZE_DATA', 
-          payload: { 
-            notifications: notifs, 
-            auditLog: logs,
-            activityRequests: reqs
-          } 
-        });
+        const notifs = await api.get('/notifications');
+        if (Array.isArray(notifs)) {
+          dispatch({ 
+            type: 'INITIALIZE_DATA', 
+            payload: { notifications: notifs } 
+          });
+        }
       } catch (err) {
-        console.warn('[Background Sync] Failed to refresh real-time notifications/logs/requests:', err);
+        console.warn('[Background Sync] Failed to refresh real-time notifications:', err);
       }
-    }, 4000); // refresh every 4 seconds
+    }, 30000); // refresh every 30 seconds quietly
     return () => clearInterval(intervalId);
   }, [state?.currentUser?.id]);
 

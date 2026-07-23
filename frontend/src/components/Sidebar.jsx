@@ -166,18 +166,30 @@ export default function Sidebar() {
       </div>
 
       <div className="sidebar-footer">
-        <div className="user-profile">
-          <div className="avatar">
-            {currentUser.avatar}
-          </div>
-          {!sidebarCollapsed && (
-            <div className="user-info" style={{ flex: 1 }}>
-              <div className="user-name">{currentUser.name}</div>
-              <div className="user-role">{currentUser.role}</div>
+        <div className="user-profile" style={{ cursor: 'pointer' }} onClick={() => navigate('/settings')}>
+          {currentUser.avatar_url ? (
+            <img 
+              src={currentUser.avatar_url} 
+              alt={currentUser.name} 
+              style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} 
+            />
+          ) : (
+            <div className="avatar">
+              {currentUser.avatar || currentUser.name.charAt(0)}
             </div>
           )}
           {!sidebarCollapsed && (
-            <button className="btn btn-ghost btn-icon" onClick={handleLogout} title="Sign Out">
+            <div className="user-info" style={{ flex: 1, minWidth: 0 }}>
+              <div className="user-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{currentUser.name}</div>
+              <div className="user-role" style={{ 
+                fontSize: '10.5px', 
+                fontWeight: 600, 
+                color: currentUser.role === 'PMO' ? '#00d4ff' : currentUser.role === 'Manager' ? '#a78bfa' : currentUser.role === 'Leadership' ? '#f472b6' : '#86bc25' 
+              }}>{currentUser.role}</div>
+            </div>
+          )}
+          {!sidebarCollapsed && (
+            <button className="btn btn-ghost btn-icon" onClick={(e) => { e.stopPropagation(); handleLogout(); }} title="Sign Out">
               <LogOut size={14} />
             </button>
           )}

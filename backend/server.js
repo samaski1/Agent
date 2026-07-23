@@ -36,6 +36,7 @@ app.use(cors({
 }));
 
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 const PORT = parseInt(process.env.PORT || '5000', 10);
@@ -547,6 +548,7 @@ const benefitsRoutes = require('./routes/benefits');
 const documentsRoutes = require('./routes/documents');
 const contractsRoutes = require('./routes/contracts');
 
+app.use('/auth', authRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/projects', projectsRoutes);

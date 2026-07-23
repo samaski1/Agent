@@ -13,6 +13,7 @@ export default function Login() {
   const [selectedRole, setSelectedRole] = useState(null);
   const [isTeamsAuthenticating, setIsTeamsAuthenticating] = useState(false);
   const [teamsStep, setTeamsStep] = useState(0);
+  const [authEmail, setAuthEmail] = useState('');
 
   const rolesConfig = [
     { name: 'PMO', id: 'u1', icon: Shield, title: 'Portfolio Management Office' },
@@ -39,14 +40,21 @@ export default function Login() {
   const performLogin = async (user, method) => {
     try {
       let activeUser = user;
-      try {
-        const res = await api.post('/auth/login', { email: user.email });
-        if (res && res.success && res.user) {
-          activeUser = res.user;
+      if (method !== 'TEAMS_SSO') {
+        try {
+          const res = await api.post('/auth/login', { email: user.email });
+          if (res && res.success && res.user) {
+            activeUser = res.user;
+          }
+        } catch (authErr) {
+          console.warn('Backend auth check fallback:', authErr);
         }
-      } catch (authErr) {
-        console.warn('Backend auth check fallback:', authErr);
       }
+
+      // Save user to browser session & local storage
+      const STORAGE_KEY_USER = 'pmo_user_linear_v2';
+      sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(activeUser));
+      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(activeUser));
 
       dispatch({
         type: 'SET_USER_DIRECT',
@@ -69,58 +77,143 @@ export default function Login() {
     }
   };
 
-  const handleTeamsLogin = async () => {
+  // Handle redirect response on mount & popup postMessage
+  React.useEffect(() => {
+    if (window.location.search.includes('error=')) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    const handleMessage = async (event) => {
+      if (event.data && event.data.type === 'MSAL_POPUP_REDIRECT') {
+        try {
+          const msalInstance = new PublicClientApplication(msalConfig);
+          await msalInstance.initialize();
+          const response = await msalInstance.handleRedirectPromise(event.data.hash || event.data.search);
+          if (response && response.accessToken) {
+            processMsalAuth(response);
+          }
+        } catch (e) {
+          console.warn('[MSAL Popup Message Handle Error]:', e);
+        }
+      }
+    };
+    window.addEventListener('message', handleMessage);
+
+    const handleRedirectResult = async () => {
+      if (!window.location.hash.includes('code=') && 
+          !window.location.hash.includes('id_token=') && 
+          !window.location.search.includes('code=')) {
+        return;
+      }
+      try {
+        const msalInstance = new PublicClientApplication(msalConfig);
+        await msalInstance.initialize();
+        const response = await msalInstance.handleRedirectPromise();
+        if (response && response.accessToken) {
+          processMsalAuth(response);
+        }
+      } catch (err) {
+        console.warn('[MSAL Redirect Handling Warning]:', err);
+      }
+    };
+    handleRedirectResult();
+
+    return () => {
+      window.removeEventListener('message', handleMessage);
+    };
+  }, []);
+
+  const processMsalAuth = async (loginResponse) => {
+    setIsTeamsAuthenticating(true);
+    setTeamsStep(3);
+
+    try {
+      if (!loginResponse || !loginResponse.accessToken) {
+        throw new Error('No access token received from Microsoft');
+      }
+
+      // 1. Call Microsoft Graph /me to get REAL display name & email
+      const graphResponse = await fetch('https://graph.microsoft.com/v1.0/me', {
+        headers: { 'Authorization': `Bearer ${loginResponse.accessToken}` }
+      });
+
+      if (!graphResponse.ok) {
+        throw new Error(`Graph API /me failed with status ${graphResponse.status}`);
+      }
+
+      const graphProfile = await graphResponse.json();
+      console.log('[Teams SSO] Graph /me response:', graphProfile);
+
+      const realName = graphProfile.displayName || loginResponse.account?.name || 'User';
+      const realEmail = (graphProfile.mail || graphProfile.userPrincipalName || loginResponse.account?.username || '').toLowerCase().trim();
+      setAuthEmail(realEmail);
+
+      if (!realEmail) {
+        throw new Error('Could not retrieve email from Microsoft Graph');
+      }
+
+      // 2. Fetch profile photo from Graph (optional)
+      let avatarUrl = null;
+      try {
+        const photoRes = await fetch('https://graph.microsoft.com/v1.0/me/photo/$value', {
+          headers: { 'Authorization': `Bearer ${loginResponse.accessToken}` }
+        });
+        if (photoRes.ok) {
+          const blob = await photoRes.blob();
+          avatarUrl = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result);
+            reader.readAsDataURL(blob);
+          });
+        }
+      } catch (photoErr) {
+        console.warn('[Teams SSO] Photo fetch note (user may not have photo set):', photoErr);
+      }
+
+      // 3. Send REAL profile data to backend for upsert + session creation
+      const backendResponse = await api.post('/auth/microsoft-login', {
+        email: realEmail,
+        name: realName,
+        localAccountId: graphProfile.id || loginResponse.account?.localAccountId,
+        jobTitle: graphProfile.jobTitle || '',
+        department: graphProfile.department || '',
+        avatarUrl: avatarUrl
+      });
+
+      if (backendResponse && backendResponse.success && backendResponse.user) {
+        const confirmedUser = backendResponse.user;
+        confirmedUser.name = realName;
+        confirmedUser.email = realEmail;
+        if (avatarUrl) confirmedUser.avatar_url = avatarUrl;
+
+        performLogin(confirmedUser, 'TEAMS_SSO');
+      } else {
+        throw new Error('Backend authentication endpoint returned non-success response');
+      }
+
+    } catch (err) {
+      console.error('[Teams SSO Processing Error]:', err);
+      setIsTeamsAuthenticating(false);
+      setTeamsStep(0);
+      alert('Microsoft SSO authentication failed: ' + (err.message || 'Unknown error'));
+    }
+  };
+
+  const handleTeamsLogin = () => {
     setIsTeamsAuthenticating(true);
     setTeamsStep(1);
 
-    try {
-      // Step 1: Instantiate and initialize PublicClientApplication directly
-      const pca = new PublicClientApplication(msalConfig);
-      await pca.initialize();
+    // Full-page browser redirect to backend OAuth authorization endpoint
+    const backendAuthUrl = import.meta.env.VITE_API_URL 
+      ? `${import.meta.env.VITE_API_URL}/auth/microsoft`
+      : '/api/auth/microsoft';
 
-      // Step 2: Trigger Microsoft Sign-In popup window
-      const loginResponse = await pca.loginPopup(loginRequest);
-      const account = loginResponse.account;
-      
-      setTeamsStep(2);
+    window.location.href = backendAuthUrl;
+  };
 
-      // Step 3: Register/Login the user on the backend
-      const res = await api.post('/auth/microsoft-login', {
-        email: account.username,
-        name: account.name,
-        localAccountId: account.localAccountId
-      });
-
-      if (res && res.success) {
-        setTeamsStep(3);
-        
-        setTimeout(() => {
-          // Perform local state setup directly without double api call
-          dispatch({
-            type: 'SET_USER_DIRECT',
-            payload: res.user
-          });
-          
-          dispatch({
-            type: 'ADD_AUDIT_LOG',
-            payload: {
-              actionType: 'LOGIN',
-              entity: 'Session',
-              detail: `User ${res.user.name} signed in via MICROSOFT_TEAMS_SSO as ${res.user.role}.`,
-              ipAddress: '192.168.10.12'
-            }
-          });
-
-          navigate('/');
-        }, 1000);
-      } else {
-        throw new Error("Backend authentication failed.");
-      }
-
-    } catch (error) {
-      console.error("Microsoft Teams SSO login failed:", error);
-      setIsTeamsAuthenticating(false);
-    }
+  const handleCancelOverlay = () => {
+    setIsTeamsAuthenticating(false);
+    setTeamsStep(0);
   };
 
   return (
@@ -257,11 +350,27 @@ export default function Login() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <span style={{ fontSize: '13px', fontWeight: 700, color: 'white' }}>
                   {teamsStep === 1 && "Connecting to Microsoft Live accounts..."}
-                  {teamsStep === 2 && "Authorizing sachin.maski@gmail.com..."}
-                  {teamsStep === 3 && "Workspace provisioned! Starting session..."}
+                  {teamsStep === 2 && "Opening Microsoft Authentication popup..."}
+                  {teamsStep === 3 && (authEmail ? `Authorizing ${authEmail}...` : "Fetching profile data & starting session...")}
                 </span>
                 <span style={{ fontSize: '10px', color: '#8b8dbe' }}>Deloitte Corporate SSO Gateway</span>
               </div>
+
+              <button
+                onClick={handleCancelOverlay}
+                style={{
+                  marginTop: '8px',
+                  padding: '4px 12px',
+                  borderRadius: '4px',
+                  border: '1px solid rgba(255,255,255,0.2)',
+                  backgroundColor: 'transparent',
+                  color: '#aaa',
+                  fontSize: '11px',
+                  cursor: 'pointer'
+                }}
+              >
+                Cancel / Reset
+              </button>
             </div>
           )}
 

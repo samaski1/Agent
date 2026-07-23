@@ -253,14 +253,60 @@ export default function TopBar() {
           margin: '0 4px'
         }} />
 
-        <span style={{ 
-          fontSize: '11px', 
-          fontWeight: 500, 
-          color: 'var(--text-secondary)',
-          fontFamily: 'var(--font-mono)' 
-        }}>
-          indus_sandbox_v2
-        </span>
+        {currentUser && (
+          <div 
+            onClick={() => navigate('/settings')}
+            title={`Logged in as ${currentUser.name} (${currentUser.role})`}
+            style={{ 
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '3px 10px 3px 4px',
+              borderRadius: '20px',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
+              cursor: 'pointer',
+              marginLeft: '4px',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            {currentUser.avatar_url ? (
+              <img 
+                src={currentUser.avatar_url} 
+                alt={currentUser.name} 
+                style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }} 
+              />
+            ) : (
+              <div style={{
+                width: '24px',
+                height: '24px',
+                borderRadius: '50%',
+                backgroundColor: 'var(--accent)',
+                color: '#000000',
+                fontWeight: 700,
+                fontSize: '11px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                {currentUser.avatar || currentUser.name.charAt(0)}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.1 }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                {currentUser.name}
+              </span>
+              <span style={{ 
+                fontSize: '10px', 
+                fontWeight: 600, 
+                color: currentUser.role === 'PMO' ? '#00d4ff' : currentUser.role === 'Manager' ? '#a78bfa' : currentUser.role === 'Leadership' ? '#f472b6' : '#86bc25' 
+              }}>
+                {currentUser.role}
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Workspace Search Modal Overlay */}

@@ -17,6 +17,7 @@ export default function Settings() {
   // Profile Edit Form State
   const [profileName, setProfileName] = useState(currentUser?.name || '');
   const [profileDepartment, setProfileDepartment] = useState(currentUser?.department || '');
+  const [profileEmail, setProfileEmail] = useState(currentUser?.email || '');
   const [profileSkills, setProfileSkills] = useState(currentUser?.skills ? currentUser.skills.join(', ') : '');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
@@ -33,6 +34,7 @@ export default function Settings() {
   useEffect(() => {
     if (currentUser) {
       setProfileName(currentUser.name || '');
+      setProfileEmail(currentUser.email || '');
       setProfileDepartment(currentUser.department || '');
       setProfileSkills(currentUser.skills ? currentUser.skills.join(', ') : '');
     }
@@ -51,6 +53,7 @@ export default function Settings() {
 
     const updatedData = {
       name: profileName,
+      email: profileEmail,
       department: profileDepartment,
       skills: skillsArray.length > 0 ? skillsArray : currentUser.skills,
       avatar: profileName.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2)
@@ -240,13 +243,14 @@ export default function Settings() {
             </div>
 
             <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label">Email Address (Read-Only)</label>
+              <label className="form-label">Email Address</label>
               <input 
                 type="email" 
                 className="form-input" 
-                value={currentUser.email} 
-                disabled 
-                style={{ opacity: 0.75, cursor: 'not-allowed' }}
+                value={profileEmail} 
+                onChange={(e) => setProfileEmail(e.target.value)}
+                placeholder="e.g. name@outlook.com or corporate email"
+                required
               />
             </div>
 
