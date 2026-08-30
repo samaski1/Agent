@@ -102,23 +102,20 @@ export default function App() {
   // Redirect to login if user session is not authenticated
   useEffect(() => {
     if (isLoading) return; // Wait until initial session check completes
-    if (location.pathname === '/redirect.html') return;
-    if (location.search.includes('sso_success=true') || location.search.includes('user_data=')) return;
 
-    if (!currentUser && location.pathname !== '/login') {
+    const isAuthRoute = location.pathname === '/login' || location.pathname.startsWith('/auth');
+
+    if (!currentUser && !isAuthRoute) {
       navigate('/login');
     } else if (currentUser && location.pathname === '/login') {
       navigate('/');
     }
-  }, [currentUser, isLoading, location.pathname, location.search, navigate]);
+  }, [currentUser, isLoading, location.pathname, navigate]);
 
-  if (location.pathname === '/redirect.html') {
-    return null;
-  }
-
-  // Show loading indicator while session check or SSO payload is processing
-  if (isLoading || location.search.includes('sso_success=true') || location.search.includes('user_data=')) {
-    if (!currentUser && location.pathname !== '/login') {
+  // Show loading indicator while session check is processing
+  if (isLoading) {
+    const isAuthRoute = location.pathname === '/login' || location.pathname.startsWith('/auth');
+    if (!currentUser && !isAuthRoute) {
       return (
         <div style={{
           display: 'flex',
@@ -126,7 +123,7 @@ export default function App() {
           alignItems: 'center',
           justifyContent: 'center',
           height: '100vh',
-          backgroundColor: '#151521',
+          backgroundColor: '#0a0d14',
           color: '#ffffff',
           fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
         }}>
@@ -139,22 +136,26 @@ export default function App() {
             animation: 'spin 1s linear infinite',
             marginBottom: '16px'
           }} />
-          <div style={{ fontSize: '14px', fontWeight: 600 }}>Authenticating Microsoft SSO session...</div>
+          <div style={{ fontSize: '14px', fontWeight: 600, color: '#c9d1d9' }}>Loading PMO Workspace...</div>
           <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
         </div>
       );
     }
   }
 
-  if (!currentUser && location.pathname !== '/login') {
+  const isAuthRoute = location.pathname === '/login' || location.pathname.startsWith('/auth');
+
+  if (!currentUser && !isAuthRoute) {
     return null; // Awaiting redirect
   }
 
-  if (location.pathname === '/login') {
+  if (isAuthRoute) {
     return (
       <>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/auth/verify" element={<Login mode="verify" />} />
+          <Route path="/auth/reset-password" element={<Login mode="reset-password" />} />
         </Routes>
         <div className="version-watermark">build.sam,0.0.1</div>
       </>

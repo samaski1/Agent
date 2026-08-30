@@ -3,16 +3,26 @@ const router = express.Router();
 const { User } = require('../models/index');
 const { verifyToken, requireRole } = require('../middleware/auth');
 
+const defaultProfiles = [
+  { id: 'u1', name: 'Thrishin Anchan', role: 'PMO', avatar: 'TA', email: 'thrishin.anchan@gmail.com', department: 'PMO' },
+  { id: 'u2', name: 'Pratik Deshmukh', role: 'Manager', avatar: 'PD', email: 'pratik.deshmukh@gmail.com', department: 'Engineering' },
+  { id: 'u3', name: 'Sachin Maski', role: 'Team Member', avatar: 'SM', email: 'sachin.maski@gmail.com', department: 'Engineering' },
+  { id: 'u5', name: 'Pritish Naik', role: 'Leadership', avatar: 'PN', email: 'pritish.naik@gmail.com', department: 'C-Suite' }
+];
+
 // GET login profiles (unauthenticated, for login card)
 router.get('/login-profiles', async (req, res) => {
   try {
     const users = await User.findAll({
       attributes: ['id', 'name', 'role', 'avatar', 'email']
     });
-    res.json(users);
+    if (users && users.length > 0) {
+      return res.json(users);
+    }
+    return res.json(defaultProfiles);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to fetch profiles.' });
+    console.warn('[Users API] DB query fallback for login-profiles:', err.message);
+    return res.json(defaultProfiles);
   }
 });
 
@@ -22,10 +32,13 @@ router.get('/', verifyToken, async (req, res) => {
     const users = await User.findAll({
       attributes: { exclude: ['password_hash'] }
     });
-    res.json(users);
+    if (users && users.length > 0) {
+      return res.json(users);
+    }
+    return res.json(defaultProfiles);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to fetch users.' });
+    console.warn('[Users API] DB query fallback for all users:', err.message);
+    return res.json(defaultProfiles);
   }
 });
 

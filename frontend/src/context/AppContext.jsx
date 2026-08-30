@@ -1169,29 +1169,6 @@ export function AppProvider({ children }) {
   useEffect(() => {
     const checkSession = async () => {
       try {
-        // 1. Check for incoming Microsoft SSO redirect payload FIRST
-        if (window.location.search.includes('sso_success=true')) {
-          const urlParams = new URLSearchParams(window.location.search);
-          const userDataParam = urlParams.get('user_data');
-          if (userDataParam) {
-            try {
-              const ssoUser = JSON.parse(decodeURIComponent(userDataParam));
-              if (ssoUser && ssoUser.id) {
-                sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(ssoUser));
-                localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(ssoUser));
-                dispatch({ type: 'SET_USER_DIRECT', payload: ssoUser });
-                setIsLoading(false);
-                window.history.replaceState({}, document.title, window.location.pathname);
-                return;
-              }
-            } catch (e) {
-              console.error('Failed to parse SSO user_data:', e);
-            }
-          }
-          sessionStorage.removeItem(STORAGE_KEY_USER);
-          localStorage.removeItem(STORAGE_KEY_USER);
-        }
-
         // Fetch login profiles for selector cards
         const profiles = await api.get('/users/login-profiles');
         dispatch({ type: 'INITIALIZE_DATA', payload: { users: profiles } });

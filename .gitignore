@@ -17,6 +17,16 @@ frontend/.env
 backend/.env
 backend/db_fallback.json
 
+# Local Databases
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+backend/database.sqlite
+
+# Scratch & Subagents
+.agents/
+.user_uploaded/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

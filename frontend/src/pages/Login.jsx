@@ -1,25 +1,106 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { Cpu, Shield, Briefcase, Code, Crown } from 'lucide-react';
-import { PublicClientApplication } from "@azure/msal-browser";
-import { msalConfig, loginRequest } from "../authConfig";
+import { 
+  Cpu, 
+  Shield, 
+  Briefcase, 
+  Code, 
+  Crown, 
+  ArrowRight, 
+  CheckCircle2, 
+  Mail, 
+  Lock, 
+  User, 
+  KeyRound, 
+  AlertCircle, 
+  Sparkles,
+  ExternalLink,
+  Send,
+  Check,
+  ChevronRight
+} from 'lucide-react';
 import { api } from '../services/api';
 
-export default function Login() {
+export default function Login({ mode }) {
   const { state, dispatch } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
   const { users } = state;
-  const [selectedRole, setSelectedRole] = useState(null);
-  const [isTeamsAuthenticating, setIsTeamsAuthenticating] = useState(false);
-  const [teamsStep, setTeamsStep] = useState(0);
-  const [authEmail, setAuthEmail] = useState('');
+
+  // Tabs: 'roles' (Default Quick Access) | 'org_auth'
+  const [authTab, setAuthTab] = useState('roles');
+  // Org Auth Sub-modes: 'signin' | 'register' | 'forgot' | 'reset'
+  const [orgMode, setOrgMode] = useState(mode === 'reset-password' ? 'reset' : 'signin');
+
+  // Role selector state
+  const [selectedRoleId, setSelectedRoleId] = useState('u1');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState(null);
+  const [errorMessage, setErrorMessage] = useState(null);
+
+  // Verification & Email Link Helpers
+  const [activeVerificationLink, setActiveVerificationLink] = useState(null);
+  const [activePreviewUrl, setActivePreviewUrl] = useState(null);
+
+  // Org Auth form state
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    role: 'Team Member'
+  });
 
   const rolesConfig = [
-    { name: 'PMO', id: 'u1', icon: Shield, title: 'Portfolio Management Office' },
-    { name: 'Manager', id: 'u2', icon: Briefcase, title: 'Engineering Delivery Manager' },
-    { name: 'Team Member', id: 'u3', icon: Code, title: 'Frontend Developer' },
-    { name: 'Leadership', id: 'u5', icon: Crown, title: 'Executive Committee (C-Suite)' }
+    { 
+      id: 'u1', 
+      name: 'PMO Lead', 
+      title: 'Portfolio Governance & AI', 
+      userName: 'Thrishin Anchan',
+      email: 'thrishin.anchan@gmail.com',
+      avatar: 'TA',
+      icon: Shield, 
+      accentColor: '#38bdf8', // Apple Cyan
+      glowColor: 'rgba(56, 189, 248, 0.35)',
+      description: 'Portfolio orchestration, multi-program RAID controls & executive governance'
+    },
+    { 
+      id: 'u2', 
+      name: 'Delivery Mgr', 
+      title: 'Engineering & Sprints', 
+      userName: 'Pratik Deshmukh',
+      email: 'pratik.deshmukh@gmail.com',
+      avatar: 'PD',
+      icon: Briefcase, 
+      accentColor: '#c084fc', // Apple Purple
+      glowColor: 'rgba(192, 132, 252, 0.35)',
+      description: 'Sprint planning, resource allocations, team velocity & milestone gates'
+    },
+    { 
+      id: 'u3', 
+      name: 'Team Member', 
+      title: 'Full Stack & Execution', 
+      userName: 'Sachin Maski',
+      email: 'sachin.maski@gmail.com',
+      avatar: 'SM',
+      icon: Code, 
+      accentColor: '#86bc24', // Deloitte Lime
+      glowColor: 'rgba(134, 188, 36, 0.35)',
+      description: 'Task execution, Kanban board, daily sprint sync & code delivery'
+    },
+    { 
+      id: 'u5', 
+      name: 'Executive', 
+      title: 'Executive Committee (C-Suite)', 
+      userName: 'Pritish Naik',
+      email: 'pritish.naik@gmail.com',
+      avatar: 'PN',
+      icon: Crown, 
+      accentColor: '#f472b6', // Apple Pink
+      glowColor: 'rgba(244, 114, 182, 0.35)',
+      description: 'Strategic portfolio ROI, enterprise capital allocation & board oversight'
+    }
   ];
 
   const defaultUsersMap = {
@@ -29,36 +110,207 @@ export default function Login() {
     u5: { id: 'u5', name: 'Pritish Naik', role: 'Leadership', avatar: 'PN', email: 'pritish.naik@gmail.com', department: 'C-Suite', skills: ['Strategy', 'Capital Allocations', 'Risk Acceptance'], workload: 30, available: true }
   };
 
-  const handleLogin = () => {
-    if (!selectedRole) return;
-    const targetUser = (users && users.length > 0 ? users.find(u => u.id === selectedRole.id) : null) || defaultUsersMap[selectedRole.id];
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('verified') === 'true') {
+      const verifiedEmail = params.get('email');
+      setStatusMessage('Email verified successfully! Your account is activated. Sign in to continue.');
+      setAuthTab('org_auth');
+      setOrgMode('signin');
+      if (verifiedEmail) {
+        setFormData(prev => ({ ...prev, email: decodeURIComponent(verifiedEmail) }));
+      }
+    } else if (params.get('token') || mode === 'reset-password') {
+      setAuthTab('org_auth');
+      setOrgMode('reset');
+    }
+  }, [location.search, mode]);
+
+  // Password strength calculation
+  const calculatePasswordStrength = (pass) => {
+    if (!pass) return { score: 0, label: '', color: 'rgba(255,255,255,0.1)' };
+    let score = 0;
+    if (pass.length >= 8) score += 1;
+    if (/[A-Z]/.test(pass)) score += 1;
+    if (/[a-z]/.test(pass)) score += 1;
+    if (/\d/.test(pass)) score += 1;
+    if (/[!@#$%^&*(),.?":{}|<>]/.test(pass)) score += 1;
+
+    if (score <= 2) return { score, label: 'Weak', color: '#f87171' };
+    if (score <= 4) return { score, label: 'Good', color: '#fbbf24' };
+    return { score, label: 'Strong (Apple Secure)', color: '#86bc24' };
+  };
+
+  const passwordStrength = calculatePasswordStrength(formData.password);
+
+  // Quick Role Access Login Handler
+  const handleRoleLogin = async (roleIdToUse) => {
+    const targetId = roleIdToUse || selectedRoleId;
+    if (!targetId || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    const targetUser = (users && users.length > 0 ? users.find(u => u.id === targetId) : null) || defaultUsersMap[targetId];
+    
     if (targetUser) {
-      performLogin(targetUser, 'PROFILE_SELECT');
+      await performLogin(targetUser);
+    }
+    setIsSubmitting(false);
+  };
+
+  // Custom Org Sign In Handler
+  const handleOrgSignIn = async (e) => {
+    e.preventDefault();
+    if (!formData.email || !formData.password || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    try {
+      const res = await api.post('/auth/login', {
+        email: formData.email.trim(),
+        password: formData.password
+      });
+
+      if (res && res.user) {
+        await performLogin(res.user);
+      } else {
+        setErrorMessage('Authentication failed. Please check your credentials.');
+      }
+    } catch (err) {
+      setErrorMessage(err.message || 'Invalid email or password');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const performLogin = async (user, method) => {
-    try {
-      let activeUser = user;
-      if (method !== 'TEAMS_SSO') {
-        try {
-          const res = await api.post('/auth/login', { email: user.email });
-          if (res && res.success && res.user) {
-            activeUser = res.user;
-          }
-        } catch (authErr) {
-          console.warn('Backend auth check fallback:', authErr);
-        }
-      }
+  // Custom Org Registration Handler (Verify-First Workflow)
+  const handleOrgRegister = async (e) => {
+    e.preventDefault();
+    if (!formData.name || !formData.email || !formData.password || isSubmitting) return;
 
-      // Save user to browser session & local storage
+    if (formData.password !== formData.confirmPassword) {
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setActiveVerificationLink(null);
+    setActivePreviewUrl(null);
+
+    try {
+      const res = await api.post('/auth/register', {
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+        confirmPassword: formData.confirmPassword,
+        role: formData.role
+      });
+
+      setStatusMessage(res.message || `Verification link sent to ${formData.email}. Click link in email to activate.`);
+      if (res.verificationLink) setActiveVerificationLink(res.verificationLink);
+      if (res.previewUrl) setActivePreviewUrl(res.previewUrl);
+
+      setOrgMode('signin');
+      setFormData(prev => ({ ...prev, password: '', confirmPassword: '' }));
+    } catch (err) {
+      setErrorMessage(err.message || 'Registration failed.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Resend Verification Email Handler
+  const handleResendVerification = async () => {
+    if (!formData.email || isSubmitting) return;
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const res = await api.post('/auth/resend-verification', { email: formData.email.trim() });
+      setStatusMessage(res.message || 'Verification link generated!');
+      if (res.verificationLink) setActiveVerificationLink(res.verificationLink);
+      if (res.previewUrl) setActivePreviewUrl(res.previewUrl);
+    } catch (err) {
+      setErrorMessage(err.message || 'Failed to resend verification link.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Forgot Password Handler
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    if (!formData.email || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setActiveVerificationLink(null);
+    setActivePreviewUrl(null);
+
+    try {
+      const res = await api.post('/auth/forgot-password', {
+        email: formData.email.trim()
+      });
+      setStatusMessage(res.message || 'If this email is registered, you will receive a reset link.');
+      if (res.resetLink) setActiveVerificationLink(res.resetLink);
+      if (res.previewUrl) setActivePreviewUrl(res.previewUrl);
+    } catch (err) {
+      setStatusMessage('If this email is registered, you will receive a reset link.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Reset Password Handler
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    const params = new URLSearchParams(location.search);
+    const token = params.get('token');
+
+    if (!token) {
+      setErrorMessage('Reset token is missing or invalid.');
+      return;
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    try {
+      const res = await api.post('/auth/reset-password', {
+        token,
+        newPassword: formData.password,
+        confirmPassword: formData.confirmPassword
+      });
+
+      setStatusMessage(res.message || 'Password reset successful. Please sign in.');
+      setOrgMode('signin');
+    } catch (err) {
+      setErrorMessage(err.message || 'Failed to reset password.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Shared state session committer
+  const performLogin = async (user) => {
+    try {
       const STORAGE_KEY_USER = 'pmo_user_linear_v2';
-      sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(activeUser));
-      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(activeUser));
+      sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
+      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
 
       dispatch({
         type: 'SET_USER_DIRECT',
-        payload: activeUser
+        payload: user
       });
 
       dispatch({
@@ -66,7 +318,7 @@ export default function Login() {
         payload: {
           actionType: 'LOGIN',
           entity: 'Session',
-          detail: `User ${activeUser.name} signed in via ${method} as ${activeUser.role}.`,
+          detail: `User ${user.name} signed in as ${user.role}.`,
           ipAddress: '192.168.10.12'
         }
       });
@@ -77,370 +329,979 @@ export default function Login() {
     }
   };
 
-  // Handle redirect response on mount & popup postMessage
-  React.useEffect(() => {
-    if (window.location.search.includes('error=')) {
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
-
-    const handleMessage = async (event) => {
-      if (event.data && event.data.type === 'MSAL_POPUP_REDIRECT') {
-        try {
-          const msalInstance = new PublicClientApplication(msalConfig);
-          await msalInstance.initialize();
-          const response = await msalInstance.handleRedirectPromise(event.data.hash || event.data.search);
-          if (response && response.accessToken) {
-            processMsalAuth(response);
-          }
-        } catch (e) {
-          console.warn('[MSAL Popup Message Handle Error]:', e);
-        }
-      }
-    };
-    window.addEventListener('message', handleMessage);
-
-    const handleRedirectResult = async () => {
-      if (!window.location.hash.includes('code=') && 
-          !window.location.hash.includes('id_token=') && 
-          !window.location.search.includes('code=')) {
-        return;
-      }
-      try {
-        const msalInstance = new PublicClientApplication(msalConfig);
-        await msalInstance.initialize();
-        const response = await msalInstance.handleRedirectPromise();
-        if (response && response.accessToken) {
-          processMsalAuth(response);
-        }
-      } catch (err) {
-        console.warn('[MSAL Redirect Handling Warning]:', err);
-      }
-    };
-    handleRedirectResult();
-
-    return () => {
-      window.removeEventListener('message', handleMessage);
-    };
-  }, []);
-
-  const processMsalAuth = async (loginResponse) => {
-    setIsTeamsAuthenticating(true);
-    setTeamsStep(3);
-
-    try {
-      if (!loginResponse || !loginResponse.accessToken) {
-        throw new Error('No access token received from Microsoft');
-      }
-
-      // 1. Call Microsoft Graph /me to get REAL display name & email
-      const graphResponse = await fetch('https://graph.microsoft.com/v1.0/me', {
-        headers: { 'Authorization': `Bearer ${loginResponse.accessToken}` }
-      });
-
-      if (!graphResponse.ok) {
-        throw new Error(`Graph API /me failed with status ${graphResponse.status}`);
-      }
-
-      const graphProfile = await graphResponse.json();
-      console.log('[Teams SSO] Graph /me response:', graphProfile);
-
-      const realName = graphProfile.displayName || loginResponse.account?.name || 'User';
-      const realEmail = (graphProfile.mail || graphProfile.userPrincipalName || loginResponse.account?.username || '').toLowerCase().trim();
-      setAuthEmail(realEmail);
-
-      if (!realEmail) {
-        throw new Error('Could not retrieve email from Microsoft Graph');
-      }
-
-      // 2. Fetch profile photo from Graph (optional)
-      let avatarUrl = null;
-      try {
-        const photoRes = await fetch('https://graph.microsoft.com/v1.0/me/photo/$value', {
-          headers: { 'Authorization': `Bearer ${loginResponse.accessToken}` }
-        });
-        if (photoRes.ok) {
-          const blob = await photoRes.blob();
-          avatarUrl = await new Promise((resolve) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result);
-            reader.readAsDataURL(blob);
-          });
-        }
-      } catch (photoErr) {
-        console.warn('[Teams SSO] Photo fetch note (user may not have photo set):', photoErr);
-      }
-
-      // 3. Send REAL profile data to backend for upsert + session creation
-      const backendResponse = await api.post('/auth/microsoft-login', {
-        email: realEmail,
-        name: realName,
-        localAccountId: graphProfile.id || loginResponse.account?.localAccountId,
-        jobTitle: graphProfile.jobTitle || '',
-        department: graphProfile.department || '',
-        avatarUrl: avatarUrl
-      });
-
-      if (backendResponse && backendResponse.success && backendResponse.user) {
-        const confirmedUser = backendResponse.user;
-        confirmedUser.name = realName;
-        confirmedUser.email = realEmail;
-        if (avatarUrl) confirmedUser.avatar_url = avatarUrl;
-
-        performLogin(confirmedUser, 'TEAMS_SSO');
-      } else {
-        throw new Error('Backend authentication endpoint returned non-success response');
-      }
-
-    } catch (err) {
-      console.error('[Teams SSO Processing Error]:', err);
-      setIsTeamsAuthenticating(false);
-      setTeamsStep(0);
-      alert('Microsoft SSO authentication failed: ' + (err.message || 'Unknown error'));
-    }
-  };
-
-  const handleTeamsLogin = () => {
-    setIsTeamsAuthenticating(true);
-    setTeamsStep(1);
-
-    // Full-page browser redirect to backend OAuth authorization endpoint
-    const backendAuthUrl = import.meta.env.VITE_API_URL 
-      ? `${import.meta.env.VITE_API_URL}/auth/microsoft`
-      : '/api/auth/microsoft';
-
-    window.location.href = backendAuthUrl;
-  };
-
-  const handleCancelOverlay = () => {
-    setIsTeamsAuthenticating(false);
-    setTeamsStep(0);
-  };
+  const selectedRole = rolesConfig.find(r => r.id === selectedRoleId) || rolesConfig[0];
 
   return (
-    <div className="login-container" style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '20px' }}>
+    <div style={{ 
+      minHeight: '100vh', 
+      width: '100vw', 
+      display: 'flex', 
+      flexDirection: 'column', 
+      alignItems: 'center', 
+      justifyContent: 'center', 
+      backgroundColor: '#06080e', 
+      position: 'relative',
+      overflow: 'hidden',
+      padding: '24px',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif'
+    }}>
       
-      {/* Title Header */}
-      <div className="login-title-group">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-          <Cpu size={28} style={{ color: '#86bc25' }} />
-          <span style={{ fontSize: '24px', fontWeight: 900, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
-            Deloitte<span style={{ color: '#86bc25' }}>.</span> <span style={{ fontWeight: 300 }}>PMO Enterprise</span>
-          </span>
-        </div>
-        <span className="login-subtitle">Authenticate via role profile or corporate SSO gateway</span>
+      {/* ========================================================================= */}
+      {/* 🔮 APPLE AMBIENT FLOATING BUBBLES & LIQUID MESH GRADIENT GLOWS            */}
+      {/* ========================================================================= */}
+      <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+        
+        {/* Bubble 1: Vibrant Emerald/Deloitte Lime Orb */}
+        <div style={{
+          position: 'absolute',
+          top: '12%',
+          left: '18%',
+          width: '420px',
+          height: '420px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle at 40% 40%, rgba(134, 188, 36, 0.45) 0%, rgba(16, 185, 129, 0.2) 50%, rgba(0,0,0,0) 80%)',
+          filter: 'blur(70px)',
+          animation: 'appleFloat1 18s ease-in-out infinite alternate',
+          opacity: 0.8
+        }} />
+
+        {/* Bubble 2: Electric Cyan/Sapphire Orb */}
+        <div style={{
+          position: 'absolute',
+          bottom: '15%',
+          right: '16%',
+          width: '480px',
+          height: '480px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle at 40% 40%, rgba(56, 189, 248, 0.4) 0%, rgba(99, 102, 241, 0.2) 55%, rgba(0,0,0,0) 80%)',
+          filter: 'blur(80px)',
+          animation: 'appleFloat2 22s ease-in-out infinite alternate',
+          opacity: 0.75
+        }} />
+
+        {/* Bubble 3: Radiant Purple/Rose Orb */}
+        <div style={{
+          position: 'absolute',
+          top: '45%',
+          right: '32%',
+          width: '380px',
+          height: '380px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle at 50% 50%, rgba(192, 132, 252, 0.3) 0%, rgba(244, 114, 182, 0.15) 50%, rgba(0,0,0,0) 80%)',
+          filter: 'blur(75px)',
+          animation: 'appleFloat3 16s ease-in-out infinite alternate',
+          opacity: 0.7
+        }} />
+
+        {/* Subtle Apple Glass Grid Overlay */}
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px)',
+          backgroundSize: '32px 32px',
+          opacity: 0.6
+        }} />
       </div>
 
+      {/* ========================================================================= */}
+      {/* 💎 APPLE PREMIUM FROSTED GLASS CONTAINER                                 */}
+      {/* ========================================================================= */}
       <div style={{
-        display: 'flex',
-        flexDirection: 'row',
         width: '100%',
-        maxWidth: '780px',
-        border: '1px solid var(--border)',
-        borderRadius: '12px',
-        backgroundColor: 'var(--bg-surface)',
+        maxWidth: '560px',
+        position: 'relative',
+        zIndex: 1,
+        borderRadius: '28px',
+        backgroundColor: 'rgba(15, 18, 28, 0.68)',
+        backdropFilter: 'blur(36px) saturate(200%)',
+        WebkitBackdropFilter: 'blur(36px) saturate(200%)',
+        border: '1px solid rgba(255, 255, 255, 0.12)',
+        boxShadow: `
+          0 40px 100px -20px rgba(0, 0, 0, 0.8),
+          0 0 0 1px rgba(255, 255, 255, 0.08),
+          inset 0 1px 1px 0 rgba(255, 255, 255, 0.25),
+          inset 0 -1px 1px 0 rgba(0, 0, 0, 0.4)
+        `,
         overflow: 'hidden',
-        boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
-        flexWrap: 'wrap'
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '22px',
+        padding: '36px 34px',
+        transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
       }}>
-        
-        {/* Left Column: Quick Profile SELECT */}
+
+        {/* Top Specular Shimmer Line */}
         <div style={{
-          flex: 1,
-          minWidth: '320px',
-          padding: '32px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '20px',
-          borderRight: '1px solid var(--border)'
-        }}>
-          <div>
-            <h3 style={{ fontSize: '15px', fontWeight: 700, margin: '0 0 6px 0', color: 'var(--text-primary)' }}>Quick Role Access</h3>
-            <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Select developer or leadership profile to bypass SSO</span>
+          position: 'absolute',
+          top: 0,
+          left: '10%',
+          right: '10%',
+          height: '1px',
+          background: 'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.4) 50%, rgba(255,255,255,0) 100%)',
+          pointerEvents: 'none'
+        }} />
+
+        {/* Dynamic Island Header */}
+        <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+          
+          {/* Dynamic Island Pill Badge */}
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '6px 14px',
+            borderRadius: '999px',
+            backgroundColor: 'rgba(0, 0, 0, 0.55)',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 4px 12px rgba(0,0,0,0.3)',
+            marginBottom: '2px'
+          }}>
+            <span style={{
+              width: '7px',
+              height: '7px',
+              borderRadius: '50%',
+              backgroundColor: '#86bc24',
+              boxShadow: '0 0 10px #86bc24',
+              animation: 'pulseDot 2s ease-in-out infinite'
+            }} />
+            <span style={{ fontSize: '11px', fontWeight: 600, color: '#e2e8f0', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+              Deloitte Enterprise Cloud
+            </span>
           </div>
 
-          <div className="login-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
-            {rolesConfig.map(role => {
-              const Icon = role.icon;
-              const isSelected = selectedRole?.id === role.id;
-              const matchedUser = (users && users.length > 0 ? users.find(u => u.id === role.id) : null) || defaultUsersMap[role.id];
-              return (
-                <div 
-                  key={role.id}
-                  className={`login-role-btn ${isSelected ? 'selected' : ''}`}
-                  onClick={() => setSelectedRole(role)}
-                  style={{
-                    border: isSelected ? '1px solid var(--accent)' : '1px solid var(--border)',
-                    backgroundColor: isSelected ? 'rgba(134,188,37,0.06)' : 'var(--bg-page)',
-                    borderRadius: '8px',
-                    padding: '12px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: '8px',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  <Icon size={20} style={{ color: isSelected ? '#86bc25' : 'var(--text-secondary)' }} />
-                  <span className="login-role-name" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>{role.name}</span>
-                  <span className="login-role-user" style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{matchedUser?.name || 'User'}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          {selectedRole && (
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textAlign: 'center' }}>
-              Access Privilege: <strong>{selectedRole.title}</strong>
+          {/* Logo Title */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{
+              width: '42px',
+              height: '42px',
+              borderRadius: '14px',
+              background: 'linear-gradient(135deg, rgba(134, 188, 36, 0.25) 0%, rgba(16, 185, 129, 0.1) 100%)',
+              border: '1px solid rgba(134, 188, 36, 0.4)',
+              boxShadow: '0 8px 24px rgba(134, 188, 36, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.4)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}>
+              <Cpu size={24} style={{ color: '#86bc24' }} />
             </div>
-          )}
+            <span style={{ fontSize: '26px', fontWeight: 800, letterSpacing: '-0.03em', color: '#ffffff' }}>
+              Deloitte<span style={{ color: '#86bc24' }}>.</span> <span style={{ fontWeight: 400, color: 'rgba(255, 255, 255, 0.7)' }}>PMO</span>
+            </span>
+          </div>
 
-          <button 
-            className="btn btn-primary" 
-            disabled={!selectedRole}
-            onClick={handleLogin}
-            style={{ width: '100%', padding: '10px', fontWeight: 600 }}
-          >
-            Authenticate Profile
-          </button>
+          <p style={{ fontSize: '13px', color: 'rgba(255, 255, 255, 0.55)', margin: 0, fontWeight: 400, letterSpacing: '-0.01em' }}>
+            Agentic AI-Powered PMO Workspace & Governance Platform
+          </p>
         </div>
 
-        {/* Right Column: Microsoft Teams SSO integration */}
-        <div style={{
-          flex: 1,
-          minWidth: '320px',
-          padding: '32px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          gap: '24px',
-          position: 'relative',
-          backgroundColor: 'var(--bg-elevated)'
-        }}>
-          
-          {/* Teams Simulation Overlay */}
-          {isTeamsAuthenticating && (
-            <div style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: 'rgba(21, 21, 33, 0.95)',
-              backdropFilter: 'blur(4px)',
-              zIndex: 10,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '24px',
-              textAlign: 'center',
-              gap: '16px'
-            }}>
-              {/* Spinner */}
-              <div style={{
-                width: '32px',
-                height: '32px',
-                border: '3px solid rgba(98, 100, 167, 0.2)',
-                borderTop: '3px solid #6264A7',
-                borderRadius: '50%',
-                animation: 'spin 1s linear infinite'
-              }} />
-              
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: 'white' }}>
-                  {teamsStep === 1 && "Connecting to Microsoft Live accounts..."}
-                  {teamsStep === 2 && "Opening Microsoft Authentication popup..."}
-                  {teamsStep === 3 && (authEmail ? `Authorizing ${authEmail}...` : "Fetching profile data & starting session...")}
-                </span>
-                <span style={{ fontSize: '10px', color: '#8b8dbe' }}>Deloitte Corporate SSO Gateway</span>
+        {/* Global Feedback Banners (Apple Glass Bubble Pill) */}
+        {statusMessage && (
+          <div style={{
+            padding: '14px 16px',
+            backgroundColor: 'rgba(134, 188, 36, 0.12)',
+            border: '1px solid rgba(134, 188, 36, 0.35)',
+            borderRadius: '16px',
+            backdropFilter: 'blur(20px)',
+            color: '#a3e635',
+            fontSize: '13px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+            boxShadow: '0 8px 24px rgba(134, 188, 36, 0.15)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <CheckCircle2 size={18} style={{ flexShrink: 0, color: '#86bc24' }} />
+              <span style={{ fontWeight: 500, lineHeight: 1.4 }}>{statusMessage}</span>
+            </div>
+
+            {/* Actionable Verification Links */}
+            {(activeVerificationLink || activePreviewUrl) && (
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: '2px' }}>
+                {activeVerificationLink && (
+                  <a
+                    href={activeVerificationLink}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '8px 16px',
+                      backgroundColor: '#86bc24',
+                      color: '#000000',
+                      borderRadius: '999px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                      boxShadow: '0 4px 14px rgba(134, 188, 36, 0.4)',
+                      transition: 'transform 0.15s ease'
+                    }}
+                  >
+                    <span>⚡ Verify & Create Account Now</span>
+                  </a>
+                )}
+                {activePreviewUrl && (
+                  <a
+                    href={activePreviewUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '8px 14px',
+                      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                      border: '1px solid rgba(255, 255, 255, 0.15)',
+                      color: '#60a5fa',
+                      borderRadius: '999px',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      textDecoration: 'none'
+                    }}
+                  >
+                    <span>🌐 View Sent Email in Test Inbox</span>
+                    <ExternalLink size={12} />
+                  </a>
+                )}
               </div>
-
-              <button
-                onClick={handleCancelOverlay}
-                style={{
-                  marginTop: '8px',
-                  padding: '4px 12px',
-                  borderRadius: '4px',
-                  border: '1px solid rgba(255,255,255,0.2)',
-                  backgroundColor: 'transparent',
-                  color: '#aaa',
-                  fontSize: '11px',
-                  cursor: 'pointer'
-                }}
-              >
-                Cancel / Reset
-              </button>
-            </div>
-          )}
-
-          <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-            {/* Custom Teams SVG Icon */}
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(98, 100, 167, 0.12)',
-              border: '1px solid rgba(98, 100, 167, 0.25)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '4px'
-            }}>
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM16 13H13V16H11V13H8V11H11V8H13V11H16V13Z" fill="#6264A7" />
-              </svg>
-            </div>
-            <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Microsoft Teams Sync</h3>
-            <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, padding: '0 12px' }}>
-              Sign in with your organization Microsoft Teams credentials to sync calendar invites, team messages, and notifications live.
-            </p>
+            )}
           </div>
+        )}
 
-          <button 
-            onClick={handleTeamsLogin}
+        {errorMessage && (
+          <div style={{
+            padding: '14px 16px',
+            backgroundColor: 'rgba(239, 68, 68, 0.12)',
+            border: '1px solid rgba(239, 68, 68, 0.35)',
+            borderRadius: '16px',
+            backdropFilter: 'blur(20px)',
+            color: '#fca5a5',
+            fontSize: '13px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            boxShadow: '0 8px 24px rgba(239, 68, 68, 0.15)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <AlertCircle size={18} style={{ flexShrink: 0, color: '#f87171' }} />
+              <span style={{ fontWeight: 500 }}>{errorMessage}</span>
+            </div>
+
+            {errorMessage.includes('verify your organisation email') && (
+              <div style={{ marginTop: '2px' }}>
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#60a5fa',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    padding: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px'
+                  }}
+                >
+                  <Send size={12} />
+                  <span>Resend verification email to {formData.email || 'your address'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* 🎛️ APPLE SEGMENTED CAPSULE SWITCHER                                       */}
+        {/* ========================================================================= */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          padding: '5px',
+          backgroundColor: 'rgba(0, 0, 0, 0.45)',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          borderRadius: '999px',
+          gap: '4px',
+          boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.5)'
+        }}>
+          <button
+            type="button"
+            onClick={() => { setAuthTab('roles'); setErrorMessage(null); }}
             style={{
-              width: '100%',
-              padding: '12px',
-              borderRadius: '8px',
-              backgroundColor: '#6264A7',
-              color: 'white',
-              border: 'none',
-              fontWeight: 600,
+              padding: '10px 16px',
               fontSize: '13px',
+              fontWeight: 600,
+              borderRadius: '999px',
+              border: 'none',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '10px',
-              transition: 'all 0.15s ease',
-              boxShadow: '0 4px 12px rgba(98, 100, 167, 0.25)'
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.backgroundColor = '#505291';
-              e.currentTarget.style.boxShadow = '0 6px 16px rgba(98, 100, 167, 0.4)';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.backgroundColor = '#6264A7';
-              e.currentTarget.style.boxShadow = '0 4px 12px rgba(98, 100, 167, 0.25)';
+              gap: '6px',
+              backgroundColor: authTab === 'roles' ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
+              color: authTab === 'roles' ? '#ffffff' : 'rgba(255, 255, 255, 0.55)',
+              boxShadow: authTab === 'roles' ? '0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25)' : 'none',
+              backdropFilter: authTab === 'roles' ? 'blur(16px)' : 'none',
+              transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
             }}
           >
-            {/* Microsoft Logo Inline SVG */}
-            <svg width="16" height="16" viewBox="0 0 23 23" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M0 0H11V11H0V0Z" fill="#F25022"/>
-              <path d="M12 0H23V11H12V0Z" fill="#7FBA00"/>
-              <path d="M0 12H11V23H0V12Z" fill="#00A4EF"/>
-              <path d="M12 12H23V23H12V12Z" fill="#FFB900"/>
-            </svg>
-            Sign in with Teams SSO
+            <Sparkles size={14} style={{ color: authTab === 'roles' ? '#86bc24' : 'inherit' }} />
+            <span>Quick Role Access</span>
           </button>
 
-          <span style={{ fontSize: '10px', color: 'var(--text-muted)', textAlign: 'center' }}>
-            Requires Active Directory tenant access privileges.
-          </span>
+          <button
+            type="button"
+            onClick={() => { setAuthTab('org_auth'); setErrorMessage(null); }}
+            style={{
+              padding: '10px 16px',
+              fontSize: '13px',
+              fontWeight: 600,
+              borderRadius: '999px',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              backgroundColor: authTab === 'org_auth' ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
+              color: authTab === 'org_auth' ? '#ffffff' : 'rgba(255, 255, 255, 0.55)',
+              boxShadow: authTab === 'org_auth' ? '0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25)' : 'none',
+              backdropFilter: authTab === 'org_auth' ? 'blur(16px)' : 'none',
+              transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+            }}
+          >
+            <Mail size={14} style={{ color: authTab === 'org_auth' ? '#38bdf8' : 'inherit' }} />
+            <span>Organisation Auth</span>
+          </button>
         </div>
 
+        {/* ========================================================================= */}
+        {/* ⚡ TAB 1: APPLE GLASS BUBBLE QUICK ROLE SELECTOR (4 LOGINS)               */}
+        {/* ========================================================================= */}
+        {authTab === 'roles' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            
+            {/* 4 Floating Glass Role Bubbles */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '14px' }}>
+              {rolesConfig.map(role => {
+                const Icon = role.icon;
+                const isSelected = selectedRoleId === role.id;
+                const matchedUser = (users && users.length > 0 ? users.find(u => u.id === role.id) : null) || defaultUsersMap[role.id];
+
+                return (
+                  <div 
+                    key={role.id}
+                    onClick={() => setSelectedRoleId(role.id)}
+                    onDoubleClick={() => handleRoleLogin(role.id)}
+                    style={{
+                      border: isSelected ? `2px solid ${role.accentColor}` : '1px solid rgba(255, 255, 255, 0.08)',
+                      backgroundColor: isSelected 
+                        ? 'rgba(255, 255, 255, 0.08)' 
+                        : 'rgba(255, 255, 255, 0.03)',
+                      borderRadius: '20px',
+                      padding: '18px 16px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '12px',
+                      cursor: 'pointer',
+                      transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                      position: 'relative',
+                      boxShadow: isSelected 
+                        ? `0 16px 36px -8px ${role.glowColor}, inset 0 1px 0 rgba(255, 255, 255, 0.3)` 
+                        : 'inset 0 1px 0 rgba(255, 255, 255, 0.05)',
+                      transform: isSelected ? 'translateY(-2px)' : 'none',
+                      backdropFilter: 'blur(20px)'
+                    }}
+                  >
+                    {/* Header inside Bubble Card */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{
+                        width: '38px',
+                        height: '38px',
+                        borderRadius: '12px',
+                        backgroundColor: isSelected ? role.accentColor : `${role.accentColor}20`,
+                        border: `1px solid ${role.accentColor}40`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        boxShadow: isSelected ? `0 6px 16px ${role.glowColor}` : 'none',
+                        transition: 'all 0.2s ease'
+                      }}>
+                        <Icon size={19} style={{ color: isSelected ? '#000000' : role.accentColor }} />
+                      </div>
+
+                      {isSelected && (
+                        <div style={{
+                          width: '22px',
+                          height: '22px',
+                          borderRadius: '50%',
+                          backgroundColor: role.accentColor,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          boxShadow: `0 2px 10px ${role.glowColor}`
+                        }}>
+                          <Check size={13} style={{ color: '#000000', strokeWidth: 3 }} />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Role & Name Typography */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ fontSize: '15px', fontWeight: 700, color: '#ffffff', letterSpacing: '-0.02em' }}>
+                        {role.name}
+                      </span>
+                      <span style={{ fontSize: '12.5px', fontWeight: 500, color: 'rgba(255, 255, 255, 0.75)' }}>
+                        {matchedUser?.name || role.userName}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'rgba(255, 255, 255, 0.45)', marginTop: '2px' }}>
+                        {role.title}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Selected Role Privilege Pill */}
+            {selectedRole && (
+              <div style={{
+                padding: '14px 16px',
+                backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                borderRadius: '16px',
+                fontSize: '12.5px',
+                color: 'rgba(255, 255, 255, 0.65)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                backdropFilter: 'blur(20px)'
+              }}>
+                <span style={{
+                  width: '9px',
+                  height: '9px',
+                  borderRadius: '50%',
+                  backgroundColor: selectedRole.accentColor,
+                  boxShadow: `0 0 10px ${selectedRole.accentColor}`,
+                  display: 'inline-block',
+                  flexShrink: 0
+                }} />
+                <span>
+                  <strong style={{ color: '#ffffff' }}>{selectedRole.name}:</strong> {selectedRole.description}
+                </span>
+              </div>
+            )}
+
+            {/* Apple Luxury Primary Action Button */}
+            <button 
+              className="apple-button"
+              disabled={!selectedRoleId || isSubmitting}
+              onClick={() => handleRoleLogin(selectedRoleId)}
+              style={{ 
+                width: '100%', 
+                padding: '15px 24px', 
+                fontWeight: 700, 
+                fontSize: '15px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                borderRadius: '16px',
+                backgroundColor: '#86bc24',
+                color: '#000000',
+                border: 'none',
+                cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                boxShadow: '0 12px 30px rgba(134, 188, 36, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6)',
+                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                letterSpacing: '-0.01em'
+              }}
+            >
+              {isSubmitting ? (
+                'Authenticating Session...'
+              ) : (
+                <>
+                  <span>Sign In as {selectedRole?.name || 'Selected Role'}</span>
+                  <ArrowRight size={17} />
+                </>
+              )}
+            </button>
+
+            <div style={{ textAlign: 'center', fontSize: '11.5px', color: 'rgba(255, 255, 255, 0.45)' }}>
+              Tip: You can double-click any role bubble to sign in instantly.
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* 🏢 TAB 2: ORGANISATION EMAIL & PASSWORD AUTHENTICATION                    */}
+        {/* ========================================================================= */}
+        {authTab === 'org_auth' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            
+            {/* SUB-VIEW 1: SIGN IN */}
+            {orgMode === 'signin' && (
+              <form onSubmit={handleOrgSignIn} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'rgba(255, 255, 255, 0.75)', marginBottom: '6px' }}>
+                    Organisation Email
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <Mail size={16} style={{ position: 'absolute', left: '14px', top: '14px', color: 'rgba(255, 255, 255, 0.4)' }} />
+                    <input
+                      type="email"
+                      required
+                      placeholder="name@yourcompany.com"
+                      value={formData.email}
+                      onChange={e => setFormData({ ...formData, email: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '12px 14px 12px 42px',
+                        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        borderRadius: '14px',
+                        color: '#ffffff',
+                        fontSize: '14px',
+                        outline: 'none',
+                        transition: 'all 0.2s ease'
+                      }}
+                      onFocus={e => {
+                        e.target.style.borderColor = '#86bc24';
+                        e.target.style.boxShadow = '0 0 0 3px rgba(134, 188, 36, 0.25)';
+                      }}
+                      onBlur={e => {
+                        e.target.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+                        e.target.style.boxShadow = 'none';
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                    <label style={{ fontSize: '12px', fontWeight: 600, color: 'rgba(255, 255, 255, 0.75)' }}>Password</label>
+                    <button
+                      type="button"
+                      onClick={() => { setOrgMode('forgot'); setErrorMessage(null); setStatusMessage(null); }}
+                      style={{ background: 'none', border: 'none', color: '#38bdf8', fontSize: '12px', cursor: 'pointer', padding: 0, fontWeight: 500 }}
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div style={{ position: 'relative' }}>
+                    <Lock size={16} style={{ position: 'absolute', left: '14px', top: '14px', color: 'rgba(255, 255, 255, 0.4)' }} />
+                    <input
+                      type="password"
+                      required
+                      placeholder="••••••••••••"
+                      value={formData.password}
+                      onChange={e => setFormData({ ...formData, password: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '12px 14px 12px 42px',
+                        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        borderRadius: '14px',
+                        color: '#ffffff',
+                        fontSize: '14px',
+                        outline: 'none',
+                        transition: 'all 0.2s ease'
+                      }}
+                      onFocus={e => {
+                        e.target.style.borderColor = '#86bc24';
+                        e.target.style.boxShadow = '0 0 0 3px rgba(134, 188, 36, 0.25)';
+                      }}
+                      onBlur={e => {
+                        e.target.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+                        e.target.style.boxShadow = 'none';
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  style={{
+                    width: '100%',
+                    padding: '14px',
+                    fontWeight: 700,
+                    fontSize: '15px',
+                    borderRadius: '16px',
+                    backgroundColor: '#86bc24',
+                    color: '#000000',
+                    border: 'none',
+                    cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                    boxShadow: '0 12px 30px rgba(134, 188, 36, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6)',
+                    transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                    marginTop: '4px'
+                  }}
+                >
+                  {isSubmitting ? 'Verifying Credentials...' : 'Sign In with Organisation Email'}
+                </button>
+
+                <div style={{ textAlign: 'center', fontSize: '13px', color: 'rgba(255, 255, 255, 0.6)', marginTop: '4px' }}>
+                  Don't have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => { setOrgMode('register'); setErrorMessage(null); setStatusMessage(null); }}
+                    style={{ background: 'none', border: 'none', color: '#38bdf8', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                  >
+                    Register new account
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* SUB-VIEW 2: REGISTER (VERIFY-FIRST WORKFLOW) */}
+            {orgMode === 'register' && (
+              <form onSubmit={handleOrgRegister} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ fontSize: '12.5px', color: 'rgba(255, 255, 255, 0.6)', lineHeight: 1.4 }}>
+                  Enter your details to receive an organisation verification link. Your account will be created once verified.
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'rgba(255, 255, 255, 0.75)', marginBottom: '5px' }}>
+                    Full Name
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <User size={15} style={{ position: 'absolute', left: '14px', top: '13px', color: 'rgba(255, 255, 255, 0.4)' }} />
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Alex Morgan"
+                      value={formData.name}
+                      onChange={e => setFormData({ ...formData, name: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '11px 14px 11px 40px',
+                        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        borderRadius: '14px',
+                        color: '#ffffff',
+                        fontSize: '13.5px',
+                        outline: 'none'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'rgba(255, 255, 255, 0.75)', marginBottom: '5px' }}>
+                    Organisation Email
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <Mail size={15} style={{ position: 'absolute', left: '14px', top: '13px', color: 'rgba(255, 255, 255, 0.4)' }} />
+                    <input
+                      type="email"
+                      required
+                      placeholder="alex.morgan@yourcompany.com"
+                      value={formData.email}
+                      onChange={e => setFormData({ ...formData, email: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '11px 14px 11px 40px',
+                        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        borderRadius: '14px',
+                        color: '#ffffff',
+                        fontSize: '13.5px',
+                        outline: 'none'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'rgba(255, 255, 255, 0.75)', marginBottom: '5px' }}>
+                      Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      placeholder="Min 8 chars"
+                      value={formData.password}
+                      onChange={e => setFormData({ ...formData, password: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '11px 14px',
+                        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        borderRadius: '14px',
+                        color: '#ffffff',
+                        fontSize: '13.5px',
+                        outline: 'none'
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'rgba(255, 255, 255, 0.75)', marginBottom: '5px' }}>
+                      Confirm Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      placeholder="Repeat password"
+                      value={formData.confirmPassword}
+                      onChange={e => setFormData({ ...formData, confirmPassword: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '11px 14px',
+                        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        borderRadius: '14px',
+                        color: '#ffffff',
+                        fontSize: '13.5px',
+                        outline: 'none'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Apple Battery Style Password Strength Meter */}
+                {formData.password && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px' }}>
+                      <span style={{ color: 'rgba(255, 255, 255, 0.5)' }}>Password Security</span>
+                      <span style={{ color: passwordStrength.color, fontWeight: 600 }}>{passwordStrength.label}</span>
+                    </div>
+                    <div style={{ height: '5px', width: '100%', backgroundColor: 'rgba(255, 255, 255, 0.08)', borderRadius: '999px', overflow: 'hidden' }}>
+                      <div style={{
+                        height: '100%',
+                        width: `${(passwordStrength.score / 5) * 100}%`,
+                        backgroundColor: passwordStrength.color,
+                        boxShadow: `0 0 8px ${passwordStrength.color}`,
+                        transition: 'all 0.25s ease'
+                      }} />
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  style={{
+                    width: '100%',
+                    padding: '14px',
+                    fontWeight: 700,
+                    fontSize: '15px',
+                    borderRadius: '16px',
+                    backgroundColor: '#86bc24',
+                    color: '#000000',
+                    border: 'none',
+                    cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                    boxShadow: '0 12px 30px rgba(134, 188, 36, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6)',
+                    transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                    marginTop: '4px'
+                  }}
+                >
+                  {isSubmitting ? 'Dispatching Link...' : 'Send Verification Link & Register'}
+                </button>
+
+                <div style={{ textAlign: 'center', fontSize: '13px', color: 'rgba(255, 255, 255, 0.6)' }}>
+                  Already have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => { setOrgMode('signin'); setErrorMessage(null); setStatusMessage(null); }}
+                    style={{ background: 'none', border: 'none', color: '#38bdf8', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                  >
+                    Sign in
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* SUB-VIEW 3: FORGOT PASSWORD */}
+            {orgMode === 'forgot' && (
+              <form onSubmit={handleForgotPassword} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ fontSize: '13px', color: 'rgba(255, 255, 255, 0.6)', lineHeight: 1.5 }}>
+                  Enter your registered organisation email. We will send a secure one-time password reset link to your inbox.
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'rgba(255, 255, 255, 0.75)', marginBottom: '6px' }}>
+                    Organisation Email
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <Mail size={16} style={{ position: 'absolute', left: '14px', top: '14px', color: 'rgba(255, 255, 255, 0.4)' }} />
+                    <input
+                      type="email"
+                      required
+                      placeholder="name@yourcompany.com"
+                      value={formData.email}
+                      onChange={e => setFormData({ ...formData, email: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '12px 14px 12px 42px',
+                        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        borderRadius: '14px',
+                        color: '#ffffff',
+                        fontSize: '14px',
+                        outline: 'none'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  style={{
+                    width: '100%',
+                    padding: '14px',
+                    fontWeight: 700,
+                    fontSize: '15px',
+                    borderRadius: '16px',
+                    backgroundColor: '#86bc24',
+                    color: '#000000',
+                    border: 'none',
+                    cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                    boxShadow: '0 12px 30px rgba(134, 188, 36, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6)'
+                  }}
+                >
+                  {isSubmitting ? 'Sending Request...' : 'Send Secure Reset Link'}
+                </button>
+
+                <div style={{ textAlign: 'center', fontSize: '13px', color: 'rgba(255, 255, 255, 0.6)' }}>
+                  Remembered your password?{' '}
+                  <button
+                    type="button"
+                    onClick={() => { setOrgMode('signin'); setErrorMessage(null); }}
+                    style={{ background: 'none', border: 'none', color: '#38bdf8', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                  >
+                    Back to Sign In
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* SUB-VIEW 4: RESET PASSWORD */}
+            {orgMode === 'reset' && (
+              <form onSubmit={handleResetPassword} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ fontSize: '13px', color: 'rgba(255, 255, 255, 0.6)', lineHeight: 1.5 }}>
+                  Set a new secure password for your PMO organisation account.
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'rgba(255, 255, 255, 0.75)', marginBottom: '6px' }}>
+                    New Password
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <Lock size={16} style={{ position: 'absolute', left: '14px', top: '14px', color: 'rgba(255, 255, 255, 0.4)' }} />
+                    <input
+                      type="password"
+                      required
+                      placeholder="Min 8 chars, 1 uppercase, 1 symbol"
+                      value={formData.password}
+                      onChange={e => setFormData({ ...formData, password: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '12px 14px 12px 42px',
+                        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        borderRadius: '14px',
+                        color: '#ffffff',
+                        fontSize: '14px',
+                        outline: 'none'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'rgba(255, 255, 255, 0.75)', marginBottom: '6px' }}>
+                    Confirm New Password
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <KeyRound size={16} style={{ position: 'absolute', left: '14px', top: '14px', color: 'rgba(255, 255, 255, 0.4)' }} />
+                    <input
+                      type="password"
+                      required
+                      placeholder="Repeat new password"
+                      value={formData.confirmPassword}
+                      onChange={e => setFormData({ ...formData, confirmPassword: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '12px 14px 12px 42px',
+                        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        borderRadius: '14px',
+                        color: '#ffffff',
+                        fontSize: '14px',
+                        outline: 'none'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  style={{
+                    width: '100%',
+                    padding: '14px',
+                    fontWeight: 700,
+                    fontSize: '15px',
+                    borderRadius: '16px',
+                    backgroundColor: '#86bc24',
+                    color: '#000000',
+                    border: 'none',
+                    cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                    boxShadow: '0 12px 30px rgba(134, 188, 36, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6)'
+                  }}
+                >
+                  {isSubmitting ? 'Updating Password...' : 'Save New Password & Sign In'}
+                </button>
+              </form>
+            )}
+
+          </div>
+        )}
+
       </div>
+
+      {/* Apple Luxury Watermark */}
+      <div style={{ 
+        marginTop: '20px', 
+        fontSize: '11px', 
+        fontFamily: 'monospace', 
+        color: 'rgba(255, 255, 255, 0.35)', 
+        display: 'flex', 
+        alignItems: 'center', 
+        gap: '10px',
+        zIndex: 1
+      }}>
+        <span>build.sam,0.0.1</span>
+        <span>•</span>
+        <span>Deloitte PMO Glass OS</span>
+        <span>•</span>
+        <span style={{ color: '#86bc24', fontWeight: 600 }}>Independent Auth v1.0</span>
+      </div>
+
+      {/* Global Style Tags for Smooth Apple Keyframe Animations */}
+      <style>{`
+        @keyframes appleFloat1 {
+          0% { transform: translate(0px, 0px) scale(1); }
+          50% { transform: translate(60px, 40px) scale(1.1); }
+          100% { transform: translate(-30px, 80px) scale(0.95); }
+        }
+        @keyframes appleFloat2 {
+          0% { transform: translate(0px, 0px) scale(1); }
+          50% { transform: translate(-50px, -60px) scale(1.08); }
+          100% { transform: translate(40px, -30px) scale(0.92); }
+        }
+        @keyframes appleFloat3 {
+          0% { transform: translate(0px, 0px) scale(1); }
+          50% { transform: translate(-40px, 50px) scale(1.12); }
+          100% { transform: translate(50px, -40px) scale(0.9); }
+        }
+        @keyframes pulseDot {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(1.3); opacity: 0.7; }
+        }
+      `}</style>
     </div>
   );
 }

@@ -8,13 +8,6 @@ const handleResponse = async (response) => {
       errorMsg = data.error || errorMsg;
     } catch (e) {}
 
-    // Auto-redirect to login on unauthorized (except session check endpoints)
-    if (response.status === 401 && !window.location.pathname.endsWith('/login')) {
-      if (!response.url.includes('/auth/me') && !response.url.includes('/users/login-profiles')) {
-        window.location.href = '/login';
-      }
-    }
-
     throw new Error(errorMsg);
   }
 

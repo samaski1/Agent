@@ -28,6 +28,8 @@ const DocumentVersion = require('./DocumentVersion');
 const Contract = require('./Contract');
 const Session = require('./Session');
 const Message = require('./Message');
+const EmailVerification = require('./EmailVerification');
+const PasswordResetToken = require('./PasswordResetToken');
 
 // --- Associations ---
 
@@ -117,6 +119,13 @@ Contract.belongsTo(Vendor, { foreignKey: 'vendorId', as: 'vendor' });
 Project.hasMany(Contract, { foreignKey: 'projectId', as: 'contracts', onDelete: 'CASCADE' });
 Contract.belongsTo(Project, { foreignKey: 'projectId', as: 'project' });
 
+// User - Auth Tokens
+User.hasMany(EmailVerification, { foreignKey: 'userId', as: 'emailVerifications', onDelete: 'CASCADE' });
+EmailVerification.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+User.hasMany(PasswordResetToken, { foreignKey: 'userId', as: 'passwordResetTokens', onDelete: 'CASCADE' });
+PasswordResetToken.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
 module.exports = {
   sequelize,
   User,
@@ -145,5 +154,7 @@ module.exports = {
   DocumentVersion,
   Contract,
   Session,
-  Message
+  Message,
+  EmailVerification,
+  PasswordResetToken
 };

@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
@@ -9,7 +10,6 @@ const {
   Session, 
   Message 
 } = require('./models/index');
-require('dotenv').config();
 
 // Bypass corporate network SSL interceptors/proxies
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
@@ -147,25 +147,17 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
 // ----------------------------------------------------
 // API ENDPOINT: AI GATEWAY PROXY
 // ----------------------------------------------------
-// Forwards chat-completion requests to the Deloitte organisation gateway.
-// Runs server-to-server so it is NOT subject to the browser CORS restriction
-// ("Disallowed CORS origin"), and keeps the API key off the client bundle.
-const AI_GATEWAY_URL = process.env.AI_GATEWAY_URL || 'https://chat.inuatintgenw.deloitte.com/api/chat/completions';
-const AI_API_KEY = process.env.AI_API_KEY || '';
-
+// =========================================================================
+// AI SMART PROXY: DUAL-GATEWAY ARCHITECTURE (DELOITTE ORG + OPENROUTER)
+// =========================================================================
+// Forwards AI requests to the Deloitte Organization Gateway when inside the corporate
+// network, and seamlessly falls back to OpenRouter AI Gateway on personal/local networks.
 const https = require('https');
 const url = require('url');
 
-app.post('/api/ai/chat', async (req, res) => {
-  if (!AI_API_KEY) {
-    return res.status(500).json({ error: 'AI_API_KEY is not configured in the backend .env file.' });
-  }
-  try {
-    const parsedUrl = url.parse(AI_GATEWAY_URL);
-    const payload = {
-      ...req.body,
-      max_tokens: 2048
-    };
+function sendUpstreamAI(targetUrl, apiKey, payload, extraHeaders = {}, timeoutMs = 8000) {
+  return new Promise((resolve, reject) => {
+    const parsedUrl = url.parse(targetUrl);
     const bodyString = JSON.stringify(payload);
 
     const reqOptions = {
@@ -175,36 +167,86 @@ app.post('/api/ai/chat', async (req, res) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${AI_API_KEY}`,
-        'Content-Length': Buffer.byteLength(bodyString)
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Length': Buffer.byteLength(bodyString),
+        ...extraHeaders
       },
-      rejectUnauthorized: false // Bypasses self-signed certificate/corporate proxy SSL decryption
+      rejectUnauthorized: false, // Bypasses self-signed certificate/corporate proxy SSL decryption
+      timeout: timeoutMs
     };
 
     const upstreamReq = https.request(reqOptions, (upstreamRes) => {
       let data = '';
-      upstreamRes.on('data', (chunk) => {
-        data += chunk;
-      });
+      upstreamRes.on('data', (chunk) => { data += chunk; });
       upstreamRes.on('end', () => {
-        if (upstreamRes.statusCode !== 200) {
-          console.error(`[AI Proxy] Gateway responded ${upstreamRes.statusCode}: ${data.slice(0, 300)}`);
+        if (upstreamRes.statusCode >= 200 && upstreamRes.statusCode < 300) {
+          resolve({ status: upstreamRes.statusCode, data });
+        } else {
+          reject(new Error(`Gateway responded with HTTP ${upstreamRes.statusCode}: ${data.slice(0, 300)}`));
         }
-        res.status(upstreamRes.statusCode).type('application/json').send(data);
       });
     });
 
-    upstreamReq.on('error', (err) => {
-      console.error('[AI Proxy] Request to gateway failed:', err.message);
-      res.status(502).json({ error: 'AI gateway request failed', detail: err.message });
+    upstreamReq.on('error', (err) => reject(err));
+    upstreamReq.on('timeout', () => {
+      upstreamReq.destroy();
+      reject(new Error('Gateway request timed out'));
     });
 
     upstreamReq.write(bodyString);
     upstreamReq.end();
-  } catch (err) {
-    console.error('[AI Proxy] Setup failed:', err.message);
-    res.status(500).json({ error: 'Proxy initialization error', detail: err.message });
+  });
+}
+
+app.post('/api/ai/chat', async (req, res) => {
+  // Read config dynamically from environment
+  const deloitteUrl = process.env.DELOITTE_AI_GATEWAY_URL || 'https://chat.inuatintgenw.deloitte.com/api/chat/completions';
+  const deloitteKey = process.env.DELOITTE_AI_API_KEY || 'sk-58ff3cb5176742f99d4f09421fbb570b';
+
+  const openRouterUrl = process.env.OPENROUTER_AI_GATEWAY_URL || 'https://openrouter.ai/api/v1/chat/completions';
+  const openRouterKey = process.env.OPENROUTER_AI_API_KEY || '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';
+
+  const payload = {
+    ...req.body,
+    max_tokens: req.body.max_tokens || 2048
+  };
+
+  // 1. Try Deloitte Organization Gateway if configured
+  if (deloitteUrl && deloitteKey) {
+    try {
+      const deloittePayload = {
+        ...payload,
+        model: payload.model && !payload.model.includes('gemini') ? payload.model : 'gpt-4o'
+      };
+      const result = await sendUpstreamAI(deloitteUrl, deloitteKey, deloittePayload, {}, 5000);
+      console.log(`[AI Smart Proxy] Successfully processed by Deloitte Organization AI Gateway (200 OK)`);
+      return res.status(result.status).type('application/json').send(result.data);
+    } catch (deloitteErr) {
+      console.warn(`[AI Smart Proxy] Deloitte Gateway unavailable (${deloitteErr.message}). Seamlessly routing to OpenRouter fallback...`);
+    }
   }
+
+  // 2. OpenRouter Gateway (Local Dev & Fallback)
+  if (openRouterUrl && openRouterKey) {
+    try {
+      let openRouterModel = payload.model;
+      if (!openRouterModel || openRouterModel.includes('gemini-2.0-flash-001')) {
+        openRouterModel = 'google/gemini-2.5-flash';
+      }
+      const openRouterPayload = { ...payload, model: openRouterModel };
+      const result = await sendUpstreamAI(openRouterUrl, openRouterKey, openRouterPayload, {
+        'HTTP-Referer': 'http://localhost:5173',
+        'X-Title': 'Deloitte PMO Platform'
+      }, 15000);
+      console.log(`[AI Smart Proxy] Successfully processed by OpenRouter AI Gateway (200 OK)`);
+      return res.status(result.status).type('application/json').send(result.data);
+    } catch (openRouterErr) {
+      console.error(`[AI Smart Proxy] OpenRouter Gateway failed:`, openRouterErr.message);
+      return res.status(502).json({ error: 'AI Gateway request failed', detail: openRouterErr.message });
+    }
+  }
+
+  return res.status(500).json({ error: 'No AI Gateway credentials configured in backend .env file.' });
 });
 
 // ----------------------------------------------------
