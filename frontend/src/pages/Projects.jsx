@@ -145,6 +145,7 @@ export default function Projects() {
       <CreateProjectModal 
         isOpen={createModalOpen} 
         onClose={() => setCreateModalOpen(false)} 
+        workspaceId={state.activeWorkspaceId}
       />
     </div>
   );

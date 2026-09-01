@@ -32,9 +32,11 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
       const code = `IND-${codePrefix || 'PRJ'}-${Math.floor(100 + Math.random() * 900)}`;
 
       const currentUser = state?.currentUser;
-      const managerId = currentUser?.role === 'Manager' ? currentUser.id : (state?.users?.find(u => u.role === 'Manager')?.id || 'u2');
-      const pmoId = currentUser?.role === 'PMO' ? currentUser.id : (state?.users?.find(u => u.role === 'PMO')?.id || 'u1');
-      const activeUserId = currentUser?.id || managerId;
+      const managerId = currentUser?.role === 'Manager' ? currentUser.id : null;
+      const pmoId = currentUser?.role === 'PMO' ? currentUser.id : null;
+      const activeUserId = currentUser?.id;
+
+      const targetWorkspaceId = workspaceId || state?.activeWorkspaceId || state?.activeWorkspace?.id;
 
       const newId = `p_${Date.now()}`;
       const projectObj = {
@@ -58,18 +60,32 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
           { id: `m_${newId}_1`, title: 'Kickoff and Scoping', dueDate: formData.startDate, status: 'In Progress' }
         ],
         teamIds: Array.from(new Set([managerId, pmoId, activeUserId].filter(Boolean))),
-        workspace_id: workspaceId || undefined
+        workspace_id: targetWorkspaceId || null
       };
 
-      if (workspaceId) {
+      let createdProject = projectObj;
+
+      if (targetWorkspaceId) {
         // Direct workspace project creation endpoint
-        const response = await api.post(`/workspaces/${workspaceId}/projects`, projectObj);
-        if (onProjectCreated) onProjectCreated(response);
+        const response = await api.post(`/workspaces/${targetWorkspaceId}/projects`, projectObj);
+        createdProject = response?.data || response || projectObj;
       } else {
-        await dispatch({
-          type: 'ADD_PROJECT',
-          payload: projectObj
-        });
+        const response = await api.post('/projects', projectObj);
+        createdProject = response?.data || response || projectObj;
+      }
+
+      // CRITICAL: Always dispatch ADD_PROJECT so React Context state updates immediately
+      dispatch({
+        type: 'ADD_PROJECT',
+        payload: {
+          ...projectObj,
+          ...createdProject,
+          workspace_id: targetWorkspaceId || createdProject.workspace_id || null
+        }
+      });
+
+      if (onProjectCreated) {
+        onProjectCreated(createdProject);
       }
 
       dispatch({
@@ -77,7 +93,7 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
         payload: {
           actionType: 'CREATE_PROJECT',
           entity: `Project (${newId})`,
-          detail: `Created project: "${formData.name}" (Code: ${code})${workspaceId ? ' in workspace' : ''}.`,
+          detail: `Created project: "${formData.name}" (Code: ${code})${targetWorkspaceId ? ' in workspace' : ''}.`,
           ipAddress: '192.168.10.12'
         }
       });

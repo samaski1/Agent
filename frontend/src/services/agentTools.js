@@ -372,6 +372,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
             timestamp: new Date().toISOString(),
             priority: 'Normal',
             read: false,
+            recipientId: assigneeId,
             navigateTo: '/tasks'
           }
         });
@@ -561,6 +562,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
               message: `${state.currentUser?.name || 'A team member'} requested focus task: "${title}"`,
               timestamp: new Date().toISOString(),
               read: false,
+              recipientId: mgr.id,
               projectId: proj.id,
               navigateTo: '/activity-requests'
             }
@@ -590,6 +592,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
             timestamp: new Date().toISOString(),
             priority: 'Normal',
             read: false,
+            recipientId: finalAssigneeId,
             navigateTo: '/daily-plan'
           }
         });
@@ -769,6 +772,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
           timestamp: new Date().toISOString(),
           priority: 'Normal',
           read: false,
+          recipientId: assigneeId,
           navigateTo: '/tasks'
         }
       });

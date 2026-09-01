@@ -32,9 +32,42 @@ export default function WorkspaceSettings() {
   const [error, setError] = useState(null);
   const [hasCopiedCode, setHasCopiedCode] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
-  const [isArchiving, setIsArchiving] = useState(false);
-  const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
-  const [confirmRegenOpen, setConfirmRegenOpen] = useState(false);
+  const [usersList, setUsersList] = useState([]);
+  const [selectedNewOwnerId, setSelectedNewOwnerId] = useState('');
+  const [isTransferring, setIsTransferring] = useState(false);
+
+  useEffect(() => {
+    if (currentUser?.role === 'PMO') {
+      api.get('/users').then(data => {
+        const eligible = (Array.isArray(data) ? data : []).filter(u => u.role === 'Manager' || u.role === 'PMO');
+        setUsersList(eligible);
+      }).catch(() => {});
+    }
+  }, [currentUser]);
+
+  const handleTransferOwnership = async () => {
+    if (!selectedNewOwnerId) {
+      showToast('Please select a target Manager or PMO user.', 'error');
+      return;
+    }
+    if (!window.confirm('Are you sure you want to transfer workspace ownership? The new owner will have full administrative rights.')) {
+      return;
+    }
+
+    try {
+      setIsTransferring(true);
+      const res = await api.post(`/workspaces/${workspaceId}/transfer-ownership`, {
+        new_owner_id: selectedNewOwnerId
+      });
+      showToast(res.message || 'Workspace ownership transferred successfully.', 'success');
+      fetchWorkspace();
+    } catch (err) {
+      console.error('[WorkspaceSettings] Error transferring ownership:', err);
+      showToast(err.message || 'Failed to transfer ownership.', 'error');
+    } finally {
+      setIsTransferring(false);
+    }
+  };
 
   const fetchWorkspace = useCallback(async () => {
     try {
@@ -350,6 +383,65 @@ export default function WorkspaceSettings() {
           </span>
         </div>
       </div>
+
+      {/* SECTION: OWNERSHIP SUCCESSION (PMO ONLY - Section 7.1) */}
+      {currentUser?.role === 'PMO' && (
+        <div className="card" style={{
+          padding: '24px',
+          border: '1px solid var(--border)',
+          backgroundColor: 'var(--bg-card)',
+          borderRadius: '12px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Shield size={20} style={{ color: 'var(--accent)' }} />
+            <div>
+              <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
+                Workspace Ownership Succession (PMO Only)
+              </h3>
+              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: 0 }}>
+                Reassign workspace primary ownership to another eligible Manager or PMO administrator.
+              </p>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <select
+              className="form-select"
+              value={selectedNewOwnerId}
+              onChange={(e) => setSelectedNewOwnerId(e.target.value)}
+              style={{
+                flex: 1,
+                minWidth: '220px',
+                padding: '8px 12px',
+                borderRadius: '6px',
+                border: '1px solid var(--border)',
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                fontSize: '13px'
+              }}
+            >
+              <option value="">Select target Manager or PMO...</option>
+              {usersList.map(u => (
+                <option key={u.id} value={u.id}>
+                  {u.name} ({u.role} - {u.email})
+                </option>
+              ))}
+            </select>
+
+            <button
+              className="btn btn-primary"
+              onClick={handleTransferOwnership}
+              disabled={isTransferring || !selectedNewOwnerId}
+              style={{ fontSize: '12.5px', padding: '8px 16px' }}
+            >
+              {isTransferring ? 'Transferring...' : 'Transfer Ownership'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* SECTION 3: DANGER ZONE / ARCHIVING */}
       <div className="card" style={{

@@ -82,7 +82,7 @@ export default function WorkspaceSwitcher() {
   if (!currentUser) return null;
 
   const canCreate = canCreateWorkspace(currentUser?.role);
-  const currentWsName = activeWorkspace?.name || (workspaces.length > 0 ? workspaces[0].name : 'No Workspace');
+  const currentWsName = activeWorkspace ? activeWorkspace.name : 'All Workspaces';
 
   return (
     <div ref={dropdownRef} style={{ position: 'relative', display: 'inline-block', marginRight: '8px' }}>
@@ -117,7 +117,7 @@ export default function WorkspaceSwitcher() {
           whiteSpace: 'nowrap',
           fontSize: '12px'
         }}>
-          {activeWorkspace ? activeWorkspace.name : (workspaces.length > 0 ? workspaces[0].name : 'Select Workspace')}
+          {currentWsName}
         </span>
 
         <ChevronDown 
@@ -161,7 +161,41 @@ export default function WorkspaceSwitcher() {
           </div>
 
           {/* List of active workspaces */}
-          <div style={{ maxHeight: '200px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            {/* All Workspaces (Unfiltered) option */}
+            <button
+              type="button"
+              onClick={() => handleSelectWorkspace(null)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: '100%',
+                padding: '8px 10px',
+                borderRadius: '5px',
+                border: 'none',
+                backgroundColor: !activeWorkspaceId ? 'rgba(134, 188, 37, 0.12)' : 'transparent',
+                color: !activeWorkspaceId ? 'var(--accent)' : 'var(--text-primary)',
+                fontSize: '12.5px',
+                fontWeight: !activeWorkspaceId ? 600 : 400,
+                cursor: 'pointer',
+                textAlign: 'left',
+                transition: 'background-color 0.12s'
+              }}
+              onMouseEnter={(e) => {
+                if (activeWorkspaceId) e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+              }}
+              onMouseLeave={(e) => {
+                if (activeWorkspaceId) e.currentTarget.style.backgroundColor = 'transparent';
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Layers size={13} style={{ flexShrink: 0, color: !activeWorkspaceId ? 'var(--accent)' : 'var(--text-muted)' }} />
+                <span>All Workspaces (Unfiltered)</span>
+              </div>
+              {!activeWorkspaceId && <Check size={14} style={{ color: 'var(--accent)', flexShrink: 0, marginLeft: '6px' }} />}
+            </button>
+
             {workspaces.length === 0 ? (
               <div style={{
                 padding: '12px 10px',

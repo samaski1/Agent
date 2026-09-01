@@ -37,6 +37,7 @@ const Workspace = require('./Workspace');
 const WorkspaceMember = require('./WorkspaceMember');
 const WorkspaceAccessRequest = require('./WorkspaceAccessRequest');
 const WorkspaceActivity = require('./WorkspaceActivity');
+const WorkspaceInvite = require('./WorkspaceInvite');
 
 // --- Associations ---
 
@@ -139,8 +140,8 @@ Workspace.belongsTo(User, { foreignKey: 'created_by', as: 'creator' });
 User.hasMany(Workspace, { foreignKey: 'created_by', as: 'createdWorkspaces' });
 
 // Workspace - Project
-Workspace.hasMany(Project, { foreignKey: 'workspace_id', as: 'projects', onDelete: 'CASCADE' });
-Project.belongsTo(Workspace, { foreignKey: 'workspace_id', as: 'workspace' });
+Workspace.hasMany(Project, { foreignKey: 'workspace_id', as: 'projects', onDelete: 'RESTRICT' });
+Project.belongsTo(Workspace, { foreignKey: 'workspace_id', as: 'workspace', onDelete: 'RESTRICT' });
 
 // Workspace - WorkspaceMember
 Workspace.hasMany(WorkspaceMember, { foreignKey: 'workspace_id', as: 'members', onDelete: 'CASCADE' });
@@ -174,6 +175,14 @@ WorkspaceActivity.belongsTo(Workspace, { foreignKey: 'workspace_id', as: 'worksp
 User.hasMany(WorkspaceActivity, { foreignKey: 'user_id', as: 'workspaceActivities', onDelete: 'CASCADE' });
 WorkspaceActivity.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 WorkspaceActivity.belongsTo(User, { foreignKey: 'user_id', as: 'actor' });
+
+// Workspace - WorkspaceInvite
+Workspace.hasMany(WorkspaceInvite, { foreignKey: 'workspace_id', as: 'invites', onDelete: 'CASCADE' });
+WorkspaceInvite.belongsTo(Workspace, { foreignKey: 'workspace_id', as: 'workspace' });
+
+// User - WorkspaceInvite (Inviter)
+User.hasMany(WorkspaceInvite, { foreignKey: 'invited_by', as: 'sentWorkspaceInvites', onDelete: 'CASCADE' });
+WorkspaceInvite.belongsTo(User, { foreignKey: 'invited_by', as: 'inviter' });
 
 module.exports = {
   sequelize,
@@ -210,5 +219,6 @@ module.exports = {
   Workspace,
   WorkspaceMember,
   WorkspaceAccessRequest,
-  WorkspaceActivity
+  WorkspaceActivity,
+  WorkspaceInvite
 };

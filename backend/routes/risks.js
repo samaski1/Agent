@@ -14,8 +14,8 @@ router.get('/', verifyToken, async (req, res) => {
 });
 
 router.post('/', verifyToken, async (req, res) => {
-  const { projectId, title, category, probability, impact, mitigation, ownerId } = req.body;
-  const riskId = `r_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+  const { id, projectId, title, category, probability, impact, mitigation, ownerId } = req.body;
+  const riskId = id || `r_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const ipAddress = req.ip || req.connection.remoteAddress;
 
   try {

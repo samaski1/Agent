@@ -636,22 +636,31 @@ sequelize.authenticate()
           Workspace,
           WorkspaceMember,
           WorkspaceAccessRequest,
-          WorkspaceActivity
+          WorkspaceActivity,
+          WorkspaceInvite
         } = require('./models/index');
         await User.sync();
         await AccessRequest.sync();
         await EmailVerification.sync();
         await PasswordResetToken.sync();
+        
         await Workspace.sync();
         await WorkspaceMember.sync();
         await WorkspaceAccessRequest.sync();
         await WorkspaceActivity.sync();
+        await WorkspaceInvite.sync();
 
-        // Ensure workspace_id column exists in projects table
+        // Ensure columns exist if running against existing tables
         try {
-          await sequelize.query("ALTER TABLE projects ADD COLUMN workspace_id TEXT;");
+          if (sequelize.getDialect() === 'postgres') {
+            await sequelize.query("ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ;");
+            await sequelize.query("ALTER TABLE projects ADD COLUMN IF NOT EXISTS workspace_id TEXT;");
+          } else {
+            await sequelize.query("ALTER TABLE workspaces ADD COLUMN last_activity_at DATETIME;");
+            await sequelize.query("ALTER TABLE projects ADD COLUMN workspace_id TEXT;");
+          }
         } catch (colErr) {
-          // Column already exists or table freshly created
+          // Column already exists
         }
         await Project.sync();
 

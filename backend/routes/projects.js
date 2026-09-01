@@ -59,8 +59,8 @@ router.post('/', verifyToken, requireRole(['PMO', 'Manager', 'Leadership']), asy
     finalCode = `${finalCode}-${Math.floor(100 + Math.random() * 900)}`;
   }
 
-  const assignedManagerId = managerId || req.user.id;
-  const assignedPmoId = pmoId || (req.user.role === 'PMO' ? req.user.id : 'u1');
+  const assignedManagerId = managerId || (req.user.role === 'Manager' ? req.user.id : null);
+  const assignedPmoId = pmoId || (req.user.role === 'PMO' ? req.user.id : null);
 
   // Build team IDs containing manager, PMO, and creator
   const uniqueTeamIds = Array.from(new Set([
@@ -91,7 +91,8 @@ router.post('/', verifyToken, requireRole(['PMO', 'Manager', 'Leadership']), asy
       pmoId: assignedPmoId,
       clientName,
       tags: tags || [],
-      teamIds: uniqueTeamIds
+      teamIds: uniqueTeamIds,
+      workspace_id: req.body.workspace_id || null
     }, { transaction: t });
 
     // 2. Create BudgetAllocation

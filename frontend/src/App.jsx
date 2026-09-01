@@ -36,6 +36,7 @@ import CreateWorkspace from './pages/CreateWorkspace';
 import RequestWorkspace from './pages/RequestWorkspace';
 import WorkspaceDetail from './pages/WorkspaceDetail';
 import WorkspaceSettings from './pages/WorkspaceSettings';
+import AcceptInvite from './pages/AcceptInvite';
 import { ShieldAlert } from 'lucide-react';
 import { useToast } from './components/Toast';
 
@@ -237,6 +238,7 @@ export default function App() {
               </RouteGuard>
             } />
             <Route path="/workspaces/request" element={<RequestWorkspace />} />
+            <Route path="/workspaces/invites/accept" element={<AcceptInvite />} />
             <Route path="/workspaces/:workspaceId" element={<WorkspaceDetail />} />
             <Route path="/workspaces/:workspaceId/projects" element={<WorkspaceDetail />} />
             <Route path="/workspaces/:workspaceId/reports" element={<WorkspaceDetail />} />

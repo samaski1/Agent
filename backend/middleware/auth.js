@@ -26,7 +26,15 @@ const verifyToken = async (req, res, next) => {
   if (token) {
     try {
       const verified = jwt.verify(token, JWT_SECRET);
-      req.user = verified; // { id, role, name, email }
+      try {
+        const { User } = require('../models/index');
+        const user = await User.findByPk(verified.id);
+        if (user) {
+          req.user = { id: user.id, role: user.role, name: user.name, email: user.email, is_verified: user.is_verified };
+          return next();
+        }
+      } catch (dbErr) {}
+      req.user = verified; // fallback to JWT payload
       return next();
     } catch (err) {
       return res.status(401).json({ error: 'Session expired' });

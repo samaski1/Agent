@@ -10,7 +10,7 @@ import SendReminderModal from '../components/SendReminderModal';
 import { useToast } from '../components/Toast';
 
 export default function Notifications() {
-  const { state, dispatch } = useApp();
+  const { state, rawState, dispatch } = useApp();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { notifications = [], projects = [], tasks = [], currentUser } = state;
@@ -141,7 +141,7 @@ export default function Notifications() {
 
     // Role-based path safety
     if (currentUser?.role === 'Team Member') {
-      const blockedPaths = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck', '/projects'];
+      const blockedPaths = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck'];
       const basePath = path.split('?')[0];
       if (blockedPaths.includes(basePath)) {
         path = '/tasks';

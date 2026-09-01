@@ -327,6 +327,7 @@ function ManagerDashboard({ state, dispatch, navigate }) {
         timestamp: new Date().toISOString(),
         priority: 'High',
         read: false,
+        recipientId: member.id,
         navigateTo: '/daily-plan'
       }
     });

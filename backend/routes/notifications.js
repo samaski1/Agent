@@ -4,7 +4,7 @@ const { Notification, sequelize } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 const { Op } = require('sequelize');
 
-// GET all notifications (filtered by user role)
+// GET all notifications (filtered by user role and serialized with user-specific read status)
 router.get('/', verifyToken, async (req, res) => {
   try {
     let notifications;
@@ -25,7 +25,19 @@ router.get('/', verifyToken, async (req, res) => {
         order: [['createdAt', 'DESC']]
       });
     }
-    res.json(notifications);
+
+    const currentUserId = req.user ? req.user.id : null;
+    const serialized = notifications.map(notif => {
+      const data = notif.toJSON ? notif.toJSON() : { ...notif };
+      const readBy = Array.isArray(data.readBy) ? data.readBy : [];
+      const isRead = data.read || (currentUserId && readBy.includes(currentUserId));
+      return {
+        ...data,
+        read: !!isRead
+      };
+    });
+
+    res.json(serialized);
   } catch (err) {
     console.error('[Supabase DB] Error fetching notifications:', err.message);
     res.status(500).json({ error: 'Failed to fetch notifications.' });
@@ -61,11 +73,16 @@ router.post('/', verifyToken, async (req, res) => {
       timestamp: timestamp || new Date().toISOString(),
       priority: priority || 'Medium',
       read: read || false,
+      readBy: read && req.user ? [req.user.id] : [],
       recipientId: recipientId || null,
       navigateTo: navigateTo || null
     });
 
-    res.status(201).json(notif);
+    const data = notif.toJSON ? notif.toJSON() : { ...notif };
+    res.status(201).json({
+      ...data,
+      read: !!data.read
+    });
   } catch (err) {
     console.error('[Supabase DB] Error creating notification:', err.message);
     res.status(500).json({ error: 'Failed to create notification.' });
@@ -78,8 +95,23 @@ router.put('/:id/read', verifyToken, async (req, res) => {
     const notif = await Notification.findByPk(req.params.id);
     if (!notif) return res.status(404).json({ error: 'Notification not found.' });
 
-    await notif.update({ read: true });
-    res.json(notif);
+    const currentUserId = req.user ? req.user.id : null;
+    const currentReadBy = Array.isArray(notif.readBy) ? [...notif.readBy] : [];
+    if (currentUserId && !currentReadBy.includes(currentUserId)) {
+      currentReadBy.push(currentUserId);
+    }
+
+    const isDirectRecipient = currentUserId && notif.recipientId === currentUserId;
+    await notif.update({
+      read: isDirectRecipient ? true : notif.read,
+      readBy: currentReadBy
+    });
+
+    const data = notif.toJSON ? notif.toJSON() : { ...notif };
+    res.json({
+      ...data,
+      read: true
+    });
   } catch (err) {
     console.error('[Supabase DB] Error updating notification:', err.message);
     res.status(500).json({ error: 'Failed to update notification.' });
@@ -89,6 +121,7 @@ router.put('/:id/read', verifyToken, async (req, res) => {
 // PUT mark all as read
 router.put('/read-all', verifyToken, async (req, res) => {
   try {
+    const currentUserId = req.user ? req.user.id : null;
     let whereClause = {};
     if (req.user && req.user.role === 'Team Member') {
       whereClause = {
@@ -99,7 +132,19 @@ router.put('/read-all', verifyToken, async (req, res) => {
       };
     }
     
-    await Notification.update({ read: true }, { where: whereClause });
+    const visibleNotifs = await Notification.findAll({ where: whereClause });
+    for (const notif of visibleNotifs) {
+      const currentReadBy = Array.isArray(notif.readBy) ? [...notif.readBy] : [];
+      if (currentUserId && !currentReadBy.includes(currentUserId)) {
+        currentReadBy.push(currentUserId);
+      }
+      const isDirectRecipient = currentUserId && notif.recipientId === currentUserId;
+      await notif.update({
+        read: isDirectRecipient ? true : notif.read,
+        readBy: currentReadBy
+      });
+    }
+
     res.json({ success: true, message: 'All notifications marked as read.' });
   } catch (err) {
     console.error('[Supabase DB] Error marking all notifications as read:', err.message);

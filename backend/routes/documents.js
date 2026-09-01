@@ -19,8 +19,8 @@ router.get('/', verifyToken, async (req, res) => {
 
 // POST create document and version 1
 router.post('/', verifyToken, async (req, res) => {
-  const { projectId, name, filePath, status, changeNote } = req.body;
-  const docId = `doc_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+  const { id, projectId, name, filePath, status, changeNote } = req.body;
+  const docId = id || `doc_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const verId = `ver_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const ipAddress = req.ip || req.connection.remoteAddress;
 

@@ -18,13 +18,14 @@ import {
 } from 'lucide-react';
 
 export default function CreateWorkspace() {
-  const { state } = useApp();
+  const { state, dispatch } = useApp();
   const { currentUser } = state;
   const navigate = useNavigate();
   const { showToast } = useToast();
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [template, setTemplate] = useState('Blank Workspace');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [createdWorkspace, setCreatedWorkspace] = useState(null);
@@ -40,38 +41,21 @@ export default function CreateWorkspace() {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        height: '60vh',
-        border: '1px solid var(--border)',
-        borderRadius: '8px',
-        backgroundColor: 'var(--bg-surface)',
-        padding: '32px',
-        textAlign: 'center',
-        margin: '20px auto',
-        maxWidth: '500px'
+        minHeight: '60vh',
+        padding: '24px'
       }}>
-        <div style={{
-          backgroundColor: 'rgba(248, 81, 73, 0.1)',
-          color: 'var(--danger)',
-          width: '48px',
-          height: '48px',
-          borderRadius: '50%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: '16px'
-        }}>
-          <ShieldAlert size={24} />
+        <div className="card" style={{ maxWidth: '440px', textAlign: 'center', border: '1px solid var(--danger)' }}>
+          <ShieldAlert size={48} style={{ color: 'var(--danger)', margin: '0 auto 16px' }} />
+          <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
+            Access Denied
+          </h2>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '20px' }}>
+            Only Project Management Office (PMO) and Managers have authority to create new workspaces.
+          </p>
+          <button className="btn btn-primary" onClick={() => navigate('/workspaces')}>
+            Return to Workspaces
+          </button>
         </div>
-        <h2 style={{ fontSize: '18px', fontWeight: 600, marginBottom: '8px', color: 'var(--text-primary)' }}>
-          403 - Authorization Required
-        </h2>
-        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.5', marginBottom: '20px' }}>
-          Workspace creation is restricted to <strong>Manager</strong> and <strong>PMO</strong> roles. 
-          Your current role (<strong>{currentUser?.role || 'Guest'}</strong>) does not have permission to create workspaces.
-        </p>
-        <button className="btn btn-primary" onClick={() => navigate('/workspaces')}>
-          Back to Workspaces
-        </button>
       </div>
     );
   }
@@ -79,7 +63,7 @@ export default function CreateWorkspace() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Please provide a workspace name.');
+      setError('Workspace name is required.');
       return;
     }
 
@@ -89,11 +73,15 @@ export default function CreateWorkspace() {
 
       const response = await api.post('/workspaces', {
         name: name.trim(),
-        description: description.trim()
+        description: description.trim(),
+        template
       });
 
       const ws = response?.workspace || response;
       setCreatedWorkspace(ws);
+      if (dispatch) {
+        dispatch({ type: 'REFRESH_WORKSPACES' });
+      }
       showToast(`Workspace "${name.trim()}" created successfully!`, 'success');
     } catch (err) {
       console.error('[CreateWorkspace] Error creating workspace:', err);
@@ -347,6 +335,44 @@ export default function CreateWorkspace() {
                 resize: 'vertical'
               }}
             />
+          </div>
+
+          {/* Starter Template Selection (Section 7.5) */}
+          <div className="form-group">
+            <label className="form-label" style={{ fontWeight: 600, fontSize: '13px', color: 'var(--text-primary)', marginBottom: '8px', display: 'block' }}>
+              Starter Template <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(Optional pre-seeded project structure)</span>
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+              {[
+                { id: 'Blank Workspace', title: 'Blank Workspace', desc: 'Empty canvas with no pre-configured projects' },
+                { id: 'Client Engagement', title: 'Client Engagement', desc: 'Pre-seeds Client Delivery project and milestones' },
+                { id: 'Internal Initiative', title: 'Internal Initiative', desc: 'Pre-seeds Core Architecture and milestones' },
+                { id: 'Compliance Project', title: 'Compliance Project', desc: 'Pre-seeds Audit & Controls baseline project' }
+              ].map(t => {
+                const isSelected = template === t.id;
+                return (
+                  <div
+                    key={t.id}
+                    onClick={() => setTemplate(t.id)}
+                    style={{
+                      padding: '12px',
+                      borderRadius: '8px',
+                      border: isSelected ? '1.5px solid var(--accent)' : '1px solid var(--border)',
+                      backgroundColor: isSelected ? 'rgba(134, 188, 37, 0.08)' : 'var(--bg-surface)',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <div style={{ fontSize: '12.5px', fontWeight: 600, color: isSelected ? 'var(--accent)' : 'var(--text-primary)', marginBottom: '4px' }}>
+                      {t.title}
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                      {t.desc}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           <div style={{

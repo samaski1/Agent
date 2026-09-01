@@ -122,6 +122,7 @@ export default function Settings() {
         message: `Your account has been synced. Calendar events and meeting links are now active.`,
         timestamp: new Date().toISOString(),
         read: false,
+        recipientId: currentUser.id,
         navigateTo: '/settings'
       }
     });

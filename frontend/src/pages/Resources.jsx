@@ -28,6 +28,7 @@ export default function Resources() {
         timestamp: new Date().toISOString(),
         priority: 'High',
         read: false,
+        recipientId: member.id,
         navigateTo: '/daily-plan'
       }
     });

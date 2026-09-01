@@ -32,12 +32,15 @@ export default function WorkspaceList() {
   const { showToast } = useToast();
 
   const [workspaces, setWorkspaces] = useState([]);
+  const [portfolioData, setPortfolioData] = useState([]);
+  const [activeTab, setActiveTab] = useState('My Workspaces'); // 'My Workspaces' or 'PMO Portfolio View'
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [copiedCodeId, setCopiedCodeId] = useState(null);
 
+  const isPMO = currentUser?.role === 'PMO';
   const canCreate = canCreateWorkspace(currentUser?.role);
   const canRequest = canRequestWorkspace(currentUser?.role);
 
@@ -47,6 +50,15 @@ export default function WorkspaceList() {
       setError(null);
       const data = await api.get('/workspaces');
       setWorkspaces(Array.isArray(data) ? data : []);
+
+      if (isPMO) {
+        try {
+          const pData = await api.get('/workspaces/pmo/portfolio');
+          setPortfolioData(Array.isArray(pData) ? pData : []);
+        } catch (pErr) {
+          console.warn('[WorkspaceList] PMO portfolio fetch note:', pErr.message);
+        }
+      }
     } catch (err) {
       console.error('[WorkspaceList] Error fetching workspaces:', err);
       setError(err.message || 'Failed to load workspaces.');
@@ -58,7 +70,19 @@ export default function WorkspaceList() {
 
   useEffect(() => {
     fetchWorkspaces();
-  }, []);
+  }, [currentUser]);
+
+  const formatLastActive = (dateStr) => {
+    if (!dateStr) return 'Active today';
+    const d = new Date(dateStr);
+    const now = new Date();
+    const diffHours = Math.floor((now - d) / (1000 * 60 * 60));
+    if (diffHours < 1) return 'Active just now';
+    if (diffHours < 24) return 'Active today';
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays === 1) return 'Active 1 day ago';
+    return `Active ${diffDays} days ago`;
+  };
 
   const handleCopyCode = (e, code, wsId) => {
     e.stopPropagation();
@@ -158,6 +182,27 @@ export default function WorkspaceList() {
         </div>
       </div>
 
+      {/* Sub-navigation tabs for PMO */}
+      {isPMO && (
+        <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
+          <button
+            className={`btn ${activeTab === 'My Workspaces' ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => setActiveTab('My Workspaces')}
+            style={{ fontSize: '12.5px', padding: '6px 14px' }}
+          >
+            My Workspaces ({workspaces.length})
+          </button>
+          <button
+            className={`btn ${activeTab === 'PMO Portfolio View' ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => setActiveTab('PMO Portfolio View')}
+            style={{ fontSize: '12.5px', padding: '6px 14px', display: 'flex', alignItems: 'center', gap: '6px' }}
+          >
+            <Sparkles size={14} style={{ color: activeTab === 'PMO Portfolio View' ? '#000' : 'var(--accent)' }} />
+            <span>PMO Portfolio Rollup ({portfolioData.length})</span>
+          </button>
+        </div>
+      )}
+
       {/* Filter and Search Bar */}
       <div style={{
         display: 'flex',
@@ -234,7 +279,7 @@ export default function WorkspaceList() {
             animation: 'spin 1s linear infinite',
             marginBottom: '16px'
           }} />
-          <span style={{ fontSize: '13px', fontWeight: 500 }}>Loading your workspaces...</span>
+          <span style={{ fontSize: '13px', fontWeight: 500 }}>Loading workspaces...</span>
           <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
         </div>
       ) : error ? (
@@ -248,14 +293,119 @@ export default function WorkspaceList() {
           border: '1px solid rgba(239, 68, 68, 0.2)',
           color: 'var(--danger)'
         }}>
-          <AlertCircle size={20} />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 600, fontSize: '13px' }}>Error Loading Workspaces</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{error}</div>
+          <AlertCircle size={20} style={{ flexShrink: 0 }} />
+          <span>{error}</span>
+        </div>
+      ) : activeTab === 'PMO Portfolio View' && isPMO ? (
+        /* Section 7.4: PMO Cross-Workspace Portfolio View */
+        <div style={{
+          backgroundColor: 'var(--bg-card)',
+          border: '1px solid var(--border)',
+          borderRadius: '10px',
+          overflow: 'hidden'
+        }}>
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                Cross-Workspace Portfolio Oversight
+              </h3>
+              <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                System-wide rollup across all {portfolioData.length} administered workspaces.
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <span className="badge badge-success" style={{ fontSize: '11px' }}>
+                {portfolioData.filter(w => w.status === 'active').length} Active
+              </span>
+              <span className="badge badge-danger" style={{ fontSize: '11px' }}>
+                {portfolioData.filter(w => w.status === 'archived').length} Archived
+              </span>
+            </div>
           </div>
-          <button className="btn btn-ghost" onClick={fetchWorkspaces} style={{ fontSize: '12px' }}>
-            Retry
-          </button>
+
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', textAlign: 'left' }}>
+              <thead>
+                <tr style={{ backgroundColor: 'var(--bg-surface)', borderBottom: '1px solid var(--border)', color: 'var(--text-secondary)' }}>
+                  <th style={{ padding: '12px 16px' }}>Workspace</th>
+                  <th style={{ padding: '12px 16px' }}>Owner</th>
+                  <th style={{ padding: '12px 16px' }}>Members</th>
+                  <th style={{ padding: '12px 16px' }}>Pending Reqs</th>
+                  <th style={{ padding: '12px 16px' }}>Projects</th>
+                  <th style={{ padding: '12px 16px' }}>Financials (Spent / Budget)</th>
+                  <th style={{ padding: '12px 16px' }}>Health</th>
+                  <th style={{ padding: '12px 16px' }}>Activity Signal</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {portfolioData.map(ws => {
+                  const spentPct = ws.totalBudget > 0 ? Math.round((ws.totalSpent / ws.totalBudget) * 100) : 0;
+                  return (
+                    <tr
+                      key={ws.id}
+                      style={{ borderBottom: '1px solid var(--border)', transition: 'background-color 0.12s' }}
+                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-surface)'}
+                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                    >
+                      <td style={{ padding: '12px 16px' }}>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{ws.name}</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--accent)' }}>{ws.workspace_code}</div>
+                      </td>
+                      <td style={{ padding: '12px 16px', color: 'var(--text-secondary)' }}>
+                        {ws.creator?.name || 'System Admin'}
+                      </td>
+                      <td style={{ padding: '12px 16px' }}>
+                        <span style={{ fontWeight: 600 }}>{ws.memberCount}</span>
+                      </td>
+                      <td style={{ padding: '12px 16px' }}>
+                        {ws.pendingRequestsCount > 0 ? (
+                          <span style={{ backgroundColor: 'rgba(255, 140, 0, 0.15)', color: '#ff8c00', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, fontSize: '11px' }}>
+                            {ws.pendingRequestsCount} Pending
+                          </span>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)' }}>0</span>
+                        )}
+                      </td>
+                      <td style={{ padding: '12px 16px', fontWeight: 600 }}>
+                        {ws.projectCount}
+                      </td>
+                      <td style={{ padding: '12px 16px' }}>
+                        <div style={{ fontSize: '11.5px', color: 'var(--text-primary)' }}>
+                          INR {(ws.totalSpent / 100000).toFixed(1)}L / {(ws.totalBudget / 100000).toFixed(1)}L ({spentPct}%)
+                        </div>
+                      </td>
+                      <td style={{ padding: '12px 16px' }}>
+                        <span style={{
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          padding: '3px 8px',
+                          borderRadius: '4px',
+                          backgroundColor: ws.overallHealth === 'Critical' ? 'rgba(248, 81, 73, 0.12)' : (ws.overallHealth === 'At Risk' ? 'rgba(255, 140, 0, 0.12)' : 'rgba(16, 185, 129, 0.12)'),
+                          color: ws.overallHealth === 'Critical' ? 'var(--danger)' : (ws.overallHealth === 'At Risk' ? 'var(--warning)' : 'var(--success)')
+                        }}>
+                          {ws.overallHealth}
+                        </span>
+                      </td>
+                      <td style={{ padding: '12px 16px', color: 'var(--text-muted)', fontSize: '11.5px' }}>
+                        <Clock size={12} style={{ display: 'inline', marginRight: '4px' }} />
+                        {formatLastActive(ws.last_activity_at)}
+                      </td>
+                      <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                        <button
+                          className="btn btn-ghost"
+                          onClick={() => navigate(`/workspaces/${ws.id}`)}
+                          style={{ fontSize: '11.5px', padding: '4px 10px', color: 'var(--accent)', border: '1px solid var(--border)' }}
+                        >
+                          Open ➔
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : filteredWorkspaces.length === 0 ? (
         /* Empty State */
@@ -264,33 +414,37 @@ export default function WorkspaceList() {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '64px 24px',
+          padding: '60px 24px',
           border: '1px dashed var(--border)',
           borderRadius: '12px',
           backgroundColor: 'var(--bg-surface)',
-          textAlign: 'center'
+          textAlign: 'center',
+          gap: '16px'
         }}>
           <div style={{
-            width: '56px',
-            height: '56px',
-            borderRadius: '14px',
-            backgroundColor: 'var(--accent-dim)',
+            width: '48px',
+            height: '48px',
+            borderRadius: '50%',
+            backgroundColor: 'var(--bg-elevated)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: 'var(--accent)',
-            marginBottom: '16px'
+            color: 'var(--text-muted)'
           }}>
-            <Building2 size={28} />
+            <Building2 size={24} />
           </div>
-          <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '6px', color: 'var(--text-primary)' }}>
-            {searchQuery ? 'No matching workspaces found' : 'No workspaces yet'}
-          </h3>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', maxWidth: '420px', lineHeight: 1.5, marginBottom: '24px' }}>
-            {searchQuery
-              ? 'Try adjusting your search criteria or clear filters to view available workspaces.'
-              : 'You are not currently enrolled in any workspaces. Request access with a workspace code, or create a new workspace if you have management permissions.'}
-          </p>
+
+          <div style={{ maxWidth: '420px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
+              No workspaces found
+            </h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              {searchQuery
+                ? `No workspaces matching "${searchQuery}". Try a different keyword.`
+                : "You don't belong to any workspaces yet. Request access using a workspace code, or create a new workspace if you have administrative privileges."}
+            </p>
+          </div>
+
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
             {canRequest && (
               <button
@@ -471,7 +625,7 @@ export default function WorkspaceList() {
                   </div>
                 )}
 
-                {/* Footer Info */}
+                {/* Footer Info with Activity Signal (Section 7.6) */}
                 <div style={{
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -482,9 +636,16 @@ export default function WorkspaceList() {
                   fontSize: '11.5px',
                   color: 'var(--text-muted)'
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Users size={13} />
-                    <span>{ws.memberCount || 1} {ws.memberCount === 1 ? 'member' : 'members'}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <Users size={13} />
+                      <span>{ws.memberCount || 1}</span>
+                    </div>
+                    <span>•</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <Clock size={12} />
+                      <span>{formatLastActive(ws.last_activity_at || ws.updatedAt)}</span>
+                    </div>
                   </div>
 
                   <div style={{

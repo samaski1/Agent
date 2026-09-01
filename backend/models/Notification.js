@@ -39,6 +39,10 @@ const Notification = sequelize.define('Notification', {
     type: DataTypes.BOOLEAN,
     defaultValue: false
   },
+  readBy: {
+    type: DataTypes.JSON,
+    defaultValue: []
+  },
   recipientId: {
     type: DataTypes.STRING,
     allowNull: true

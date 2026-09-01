@@ -48,7 +48,7 @@ export default function WorkspaceDetail() {
   const { workspaceId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { state } = useApp();
+  const { state, dispatch } = useApp();
   const { currentUser } = state;
   const { showToast } = useToast();
 
@@ -94,6 +94,27 @@ export default function WorkspaceDetail() {
   // Activities state
   const [activities, setActivities] = useState([]);
   const [loadingActivities, setLoadingActivities] = useState(false);
+
+  // Email Invite state (Section 7.2)
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [createdInvite, setCreatedInvite] = useState(null);
+  const [sendingInvite, setSendingInvite] = useState(false);
+
+  const handleSendInvite = async (e) => {
+    e.preventDefault();
+    if (!inviteEmail.trim()) return;
+    try {
+      setSendingInvite(true);
+      const res = await api.post(`/workspaces/${workspaceId}/invites`, { email: inviteEmail.trim() });
+      setCreatedInvite(res.invite);
+      showToast(`Invite created for ${inviteEmail.trim()}`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Failed to send invite.', 'error');
+    } finally {
+      setSendingInvite(false);
+    }
+  };
 
   const fetchWorkspace = useCallback(async () => {
     try {
@@ -222,6 +243,9 @@ export default function WorkspaceDetail() {
       showToast('Member removed from workspace.', 'success');
       setMembers(prev => prev.filter(m => (m.user_id || m.id) !== userId));
       fetchWorkspace();
+      if (dispatch) {
+        dispatch({ type: 'REMOVE_WORKSPACE_MEMBER', payload: { workspaceId, userId } });
+      }
     } catch (err) {
       console.error('[WorkspaceDetail] Error removing member:', err);
       showToast(err.message || 'Failed to remove member.', 'error');
@@ -238,6 +262,9 @@ export default function WorkspaceDetail() {
       setRequests(prev => prev.filter(r => r.id !== reqId));
       fetchWorkspace();
       fetchMembers();
+      if (dispatch) {
+        dispatch({ type: 'REFRESH_WORKSPACES' });
+      }
     } catch (err) {
       console.error('[WorkspaceDetail] Error approving request:', err);
       showToast(err.message || 'Failed to approve request.', 'error');
@@ -896,13 +923,30 @@ export default function WorkspaceDetail() {
       {/* TAB 5: MEMBERS */}
       {activeTab === 'members' && (
         <div className="card" style={{ padding: '20px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-card)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>
-              Active Members
-            </h3>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-              {members.length} {members.length === 1 ? 'member' : 'members'} enrolled
-            </span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+            <div>
+              <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
+                Active Members
+              </h3>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                {members.length} {members.length === 1 ? 'member' : 'members'} enrolled
+              </span>
+            </div>
+
+            {isAdmin && (
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  setCreatedInvite(null);
+                  setInviteEmail('');
+                  setInviteModalOpen(true);
+                }}
+                style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px' }}
+              >
+                <UserPlus size={14} />
+                <span>Invite by Email</span>
+              </button>
+            )}
           </div>
 
           {loadingMembers ? (
@@ -1246,6 +1290,155 @@ export default function WorkspaceDetail() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Direct Email Invite Modal (Section 7.2) */}
+      {inviteModalOpen && (
+        <div className="modal-overlay" style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.75)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000,
+          padding: '16px'
+        }}>
+          <div className="modal" style={{
+            backgroundColor: 'var(--bg-card)',
+            border: '1px solid var(--border)',
+            borderRadius: '12px',
+            maxWidth: '460px',
+            width: '100%',
+            padding: '24px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <UserPlus size={18} style={{ color: 'var(--accent)' }} />
+                <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                  Direct Email Invite
+                </h3>
+              </div>
+              <button className="btn btn-ghost btn-icon" onClick={() => setInviteModalOpen(false)}>
+                <XCircle size={16} />
+              </button>
+            </div>
+
+            {createdInvite ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{
+                  padding: '12px',
+                  borderRadius: '6px',
+                  backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                  border: '1px solid rgba(16, 185, 129, 0.2)',
+                  color: 'var(--success)',
+                  fontSize: '12.5px'
+                }}>
+                  Invitation created for <strong>{createdInvite.email}</strong>!
+                </div>
+
+                <div style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '6px',
+                  padding: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px'
+                }}>
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    Invite Link (Valid for 7 days)
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <input
+                      type="text"
+                      readOnly
+                      value={`${window.location.origin}/workspaces/invites/accept?token=${createdInvite.token}`}
+                      style={{
+                        flex: 1,
+                        padding: '6px 10px',
+                        fontSize: '12px',
+                        borderRadius: '4px',
+                        border: '1px solid var(--border)',
+                        backgroundColor: 'var(--bg-elevated)',
+                        color: 'var(--text-primary)',
+                        fontFamily: 'var(--font-mono)'
+                      }}
+                    />
+                    <button
+                      className="btn btn-primary"
+                      onClick={() => {
+                        navigator.clipboard.writeText(`${window.location.origin}/workspaces/invites/accept?token=${createdInvite.token}`);
+                        showToast('Invite link copied to clipboard!', 'success');
+                      }}
+                      style={{ fontSize: '12px', padding: '6px 12px' }}
+                    >
+                      Copy Link
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  className="btn btn-ghost"
+                  onClick={() => setCreatedInvite(null)}
+                  style={{ fontSize: '12px', border: '1px solid var(--border)' }}
+                >
+                  Invite Another Member
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleSendInvite} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+                  Enter the email address of the team member you wish to invite. Accepting the invitation will grant direct active membership.
+                </p>
+
+                <div className="form-group">
+                  <label className="form-label" style={{ fontWeight: 600, fontSize: '12.5px', marginBottom: '6px' }}>
+                    Email Address <span style={{ color: 'var(--danger)' }}>*</span>
+                  </label>
+                  <input
+                    type="email"
+                    className="form-input"
+                    placeholder="teammate@company.com"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    required
+                    autoFocus
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      border: '1px solid var(--border)',
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                      fontSize: '13px'
+                    }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+                  <button type="button" className="btn btn-ghost" onClick={() => setInviteModalOpen(false)}>
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={!inviteEmail.trim() || sendingInvite}
+                    style={{ fontSize: '12.5px', padding: '8px 16px' }}
+                  >
+                    {sendingInvite ? 'Generating...' : 'Create Invite Link'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

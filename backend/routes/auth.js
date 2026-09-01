@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
@@ -445,6 +445,11 @@ router.post('/login', loginLimiter, async (req, res) => {
 
     // If password provided -> verify credentials
     if (password) {
+      const pwdErr = validatePassword(password);
+      if (pwdErr) {
+        return res.status(400).json({ error: pwdErr });
+      }
+
       if (user.is_verified === false) {
         return res.status(403).json({
           error: 'Your account is pending activation. Please complete setup via the email invitation.'

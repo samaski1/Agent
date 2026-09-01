@@ -82,7 +82,6 @@ export default function ActivityRequests() {
 
       dispatch({ type: 'ADD_ACTIVITY_REQUEST', payload: newRequest });
 
-      // Notify all managers
       const managers = users.filter(u => u.role === 'Manager' || u.role === 'PMO');
       managers.forEach(mgr => {
         dispatch({
@@ -94,6 +93,7 @@ export default function ActivityRequests() {
             message: `${currentUser.name} logged extra work: "${formTitle.trim()}" (${formCategory}, ~${formEstimate || '?'}h)`,
             timestamp: new Date().toISOString(),
             read: false,
+            recipientId: mgr.id,
             projectId: relatedTask?.projectId || null,
             navigateTo: '/activity-requests'
           }
@@ -179,6 +179,7 @@ export default function ActivityRequests() {
           message: `Your activity request "${request.title}" was approved by ${currentUser.name}. It's now a task in your queue.`,
           timestamp: new Date().toISOString(),
           read: false,
+          recipientId: request.requestedBy,
           projectId: request.projectId,
           navigateTo: '/daily-plan'
         }
@@ -244,6 +245,7 @@ export default function ActivityRequests() {
           message: `Your activity request "${request.title}" has been placed on hold by ${currentUser.name}. It will be reviewed later.`,
           timestamp: new Date().toISOString(),
           read: false,
+          recipientId: request.requestedBy,
           projectId: request.projectId,
           navigateTo: '/activity-requests'
         }
@@ -297,6 +299,7 @@ export default function ActivityRequests() {
           message: `Your activity request "${request.title}" was declined by ${currentUser.name}. Reason: ${rejectReason.trim()}`,
           timestamp: new Date().toISOString(),
           read: false,
+          recipientId: request.requestedBy,
           projectId: request.projectId,
           navigateTo: '/activity-requests'
         }

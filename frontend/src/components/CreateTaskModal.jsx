@@ -4,10 +4,10 @@ import { X, Clock, UserPlus, HeartPulse } from 'lucide-react';
 import { recommendBestResource, getSelfHealingActions } from '../utils/learningEngine';
 
 export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = '' }) {
-  const { state, rawState, dispatch } = useApp();
-  const projects = rawState?.projects || [];
-  const users = rawState?.users || [];
-  const taskCompletionHistory = rawState?.taskCompletionHistory || [];
+  const { state, dispatch } = useApp();
+  const projects = state?.projects || [];
+  const users = state?.users || [];
+  const taskCompletionHistory = state?.taskCompletionHistory || [];
 
   const [formData, setFormData] = useState({
     title: '',
@@ -22,14 +22,18 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
   });
 
   useEffect(() => {
-    if (projects.length > 0 && !formData.projectId) {
-      setFormData(prev => ({ ...prev, projectId: defaultProjectId || projects[0].id }));
+    if (defaultProjectId && projects.some(p => p.id === defaultProjectId)) {
+      setFormData(prev => ({ ...prev, projectId: defaultProjectId }));
+    } else if (projects.length > 0 && (!formData.projectId || !projects.some(p => p.id === formData.projectId))) {
+      setFormData(prev => ({ ...prev, projectId: projects[0].id }));
+    } else if (projects.length === 0) {
+      setFormData(prev => ({ ...prev, projectId: '' }));
     }
   }, [projects, defaultProjectId]);
 
   useEffect(() => {
-    if (users.length > 0 && !formData.assigneeId) {
-      setFormData(prev => ({ ...prev, assigneeId: users[0].id }));
+    if (users.length > 0 && (!formData.assigneeId || !users.some(u => u.id === formData.assigneeId))) {
+      setFormData(prev => ({ ...prev, assigneeId: users[0]?.id || '' }));
     }
   }, [users]);
 
@@ -272,10 +276,15 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                 className="form-select"
                 value={formData.projectId}
                 onChange={(e) => setFormData({ ...formData, projectId: e.target.value })}
+                disabled={projects.length === 0}
               >
-                {projects.map(p => (
-                  <option key={p.id} value={p.id}>{p.code} — {p.name}</option>
-                ))}
+                {projects.length === 0 ? (
+                  <option value="" disabled>No projects in this workspace</option>
+                ) : (
+                  projects.map(p => (
+                    <option key={p.id} value={p.id}>{p.code} — {p.name}</option>
+                  ))
+                )}
               </select>
             </div>
 

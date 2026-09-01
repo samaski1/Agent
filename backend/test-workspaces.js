@@ -614,8 +614,183 @@ async function runTests() {
       console.log('✔ Test 15 PASSED: Workspace reports endpoint accurately aggregates project KPIs & financial metrics');
     }
 
+    // ----------------------------------------------------
+    // TEST 16: Ownership Succession (Section 7.1) & Offboarding Check
+    // ----------------------------------------------------
+    console.log('\nRunning Test 16: Ownership succession & offboarding check...');
+    {
+      const initialOwnedCount = await Workspace.count({ where: { created_by: 'u2', status: 'active' } });
+      const wsRes = await apiRequest('/', { method: 'POST', userId: 'u2', body: { name: 'Succession Test Workspace' } });
+      const wsId = wsRes.data.id;
+
+      // 1. Offboarding check: User u2 owns initialOwnedCount + 1 active workspaces -> cannot deactivate
+      const checkRes = await apiRequest(`/offboarding-check/u2`, { method: 'GET', userId: 'u1' });
+      assert.strictEqual(checkRes.status, 200);
+      assert.strictEqual(checkRes.data.can_deactivate, false);
+      assert.strictEqual(checkRes.data.active_owned_count, initialOwnedCount + 1);
+
+      // 2. Non-PMO (u3) attempts to transfer ownership -> 403
+      const failTransfer = await apiRequest(`/${wsId}/transfer-ownership`, {
+        method: 'POST',
+        userId: 'u3',
+        body: { new_owner_id: 'u1' }
+      });
+      assert.strictEqual(failTransfer.status, 403);
+
+      // 3. PMO transfers ownership of wsId from u2 to u1
+      const transferRes = await apiRequest(`/${wsId}/transfer-ownership`, {
+        method: 'POST',
+        userId: 'u1',
+        body: { new_owner_id: 'u1' }
+      });
+      assert.strictEqual(transferRes.status, 200);
+      assert.strictEqual(transferRes.data.workspace.created_by, 'u1');
+
+      // 4. Offboarding check again: User u2 now owns initialOwnedCount active workspaces
+      const checkRes2 = await apiRequest(`/offboarding-check/u2`, { method: 'GET', userId: 'u1' });
+      assert.strictEqual(checkRes2.data.active_owned_count, initialOwnedCount);
+
+      console.log('✔ Test 16 PASSED: Ownership succession (PMO only) and offboarding check working seamlessly');
+    }
+
+    // ----------------------------------------------------
+    // TEST 17: Direct Email Invite & Direct Accept Flow (Section 7.2)
+    // ----------------------------------------------------
+    console.log('\nRunning Test 17: Direct email invite & direct acceptance...');
+    {
+      const wsRes = await apiRequest('/', { method: 'POST', userId: 'u1', body: { name: 'Invite Flow Workspace' } });
+      const wsId = wsRes.data.id;
+
+      // 1. PMO sends direct invite to external user email
+      const inviteRes = await apiRequest(`/${wsId}/invites`, {
+        method: 'POST',
+        userId: 'u1',
+        body: { email: 'collaborator@external.com' }
+      });
+      assert.strictEqual(inviteRes.status, 201);
+      assert.ok(inviteRes.data.invite.token);
+      const token = inviteRes.data.invite.token;
+
+      // 2. User u3 accepts invite directly using token (no separate request queue)
+      const acceptRes = await apiRequest('/invites/accept', {
+        method: 'POST',
+        userId: 'u3',
+        body: { token }
+      });
+      assert.strictEqual(acceptRes.status, 200);
+      assert.strictEqual(acceptRes.data.member.status, 'active');
+
+      // 3. Verify u3 is now an active member
+      const memberList = await apiRequest(`/${wsId}/members`, { method: 'GET', userId: 'u3' });
+      assert.strictEqual(memberList.status, 200);
+      const isMember = memberList.data.some(m => m.user_id === 'u3');
+      assert.strictEqual(isMember, true);
+
+      console.log('✔ Test 17 PASSED: Direct email invite bypassing request queue on acceptance');
+    }
+
+    // ----------------------------------------------------
+    // TEST 18: Manager Creation Limits & PMO Override (Section 7.3)
+    // ----------------------------------------------------
+    console.log('\nRunning Test 18: Manager creation limits (10 soft limit)...');
+    {
+      // Create additional workspaces for Manager u2 up to 10
+      const currentOwned = await Workspace.count({ where: { created_by: 'u2', status: 'active' } });
+      for (let i = currentOwned; i < 10; i++) {
+        await apiRequest('/', { method: 'POST', userId: 'u2', body: { name: `Manager WS #${i + 1}` } });
+      }
+
+      // 11th creation attempt without override -> 403 limit reached
+      const overLimitRes = await apiRequest('/', { method: 'POST', userId: 'u2', body: { name: 'Manager WS #11' } });
+      assert.strictEqual(overLimitRes.status, 403);
+      assert.strictEqual(overLimitRes.data.limit_reached, true);
+
+      // 11th creation with PMO override -> 201 success
+      const overrideRes = await apiRequest('/', {
+        method: 'POST',
+        userId: 'u2',
+        body: { name: 'Manager WS #11 with Override', pmo_override: true }
+      });
+      assert.strictEqual(overrideRes.status, 201);
+
+      console.log('✔ Test 18 PASSED: Manager 10-workspace creation limit enforced with PMO override support');
+    }
+
+    // ----------------------------------------------------
+    // TEST 19: Starter Templates Pre-Seeding (Section 7.5)
+    // ----------------------------------------------------
+    console.log('\nRunning Test 19: Starter templates pre-seeding...');
+    {
+      const wsClient = await apiRequest('/', {
+        method: 'POST',
+        userId: 'u1',
+        body: { name: 'Amex Engagement 2026', template: 'Client Engagement' }
+      });
+      assert.strictEqual(wsClient.status, 201);
+
+      const projectsRes = await apiRequest(`/${wsClient.data.id}/projects`, { method: 'GET', userId: 'u1' });
+      assert.strictEqual(projectsRes.status, 200);
+      assert.strictEqual(projectsRes.data.length, 1);
+      assert.strictEqual(projectsRes.data[0].code, 'CLT-01');
+      assert.strictEqual(projectsRes.data[0].milestones.length, 2);
+
+      console.log('✔ Test 19 PASSED: Starter template seeded initial project & milestones');
+    }
+
+    // ----------------------------------------------------
+    // TEST 20: Auto-Reject Pending Requests on Archive (Section 7.7)
+    // ----------------------------------------------------
+    console.log('\nRunning Test 20: Auto-reject pending requests on archive...');
+    {
+      const ws = await apiRequest('/', { method: 'POST', userId: 'u1', body: { name: 'Pre-Archive Workspace' } });
+      const wsId = ws.data.id;
+      const code = ws.data.workspace_code;
+
+      // User u4 submits request
+      const reqRes = await apiRequest('/request-by-code', {
+        method: 'POST',
+        userId: 'u4',
+        body: { workspace_code: code }
+      });
+      assert.strictEqual(reqRes.status, 201);
+
+      // PMO archives workspace
+      const archRes = await apiRequest(`/${wsId}/archive`, { method: 'PUT', userId: 'u1' });
+      assert.strictEqual(archRes.status, 200);
+      assert.strictEqual(archRes.data.auto_rejected_requests, 1);
+
+      // Verify request in DB was auto-rejected with system explanation
+      const dbReq = await WorkspaceAccessRequest.findByPk(reqRes.data.request.id);
+      assert.strictEqual(dbReq.status, 'rejected');
+      assert.strictEqual(dbReq.rejection_reason, 'Workspace was archived before this request was reviewed');
+
+      console.log('✔ Test 20 PASSED: Archiving workspace auto-rejects all pending requests');
+    }
+
+    // ----------------------------------------------------
+    // TEST 21: PMO Cross-Workspace Portfolio Rollup (Section 7.4)
+    // ----------------------------------------------------
+    console.log('\nRunning Test 21: PMO cross-workspace portfolio rollup...');
+    {
+      // Non-PMO (u3) access -> 403
+      const failPort = await apiRequest('/pmo/portfolio', { method: 'GET', userId: 'u3' });
+      assert.strictEqual(failPort.status, 403);
+
+      // PMO (u1) access -> 200 with rollup array
+      const pmoPort = await apiRequest('/pmo/portfolio', { method: 'GET', userId: 'u1' });
+      assert.strictEqual(pmoPort.status, 200);
+      assert.ok(Array.isArray(pmoPort.data));
+      assert.ok(pmoPort.data.length > 0);
+      assert.ok(pmoPort.data[0].memberCount !== undefined);
+      assert.ok(pmoPort.data[0].pendingRequestsCount !== undefined);
+      assert.ok(pmoPort.data[0].overallHealth !== undefined);
+      assert.ok(pmoPort.data[0].last_activity_at !== undefined);
+
+      console.log('✔ Test 21 PASSED: PMO Cross-Workspace Portfolio View rollup returned accurate system metrics');
+    }
+
     console.log('\n====================================================');
-    console.log('  ALL 15 WORKSPACE TEST CASES COMPLETED & PASSED!   ');
+    console.log('  ALL 21 WORKSPACE TEST CASES COMPLETED & PASSED!   ');
     console.log('====================================================\n');
   } finally {
     server.close();

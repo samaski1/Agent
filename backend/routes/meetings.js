@@ -14,8 +14,8 @@ router.get('/', verifyToken, async (req, res) => {
 });
 
 router.post('/', verifyToken, async (req, res) => {
-  const { subject, date, startTime, endTime, platform, organizer, attendees, description, link, synced, actionItems } = req.body;
-  const meetingId = `m_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+  const { id, subject, date, startTime, endTime, platform, organizer, attendees, description, link, synced, actionItems } = req.body;
+  const meetingId = id || `m_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const ipAddress = req.ip || req.connection.remoteAddress;
 
   try {

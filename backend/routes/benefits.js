@@ -16,8 +16,8 @@ router.get('/', verifyToken, async (req, res) => {
 
 // POST create benefit metric
 router.post('/', verifyToken, async (req, res) => {
-  const { projectId, metricName, targetValue, actualValue, measurementDate, ownerId, status } = req.body;
-  const id = `bf_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+  const { id: reqId, projectId, metricName, title, targetValue, actualValue, measurementDate, ownerId, status } = req.body;
+  const id = reqId || `bf_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const ipAddress = req.ip || req.connection.remoteAddress;
 
   try {

@@ -14,8 +14,8 @@ router.get('/', verifyToken, async (req, res) => {
 });
 
 router.post('/', verifyToken, requireRole(['PMO']), async (req, res) => {
-  const { name, service, activeResources, slaScore, deliveryHistory, riskScore, criticalDependency } = req.body;
-  const vendorId = `v_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+  const { id, name, service, activeResources, slaScore, deliveryHistory, riskScore, criticalDependency } = req.body;
+  const vendorId = id || `v_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const ipAddress = req.ip || req.connection.remoteAddress;
 
   try {

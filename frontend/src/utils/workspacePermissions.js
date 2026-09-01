@@ -133,6 +133,32 @@ export function canApproveRequest(role, workspace, userId) {
 }
 
 /**
+ * Check if a user role can transfer workspace ownership.
+ * Restricted to 'PMO' role only (Section 7.1).
+ *
+ * @param {string|null|undefined} role - User role
+ * @returns {boolean}
+ */
+export function canTransferOwnership(role) {
+  if (!role || typeof role !== 'string') return false;
+  return role === 'PMO';
+}
+
+/**
+ * Check if a user can directly invite members by email (Section 7.2).
+ * - 'PMO' role can invite to any workspace.
+ * - 'Manager' role can invite only to workspaces they own.
+ *
+ * @param {string|null|undefined} role - User role
+ * @param {Object|null|undefined} workspace - Workspace record
+ * @param {string|number|null|undefined} userId - Current user ID
+ * @returns {boolean}
+ */
+export function canInviteByEmail(role, workspace, userId) {
+  return canManageWorkspace(role, workspace, userId);
+}
+
+/**
  * Default export containing all permission helper functions.
  */
 const workspacePermissions = {
@@ -142,6 +168,8 @@ const workspacePermissions = {
   canManageWorkspace,
   canRequestWorkspace,
   canApproveRequest,
+  canTransferOwnership,
+  canInviteByEmail,
 };
 
 export default workspacePermissions;

@@ -28,6 +28,11 @@ const Workspace = sequelize.define('Workspace', {
     type: DataTypes.STRING,
     allowNull: false,
     defaultValue: 'active' // 'active', 'archived'
+  },
+  last_activity_at: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    defaultValue: DataTypes.NOW
   }
 }, {
   tableName: 'workspaces',

@@ -27,8 +27,8 @@ router.get('/', verifyToken, async (req, res) => {
 
 // POST create custom item
 router.post('/', verifyToken, async (req, res) => {
-  const { title, priority, completed, status } = req.body;
-  const itemId = `dp_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+  const { id, title, priority, completed, status } = req.body;
+  const itemId = id || `dp_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const ipAddress = req.ip || req.connection.remoteAddress;
 
   const isCompleted = completed === true || status === 'Completed';

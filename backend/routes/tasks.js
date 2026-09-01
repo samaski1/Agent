@@ -67,8 +67,8 @@ router.get('/:id', verifyToken, async (req, res) => {
 
 // POST create task (if non-manager, creates activity request)
 router.post('/', verifyToken, async (req, res) => {
-  const { projectId, title, description, priority, assigneeId, deadline, estimatedHours } = req.body;
-  const taskId = `t_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+  const { id, projectId, title, description, priority, assigneeId, deadline, estimatedHours } = req.body;
+  const taskId = id || `t_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
 
   try {
     const task = await Task.create({

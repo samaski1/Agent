@@ -16,8 +16,8 @@ router.get('/', verifyToken, async (req, res) => {
 
 // POST create contract
 router.post('/', verifyToken, async (req, res) => {
-  const { vendorId, projectId, title, value, startDate, endDate, status, renewalDeadline } = req.body;
-  const id = `ct_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+  const { id: reqId, vendorId, projectId, title, value, startDate, endDate, status, renewalDeadline } = req.body;
+  const id = reqId || `ct_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const ipAddress = req.ip || req.connection.remoteAddress;
 
   try {

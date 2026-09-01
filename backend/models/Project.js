@@ -77,7 +77,7 @@ const Project = sequelize.define('Project', {
     allowNull: true
   },
   workspace_id: {
-    type: DataTypes.STRING,
+    type: DataTypes.UUID,
     allowNull: true,
     references: {
       model: 'workspaces',

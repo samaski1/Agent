@@ -30,6 +30,7 @@ const WorkspaceMember = sequelize.define('WorkspaceMember', {
   timestamps: true,
   indexes: [
     {
+      unique: true,
       fields: ['workspace_id', 'user_id']
     }
   ]

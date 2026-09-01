@@ -12,6 +12,7 @@ const defaultState = {
   workspaces: [],
   activeWorkspaceId: null,
   activeWorkspace: null,
+  workspaceMembers: [],
   projects: [],
   tasks: [],
   users: [],
@@ -127,22 +128,33 @@ function appReducer(state, action) {
         const found = wsList.find(w => w.id === newState.activeWorkspaceId);
         if (found) {
           newState.activeWorkspace = found;
+          if (Array.isArray(found.members) && found.members.length > 0) {
+            newState.workspaceMembers = found.members;
+          }
         } else if (wsList.length > 0) {
           newState.activeWorkspace = wsList[0];
           newState.activeWorkspaceId = wsList[0].id;
+          if (Array.isArray(wsList[0].members) && wsList[0].members.length > 0) {
+            newState.workspaceMembers = wsList[0].members;
+          }
           localStorage.setItem('pmo_active_workspace_id', wsList[0].id);
         } else {
           newState.activeWorkspace = null;
           newState.activeWorkspaceId = null;
+          newState.workspaceMembers = [];
           localStorage.removeItem('pmo_active_workspace_id');
         }
       } else if (wsList.length > 0) {
         newState.activeWorkspace = wsList[0];
         newState.activeWorkspaceId = wsList[0].id;
+        if (Array.isArray(wsList[0].members) && wsList[0].members.length > 0) {
+          newState.workspaceMembers = wsList[0].members;
+        }
         localStorage.setItem('pmo_active_workspace_id', wsList[0].id);
       } else {
         newState.activeWorkspace = null;
         newState.activeWorkspaceId = null;
+        newState.workspaceMembers = [];
         localStorage.removeItem('pmo_active_workspace_id');
       }
       break;
@@ -154,9 +166,61 @@ function appReducer(state, action) {
       newState.activeWorkspaceId = ws ? ws.id : null;
       if (ws && ws.id) {
         localStorage.setItem('pmo_active_workspace_id', ws.id);
+        if (Array.isArray(ws.members) && ws.members.length > 0) {
+          newState.workspaceMembers = ws.members;
+        }
       } else {
         localStorage.removeItem('pmo_active_workspace_id');
+        newState.workspaceMembers = [];
       }
+      break;
+    }
+
+    case 'SET_WORKSPACE_MEMBERS': {
+      newState.workspaceMembers = Array.isArray(action.payload) ? action.payload : [];
+      break;
+    }
+
+    case 'ADD_WORKSPACE_MEMBER': {
+      const member = action.payload;
+      const currentMembers = Array.isArray(state.workspaceMembers) ? state.workspaceMembers : [];
+      const mUserId = member.user_id || member.userId || member.user?.id || member.id;
+      const exists = currentMembers.some(m => (m.user_id || m.userId || m.user?.id || m.id) === mUserId);
+      newState.workspaceMembers = exists
+        ? currentMembers.map(m => ((m.user_id || m.userId || m.user?.id || m.id) === mUserId ? { ...m, ...member, status: 'active' } : m))
+        : [...currentMembers, member];
+
+      newState.workspaces = (state.workspaces || []).map(w => {
+        if (w.id === (member.workspace_id || state.activeWorkspaceId)) {
+          const wMembers = Array.isArray(w.members) ? w.members : [];
+          const wExists = wMembers.some(m => (m.user_id || m.userId || m.user?.id || m.id) === mUserId);
+          return {
+            ...w,
+            memberCount: wExists ? w.memberCount : (w.memberCount || 0) + 1,
+            members: wExists
+              ? wMembers.map(m => ((m.user_id || m.userId || m.user?.id || m.id) === mUserId ? { ...m, ...member, status: 'active' } : m))
+              : [...wMembers, member]
+          };
+        }
+        return w;
+      });
+      break;
+    }
+
+    case 'REMOVE_WORKSPACE_MEMBER': {
+      const { workspaceId, userId } = action.payload;
+      newState.workspaceMembers = (state.workspaceMembers || []).filter(m => (m.user_id || m.userId || m.user?.id || m.id) !== userId);
+      newState.workspaces = (state.workspaces || []).map(w => {
+        if (w.id === (workspaceId || state.activeWorkspaceId)) {
+          const wMembers = Array.isArray(w.members) ? w.members : [];
+          return {
+            ...w,
+            memberCount: Math.max(0, (w.memberCount || 1) - 1),
+            members: wMembers.filter(m => (m.user_id || m.userId || m.user?.id || m.id) !== userId)
+          };
+        }
+        return w;
+      });
       break;
     }
 
@@ -1093,7 +1157,8 @@ export function AppProvider({ children }) {
         programs,
         benefits,
         documents,
-        contracts
+        contracts,
+        workspaces
       ] = await Promise.all([
         api.get('/projects').then(r => { console.log('[fetchAllData] /projects returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }).catch(err => { console.warn('Failed /projects:', err.message); return []; }),
         api.get('/tasks').then(r => { console.log('[fetchAllData] /tasks returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }).catch(err => { console.warn('Failed /tasks:', err.message); return []; }),
@@ -1117,7 +1182,8 @@ export function AppProvider({ children }) {
         api.get('/programs').catch(err => { console.warn('Failed /programs:', err); return []; }),
         api.get('/benefits').catch(err => { console.warn('Failed /benefits:', err); return []; }),
         api.get('/documents').catch(err => { console.warn('Failed /documents:', err); return []; }),
-        api.get('/contracts').catch(err => { console.warn('Failed /contracts:', err); return []; })
+        api.get('/contracts').catch(err => { console.warn('Failed /contracts:', err); return []; }),
+        api.get('/workspaces').catch(err => { console.warn('Failed /workspaces:', err); return []; })
       ]);
 
       const ensureArray = (data) => Array.isArray(data) ? data : [];
@@ -1144,6 +1210,7 @@ export function AppProvider({ children }) {
       const safeBenefits = ensureArray(benefits);
       const safeDocuments = ensureArray(documents);
       const safeContracts = ensureArray(contracts);
+      const safeWorkspaces = ensureArray(workspaces);
 
       // Convert budgets array to budgetData object keyed by project id
       const budgetData = {};
@@ -1161,7 +1228,31 @@ export function AppProvider({ children }) {
         });
       }
 
-      console.log('[fetchAllData] Results - projects:', safeProjects.length, 'tasks:', safeTasks.length, 'users:', safeUsers.length);
+      console.log('[fetchAllData] Results - projects:', safeProjects.length, 'tasks:', safeTasks.length, 'users:', safeUsers.length, 'workspaces:', safeWorkspaces.length);
+
+      let activeWs = state.activeWorkspace;
+      let activeWsId = state.activeWorkspaceId;
+      if (safeWorkspaces.length > 0) {
+        if (!activeWsId || !safeWorkspaces.some(w => w.id === activeWsId)) {
+          activeWs = safeWorkspaces[0];
+          activeWsId = safeWorkspaces[0].id;
+          localStorage.setItem('pmo_active_workspace_id', activeWsId);
+        } else {
+          activeWs = safeWorkspaces.find(w => w.id === activeWsId) || safeWorkspaces[0];
+        }
+      }
+
+      let activeWsMembers = activeWs?.members || [];
+      if (activeWsId) {
+        try {
+          const memRes = await api.get(`/workspaces/${activeWsId}/members`);
+          if (Array.isArray(memRes)) {
+            activeWsMembers = memRes;
+          }
+        } catch (mErr) {
+          console.warn('[fetchAllData] Failed to fetch active workspace members:', mErr.message);
+        }
+      }
 
       dispatch({
         type: 'INITIALIZE_DATA',
@@ -1188,7 +1279,11 @@ export function AppProvider({ children }) {
           programs: safePrograms,
           benefits: safeBenefits,
           documents: safeDocuments,
-          contracts: safeContracts
+          contracts: safeContracts,
+          workspaces: safeWorkspaces,
+          activeWorkspace: activeWs,
+          activeWorkspaceId: activeWsId,
+          workspaceMembers: activeWsMembers
         }
       });
     } catch (err) {
@@ -1213,6 +1308,22 @@ export function AppProvider({ children }) {
       document.body.classList.remove('light-theme');
     }
   }, [state.theme, state.sidebarCollapsed, state.aiAdvisorOpen, state.activeProjectId]);
+
+  // Keep workspace members in sync with backend whenever active workspace changes
+  useEffect(() => {
+    if (!state?.activeWorkspaceId || !state?.currentUser) return;
+    let isMounted = true;
+    api.get(`/workspaces/${state.activeWorkspaceId}/members`)
+      .then(members => {
+        if (isMounted && Array.isArray(members)) {
+          dispatch({ type: 'SET_WORKSPACE_MEMBERS', payload: members });
+        }
+      })
+      .catch(err => {
+        console.warn('[AppContext] Failed to refresh active workspace members:', err.message);
+      });
+    return () => { isMounted = false; };
+  }, [state?.activeWorkspaceId, state?.currentUser?.id]);
 
   // Initial authentication check on load
   useEffect(() => {
@@ -1617,6 +1728,25 @@ export function AppProvider({ children }) {
           dispatch(action);
           break;
         }
+        case 'SET_WORKSPACE_MEMBERS': {
+          dispatch(action);
+          break;
+        }
+        case 'REFRESH_WORKSPACES': {
+          const wsList = await api.get('/workspaces');
+          dispatch({ type: 'SET_WORKSPACES', payload: wsList });
+          if (state.activeWorkspaceId) {
+            const members = await api.get(`/workspaces/${state.activeWorkspaceId}/members`);
+            dispatch({ type: 'SET_WORKSPACE_MEMBERS', payload: members });
+          }
+          break;
+        }
+        case 'REMOVE_WORKSPACE_MEMBER': {
+          const { workspaceId, userId } = action.payload;
+          await api.delete(`/workspaces/${workspaceId}/members/${userId}`);
+          dispatch({ type: 'REMOVE_WORKSPACE_MEMBER', payload: { workspaceId, userId } });
+          break;
+        }
         default: {
           dispatch(action);
           break;
@@ -1640,20 +1770,34 @@ export function AppProvider({ children }) {
 
 export function selectProjects(state) {
   if (!state) return [];
-  const { currentUser, projects, activeWorkspaceId } = state;
+  const { currentUser, projects, activeWorkspaceId, workspaces, tasks } = state;
   let safeProjects = Array.isArray(projects) ? projects : [];
   
   if (activeWorkspaceId) {
-    safeProjects = safeProjects.filter(p => p.workspace_id === activeWorkspaceId);
+    // When inside an active workspace, all projects belonging to that workspace are accessible to its members
+    return safeProjects.filter(p => p.workspace_id === activeWorkspaceId);
   }
 
   if (!currentUser) return safeProjects;
   
   if (currentUser.role === 'Team Member') {
-    return safeProjects.filter(p => p.teamIds?.includes(currentUser.id));
+    const userWsIds = new Set((workspaces || []).map(w => w.id));
+    const safeTasks = Array.isArray(tasks) ? tasks : [];
+    const taskProjectIds = new Set(safeTasks.filter(t => t.assigneeId === currentUser.id).map(t => t.projectId));
+    return safeProjects.filter(p =>
+      (p.workspace_id && userWsIds.has(p.workspace_id)) ||
+      p.teamIds?.includes(currentUser.id) ||
+      taskProjectIds.has(p.id)
+    );
   }
   if (currentUser.role === 'Manager') {
-    return safeProjects.filter(p => p.managerId === currentUser.id || p.pmoId === currentUser.id || p.teamIds?.includes(currentUser.id));
+    const userWsIds = new Set((workspaces || []).map(w => w.id));
+    return safeProjects.filter(p =>
+      (p.workspace_id && userWsIds.has(p.workspace_id)) ||
+      p.managerId === currentUser.id ||
+      p.pmoId === currentUser.id ||
+      p.teamIds?.includes(currentUser.id)
+    );
   }
   return safeProjects;
 }
@@ -1664,11 +1808,12 @@ export function selectTasks(state) {
   let safeTasks = Array.isArray(tasks) ? tasks : [];
   const safeProjects = Array.isArray(projects) ? projects : [];
   
+  let wsProjectIds = null;
   if (activeWorkspaceId) {
-    const wsProjectIds = new Set(
+    wsProjectIds = new Set(
       safeProjects.filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
     );
-    safeTasks = safeTasks.filter(t => wsProjectIds.has(t.projectId));
+    safeTasks = safeTasks.filter(t => wsProjectIds.has(t.projectId) || t.workspace_id === activeWorkspaceId);
   }
 
   if (!currentUser) return safeTasks;
@@ -1677,8 +1822,10 @@ export function selectTasks(state) {
     return safeTasks.filter(t => t.assigneeId === currentUser.id);
   }
   if (currentUser.role === 'Manager') {
-    const managedProjectIds = safeProjects.filter(p => p.managerId === currentUser.id).map(p => p.id);
-    return safeTasks.filter(t => managedProjectIds.includes(t.projectId));
+    const managedProjectIds = safeProjects
+      .filter(p => p.managerId === currentUser.id || p.pmoId === currentUser.id || p.teamIds?.includes(currentUser.id) || (activeWorkspaceId && p.workspace_id === activeWorkspaceId))
+      .map(p => p.id);
+    return safeTasks.filter(t => managedProjectIds.includes(t.projectId) || t.assigneeId === currentUser.id || (wsProjectIds && wsProjectIds.has(t.projectId)));
   }
   return safeTasks;
 }
@@ -1693,18 +1840,18 @@ export function selectRisks(state) {
     const wsProjectIds = new Set(
       safeProjects.filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
     );
-    safeRisks = safeRisks.filter(r => wsProjectIds.has(r.projectId));
+    return safeRisks.filter(r => wsProjectIds.has(r.projectId));
   }
 
   if (!currentUser) return safeRisks;
   
   if (currentUser.role === 'Team Member') {
     const assignedProjectIds = safeProjects.filter(p => p.teamIds?.includes(currentUser.id)).map(p => p.id);
-    return safeRisks.filter(r => assignedProjectIds.includes(r.projectId));
+    return safeRisks.filter(r => assignedProjectIds.includes(r.projectId) || r.ownerId === currentUser.id);
   }
   if (currentUser.role === 'Manager') {
-    const managedProjectIds = safeProjects.filter(p => p.managerId === currentUser.id).map(p => p.id);
-    return safeRisks.filter(r => managedProjectIds.includes(r.projectId));
+    const managedProjectIds = safeProjects.filter(p => p.managerId === currentUser.id || p.teamIds?.includes(currentUser.id)).map(p => p.id);
+    return safeRisks.filter(r => managedProjectIds.includes(r.projectId) || r.ownerId === currentUser.id);
   }
   return safeRisks;
 }
@@ -1719,56 +1866,193 @@ export function selectEscalations(state) {
     const wsProjectIds = new Set(
       safeProjects.filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
     );
-    safeEscalations = safeEscalations.filter(e => wsProjectIds.has(e.projectId));
+    return safeEscalations.filter(e => wsProjectIds.has(e.projectId));
   }
 
   if (!currentUser) return safeEscalations;
   
   if (currentUser.role === 'Team Member') {
     const assignedProjectIds = safeProjects.filter(p => p.teamIds?.includes(currentUser.id)).map(p => p.id);
-    return safeEscalations.filter(e => assignedProjectIds.includes(e.projectId));
+    return safeEscalations.filter(e => assignedProjectIds.includes(e.projectId) || e.raisedById === currentUser.id || e.assignedToId === currentUser.id);
   }
   if (currentUser.role === 'Manager') {
-    const managedProjectIds = safeProjects.filter(p => p.managerId === currentUser.id).map(p => p.id);
-    return safeEscalations.filter(e => managedProjectIds.includes(e.projectId));
+    const managedProjectIds = safeProjects.filter(p => p.managerId === currentUser.id || p.teamIds?.includes(currentUser.id)).map(p => p.id);
+    return safeEscalations.filter(e => managedProjectIds.includes(e.projectId) || e.raisedById === currentUser.id || e.assignedToId === currentUser.id);
   }
   return safeEscalations;
 }
 
 export function selectUsers(state) {
   if (!state) return [];
-  const { currentUser, users, projects } = state;
+  const { currentUser, users, projects, activeWorkspaceId, workspaces, workspaceMembers } = state;
   const safeUsers = Array.isArray(users) ? users : [];
   const safeProjects = Array.isArray(projects) ? projects : [];
-  if (!currentUser) return safeUsers;
-  
+
+  // Build a comprehensive lookup map of all available user profiles
+  const userMap = new Map();
+  safeUsers.forEach(u => {
+    if (u && u.id) userMap.set(u.id, u);
+  });
+
+  // Also harvest user objects embedded in workspace members / activeWorkspace
+  const harvestMemberUser = (m) => {
+    if (!m) return;
+    if (m.user && m.user.id && !userMap.has(m.user.id)) {
+      userMap.set(m.user.id, m.user);
+    }
+  };
+
+  if (Array.isArray(workspaceMembers)) {
+    workspaceMembers.forEach(harvestMemberUser);
+  }
+  if (Array.isArray(workspaces)) {
+    workspaces.forEach(ws => {
+      if (ws.creator && ws.creator.id && !userMap.has(ws.creator.id)) {
+        userMap.set(ws.creator.id, ws.creator);
+      }
+      if (Array.isArray(ws.members)) {
+        ws.members.forEach(harvestMemberUser);
+      }
+    });
+  }
+  if (currentUser && currentUser.id && !userMap.has(currentUser.id)) {
+    userMap.set(currentUser.id, currentUser);
+  }
+
+  // --- CASE 1: ACTIVE WORKSPACE IS SELECTED ---
+  if (activeWorkspaceId) {
+    const wsMemberUserIds = new Set();
+
+    // 1. From workspaceMembers state (active members of current workspace)
+    if (Array.isArray(workspaceMembers)) {
+      workspaceMembers.forEach(m => {
+        if (!m) return;
+        const isActive = !m.status || m.status === 'active';
+        const matchesWs = !m.workspace_id || m.workspace_id === activeWorkspaceId;
+        if (isActive && matchesWs) {
+          const uId = m.user_id || m.userId || m.user?.id || (typeof m === 'string' ? m : null);
+          if (uId) wsMemberUserIds.add(uId);
+        }
+      });
+    }
+
+    // 2. From workspaces array matching activeWorkspaceId
+    const currentWs = (workspaces || []).find(w => w.id === activeWorkspaceId) || state.activeWorkspace;
+    if (currentWs) {
+      if (currentWs.created_by) wsMemberUserIds.add(currentWs.created_by);
+      if (Array.isArray(currentWs.members)) {
+        currentWs.members.forEach(m => {
+          if (!m) return;
+          const isActive = !m.status || m.status === 'active';
+          if (isActive) {
+            const uId = m.user_id || m.userId || m.user?.id || (typeof m === 'string' ? m : null);
+            if (uId) wsMemberUserIds.add(uId);
+          }
+        });
+      }
+    }
+
+    // 3. From projects belonging to this workspace (only add members who are part of this workspace)
+    const wsProjects = safeProjects.filter(p => p.workspace_id === activeWorkspaceId);
+    wsProjects.forEach(p => {
+      if (p.managerId && (wsMemberUserIds.has(p.managerId) || currentWs?.created_by === p.managerId)) {
+        wsMemberUserIds.add(p.managerId);
+      }
+    });
+
+    // 4. If currentUser is an active member or creator of this workspace
+    if (currentUser && currentUser.id) {
+      const isMember = wsMemberUserIds.has(currentUser.id) || 
+                       (currentWs && currentWs.created_by === currentUser.id);
+      if (isMember) {
+        wsMemberUserIds.add(currentUser.id);
+      }
+    }
+
+    // Collect all unique member user objects
+    const scopedWorkspaceUsers = [];
+    wsMemberUserIds.forEach(uId => {
+      const userObj = userMap.get(uId);
+      if (userObj) {
+        scopedWorkspaceUsers.push(userObj);
+      }
+    });
+
+    // Apply role privacy: Team Members see co-members with masked workload for others
+    if (currentUser?.role === 'Team Member') {
+      return scopedWorkspaceUsers.map(u => 
+        u.id === currentUser.id ? u : { ...u, workload: null }
+      );
+    }
+
+    // For PMO, Manager, Leadership: return all active workspace members
+    return scopedWorkspaceUsers;
+  }
+
+  // --- CASE 2: NO ACTIVE WORKSPACE SELECTED (GLOBAL / CROSS-WORKSPACE VIEW) ---
+  if (!currentUser) return Array.from(userMap.values());
+
   if (currentUser.role === 'Team Member') {
-    const assignedProjectIds = safeProjects.filter(p => p.teamIds?.includes(currentUser.id)).map(p => p.id);
+    // TM sees members of workspaces they belong to + co-workers on assigned projects + self
+    const userWsIds = new Set((workspaces || []).map(w => w.id));
+    const userProjects = safeProjects.filter(p => 
+      (p.workspace_id && userWsIds.has(p.workspace_id)) ||
+      p.teamIds?.includes(currentUser.id)
+    );
     const coWorkerIds = new Set();
-    safeProjects.forEach(p => {
-      if (assignedProjectIds.includes(p.id)) {
-        p.teamIds?.forEach(id => coWorkerIds.add(id));
-        if (p.managerId) coWorkerIds.add(p.managerId);
-        if (p.pmoId) coWorkerIds.add(p.pmoId);
+    userProjects.forEach(p => {
+      p.teamIds?.forEach(id => coWorkerIds.add(id));
+      if (p.managerId) coWorkerIds.add(p.managerId);
+      if (p.pmoId) coWorkerIds.add(p.pmoId);
+    });
+    // Add workspace members from user's workspaces
+    (workspaces || []).forEach(ws => {
+      if (ws.created_by) coWorkerIds.add(ws.created_by);
+      if (Array.isArray(ws.members)) {
+        ws.members.forEach(m => {
+          const uId = m.user_id || m.userId || m.user?.id;
+          if (uId && (!m.status || m.status === 'active')) coWorkerIds.add(uId);
+        });
       }
     });
     coWorkerIds.add(currentUser.id);
-    return safeUsers
+
+    return Array.from(userMap.values())
       .filter(u => coWorkerIds.has(u.id))
       .map(u => u.id === currentUser.id ? u : { ...u, workload: null });
   }
+
   if (currentUser.role === 'Manager') {
-    const managedProjectIds = safeProjects.filter(p => p.managerId === currentUser.id).map(p => p.id);
+    // Manager sees members of their managed/created workspaces & projects + self
+    const managedWsIds = new Set(
+      (workspaces || []).filter(w => w.created_by === currentUser.id || w.isAdmin).map(w => w.id)
+    );
     const teamUserIds = new Set();
     safeProjects.forEach(p => {
-      if (managedProjectIds.includes(p.id)) {
+      if (p.managerId === currentUser.id || (p.workspace_id && managedWsIds.has(p.workspace_id))) {
         p.teamIds?.forEach(id => teamUserIds.add(id));
+        if (p.managerId) teamUserIds.add(p.managerId);
+        if (p.pmoId) teamUserIds.add(p.pmoId);
+      }
+    });
+    (workspaces || []).forEach(ws => {
+      if (managedWsIds.has(ws.id) || ws.created_by === currentUser.id) {
+        if (ws.created_by) teamUserIds.add(ws.created_by);
+        if (Array.isArray(ws.members)) {
+          ws.members.forEach(m => {
+            const uId = m.user_id || m.userId || m.user?.id;
+            if (uId && (!m.status || m.status === 'active')) teamUserIds.add(uId);
+          });
+        }
       }
     });
     teamUserIds.add(currentUser.id);
-    return safeUsers.filter(u => teamUserIds.has(u.id) || u.role === 'PMO' || u.role === 'Manager');
+
+    return Array.from(userMap.values()).filter(u => teamUserIds.has(u.id));
   }
-  return safeUsers;
+
+  // PMO & Leadership see all users
+  return Array.from(userMap.values());
 }
 
 export function selectDailyPlanItems(state) {
@@ -1788,6 +2072,23 @@ export function selectNotifications(state) {
   if (currentUser.role === 'Team Member') {
     return safeNotifications.filter(n =>
       !n.recipientId || n.recipientId === currentUser.id
+    );
+  }
+
+  if (currentUser.role === 'Manager') {
+    return safeNotifications.filter(n =>
+      !n.recipientId || n.recipientId === currentUser.id
+    );
+  }
+
+  if (currentUser.role === 'Leadership') {
+    return safeNotifications.filter(n =>
+      !n.recipientId || 
+      n.recipientId === currentUser.id || 
+      n.priority === 'Critical' || 
+      n.priority === 'High' || 
+      n.type === 'escalation' || 
+      n.type === 'budget'
     );
   }
 

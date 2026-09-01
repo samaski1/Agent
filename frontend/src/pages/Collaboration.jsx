@@ -103,15 +103,16 @@ export default function Collaboration() {
         
         // Committing changes to system state
         const timestamp = new Date().toISOString();
+        const targetTask = activeTask || tasks[0] || { id: 't1', title: 'Payment Module Integration', projectId: 'p1', description: '' };
 
         // 1. Move the user-specific task to Review with 95% progress
         dispatch({
           type: 'UPDATE_TASK',
           payload: {
-            id: activeTask.id,
+            id: targetTask.id,
             status: 'Review',
             progress: 95,
-            description: `${activeTask.description || ''} Blocker registered: waiting on sandbox credentials from Finance.`
+            description: `${targetTask.description || ''} Blocker registered: waiting on sandbox credentials from Finance.`
           }
         });
 
@@ -120,9 +121,9 @@ export default function Collaboration() {
           type: 'ADD_ESCALATION',
           payload: {
             id: `esc_teams_${Date.now()}`,
-            projectId: activeTask.projectId || 'p2',
+            projectId: targetTask.projectId || 'p1',
             title: `Finance Sandbox Credentials Block`,
-            detail: `The resets for "${activeTask.title}" are blocked pending sandbox credential disbursals from the finance group.`,
+            detail: `The resets for "${targetTask.title}" are blocked pending sandbox credential disbursals from the finance group.`,
             level: 'PMO',
             status: 'Open',
             raisedById: currentUser?.id || 'u3',
@@ -141,7 +142,7 @@ export default function Collaboration() {
             type: 'escalation',
             priority: 'High',
             title: '🔌 Automated Teams Chat Ingestion',
-            message: `Universal Input parsed message from ${currentUser?.name || 'Developer'}: Task "${activeTask.title}" moved to Review. Sandbox Credentials escalation raised to Finance.`,
+            message: `Universal Input parsed message from ${currentUser?.name || 'Developer'}: Task "${targetTask.title}" moved to Review. Sandbox Credentials escalation raised to Finance.`,
             timestamp,
             read: false,
             navigateTo: '/escalations'
