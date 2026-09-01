@@ -6,7 +6,7 @@ import {
   MessageSquare, GitMerge, ShieldAlert, AlertOctagon, Bell, 
   DollarSign, FileSpreadsheet, Database, BookOpen, Sparkles, 
   Settings, LogOut, ChevronLeft, ChevronRight, Bot, Calendar,
-  BarChart3, Presentation, Eye
+  BarChart3, Presentation, Eye, UserCheck, Building2
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -25,6 +25,9 @@ export default function Sidebar() {
   };
 
   const isLinkAllowed = (path, role) => {
+    if (path === '/workspaces' || path.startsWith('/workspaces')) {
+      return true; // Workspaces is accessible for all authenticated roles
+    }
     if (role === 'Team Member') {
       const blocked = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck'];
       return !blocked.includes(path);
@@ -42,20 +45,21 @@ export default function Sidebar() {
 
   const navSections = [
     {
-      title: 'AI & Core',
+      title: 'Core',
       links: [
-        { path: '/agent', label: 'AI Orchestrator', icon: Bot, badge: null, shortcut: 'A' },
-        { path: '/', label: 'Dashboard', icon: LayoutDashboard, badge: null, shortcut: 'D' },
-        { path: '/calendar', label: 'Calendar', icon: Calendar, badge: null, shortcut: 'C' },
+        { path: '/', label: 'Overview', icon: LayoutDashboard, badge: null, shortcut: 'D' },
+        { path: '/workspaces', label: 'Workspaces', icon: Building2, badge: null, shortcut: 'W' },
         { path: '/projects', label: 'Projects', icon: FolderKanban, badge: null, shortcut: 'P' },
-        { path: '/tasks', label: 'Tasks (Kanban)', icon: CheckSquare, badge: null, shortcut: 'T' },
-        { path: '/resources', label: 'Resources', icon: Users, badge: null, shortcut: 'R' },
+        { path: '/tasks', label: 'Tasks & Sprints', icon: CheckSquare, badge: null, shortcut: 'T' },
+        { path: '/calendar', label: 'Calendar', icon: Calendar, badge: null },
+        { path: '/collaboration', label: 'Chat & Collab', icon: MessageSquare, badge: null, shortcut: 'C' },
+        { path: '/agent', label: 'PMO Copilot', icon: Bot, badge: null, highlight: true },
       ]
     },
     {
-      title: 'Execution',
+      title: 'Delivery & Governance',
       links: [
-        { path: '/collaboration', label: 'Collaboration', icon: MessageSquare, badge: null },
+        { path: '/resources', label: 'Resources', icon: Users, badge: null },
         { path: '/dependencies', label: 'Dependencies', icon: GitMerge, badge: null },
         { path: '/risks', label: 'Risks', icon: ShieldAlert, badge: null },
         { path: '/escalations', label: 'Escalations', icon: AlertOctagon, badge: openEscalationsCount, highlight: true },

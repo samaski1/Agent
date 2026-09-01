@@ -233,7 +233,182 @@ async function sendResetEmail(email, name, rawToken) {
   return { success: true, link: resetLink, previewUrl };
 }
 
+/**
+ * Send access request receipt confirmation email to applicant
+ */
+async function sendAccessRequestReceivedEmail(email, name, roleRequested) {
+  const subject = 'Your Deloitte PMO Platform Access Request Received';
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #09090b; color: #ffffff; padding: 20px; }
+        .card { max-width: 540px; margin: 0 auto; background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 32px; box-shadow: 0 12px 36px rgba(0,0,0,0.5); }
+        .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #27272a; padding-bottom: 18px; margin-bottom: 24px; }
+        .title { font-size: 20px; font-weight: 700; color: #ffffff; margin: 0; }
+        .badge { background: #eab308; color: #000000; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; }
+        .content { font-size: 14px; line-height: 1.6; color: #d4d4d8; }
+        .footer { font-size: 11.5px; color: #71717a; margin-top: 24px; border-top: 1px solid #27272a; padding-top: 16px; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <div class="header">
+          <div class="title">Deloitte<span style="color:#86BC25">.</span> PMO Enterprise</div>
+          <span class="badge">Pending Review</span>
+        </div>
+        <div class="content">
+          <p>Hello <strong>${name}</strong>,</p>
+          <p>We have successfully received your request for access to the Deloitte PMO Platform for the requested role: <strong style="color: #86BC25;">${roleRequested}</strong>.</p>
+          <p>Your request has been routed to our PMO Governance Administrators for review. Once approved, you will receive an activation email with a secure link to set your password and access your workspace.</p>
+        </div>
+        <div class="footer">
+          <p>Deloitte PMO Platform Access Governance.</p>
+          <p>© 2026 Deloitte Enterprise Platform. All rights reserved.</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  try {
+    const { transporter, isRealSmtp, fromAddress } = await getTransporter();
+    if (transporter) {
+      await transporter.sendMail({ from: fromAddress, to: email, subject, html });
+    }
+  } catch (err) {
+    console.error('[Email Service] Request confirmation error:', err.message);
+  }
+  return { success: true };
+}
+
+/**
+ * Send access approved email with set-password link
+ */
+async function sendAccessApprovedEmail(email, name, assignedRole, rawToken) {
+  const setupLink = `${APP_URL}/auth/set-password?token=${rawToken}`;
+  const subject = 'Your Deloitte PMO Platform Access Has Been Approved — Set Your Password';
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #09090b; color: #ffffff; padding: 20px; }
+        .card { max-width: 540px; margin: 0 auto; background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 32px; box-shadow: 0 12px 36px rgba(0,0,0,0.5); }
+        .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #27272a; padding-bottom: 18px; margin-bottom: 24px; }
+        .title { font-size: 20px; font-weight: 700; color: #ffffff; margin: 0; }
+        .badge { background: #86BC25; color: #000000; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; }
+        .content { font-size: 14px; line-height: 1.6; color: #d4d4d8; }
+        .btn { display: inline-block; background-color: #86BC25; color: #000000 !important; font-weight: 700; font-size: 14px; padding: 14px 28px; text-decoration: none; border-radius: 8px; margin: 24px 0; }
+        .footer { font-size: 11.5px; color: #71717a; margin-top: 24px; border-top: 1px solid #27272a; padding-top: 16px; }
+        .link { word-break: break-all; color: #38bdf8; font-size: 12px; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <div class="header">
+          <div class="title">Deloitte<span style="color:#86BC25">.</span> PMO Enterprise</div>
+          <span class="badge">Approved</span>
+        </div>
+        <div class="content">
+          <p>Hello <strong>${name}</strong>,</p>
+          <p>Great news! Your access request to the Deloitte PMO Platform has been approved with the role: <strong style="color: #86BC25;">${assignedRole}</strong>.</p>
+          <p>Click the button below to set your account password and get started right away:</p>
+          <div style="text-align: center;">
+            <a href="${setupLink}" class="btn">Set Password & Activate Workspace</a>
+          </div>
+          <p>Or paste this secure setup link in your browser:</p>
+          <p class="link">${setupLink}</p>
+        </div>
+        <div class="footer">
+          <p>This setup link will expire in 48 hours. For security, please do not share this email.</p>
+          <p>© 2026 Deloitte Enterprise Platform. All rights reserved.</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  let previewUrl = null;
+  try {
+    const { transporter, isRealSmtp, fromAddress } = await getTransporter();
+    if (transporter) {
+      const info = await transporter.sendMail({ from: fromAddress, to: email, subject, html });
+      if (!isRealSmtp) {
+        previewUrl = nodemailer.getTestMessageUrl(info);
+        console.log(`\x1b[36m[Email Service Dev]\x1b[0m Access Approved email sent! Test preview: \x1b[32m${previewUrl}\x1b[0m`);
+      } else {
+        console.log(`\x1b[32m[Official Gmail SMTP]\x1b[0m Access Approved email delivered to: \x1b[36m${email}\x1b[0m`);
+      }
+    }
+  } catch (err) {
+    console.error('[Email Service] Error sending approved email:', err.message);
+  }
+
+  console.log(`\x1b[36m[Setup Link]:\x1b[0m \x1b[32m${setupLink}\x1b[0m`);
+  return { success: true, link: setupLink, previewUrl };
+}
+
+/**
+ * Send access rejection notification email
+ */
+async function sendAccessRejectedEmail(email, name, rejectionReason) {
+  const subject = 'Update on your Deloitte PMO Platform Access Request';
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #09090b; color: #ffffff; padding: 20px; }
+        .card { max-width: 540px; margin: 0 auto; background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 32px; box-shadow: 0 12px 36px rgba(0,0,0,0.5); }
+        .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #27272a; padding-bottom: 18px; margin-bottom: 24px; }
+        .title { font-size: 20px; font-weight: 700; color: #ffffff; margin: 0; }
+        .badge { background: #ef4444; color: #ffffff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; }
+        .content { font-size: 14px; line-height: 1.6; color: #d4d4d8; }
+        .reason-box { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 8px; padding: 14px; margin: 16px 0; color: #fca5a5; }
+        .footer { font-size: 11.5px; color: #71717a; margin-top: 24px; border-top: 1px solid #27272a; padding-top: 16px; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <div class="header">
+          <div class="title">Deloitte<span style="color:#86BC25">.</span> PMO Enterprise</div>
+          <span class="badge">Request Declined</span>
+        </div>
+        <div class="content">
+          <p>Hello <strong>${name}</strong>,</p>
+          <p>Thank you for your interest in the Deloitte PMO Platform. After reviewing your access request, our governance administrators were unable to approve access at this time.</p>
+          ${rejectionReason ? `<div class="reason-box"><strong>Administrator Note:</strong><br/>${rejectionReason}</div>` : ''}
+          <p>If you believe this decision was made in error or if your role requirements have changed, please reach out to your PMO lead.</p>
+        </div>
+        <div class="footer">
+          <p>© 2026 Deloitte Enterprise Platform. All rights reserved.</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  try {
+    const { transporter, fromAddress } = await getTransporter();
+    if (transporter) {
+      await transporter.sendMail({ from: fromAddress, to: email, subject, html });
+    }
+  } catch (err) {
+    console.error('[Email Service] Error sending rejection email:', err.message);
+  }
+  return { success: true };
+}
+
 module.exports = {
   sendVerificationEmail,
-  sendResetEmail
+  sendResetEmail,
+  sendAccessRequestReceivedEmail,
+  sendAccessApprovedEmail,
+  sendAccessRejectedEmail
 };
+

@@ -164,14 +164,14 @@ export default function DailyPlan() {
 
   if (!currentUser) return null;
 
-  const allUsers = rawState.users || [];
+  const allUsers = state.users || rawState.users || [];
   const selectedUser = allUsers.find(u => u.id === selectedUserId) || currentUser;
 
-  const plan = generateDailyPlan(selectedUserId, rawState.tasks || [], rawState.projects || [], rawState.escalations || []);
+  const plan = generateDailyPlan(selectedUserId, state.tasks || [], state.projects || [], state.escalations || []);
   const isConnected = integrations.teamsConnected || integrations.outlookConnected;
   
-  const myTasks = (rawState.tasks || []).filter(t => t.assigneeId === selectedUserId);
-  const dailyPlanItems = (rawState.dailyPlanItems || []).filter(item => item.userId === selectedUserId);
+  const myTasks = (state.tasks || []).filter(t => t.assigneeId === selectedUserId);
+  const dailyPlanItems = (state.dailyPlanItems || []).filter(item => item.userId === selectedUserId);
 
   const pendingTasks = myTasks.filter(t => t.status !== 'Completed' && t.approvalStatus !== 'Rejected');
   const pendingCustom = dailyPlanItems.filter(i => i.status !== 'Completed');

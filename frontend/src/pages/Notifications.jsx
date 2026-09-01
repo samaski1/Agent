@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { 
   Bell, AlertTriangle, CheckCircle, Zap, DollarSign, Check, 
   Send, Clock, User, AlertOctagon, Info, Sparkles, Trash2, Eye,
-  ExternalLink, ArrowRight, X, FolderKanban, CheckSquare, Shield
+  ExternalLink, ArrowRight, X, FolderKanban, CheckSquare, Shield, Building2
 } from 'lucide-react';
 import SendReminderModal from '../components/SendReminderModal';
 import { useToast } from '../components/Toast';
@@ -93,6 +93,14 @@ export default function Notifications() {
     const title = notif.title ? notif.title.toLowerCase() : '';
     const message = notif.message ? notif.message.toLowerCase() : '';
 
+    // 1. Workspace Access Requests
+    if (notif.type === 'workspace_request' || title.includes('workspace') || notif.navigateTo?.startsWith('/workspaces')) {
+      if (notif.navigateTo) {
+        return notif.navigateTo.includes('tab=') ? notif.navigateTo : `${notif.navigateTo}?tab=requests`;
+      }
+      return '/workspaces';
+    }
+
     // Override if it is about a task approval or request
     if (title.includes('approval') || title.includes('request') || message.includes('requested focus task') || message.includes('approval')) {
       path = '/activity-requests';
@@ -162,7 +170,9 @@ export default function Notifications() {
       '/notifications': 'Notifications',
       '/collaboration': 'Collaboration',
       '/resources': 'Resources',
+      '/workspaces': 'Workspaces',
     };
+    if (route.startsWith('/workspaces')) return 'Workspace Requests';
     return labels[route] || route.replace('/', '').replace(/-/g, ' ');
   };
   const handleNavigate = (resolvedPath, notif) => {
@@ -365,7 +375,12 @@ export default function Notifications() {
           </div>
         ) : (
           filtered.map(notif => {
-            const proj = projects.find(p => p.id === notif.projectId);
+            const rawProjects = rawState.projects || [];
+            const rawWorkspaces = rawState.workspaces || [];
+            const proj = rawProjects.find(p => p.id === notif.projectId);
+            const notifWs = rawWorkspaces.find(w => w.id === notif.workspace_id || w.id === proj?.workspace_id);
+            const workspaceName = notif.workspaceName || notifWs?.name || null;
+
             const isSentReminder = notif.type === 'reminder' && notif.senderId === currentUser?.id;
             const pConfig = getPriorityConfig(notif.priority);
             const resolvedPath = resolveNotificationRoute(notif);
@@ -456,7 +471,26 @@ export default function Notifications() {
                   </p>
 
                   {/* Metadata labels */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: '4px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
+                    {workspaceName && (
+                      <span style={{ 
+                        fontSize: '10px', 
+                        fontWeight: 700,
+                        color: 'var(--accent)',
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        gap: '4px',
+                        backgroundColor: 'rgba(134, 188, 37, 0.1)',
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        border: '1px solid rgba(134, 188, 37, 0.25)',
+                        letterSpacing: '0.03em'
+                      }}>
+                        <Building2 size={10} />
+                        {workspaceName.toUpperCase()}
+                      </span>
+                    )}
+
                     {notif.type === 'reminder' && notif.senderName && (
                       <span style={{ 
                         fontSize: '10.5px', 

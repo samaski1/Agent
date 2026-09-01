@@ -589,6 +589,7 @@ const programsRoutes = require('./routes/programs');
 const benefitsRoutes = require('./routes/benefits');
 const documentsRoutes = require('./routes/documents');
 const contractsRoutes = require('./routes/contracts');
+const workspacesRoutes = require('./routes/workspaces');
 
 app.use('/auth', authRoutes);
 app.use('/api/auth', authRoutes);
@@ -617,20 +618,86 @@ app.use('/api/programs', programsRoutes);
 app.use('/api/benefits', benefitsRoutes);
 app.use('/api/documents', documentsRoutes);
 app.use('/api/contracts', contractsRoutes);
+app.use('/api/workspaces', workspacesRoutes);
 
-// Initialize PostgreSQL connection
+// Initialize Database connection & Sync
 sequelize.authenticate()
-  .then(() => {
-    console.log('[Database] Connected to PostgreSQL successfully!');
+  .then(async () => {
+    console.log('[Database] Connected to database successfully!');
     // Sync models in development mode
     if (process.env.NODE_ENV !== 'production') {
-      sequelize.sync({ alter: true })
-        .then(() => console.log('[Database] PostgreSQL models synchronized.'))
-        .catch(err => console.error('[Database] PostgreSQL sync failed:', err));
+      try {
+        const { 
+          AccessRequest, 
+          EmailVerification, 
+          PasswordResetToken, 
+          User,
+          Project,
+          Workspace,
+          WorkspaceMember,
+          WorkspaceAccessRequest,
+          WorkspaceActivity
+        } = require('./models/index');
+        await User.sync();
+        await AccessRequest.sync();
+        await EmailVerification.sync();
+        await PasswordResetToken.sync();
+        await Workspace.sync();
+        await WorkspaceMember.sync();
+        await WorkspaceAccessRequest.sync();
+        await WorkspaceActivity.sync();
+
+        // Ensure workspace_id column exists in projects table
+        try {
+          await sequelize.query("ALTER TABLE projects ADD COLUMN workspace_id TEXT;");
+        } catch (colErr) {
+          // Column already exists or table freshly created
+        }
+        await Project.sync();
+
+        // Option A Migration: Auto-migrate any unassigned legacy projects into Legacy Workspace
+        try {
+          const orphanProjects = await Project.findAll({ where: { workspace_id: null } });
+          if (orphanProjects.length > 0) {
+            let legacyWs = await Workspace.findOne({ where: { name: 'Legacy PMO Workspace' } });
+            if (!legacyWs) {
+              legacyWs = await Workspace.create({
+                name: 'Legacy PMO Workspace',
+                description: 'Default workspace for pre-existing system projects.',
+                workspace_code: 'PMO1-LEG8',
+                created_by: 'u1',
+                status: 'active'
+              });
+            }
+
+            // Assign orphan projects
+            for (const proj of orphanProjects) {
+              proj.workspace_id = legacyWs.id;
+              await proj.save();
+            }
+
+            // Enroll all active users in legacy workspace
+            const allUsers = await User.findAll();
+            for (const u of allUsers) {
+              const [wm] = await WorkspaceMember.findOrCreate({
+                where: { workspace_id: legacyWs.id, user_id: u.id },
+                defaults: { status: 'active', joined_at: new Date() }
+              });
+            }
+            console.log(`[Database Migration] Successfully migrated ${orphanProjects.length} legacy projects to Legacy PMO Workspace (${legacyWs.id}).`);
+          }
+        } catch (migErr) {
+          console.warn('[Database Migration Note]:', migErr.message);
+        }
+
+        console.log('[Database] Core authentication, access request, and workspace models synchronized.');
+      } catch (syncErr) {
+        console.warn('[Database] Model sync note:', syncErr.message);
+      }
     }
   })
   .catch((err) => {
-    console.warn('[Database] PostgreSQL connection failed! Make sure DATABASE_URL is correct.');
+    console.warn('[Database] Database connection failed! Make sure DATABASE_URL or SQLite is configured.');
     console.warn(err.message);
   });
 

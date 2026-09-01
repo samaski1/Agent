@@ -1,0 +1,508 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useApp } from '../context/AppContext';
+import { useToast } from '../components/Toast';
+import { api } from '../services/api';
+import {
+  canCreateWorkspace,
+  canManageWorkspace,
+  canRequestWorkspace
+} from '../utils/workspacePermissions';
+import {
+  Building2,
+  Plus,
+  KeyRound,
+  Search,
+  Users,
+  Copy,
+  Check,
+  ArrowRight,
+  Shield,
+  Clock,
+  Sparkles,
+  ExternalLink,
+  Settings,
+  AlertCircle
+} from 'lucide-react';
+
+export default function WorkspaceList() {
+  const { state } = useApp();
+  const { currentUser } = state;
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+
+  const [workspaces, setWorkspaces] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [copiedCodeId, setCopiedCodeId] = useState(null);
+
+  const canCreate = canCreateWorkspace(currentUser?.role);
+  const canRequest = canRequestWorkspace(currentUser?.role);
+
+  const fetchWorkspaces = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await api.get('/workspaces');
+      setWorkspaces(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('[WorkspaceList] Error fetching workspaces:', err);
+      setError(err.message || 'Failed to load workspaces.');
+      showToast(err.message || 'Failed to load workspaces.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchWorkspaces();
+  }, []);
+
+  const handleCopyCode = (e, code, wsId) => {
+    e.stopPropagation();
+    if (!code) return;
+    navigator.clipboard.writeText(code);
+    setCopiedCodeId(wsId);
+    showToast(`Workspace code ${code} copied to clipboard!`, 'success');
+    setTimeout(() => setCopiedCodeId(null), 2000);
+  };
+
+  const filteredWorkspaces = workspaces.filter(ws => {
+    const matchesSearch =
+      (ws.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (ws.description || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (ws.workspace_code || '').toLowerCase().includes(searchQuery.toLowerCase());
+
+    if (!matchesSearch) return false;
+    if (statusFilter === 'Active') return ws.status === 'active';
+    if (statusFilter === 'Archived') return ws.status === 'archived';
+    return true;
+  });
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', paddingBottom: '32px' }}>
+      {/* Page Header */}
+      <div style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        gap: '16px'
+      }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+            <div style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              backgroundColor: 'var(--accent-dim)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--accent)'
+            }}>
+              <Building2 size={18} />
+            </div>
+            <h1 style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+              Workspaces
+            </h1>
+            <span style={{
+              fontSize: '11px',
+              fontWeight: 600,
+              padding: '2px 8px',
+              borderRadius: '12px',
+              backgroundColor: 'var(--accent-dim)',
+              color: 'var(--accent)',
+              border: '1px solid rgba(134, 188, 37, 0.2)',
+              fontFamily: 'var(--font-mono)'
+            }}>
+              Multi-Tenant Governance
+            </span>
+          </div>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+            Manage isolated project environments, team permissions, and workspace access requests.
+          </p>
+        </div>
+
+        {/* Header Action Buttons */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {canRequest && (
+            <button
+              className="btn btn-ghost"
+              onClick={() => navigate('/workspaces/request')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                border: '1px solid var(--border)',
+                backgroundColor: 'var(--bg-elevated)'
+              }}
+            >
+              <KeyRound size={15} style={{ color: 'var(--accent)' }} />
+              <span>Request Workspace</span>
+            </button>
+          )}
+
+          {canCreate && (
+            <button
+              className="btn btn-primary"
+              onClick={() => navigate('/workspaces/create')}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+            >
+              <Plus size={16} />
+              <span>Create Workspace</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Filter and Search Bar */}
+      <div style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: '12px',
+        backgroundColor: 'var(--bg-surface)',
+        border: '1px solid var(--border)',
+        borderRadius: '8px',
+        padding: '12px 16px'
+      }}>
+        {/* Status Tabs */}
+        <div className="tabs-container" style={{ margin: 0, border: 'none', padding: 0 }}>
+          <div className="tabs" style={{ margin: 0 }}>
+            {['All', 'Active', 'Archived'].map(tab => (
+              <div
+                key={tab}
+                className={`tab ${statusFilter === tab ? 'active' : ''}`}
+                onClick={() => setStatusFilter(tab)}
+                style={{ cursor: 'pointer' }}
+              >
+                {tab}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Search Input */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          backgroundColor: 'var(--bg-elevated)',
+          border: '1px solid var(--border)',
+          borderRadius: '6px',
+          padding: '6px 12px',
+          minWidth: '240px'
+        }}>
+          <Search size={14} style={{ color: 'var(--text-muted)' }} />
+          <input
+            type="text"
+            placeholder="Search workspaces by name or code..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              color: 'var(--text-primary)',
+              fontSize: '13px',
+              width: '100%'
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Main Content Area */}
+      {loading ? (
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '60px 0',
+          color: 'var(--text-secondary)'
+        }}>
+          <div style={{
+            width: '32px',
+            height: '32px',
+            border: '3px solid rgba(134, 188, 37, 0.2)',
+            borderTop: '3px solid #86bc25',
+            borderRadius: '50%',
+            animation: 'spin 1s linear infinite',
+            marginBottom: '16px'
+          }} />
+          <span style={{ fontSize: '13px', fontWeight: 500 }}>Loading your workspaces...</span>
+          <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
+        </div>
+      ) : error ? (
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+          padding: '16px',
+          borderRadius: '8px',
+          backgroundColor: 'rgba(239, 68, 68, 0.1)',
+          border: '1px solid rgba(239, 68, 68, 0.2)',
+          color: 'var(--danger)'
+        }}>
+          <AlertCircle size={20} />
+          <div style={{ flex: 1 }}>
+            <div style={{ fontWeight: 600, fontSize: '13px' }}>Error Loading Workspaces</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{error}</div>
+          </div>
+          <button className="btn btn-ghost" onClick={fetchWorkspaces} style={{ fontSize: '12px' }}>
+            Retry
+          </button>
+        </div>
+      ) : filteredWorkspaces.length === 0 ? (
+        /* Empty State */
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '64px 24px',
+          border: '1px dashed var(--border)',
+          borderRadius: '12px',
+          backgroundColor: 'var(--bg-surface)',
+          textAlign: 'center'
+        }}>
+          <div style={{
+            width: '56px',
+            height: '56px',
+            borderRadius: '14px',
+            backgroundColor: 'var(--accent-dim)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'var(--accent)',
+            marginBottom: '16px'
+          }}>
+            <Building2 size={28} />
+          </div>
+          <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '6px', color: 'var(--text-primary)' }}>
+            {searchQuery ? 'No matching workspaces found' : 'No workspaces yet'}
+          </h3>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', maxWidth: '420px', lineHeight: 1.5, marginBottom: '24px' }}>
+            {searchQuery
+              ? 'Try adjusting your search criteria or clear filters to view available workspaces.'
+              : 'You are not currently enrolled in any workspaces. Request access with a workspace code, or create a new workspace if you have management permissions.'}
+          </p>
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
+            {canRequest && (
+              <button
+                className="btn btn-ghost"
+                onClick={() => navigate('/workspaces/request')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  border: '1px solid var(--border)',
+                  backgroundColor: 'var(--bg-elevated)'
+                }}
+              >
+                <KeyRound size={15} style={{ color: 'var(--accent)' }} />
+                <span>Request Workspace Access</span>
+              </button>
+            )}
+            {canCreate && (
+              <button
+                className="btn btn-primary"
+                onClick={() => navigate('/workspaces/create')}
+                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+              >
+                <Plus size={16} />
+                <span>Create Workspace</span>
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Workspace Cards Grid */
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
+          gap: '16px'
+        }}>
+          {filteredWorkspaces.map(ws => {
+            const isAdmin = canManageWorkspace(currentUser?.role, ws, currentUser?.id) || ws.isAdmin;
+            const isArchived = ws.status === 'archived';
+
+            return (
+              <div
+                key={ws.id}
+                className="card"
+                onClick={() => navigate(`/workspaces/${ws.id}`)}
+                style={{
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '14px',
+                  position: 'relative',
+                  transition: 'transform 0.15s ease, border-color 0.15s ease',
+                  border: '1px solid var(--border)',
+                  backgroundColor: 'var(--bg-card)',
+                  padding: '20px',
+                  borderRadius: '10px'
+                }}
+              >
+                {/* Top Badge Row */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {isAdmin ? (
+                      <span style={{
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                        color: '#00d4ff',
+                        border: '1px solid rgba(0, 212, 255, 0.2)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px'
+                      }}>
+                        <Shield size={11} /> Admin
+                      </span>
+                    ) : (
+                      <span style={{
+                        fontSize: '10.5px',
+                        fontWeight: 600,
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        backgroundColor: 'var(--bg-elevated)',
+                        color: 'var(--text-secondary)',
+                        border: '1px solid var(--border)'
+                      }}>
+                        Member
+                      </span>
+                    )}
+
+                    {isArchived ? (
+                      <span className="badge badge-danger" style={{ fontSize: '10.5px' }}>Archived</span>
+                    ) : (
+                      <span className="badge badge-success" style={{ fontSize: '10.5px' }}>Active</span>
+                    )}
+                  </div>
+
+                  {/* Settings Icon shortcut for Admins */}
+                  {isAdmin && (
+                    <button
+                      className="btn btn-ghost btn-icon"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/workspaces/${ws.id}/settings`);
+                      }}
+                      title="Workspace Settings"
+                      style={{ padding: '4px', height: '26px', width: '26px' }}
+                    >
+                      <Settings size={14} style={{ color: 'var(--text-muted)' }} />
+                    </button>
+                  )}
+                </div>
+
+                {/* Workspace Title and Description */}
+                <div>
+                  <h3 style={{
+                    fontSize: '16px',
+                    fontWeight: 600,
+                    color: 'var(--text-primary)',
+                    marginBottom: '6px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}>
+                    {ws.name}
+                  </h3>
+                  <p style={{
+                    fontSize: '12.5px',
+                    color: 'var(--text-secondary)',
+                    lineHeight: 1.5,
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                    minHeight: '38px'
+                  }}>
+                    {ws.description || 'No description provided.'}
+                  </p>
+                </div>
+
+                {/* Workspace Code (Admin Only) */}
+                {isAdmin && ws.workspace_code && (
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1px solid var(--border)',
+                    borderRadius: '6px',
+                    padding: '6px 10px',
+                    fontSize: '12px'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)' }}>
+                      <KeyRound size={13} style={{ color: 'var(--accent)' }} />
+                      <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Code:</span>
+                      <span style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontWeight: 600,
+                        color: 'var(--text-primary)',
+                        letterSpacing: '0.05em'
+                      }}>
+                        {ws.workspace_code}
+                      </span>
+                    </div>
+
+                    <button
+                      className="btn btn-ghost btn-icon"
+                      onClick={(e) => handleCopyCode(e, ws.workspace_code, ws.id)}
+                      title="Copy workspace code"
+                      style={{ padding: '2px 6px', height: '22px' }}
+                    >
+                      {copiedCodeId === ws.id ? (
+                        <Check size={12} style={{ color: 'var(--success)' }} />
+                      ) : (
+                        <Copy size={12} style={{ color: 'var(--text-muted)' }} />
+                      )}
+                    </button>
+                  </div>
+                )}
+
+                {/* Footer Info */}
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  borderTop: '1px solid var(--border)',
+                  paddingTop: '12px',
+                  marginTop: 'auto',
+                  fontSize: '11.5px',
+                  color: 'var(--text-muted)'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Users size={13} />
+                    <span>{ws.memberCount || 1} {ws.memberCount === 1 ? 'member' : 'members'}</span>
+                  </div>
+
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    color: 'var(--accent)',
+                    fontWeight: 600
+                  }}>
+                    <span>Open</span>
+                    <ArrowRight size={13} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,21 +1,26 @@
-const express = require('express');
+﻿const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { Op } = require('sequelize');
-const { User, EmailVerification, PasswordResetToken, sequelize } = require('../models/index');
+const { User, AccessRequest, EmailVerification, PasswordResetToken, sequelize } = require('../models/index');
 const { JWT_SECRET, verifyToken } = require('../middleware/auth');
 const { loginLimiter, registerLimiter, forgotPasswordLimiter } = require('../middleware/rateLimit');
 const { generateToken, hashToken, verifyToken: verifySecureToken } = require('../utils/token');
-const { sendVerificationEmail, sendResetEmail } = require('../utils/email');
+const { 
+  sendVerificationEmail, 
+  sendResetEmail, 
+  sendAccessRequestReceivedEmail, 
+  sendAccessApprovedEmail, 
+  sendAccessRejectedEmail 
+} = require('../utils/email');
 
 const BCRYPT_ROUNDS = parseInt(process.env.BCRYPT_ROUNDS || '12', 10);
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
-const ALLOWED_EMAIL_DOMAIN = process.env.ALLOWED_EMAIL_DOMAIN || '';
 const APP_URL = process.env.APP_URL || 'http://localhost:5173';
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-// Quick Role Access default fallback map
+// Quick Role Access default fallback map (Preserved for instant 1-click login)
 const defaultUsersMap = {
   'thrishin.anchan@gmail.com': { id: 'u1', name: 'Thrishin Anchan', role: 'PMO', avatar: 'TA', department: 'PMO', workload: 72, skills: ['Portfolio Management', 'Risk Auditing'], available: true },
   'pratik.deshmukh@gmail.com': { id: 'u2', name: 'Pratik Deshmukh', role: 'Manager', avatar: 'PD', department: 'Engineering', workload: 85, skills: ['Backend Architecture', 'Node.js'], available: true },
@@ -46,241 +51,345 @@ const setSessionCookie = (res, token) => {
 };
 
 // =========================================================================
-// 1. POST /register — Send Verification Link First, Create Account on Verify
+// 1. POST /request-access — Public Access Request Form Submission
 // =========================================================================
-router.post('/register', registerLimiter, async (req, res) => {
-  const { name, email, password, confirmPassword, role } = req.body;
+router.post('/request-access', registerLimiter, async (req, res) => {
+  const { name, email, roleRequested, reason } = req.body;
 
-  // 1. All fields present?
-  if (!name || !email || !password) {
-    return res.status(400).json({ error: 'Full name, organization email, and password are required.' });
+  if (!name || !email) {
+    return res.status(400).json({ error: 'Full name and email address are required.' });
+  }
+
+  const cleanEmail = email.toLowerCase().trim();
+  const validRoles = ['Team Member', 'Manager', 'PMO', 'Leadership'];
+  const requestedRole = validRoles.includes(roleRequested) ? roleRequested : 'Team Member';
+
+  try {
+    // 1. Check if user account already exists
+    const existingUser = await User.findOne({
+      where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
+    });
+
+    if (existingUser && existingUser.is_verified) {
+      return res.status(400).json({ 
+        error: 'An active user account is already registered with this email address. Please sign in.' 
+      });
+    }
+
+    // 2. Check if there is already an active pending request
+    const existingRequest = await AccessRequest.findOne({
+      where: {
+        email: cleanEmail,
+        status: 'pending'
+      }
+    });
+
+    if (existingRequest) {
+      existingRequest.name = name.trim();
+      existingRequest.roleRequested = requestedRole;
+      existingRequest.reason = reason ? reason.trim() : existingRequest.reason;
+      await existingRequest.save();
+
+      return res.status(200).json({
+        success: true,
+        message: 'Your access request has been updated and is pending administrator review.',
+        requestId: existingRequest.id
+      });
+    }
+
+    // 3. Create new AccessRequest record
+    const requestId = 'req_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+    const newRequest = await AccessRequest.create({
+      id: requestId,
+      name: name.trim(),
+      email: cleanEmail,
+      roleRequested: requestedRole,
+      reason: reason ? reason.trim() : '',
+      status: 'pending'
+    });
+
+    // 4. Send confirmation email to applicant
+    await sendAccessRequestReceivedEmail(cleanEmail, name.trim(), requestedRole);
+
+    return res.status(201).json({
+      success: true,
+      message: 'Your access request has been submitted successfully. A PMO administrator will review your request and send your setup link upon approval.',
+      requestId: newRequest.id
+    });
+
+  } catch (err) {
+    console.error('[Auth API] Request access error:', err);
+    return res.status(500).json({ error: 'Failed to submit access request. Please try again.' });
+  }
+});
+
+// =========================================================================
+// 2. GET /access-requests — Admin View to List All Access Requests
+// =========================================================================
+router.get('/access-requests', async (req, res) => {
+  try {
+    const requests = await AccessRequest.findAll({
+      order: [['createdAt', 'DESC']]
+    });
+
+    const stats = {
+      total: requests.length,
+      pending: requests.filter(r => r.status === 'pending').length,
+      approved: requests.filter(r => r.status === 'approved').length,
+      rejected: requests.filter(r => r.status === 'rejected').length
+    };
+
+    return res.json({
+      success: true,
+      requests,
+      stats
+    });
+  } catch (err) {
+    console.error('[Auth API] Get access requests error:', err);
+    return res.status(500).json({ error: 'Failed to fetch access requests.' });
+  }
+});
+
+// =========================================================================
+// 3. POST /access-requests/:id/approve — Admin Approves Request & Generates Setup Token
+// =========================================================================
+router.post('/access-requests/:id/approve', async (req, res) => {
+  const { id } = req.params;
+  const { assignedRole, adminName } = req.body;
+
+  try {
+    const accessReq = await AccessRequest.findByPk(id);
+    if (!accessReq) {
+      return res.status(404).json({ error: 'Access request not found.' });
+    }
+
+    const finalRole = assignedRole || accessReq.roleRequested || 'Team Member';
+    const rawToken = generateToken();
+    const tokenHash = await hashToken(rawToken);
+    const tokenExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours validity
+
+    accessReq.status = 'approved';
+    accessReq.assignedRole = finalRole;
+    accessReq.approvedBy = adminName || 'PMO Lead';
+    accessReq.approvedAt = new Date();
+    accessReq.tokenHash = tokenHash;
+    accessReq.tokenExpiresAt = tokenExpiresAt;
+    accessReq.rejectionReason = null;
+    await accessReq.save();
+
+    // Send setup email with one-time setup token link
+    const emailResult = await sendAccessApprovedEmail(accessReq.email, accessReq.name, finalRole, rawToken);
+
+    return res.json({
+      success: true,
+      message: 'Access approved for ' + accessReq.name + ' (' + finalRole + '). Setup invitation email sent.',
+      setupLink: emailResult && emailResult.link,
+      previewUrl: emailResult && emailResult.previewUrl
+    });
+
+  } catch (err) {
+    console.error('[Auth API] Approve request error:', err);
+    return res.status(500).json({ error: 'Failed to approve access request.' });
+  }
+});
+
+// =========================================================================
+// 4. POST /access-requests/:id/reject — Admin Rejects Request
+// =========================================================================
+router.post('/access-requests/:id/reject', async (req, res) => {
+  const { id } = req.params;
+  const { rejectionReason } = req.body;
+
+  try {
+    const accessReq = await AccessRequest.findByPk(id);
+    if (!accessReq) {
+      return res.status(404).json({ error: 'Access request not found.' });
+    }
+
+    accessReq.status = 'rejected';
+    accessReq.rejectionReason = rejectionReason || 'Your access request could not be approved at this time.';
+    accessReq.tokenHash = null;
+    accessReq.tokenExpiresAt = null;
+    await accessReq.save();
+
+    // Send courteous rejection email
+    await sendAccessRejectedEmail(accessReq.email, accessReq.name, accessReq.rejectionReason);
+
+    return res.json({
+      success: true,
+      message: 'Access request for ' + accessReq.name + ' has been rejected.'
+    });
+
+  } catch (err) {
+    console.error('[Auth API] Reject request error:', err);
+    return res.status(500).json({ error: 'Failed to reject access request.' });
+  }
+});
+
+// =========================================================================
+// 5. GET /setup-token-info — Validate Set-Password Token on Link Click
+// =========================================================================
+router.get('/setup-token-info', async (req, res) => {
+  const { token } = req.query;
+
+  if (!token) {
+    return res.status(400).json({ error: 'Setup token is required.' });
+  }
+
+  try {
+    const approvedRequests = await AccessRequest.findAll({
+      where: {
+        status: 'approved',
+        activatedAt: null,
+        tokenExpiresAt: { [Op.gt]: new Date() }
+      }
+    });
+
+    let matchedRequest = null;
+    for (const reqRecord of approvedRequests) {
+      if (reqRecord.tokenHash) {
+        const isMatch = await verifySecureToken(token, reqRecord.tokenHash);
+        if (isMatch) {
+          matchedRequest = reqRecord;
+          break;
+        }
+      }
+    }
+
+    if (!matchedRequest) {
+      return res.status(400).json({ error: 'Invalid, already used, or expired setup token link. Please request access again.' });
+    }
+
+    return res.json({
+      valid: true,
+      name: matchedRequest.name,
+      email: matchedRequest.email,
+      assignedRole: matchedRequest.assignedRole || matchedRequest.roleRequested
+    });
+
+  } catch (err) {
+    console.error('[Auth API] Setup token info error:', err);
+    return res.status(500).json({ error: 'Failed to validate setup token.' });
+  }
+});
+
+// =========================================================================
+// 6. POST /set-password — User Sets Password & Officially Provisions Account
+// =========================================================================
+router.post('/set-password', async (req, res) => {
+  const { token, password, confirmPassword } = req.body;
+
+  if (!token || !password) {
+    return res.status(400).json({ error: 'Setup token and password are required.' });
   }
 
   if (confirmPassword && password !== confirmPassword) {
     return res.status(400).json({ error: 'Passwords do not match.' });
   }
 
-  const cleanEmail = email.toLowerCase().trim();
-
-  // 2. Email domain validation
-  if (ALLOWED_EMAIL_DOMAIN) {
-    const expectedDomain = ALLOWED_EMAIL_DOMAIN.startsWith('@') ? ALLOWED_EMAIL_DOMAIN : `@${ALLOWED_EMAIL_DOMAIN}`;
-    if (!cleanEmail.endsWith(expectedDomain.toLowerCase())) {
-      return res.status(400).json({ error: `Only organization emails (${expectedDomain}) are permitted.` });
-    }
-  }
-
-  // 3. Password strength rules
   const passwordError = validatePassword(password);
   if (passwordError) {
     return res.status(400).json({ error: passwordError });
   }
 
   try {
-    // 4. Check if account already exists
-    let existingUser = null;
-    try {
-      existingUser = await User.findOne({
-        where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
-      });
-    } catch (e) {}
+    const approvedRequests = await AccessRequest.findAll({
+      where: {
+        status: 'approved',
+        activatedAt: null,
+        tokenExpiresAt: { [Op.gt]: new Date() }
+      }
+    });
 
-    if (existingUser) {
-      return res.status(400).json({ error: 'An account with this email address is already registered.' });
+    let matchedRequest = null;
+    for (const reqRecord of approvedRequests) {
+      if (reqRecord.tokenHash) {
+        const isMatch = await verifySecureToken(token, reqRecord.tokenHash);
+        if (isMatch) {
+          matchedRequest = reqRecord;
+          break;
+        }
+      }
     }
 
-    // 5. Hash password with bcrypt (12 rounds)
+    if (!matchedRequest) {
+      return res.status(400).json({ error: 'Invalid or expired setup token.' });
+    }
+
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    const cleanEmail = matchedRequest.email.toLowerCase().trim();
+    const assignedRole = matchedRequest.assignedRole || matchedRequest.roleRequested || 'Team Member';
+    const avatarInitials = (matchedRequest.name || 'User').split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
 
-    // 6. Generate secure random verification token
-    const rawToken = generateToken();
-    const tokenHash = await hashToken(rawToken);
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours expiry
-
-    // 7. Store pending registration payload (Account will be created ONLY when user verifies)
-    try {
-      await EmailVerification.destroy({ where: { email: cleanEmail, verifiedAt: null } });
-    } catch (e) {}
-
-    await EmailVerification.create({
-      id: `ev_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      email: cleanEmail,
-      tokenHash,
-      pendingData: {
-        name: name.trim(),
-        email: cleanEmail,
-        passwordHash,
-        role: role || 'Team Member'
-      },
-      expiresAt
-    });
-
-    // 8. Dispatch verification email to the user's mailbox
-    const emailResult = await sendVerificationEmail(cleanEmail, name.trim(), rawToken);
-
-    return res.status(201).json({
-      success: true,
-      message: `A verification link has been sent to ${cleanEmail}. Please click the link in your email to verify and create your account.`,
-      previewUrl: emailResult?.previewUrl,
-      verificationLink: !process.env.SMTP_HOST ? emailResult?.link : undefined
-    });
-
-  } catch (err) {
-    console.error('[Auth API] Registration exception:', err);
-    return res.status(500).json({ error: 'Registration failed due to a server error. Please try again.' });
-  }
-});
-
-// =========================================================================
-// 1b. POST /resend-verification — Resend Verification Link
-// =========================================================================
-router.post('/resend-verification', async (req, res) => {
-  const { email } = req.body;
-  if (!email) return res.status(400).json({ error: 'Email is required.' });
-
-  const cleanEmail = email.toLowerCase().trim();
-  try {
-    const existingUser = await User.findOne({
+    // 1. Create or update User in DB
+    let user = await User.findOne({
       where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
     });
 
-    if (existingUser && existingUser.is_verified) {
-      return res.json({ success: true, message: 'Your account is already verified! Please sign in.' });
-    }
-
-    const pendingRecord = await EmailVerification.findOne({
-      where: {
+    if (!user) {
+      const userId = 'u_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+      user = await User.create({
+        id: userId,
+        name: matchedRequest.name,
         email: cleanEmail,
-        verifiedAt: null,
-        expiresAt: { [Op.gt]: new Date() }
-      }
-    });
-
-    if (!pendingRecord) {
-      return res.status(400).json({ error: 'No pending registration found for this email. Please register first.' });
-    }
-
-    const rawToken = generateToken();
-    const tokenHash = await hashToken(rawToken);
-    pendingRecord.tokenHash = tokenHash;
-    pendingRecord.expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    await pendingRecord.save();
-
-    const recipientName = pendingRecord.pendingData?.name || 'Colleague';
-    const emailResult = await sendVerificationEmail(cleanEmail, recipientName, rawToken);
-
-    return res.json({
-      success: true,
-      message: `Verification link resent to ${cleanEmail}.`,
-      previewUrl: emailResult?.previewUrl,
-      verificationLink: !process.env.SMTP_HOST ? emailResult?.link : undefined
-    });
-  } catch (err) {
-    console.error('[Auth API] Resend verification error:', err);
-    return res.status(500).json({ error: 'Failed to resend verification link.' });
-  }
-});
-
-// =========================================================================
-// 2. GET /verify — Verify Email Link & Officially Create User Account
-// =========================================================================
-router.get('/verify', async (req, res) => {
-  const rawToken = req.query.token;
-
-  if (!rawToken) {
-    return res.status(400).json({ error: 'Verification token is required.' });
-  }
-
-  try {
-    // 1. Load all unexpired, unverified verification records
-    const pendingVerifications = await EmailVerification.findAll({
-      where: {
-        verifiedAt: null,
-        expiresAt: { [Op.gt]: new Date() }
-      }
-    });
-
-    let matchedRecord = null;
-
-    // 2. Compare raw token against token hashes
-    for (const record of pendingVerifications) {
-      const isMatch = await verifySecureToken(rawToken, record.tokenHash);
-      if (isMatch) {
-        matchedRecord = record;
-        break;
-      }
-    }
-
-    if (!matchedRecord) {
-      if (req.accepts('html')) {
-        return res.redirect(`${APP_URL}/login?error=invalid_or_expired_token`);
-      }
-      return res.status(400).json({ error: 'Invalid or expired verification link.' });
-    }
-
-    let userEmail = matchedRecord.email;
-
-    // 3. If pendingData exists -> OFFICIALLY CREATE THE USER ACCOUNT NOW!
-    if (matchedRecord.pendingData && matchedRecord.pendingData.email) {
-      const data = matchedRecord.pendingData;
-      userEmail = data.email;
-
-      let user = await User.findOne({
-        where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), data.email.toLowerCase().trim())
+        password_hash: passwordHash,
+        role: assignedRole,
+        is_verified: true,
+        avatar: avatarInitials,
+        department: assignedRole === 'PMO' ? 'PMO' : assignedRole === 'Leadership' ? 'C-Suite' : 'Engineering',
+        workload: 0,
+        available: true,
+        skills: []
       });
-
-      if (!user) {
-        const userId = `u_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-        const avatarInitials = (data.name || 'User').split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
-
-        user = await User.create({
-          id: userId,
-          name: data.name,
-          email: data.email.toLowerCase().trim(),
-          password_hash: data.passwordHash,
-          role: data.role || 'Team Member',
-          is_verified: true,
-          avatar: avatarInitials,
-          department: 'Engineering',
-          workload: 0,
-          available: true,
-          skills: []
-        });
-
-        matchedRecord.userId = user.id;
-        console.log(`[Auth API] Official user account created after email verification: ${user.id} (${user.email})`);
-      } else {
-        user.is_verified = true;
-        await user.save();
-      }
-    } else if (matchedRecord.userId) {
-      await User.update(
-        { is_verified: true },
-        { where: { id: matchedRecord.userId } }
-      );
+      console.log('[Auth API] New user account created via access approval: ' + user.id + ' (' + user.email + ', ' + user.role + ')');
+    } else {
+      user.name = matchedRequest.name;
+      user.password_hash = passwordHash;
+      user.role = assignedRole;
+      user.is_verified = true;
+      await user.save();
+      console.log('[Auth API] Existing user account updated and activated: ' + user.id + ' (' + user.email + ', ' + user.role + ')');
     }
 
-    // 4. Mark verification record as verified
-    matchedRecord.verifiedAt = new Date();
-    await matchedRecord.save();
+    // 2. Mark AccessRequest as activated and invalidate token
+    matchedRequest.activatedAt = new Date();
+    matchedRequest.tokenHash = null;
+    matchedRequest.tokenExpiresAt = null;
+    await matchedRequest.save();
 
-    if (req.accepts('html')) {
-      return res.redirect(`${APP_URL}/login?verified=true&email=${encodeURIComponent(userEmail || '')}`);
-    }
+    // 3. Issue JWT session token
+    const sessionToken = jwt.sign(
+      { id: user.id, role: user.role, name: user.name, email: user.email },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES_IN }
+    );
+    setSessionCookie(res, sessionToken);
 
     return res.json({
       success: true,
-      message: 'Email verified successfully! Your account has been created and activated. You can now log in.'
+      message: 'Account activated successfully! You are now logged in.',
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        avatar: user.avatar,
+        department: user.department,
+        workload: user.workload || 0,
+        skills: user.skills || [],
+        available: user.available !== false,
+        is_verified: true
+      }
     });
 
   } catch (err) {
-    console.error('[Auth API] Verify email error:', err);
-    return res.status(500).json({ error: 'Failed to verify email.' });
+    console.error('[Auth API] Set password error:', err);
+    return res.status(500).json({ error: 'Failed to set password and activate account.' });
   }
 });
 
 // =========================================================================
-// 3. POST /login — Login with Email + Password / Quick Role Access
+// 7. POST /login — Login with Email + Password OR Quick Role Access
 // =========================================================================
 router.post('/login', loginLimiter, async (req, res) => {
   const { email, password } = req.body;
@@ -309,31 +418,43 @@ router.post('/login', loginLimiter, async (req, res) => {
       }
     }
 
-    // If user is not found, check if there is a pending unverified registration
+    // If user not found, check if there is an access request pending or approved
     if (!user) {
-      const pendingReg = await EmailVerification.findOne({
-        where: { email: cleanEmail, verifiedAt: null }
+      const pendingReq = await AccessRequest.findOne({
+        where: { email: cleanEmail }
       });
-      if (pendingReg) {
-        return res.status(403).json({
-          error: 'Please verify your organisation email before logging in. Check your inbox to activate your account.'
-        });
+      if (pendingReq) {
+        if (pendingReq.status === 'pending') {
+          return res.status(403).json({
+            error: 'Your access request is currently pending administrator review. You will receive an email once approved.'
+          });
+        }
+        if (pendingReq.status === 'approved' && !pendingReq.activatedAt) {
+          return res.status(403).json({
+            error: 'Your access has been approved! Please check your email and click the setup link to create your password first.'
+          });
+        }
+        if (pendingReq.status === 'rejected') {
+          return res.status(403).json({
+            error: 'Your access request was declined: ' + (pendingReq.rejectionReason || 'Contact your PMO administrator.')
+          });
+        }
       }
-      return res.status(401).json({ error: 'Invalid email or password' });
+      return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
     // If password provided -> verify credentials
     if (password) {
       if (user.is_verified === false) {
         return res.status(403).json({
-          error: 'Please verify your organisation email before logging in. Check your inbox.'
+          error: 'Your account is pending activation. Please complete setup via the email invitation.'
         });
       }
 
       if (user.password_hash) {
         const isMatch = await bcrypt.compare(password, user.password_hash);
         if (!isMatch) {
-          return res.status(401).json({ error: 'Invalid email or password' });
+          return res.status(401).json({ error: 'Invalid email or password.' });
         }
       }
     }
@@ -344,17 +465,15 @@ router.post('/login', loginLimiter, async (req, res) => {
       await user.save().catch(() => {});
     }
 
-    // Generate JWT session token (7 days expiry)
+    // Generate JWT session token
     const token = jwt.sign(
       { id: user.id, role: user.role, name: user.name, email: user.email },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN }
     );
 
-    // Set HTTP-only secure cookie
     setSessionCookie(res, token);
 
-    // Return sanitized user profile (never password_hash)
     return res.json({
       success: true,
       user: {
@@ -379,7 +498,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 });
 
 // =========================================================================
-// 4. POST /logout — Clear Session Cookie
+// 8. POST /logout — Clear Session Cookie
 // =========================================================================
 router.post('/logout', (req, res) => {
   res.clearCookie('pmo_token', { httpOnly: true, sameSite: 'lax' });
@@ -388,29 +507,23 @@ router.post('/logout', (req, res) => {
 });
 
 // =========================================================================
-// 5. POST /forgot-password — Request Reset Link
+// 9. POST /forgot-password — Request Reset Link
 // =========================================================================
 router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
   const { email } = req.body;
 
   const standardResponse = {
     success: true,
-    message: 'If this email is registered, you will receive a reset link.'
+    message: 'If this email is registered, you will receive a password reset link.'
   };
 
-  if (!email) {
-    return res.json(standardResponse);
-  }
-
+  if (!email) return res.json(standardResponse);
   const cleanEmail = email.toLowerCase().trim();
 
   try {
-    let user = null;
-    try {
-      user = await User.findOne({
-        where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
-      });
-    } catch (e) {}
+    let user = await User.findOne({
+      where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
+    });
 
     if (!user) {
       const template = defaultUsersMap[cleanEmail];
@@ -427,7 +540,7 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
       const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour expiry
 
       await PasswordResetToken.create({
-        id: `prt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        id: 'prt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
         userId: user.id,
         tokenHash,
         expiresAt
@@ -435,8 +548,8 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
 
       const emailResult = await sendResetEmail(cleanEmail, user.name, rawToken);
       if (!process.env.SMTP_HOST) {
-        standardResponse.resetLink = emailResult?.link;
-        standardResponse.previewUrl = emailResult?.previewUrl;
+        standardResponse.resetLink = emailResult && emailResult.link;
+        standardResponse.previewUrl = emailResult && emailResult.previewUrl;
       }
     }
 
@@ -449,7 +562,7 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
 });
 
 // =========================================================================
-// 6. POST /reset-password — Set New Password
+// 10. POST /reset-password — Set New Password via Reset Token
 // =========================================================================
 router.post('/reset-password', async (req, res) => {
   const { token, newPassword, confirmPassword } = req.body;
@@ -476,7 +589,6 @@ router.post('/reset-password', async (req, res) => {
     });
 
     let matchedTokenRecord = null;
-
     for (const record of pendingTokens) {
       const isMatch = await verifySecureToken(token, record.tokenHash);
       if (isMatch) {
@@ -490,7 +602,6 @@ router.post('/reset-password', async (req, res) => {
     }
 
     const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
-
     await User.update(
       { password_hash: newHash },
       { where: { id: matchedTokenRecord.userId } }
@@ -499,9 +610,7 @@ router.post('/reset-password', async (req, res) => {
     matchedTokenRecord.usedAt = new Date();
     await matchedTokenRecord.save();
 
-    console.log(`[Auth API] Password successfully reset for user: ${matchedTokenRecord.userId}`);
-
-    return res.json({ success: true, message: 'Password reset. Please log in.' });
+    return res.json({ success: true, message: 'Password reset successfully. Please log in with your new password.' });
 
   } catch (err) {
     console.error('[Auth API] Reset password exception:', err);
@@ -510,7 +619,7 @@ router.post('/reset-password', async (req, res) => {
 });
 
 // =========================================================================
-// 7. GET /me — Current Authenticated User Session
+// 11. GET /me — Current Authenticated User Session
 // =========================================================================
 router.get('/me', verifyToken, async (req, res) => {
   try {

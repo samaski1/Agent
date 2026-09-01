@@ -108,7 +108,7 @@ function SeverityBadge({ level }) {
     High: 'var(--danger)', Critical: 'var(--danger)',
     Medium: 'var(--warning)',
     Low: 'var(--success)',
-    Excellent: '#10b981', Good: '#86BC24', Developing: '#6b7280'
+    Excellent: '#10b981', Good: '#86BC25', Developing: '#6b7280'
   };
   const c = colors[level] || 'var(--text-muted)';
   return (
@@ -316,7 +316,7 @@ export default function AILearningEngine() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <div style={{
             width: 52, height: 52, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'linear-gradient(135deg, #8b5cf6, #86BC24)',
+            background: 'linear-gradient(135deg, #8b5cf6, #86BC25)',
             boxShadow: '0 8px 24px rgba(139,92,246,0.3)',
           }}>
             <Brain size={26} style={{ color: '#fff' }} />
@@ -556,7 +556,7 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{
               width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'linear-gradient(135deg, #8b5cf620, #86bc2410)',
+              background: 'linear-gradient(135deg, #8b5cf620, #86BC2510)',
               border: '1px solid rgba(139,92,246,0.2)',
             }}>
               <Brain size={18} style={{ color: '#8b5cf6' }} />
@@ -856,7 +856,7 @@ function ResourceIntelligenceTab({ resourceProfiles }) {
                     borderCol = 'rgba(16,185,129,0.2)';
                   } else if (strength === 'Good') {
                     badgeBg = 'rgba(134,188,36,0.12)';
-                    badgeText = '#86BC24';
+                    badgeText = '#86BC25';
                     borderCol = 'rgba(134,188,36,0.2)';
                   } else if (strength === 'Medium') {
                     badgeBg = 'rgba(245,158,11,0.12)';

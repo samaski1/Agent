@@ -9,6 +9,9 @@ const STORAGE_KEY_USER = 'pmo_user_linear_v2';
 
 const defaultState = {
   currentUser: null,
+  workspaces: [],
+  activeWorkspaceId: null,
+  activeWorkspace: null,
   projects: [],
   tasks: [],
   users: [],
@@ -57,6 +60,11 @@ const getInitialState = () => {
     const storedUser = sessionStorage.getItem(STORAGE_KEY_USER) || localStorage.getItem(STORAGE_KEY_USER);
     if (storedUser) {
       stateObj.currentUser = JSON.parse(storedUser);
+    }
+
+    const storedWsId = localStorage.getItem('pmo_active_workspace_id');
+    if (storedWsId) {
+      stateObj.activeWorkspaceId = storedWsId;
     }
   } catch (error) {
     console.error('Failed to parse localStorage UI/user settings:', error);
@@ -110,6 +118,47 @@ function appReducer(state, action) {
     case 'SET_ACTIVE_PROJECT':
       newState.activeProjectId = action.payload;
       break;
+
+    // Workspaces
+    case 'SET_WORKSPACES': {
+      const wsList = Array.isArray(action.payload) ? action.payload : [];
+      newState.workspaces = wsList;
+      if (newState.activeWorkspaceId) {
+        const found = wsList.find(w => w.id === newState.activeWorkspaceId);
+        if (found) {
+          newState.activeWorkspace = found;
+        } else if (wsList.length > 0) {
+          newState.activeWorkspace = wsList[0];
+          newState.activeWorkspaceId = wsList[0].id;
+          localStorage.setItem('pmo_active_workspace_id', wsList[0].id);
+        } else {
+          newState.activeWorkspace = null;
+          newState.activeWorkspaceId = null;
+          localStorage.removeItem('pmo_active_workspace_id');
+        }
+      } else if (wsList.length > 0) {
+        newState.activeWorkspace = wsList[0];
+        newState.activeWorkspaceId = wsList[0].id;
+        localStorage.setItem('pmo_active_workspace_id', wsList[0].id);
+      } else {
+        newState.activeWorkspace = null;
+        newState.activeWorkspaceId = null;
+        localStorage.removeItem('pmo_active_workspace_id');
+      }
+      break;
+    }
+
+    case 'SET_ACTIVE_WORKSPACE': {
+      const ws = action.payload;
+      newState.activeWorkspace = ws || null;
+      newState.activeWorkspaceId = ws ? ws.id : null;
+      if (ws && ws.id) {
+        localStorage.setItem('pmo_active_workspace_id', ws.id);
+      } else {
+        localStorage.removeItem('pmo_active_workspace_id');
+      }
+      break;
+    }
 
     // Projects
     case 'ADD_PROJECT': {
@@ -1591,8 +1640,13 @@ export function AppProvider({ children }) {
 
 export function selectProjects(state) {
   if (!state) return [];
-  const { currentUser, projects } = state;
-  const safeProjects = Array.isArray(projects) ? projects : [];
+  const { currentUser, projects, activeWorkspaceId } = state;
+  let safeProjects = Array.isArray(projects) ? projects : [];
+  
+  if (activeWorkspaceId) {
+    safeProjects = safeProjects.filter(p => p.workspace_id === activeWorkspaceId);
+  }
+
   if (!currentUser) return safeProjects;
   
   if (currentUser.role === 'Team Member') {
@@ -1606,9 +1660,17 @@ export function selectProjects(state) {
 
 export function selectTasks(state) {
   if (!state) return [];
-  const { currentUser, tasks, projects } = state;
-  const safeTasks = Array.isArray(tasks) ? tasks : [];
+  const { currentUser, tasks, projects, activeWorkspaceId } = state;
+  let safeTasks = Array.isArray(tasks) ? tasks : [];
   const safeProjects = Array.isArray(projects) ? projects : [];
+  
+  if (activeWorkspaceId) {
+    const wsProjectIds = new Set(
+      safeProjects.filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
+    );
+    safeTasks = safeTasks.filter(t => wsProjectIds.has(t.projectId));
+  }
+
   if (!currentUser) return safeTasks;
   
   if (currentUser.role === 'Team Member') {
@@ -1623,9 +1685,17 @@ export function selectTasks(state) {
 
 export function selectRisks(state) {
   if (!state) return [];
-  const { currentUser, risks, projects } = state;
-  const safeRisks = Array.isArray(risks) ? risks : [];
+  const { currentUser, risks, projects, activeWorkspaceId } = state;
+  let safeRisks = Array.isArray(risks) ? risks : [];
   const safeProjects = Array.isArray(projects) ? projects : [];
+  
+  if (activeWorkspaceId) {
+    const wsProjectIds = new Set(
+      safeProjects.filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
+    );
+    safeRisks = safeRisks.filter(r => wsProjectIds.has(r.projectId));
+  }
+
   if (!currentUser) return safeRisks;
   
   if (currentUser.role === 'Team Member') {
@@ -1641,9 +1711,17 @@ export function selectRisks(state) {
 
 export function selectEscalations(state) {
   if (!state) return [];
-  const { currentUser, escalations, projects } = state;
-  const safeEscalations = Array.isArray(escalations) ? escalations : [];
+  const { currentUser, escalations, projects, activeWorkspaceId } = state;
+  let safeEscalations = Array.isArray(escalations) ? escalations : [];
   const safeProjects = Array.isArray(projects) ? projects : [];
+
+  if (activeWorkspaceId) {
+    const wsProjectIds = new Set(
+      safeProjects.filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
+    );
+    safeEscalations = safeEscalations.filter(e => wsProjectIds.has(e.projectId));
+  }
+
   if (!currentUser) return safeEscalations;
   
   if (currentUser.role === 'Team Member') {
@@ -1716,6 +1794,139 @@ export function selectNotifications(state) {
   return safeNotifications;
 }
 
+export function selectDependencies(state) {
+  if (!state) return [];
+  const { dependencies, projects, tasks, activeWorkspaceId } = state;
+  const safeDeps = Array.isArray(dependencies) ? dependencies : [];
+  if (!activeWorkspaceId) return safeDeps;
+  const wsProjectIds = new Set(
+    (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
+  );
+  const wsTaskIds = new Set(
+    (tasks || []).filter(t => wsProjectIds.has(t.projectId)).map(t => t.id)
+  );
+  return safeDeps.filter(d => wsTaskIds.has(d.fromTaskId) && wsTaskIds.has(d.toTaskId));
+}
+
+export function selectActivityFeed(state) {
+  if (!state) return [];
+  const { activityFeed, activeWorkspaceId, projects } = state;
+  const safeFeed = Array.isArray(activityFeed) ? activityFeed : [];
+  if (!activeWorkspaceId) return safeFeed;
+  const wsProjectIds = new Set(
+    (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
+  );
+  return safeFeed.filter(act => !act.projectId || wsProjectIds.has(act.projectId));
+}
+
+export function selectBudgetData(state) {
+  if (!state) return {};
+  const { budgetData, activeWorkspaceId, projects } = state;
+  if (!activeWorkspaceId) return budgetData || {};
+  const wsProjects = (projects || []).filter(p => p.workspace_id === activeWorkspaceId);
+  let totalBudget = 0;
+  let totalSpent = 0;
+  wsProjects.forEach(p => {
+    totalBudget += Number(p.budget) || 0;
+    totalSpent += Number(p.spent) || 0;
+  });
+  return {
+    ...(budgetData || {}),
+    totalBudget,
+    totalSpent,
+    variance: totalBudget - totalSpent
+  };
+}
+
+export function selectMeetings(state) {
+  if (!state) return [];
+  const { meetings, activeWorkspaceId, projects } = state;
+  const safeMeetings = Array.isArray(meetings) ? meetings : [];
+  if (!activeWorkspaceId) return safeMeetings;
+  const wsProjectIds = new Set(
+    (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
+  );
+  return safeMeetings.filter(m => !m.projectId || wsProjectIds.has(m.projectId));
+}
+
+export function selectChangeRequests(state) {
+  if (!state) return [];
+  const { changeRequests, activeWorkspaceId, projects } = state;
+  const safeCRs = Array.isArray(changeRequests) ? changeRequests : [];
+  if (!activeWorkspaceId) return safeCRs;
+  const wsProjectIds = new Set(
+    (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
+  );
+  return safeCRs.filter(cr => wsProjectIds.has(cr.projectId));
+}
+
+export function selectAssumptions(state) {
+  if (!state) return [];
+  const { assumptions, activeWorkspaceId, projects } = state;
+  const safeAssump = Array.isArray(assumptions) ? assumptions : [];
+  if (!activeWorkspaceId) return safeAssump;
+  const wsProjectIds = new Set(
+    (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
+  );
+  return safeAssump.filter(a => wsProjectIds.has(a.projectId));
+}
+
+export function selectIssues(state) {
+  if (!state) return [];
+  const { issues, activeWorkspaceId, projects } = state;
+  const safeIssues = Array.isArray(issues) ? issues : [];
+  if (!activeWorkspaceId) return safeIssues;
+  const wsProjectIds = new Set(
+    (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
+  );
+  return safeIssues.filter(i => wsProjectIds.has(i.projectId));
+}
+
+export function selectDocuments(state) {
+  if (!state) return [];
+  const { documents, activeWorkspaceId, projects } = state;
+  const safeDocs = Array.isArray(documents) ? documents : [];
+  if (!activeWorkspaceId) return safeDocs;
+  const wsProjectIds = new Set(
+    (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
+  );
+  return safeDocs.filter(d => !d.projectId || wsProjectIds.has(d.projectId));
+}
+
+export function selectContracts(state) {
+  if (!state) return [];
+  const { contracts, activeWorkspaceId, projects } = state;
+  const safeContracts = Array.isArray(contracts) ? contracts : [];
+  if (!activeWorkspaceId) return safeContracts;
+  const wsProjectIds = new Set(
+    (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
+  );
+  return safeContracts.filter(c => !c.projectId || wsProjectIds.has(c.projectId));
+}
+
+export function selectKnowledgeBase(state) {
+  if (!state) return [];
+  const { knowledgeBase, activeWorkspaceId } = state;
+  const safeKB = Array.isArray(knowledgeBase) ? knowledgeBase : [];
+  if (!activeWorkspaceId) return safeKB;
+  return safeKB.filter(kb => !kb.workspace_id || kb.workspace_id === activeWorkspaceId);
+}
+
+export function selectAuditLog(state) {
+  if (!state) return [];
+  const { currentUser, auditLog, activeWorkspaceId, projects } = state;
+  const safeAudit = Array.isArray(auditLog) ? auditLog : [];
+  if (!currentUser) return safeAudit;
+  if (currentUser.role === 'PMO') {
+    return safeAudit; // PMO retains cross-workspace audit logs
+  }
+  if (!activeWorkspaceId) return safeAudit;
+  const wsProjectIds = new Set(
+    (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
+  );
+  return safeAudit.filter(a => !a.workspace_id && !a.projectId ? true : a.workspace_id === activeWorkspaceId || wsProjectIds.has(a.projectId));
+}
+
 export function useApp() {
   const context = useContext(AppContext);
   if (!context) {
@@ -1724,10 +1935,8 @@ export function useApp() {
   const { state, dispatch } = context;
   if (!state) return context;
   
-  console.log('[DEBUG useApp] raw users:', state.users?.length, 'raw projects:', state.projects?.length, 'currentUser:', state.currentUser?.name, 'role:', state.currentUser?.role);
   const scopedProjects = selectProjects(state);
   const scopedUsers = selectUsers(state);
-  console.log('[DEBUG useApp] scoped users:', scopedUsers?.length, 'scoped projects:', scopedProjects?.length);
 
   const scopedState = {
     ...state,
@@ -1738,6 +1947,17 @@ export function useApp() {
     users: scopedUsers,
     dailyPlanItems: selectDailyPlanItems(state),
     notifications: selectNotifications(state),
+    dependencies: selectDependencies(state),
+    activityFeed: selectActivityFeed(state),
+    budgetData: selectBudgetData(state),
+    meetings: selectMeetings(state),
+    changeRequests: selectChangeRequests(state),
+    assumptions: selectAssumptions(state),
+    issues: selectIssues(state),
+    documents: selectDocuments(state),
+    contracts: selectContracts(state),
+    knowledgeBase: selectKnowledgeBase(state),
+    auditLog: selectAuditLog(state),
   };
   
   return { state: scopedState, rawState: state, dispatch };

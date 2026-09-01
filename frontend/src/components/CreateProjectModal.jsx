@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { api } from '../services/api';
 import { X } from 'lucide-react';
 
-export default function CreateProjectModal({ isOpen, onClose }) {
+export default function CreateProjectModal({ isOpen, onClose, workspaceId, onProjectCreated }) {
   const { state, dispatch } = useApp();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -56,20 +57,27 @@ export default function CreateProjectModal({ isOpen, onClose }) {
         milestones: [
           { id: `m_${newId}_1`, title: 'Kickoff and Scoping', dueDate: formData.startDate, status: 'In Progress' }
         ],
-        teamIds: Array.from(new Set([managerId, pmoId, activeUserId].filter(Boolean)))
+        teamIds: Array.from(new Set([managerId, pmoId, activeUserId].filter(Boolean))),
+        workspace_id: workspaceId || undefined
       };
 
-      await dispatch({
-        type: 'ADD_PROJECT',
-        payload: projectObj
-      });
+      if (workspaceId) {
+        // Direct workspace project creation endpoint
+        const response = await api.post(`/workspaces/${workspaceId}/projects`, projectObj);
+        if (onProjectCreated) onProjectCreated(response);
+      } else {
+        await dispatch({
+          type: 'ADD_PROJECT',
+          payload: projectObj
+        });
+      }
 
       dispatch({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'CREATE_PROJECT',
           entity: `Project (${newId})`,
-          detail: `Created project: "${formData.name}" (Code: ${code}).`,
+          detail: `Created project: "${formData.name}" (Code: ${code})${workspaceId ? ' in workspace' : ''}.`,
           ipAddress: '192.168.10.12'
         }
       });

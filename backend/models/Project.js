@@ -75,6 +75,14 @@ const Project = sequelize.define('Project', {
   programId: {
     type: DataTypes.STRING,
     allowNull: true
+  },
+  workspace_id: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    references: {
+      model: 'workspaces',
+      key: 'id'
+    }
   }
 }, {
   tableName: 'projects',

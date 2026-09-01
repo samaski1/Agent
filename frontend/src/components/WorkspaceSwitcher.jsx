@@ -1,0 +1,321 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useApp } from '../context/AppContext';
+import { api } from '../services/api';
+import { canCreateWorkspace } from '../utils/workspacePermissions';
+import { 
+  Building2, 
+  ChevronDown, 
+  Check, 
+  Plus, 
+  UserPlus, 
+  Layers, 
+  FolderPlus,
+  ShieldAlert
+} from 'lucide-react';
+
+export default function WorkspaceSwitcher() {
+  const { state, dispatch } = useApp();
+  const { currentUser, workspaces = [], activeWorkspaceId, activeWorkspace } = state;
+  const navigate = useNavigate();
+  const [isOpen, setIsOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const dropdownRef = useRef(null);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Fetch workspaces user is a member of
+  useEffect(() => {
+    if (!currentUser) return;
+
+    let isMounted = true;
+    async function loadWorkspaces() {
+      try {
+        setLoading(true);
+        const data = await api.get('/workspaces');
+        if (!isMounted) return;
+
+        const wsList = Array.isArray(data) ? data : [];
+        dispatch({ type: 'SET_WORKSPACES', payload: wsList });
+
+        // Check if there's a stored active workspace
+        const storedWsId = localStorage.getItem('pmo_active_workspace_id');
+        const matched = wsList.find(w => w.id === storedWsId);
+
+        if (matched) {
+          dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: matched });
+        } else if (wsList.length > 0) {
+          dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: wsList[0] });
+        } else {
+          dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: null });
+        }
+      } catch (err) {
+        console.error('[WorkspaceSwitcher] Error fetching user workspaces:', err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+
+    loadWorkspaces();
+    return () => { isMounted = false; };
+  }, [currentUser, dispatch]);
+
+  const handleSelectWorkspace = (ws) => {
+    dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: ws });
+    setIsOpen(false);
+  };
+
+  const handleNavigate = (path) => {
+    setIsOpen(false);
+    navigate(path);
+  };
+
+  if (!currentUser) return null;
+
+  const canCreate = canCreateWorkspace(currentUser?.role);
+  const currentWsName = activeWorkspace?.name || (workspaces.length > 0 ? workspaces[0].name : 'No Workspace');
+
+  return (
+    <div ref={dropdownRef} style={{ position: 'relative', display: 'inline-block', marginRight: '8px' }}>
+      {/* Workspace Switcher Trigger Button */}
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          padding: '4px 12px',
+          borderRadius: '6px',
+          border: '1px solid var(--border)',
+          backgroundColor: isOpen ? 'var(--bg-card)' : 'var(--bg-elevated)',
+          color: 'var(--text-primary)',
+          fontSize: '12px',
+          fontWeight: 600,
+          cursor: 'pointer',
+          transition: 'all 0.15s ease',
+          outline: 'none'
+        }}
+        onMouseEnter={(e) => e.currentTarget.style.borderColor = 'var(--accent)'}
+        onMouseLeave={(e) => e.currentTarget.style.borderColor = isOpen ? 'var(--accent)' : 'var(--border)'}
+      >
+        <Building2 size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+        
+        <span style={{ 
+          maxWidth: '160px', 
+          overflow: 'hidden', 
+          textOverflow: 'ellipsis', 
+          whiteSpace: 'nowrap',
+          fontSize: '12px'
+        }}>
+          {activeWorkspace ? activeWorkspace.name : (workspaces.length > 0 ? workspaces[0].name : 'Select Workspace')}
+        </span>
+
+        <ChevronDown 
+          size={13} 
+          style={{ 
+            color: 'var(--text-muted)', 
+            transform: isOpen ? 'rotate(180deg)' : 'none',
+            transition: 'transform 0.2s ease'
+          }} 
+        />
+      </button>
+
+      {/* Dropdown Menu */}
+      {isOpen && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 6px)',
+            left: 0,
+            width: '260px',
+            backgroundColor: 'var(--bg-card)',
+            border: '1px solid var(--border)',
+            borderRadius: '8px',
+            boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
+            zIndex: 1000,
+            padding: '6px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '2px'
+          }}
+        >
+          <div style={{
+            padding: '6px 10px',
+            fontSize: '10.5px',
+            fontWeight: 700,
+            color: 'var(--text-muted)',
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em'
+          }}>
+            My Workspaces ({workspaces.length})
+          </div>
+
+          {/* List of active workspaces */}
+          <div style={{ maxHeight: '200px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            {workspaces.length === 0 ? (
+              <div style={{
+                padding: '12px 10px',
+                textAlign: 'center',
+                color: 'var(--text-muted)',
+                fontSize: '12px'
+              }}>
+                No workspace memberships yet.
+              </div>
+            ) : (
+              workspaces.map(ws => {
+                const isActive = (activeWorkspace?.id || activeWorkspaceId) === ws.id;
+
+                return (
+                  <button
+                    key={ws.id}
+                    type="button"
+                    onClick={() => handleSelectWorkspace(ws)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      width: '100%',
+                      padding: '8px 10px',
+                      borderRadius: '5px',
+                      border: 'none',
+                      backgroundColor: isActive ? 'rgba(134, 188, 37, 0.12)' : 'transparent',
+                      color: isActive ? 'var(--accent)' : 'var(--text-primary)',
+                      fontSize: '12.5px',
+                      fontWeight: isActive ? 600 : 400,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'background-color 0.12s'
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!isActive) e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!isActive) e.currentTarget.style.backgroundColor = 'transparent';
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden' }}>
+                      <Layers size={13} style={{ flexShrink: 0, color: isActive ? 'var(--accent)' : 'var(--text-muted)' }} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {ws.name}
+                      </span>
+                    </div>
+
+                    {isActive && <Check size={14} style={{ color: 'var(--accent)', flexShrink: 0, marginLeft: '6px' }} />}
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          <div style={{ height: '1px', backgroundColor: 'var(--border)', margin: '4px 0' }} />
+
+          {/* Quick Actions */}
+          <button
+            type="button"
+            onClick={() => handleNavigate('/workspaces/request')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              width: '100%',
+              padding: '7px 10px',
+              borderRadius: '5px',
+              border: 'none',
+              backgroundColor: 'transparent',
+              color: 'var(--text-secondary)',
+              fontSize: '12px',
+              cursor: 'pointer',
+              textAlign: 'left',
+              transition: 'all 0.12s'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+              e.currentTarget.style.color = 'var(--text-primary)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = 'transparent';
+              e.currentTarget.style.color = 'var(--text-secondary)';
+            }}
+          >
+            <UserPlus size={13} style={{ color: 'var(--accent)' }} />
+            <span>Request Workspace Access</span>
+          </button>
+
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() => handleNavigate('/workspaces/create')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                width: '100%',
+                padding: '7px 10px',
+                borderRadius: '5px',
+                border: 'none',
+                backgroundColor: 'transparent',
+                color: 'var(--text-secondary)',
+                fontSize: '12px',
+                cursor: 'pointer',
+                textAlign: 'left',
+                transition: 'all 0.12s'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+                e.currentTarget.style.color = 'var(--text-primary)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'transparent';
+                e.currentTarget.style.color = 'var(--text-secondary)';
+              }}
+            >
+              <FolderPlus size={13} style={{ color: 'var(--accent)' }} />
+              <span>Create New Workspace</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => handleNavigate('/workspaces')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              width: '100%',
+              padding: '7px 10px',
+              borderRadius: '5px',
+              border: 'none',
+              backgroundColor: 'transparent',
+              color: 'var(--text-secondary)',
+              fontSize: '12px',
+              cursor: 'pointer',
+              textAlign: 'left',
+              transition: 'all 0.12s'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+              e.currentTarget.style.color = 'var(--text-primary)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = 'transparent';
+              e.currentTarget.style.color = 'var(--text-secondary)';
+            }}
+          >
+            <Building2 size={13} style={{ color: 'var(--text-muted)' }} />
+            <span>Manage All Workspaces</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

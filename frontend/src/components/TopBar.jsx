@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { Search, Bell, Bot, HelpCircle, Sun, Moon, Sparkles, Video, X, FileText, User, FolderKanban, CheckSquare, BookOpen } from 'lucide-react';
+import { Search, Bell, Bot, HelpCircle, Sun, Moon, Sparkles, Video, X, FileText, User, FolderKanban, CheckSquare, BookOpen, UserCheck } from 'lucide-react';
 import { useToast } from './Toast';
+import WorkspaceSwitcher from './WorkspaceSwitcher';
 
 export default function TopBar() {
   const { showToast } = useToast();
@@ -181,26 +182,30 @@ export default function TopBar() {
 
       <div className="topbar-actions">
         {currentUser && (
-          <button 
-            className="btn btn-ghost" 
-            onClick={() => navigate('/daily-plan')}
-            title="My Smart Daily Plan"
-            style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '6px',
-              fontSize: '11px', 
-              padding: '4px 10px',
-              border: '1px solid var(--border)',
-              borderRadius: '4px',
-              backgroundColor: 'var(--bg-elevated)',
-              color: 'var(--text-primary)',
-              marginRight: '8px'
-            }}
-          >
-            <Sparkles size={15} style={{ color: 'var(--accent)', marginRight: '2px' }} />
-            <span>Daily Plan</span>
-          </button>
+          <>
+            <WorkspaceSwitcher />
+
+            <button 
+              className="btn btn-ghost" 
+              onClick={() => navigate('/daily-plan')}
+              title="My Smart Daily Plan"
+              style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '6px',
+                fontSize: '11px', 
+                padding: '4px 10px',
+                border: '1px solid var(--border)',
+                borderRadius: '4px',
+                backgroundColor: 'var(--bg-elevated)',
+                color: 'var(--text-primary)',
+                marginRight: '8px'
+              }}
+            >
+              <Sparkles size={15} style={{ color: 'var(--accent)', marginRight: '2px' }} />
+              <span>Daily Plan</span>
+            </button>
+          </>
         )}
         <button 
           className="btn btn-ghost btn-icon" 

@@ -30,6 +30,13 @@ const Session = require('./Session');
 const Message = require('./Message');
 const EmailVerification = require('./EmailVerification');
 const PasswordResetToken = require('./PasswordResetToken');
+const AccessRequest = require('./AccessRequest');
+
+// Workspace Management Models
+const Workspace = require('./Workspace');
+const WorkspaceMember = require('./WorkspaceMember');
+const WorkspaceAccessRequest = require('./WorkspaceAccessRequest');
+const WorkspaceActivity = require('./WorkspaceActivity');
 
 // --- Associations ---
 
@@ -126,6 +133,48 @@ EmailVerification.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 User.hasMany(PasswordResetToken, { foreignKey: 'userId', as: 'passwordResetTokens', onDelete: 'CASCADE' });
 PasswordResetToken.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
+// --- Workspace Associations ---
+// Workspace - Creator (User)
+Workspace.belongsTo(User, { foreignKey: 'created_by', as: 'creator' });
+User.hasMany(Workspace, { foreignKey: 'created_by', as: 'createdWorkspaces' });
+
+// Workspace - Project
+Workspace.hasMany(Project, { foreignKey: 'workspace_id', as: 'projects', onDelete: 'CASCADE' });
+Project.belongsTo(Workspace, { foreignKey: 'workspace_id', as: 'workspace' });
+
+// Workspace - WorkspaceMember
+Workspace.hasMany(WorkspaceMember, { foreignKey: 'workspace_id', as: 'members', onDelete: 'CASCADE' });
+WorkspaceMember.belongsTo(Workspace, { foreignKey: 'workspace_id', as: 'workspace' });
+
+// User - WorkspaceMember
+User.hasMany(WorkspaceMember, { foreignKey: 'user_id', as: 'workspaceMemberships', onDelete: 'CASCADE' });
+WorkspaceMember.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+
+// Workspace - User (Through WorkspaceMember)
+Workspace.belongsToMany(User, { through: WorkspaceMember, foreignKey: 'workspace_id', otherKey: 'user_id', as: 'users' });
+User.belongsToMany(Workspace, { through: WorkspaceMember, foreignKey: 'user_id', otherKey: 'workspace_id', as: 'workspaces' });
+
+// Workspace - WorkspaceAccessRequest
+Workspace.hasMany(WorkspaceAccessRequest, { foreignKey: 'workspace_id', as: 'accessRequests', onDelete: 'CASCADE' });
+WorkspaceAccessRequest.belongsTo(Workspace, { foreignKey: 'workspace_id', as: 'workspace' });
+
+// User - WorkspaceAccessRequest (Requester / User)
+User.hasMany(WorkspaceAccessRequest, { foreignKey: 'user_id', as: 'workspaceAccessRequests', onDelete: 'CASCADE' });
+WorkspaceAccessRequest.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+WorkspaceAccessRequest.belongsTo(User, { foreignKey: 'user_id', as: 'requester' });
+
+// User - WorkspaceAccessRequest (Reviewer)
+WorkspaceAccessRequest.belongsTo(User, { foreignKey: 'reviewed_by', as: 'reviewer' });
+
+// Workspace - WorkspaceActivity
+Workspace.hasMany(WorkspaceActivity, { foreignKey: 'workspace_id', as: 'activities', onDelete: 'CASCADE' });
+WorkspaceActivity.belongsTo(Workspace, { foreignKey: 'workspace_id', as: 'workspace' });
+
+// User - WorkspaceActivity (Actor / User)
+User.hasMany(WorkspaceActivity, { foreignKey: 'user_id', as: 'workspaceActivities', onDelete: 'CASCADE' });
+WorkspaceActivity.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+WorkspaceActivity.belongsTo(User, { foreignKey: 'user_id', as: 'actor' });
+
 module.exports = {
   sequelize,
   User,
@@ -156,5 +205,10 @@ module.exports = {
   Session,
   Message,
   EmailVerification,
-  PasswordResetToken
+  PasswordResetToken,
+  AccessRequest,
+  Workspace,
+  WorkspaceMember,
+  WorkspaceAccessRequest,
+  WorkspaceActivity
 };

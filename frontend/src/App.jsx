@@ -27,6 +27,15 @@ import CalendarPage from './pages/CalendarPage';
 import BoardDeck from './pages/BoardDeck';
 import SilentMonitor from './pages/SilentMonitor';
 import ActivityRequests from './pages/ActivityRequests';
+import SetPassword from './pages/SetPassword';
+import AccessRequests from './pages/AccessRequests';
+import AdminLogin from './pages/AdminLogin';
+import AdminLayout from './components/AdminLayout';
+import WorkspaceList from './pages/WorkspaceList';
+import CreateWorkspace from './pages/CreateWorkspace';
+import RequestWorkspace from './pages/RequestWorkspace';
+import WorkspaceDetail from './pages/WorkspaceDetail';
+import WorkspaceSettings from './pages/WorkspaceSettings';
 import { ShieldAlert } from 'lucide-react';
 import { useToast } from './components/Toast';
 
@@ -99,23 +108,33 @@ export default function App() {
     }
   }, [currentUser?.id]);
 
+  const isAdminRoute = location.pathname.startsWith('/admin');
+  const isAdminLogin = location.pathname === '/admin/login';
+  const isAuthRoute = location.pathname === '/login' || location.pathname.startsWith('/auth');
+  const hasAdminRole = currentUser && (currentUser.role === 'PMO' || currentUser.role === 'Manager' || currentUser.role === 'Leadership');
+
   // Redirect to login if user session is not authenticated
   useEffect(() => {
     if (isLoading) return; // Wait until initial session check completes
 
-    const isAuthRoute = location.pathname === '/login' || location.pathname.startsWith('/auth');
-
-    if (!currentUser && !isAuthRoute) {
-      navigate('/login');
-    } else if (currentUser && location.pathname === '/login') {
-      navigate('/');
+    if (isAdminRoute) {
+      if (!isAdminLogin && !hasAdminRole) {
+        navigate('/admin/login');
+      } else if (isAdminLogin && hasAdminRole) {
+        navigate('/admin');
+      }
+    } else {
+      if (!currentUser && !isAuthRoute) {
+        navigate('/login');
+      } else if (currentUser && location.pathname === '/login') {
+        navigate('/');
+      }
     }
-  }, [currentUser, isLoading, location.pathname, navigate]);
+  }, [currentUser, hasAdminRole, isLoading, location.pathname, isAdminRoute, isAdminLogin, isAuthRoute, navigate]);
 
   // Show loading indicator while session check is processing
   if (isLoading) {
-    const isAuthRoute = location.pathname === '/login' || location.pathname.startsWith('/auth');
-    if (!currentUser && !isAuthRoute) {
+    if ((!currentUser && !isAuthRoute && !isAdminLogin) || (isAdminRoute && !hasAdminRole && !isAdminLogin)) {
       return (
         <div style={{
           display: 'flex',
@@ -143,12 +162,40 @@ export default function App() {
     }
   }
 
-  const isAuthRoute = location.pathname === '/login' || location.pathname.startsWith('/auth');
-
-  if (!currentUser && !isAuthRoute) {
-    return null; // Awaiting redirect
+  // 1. Standalone Admin Portal Routes
+  if (isAdminRoute) {
+    return (
+      <Routes>
+        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route 
+          path="/admin" 
+          element={
+            hasAdminRole ? (
+              <AdminLayout>
+                <AccessRequests />
+              </AdminLayout>
+            ) : (
+              <AdminLogin />
+            )
+          } 
+        />
+        <Route 
+          path="/admin/access-requests" 
+          element={
+            hasAdminRole ? (
+              <AdminLayout>
+                <AccessRequests />
+              </AdminLayout>
+            ) : (
+              <AdminLogin />
+            )
+          } 
+        />
+      </Routes>
+    );
   }
 
+  // 2. Standard Public Auth Routes
   if (isAuthRoute) {
     return (
       <>
@@ -156,10 +203,15 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/auth/verify" element={<Login mode="verify" />} />
           <Route path="/auth/reset-password" element={<Login mode="reset-password" />} />
+          <Route path="/auth/set-password" element={<SetPassword />} />
         </Routes>
         <div className="version-watermark">build.sam,0.0.1</div>
       </>
     );
+  }
+
+  if (!currentUser) {
+    return null; // Awaiting redirect
   }
 
   return (
@@ -176,6 +228,20 @@ export default function App() {
         <div className="content-area">
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            
+            {/* Workspace Management & Access Routes */}
+            <Route path="/workspaces" element={<WorkspaceList />} />
+            <Route path="/workspaces/create" element={
+              <RouteGuard allowedRoles={['Manager', 'PMO']}>
+                <CreateWorkspace />
+              </RouteGuard>
+            } />
+            <Route path="/workspaces/request" element={<RequestWorkspace />} />
+            <Route path="/workspaces/:workspaceId" element={<WorkspaceDetail />} />
+            <Route path="/workspaces/:workspaceId/projects" element={<WorkspaceDetail />} />
+            <Route path="/workspaces/:workspaceId/reports" element={<WorkspaceDetail />} />
+            <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings />} />
+
             <Route path="/analytics" element={
               <RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}>
                 <Analytics />
