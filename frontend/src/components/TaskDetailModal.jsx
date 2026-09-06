@@ -56,10 +56,12 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
         const rec = recommendBestResource(taskInput, taskCompletionHistory, users, project);
         if (rec && rec.recommended) {
           
-          // Helper to get ETA for specific suggested user from Python API
+          // Helper to get ETA for specific suggested user with self-learning offline fallback
           const getSpecificETA = async (uId) => {
             try {
               const apiBase = import.meta.env.VITE_API_URL || '/api';
+              const controller = new AbortController();
+              const tid = setTimeout(() => controller.abort(), 2000);
               const r = await fetch(`${apiBase}/predict-eta`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -67,14 +69,20 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                   task: { ...taskInput, assigneeId: uId },
                   history: taskCompletionHistory,
                   users: users
-                })
+                }),
+                signal: controller.signal
               });
+              clearTimeout(tid);
               if (r.ok) {
                 const d = await r.json();
-                return d.predictedHours;
+                if (d && typeof d.predictedHours === 'number') {
+                  return d.predictedHours;
+                }
               }
             } catch (e) {}
-            return 20.0;
+            // Offline heuristic fallback: compute via built-in self-learning ETA prediction model
+            const localPred = predictETA({ ...taskInput, assigneeId: uId }, taskCompletionHistory, users);
+            return localPred?.predictedHours || 20.0;
           };
 
           const recHours = await getSpecificETA(rec.recommended.userId);

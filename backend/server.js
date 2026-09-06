@@ -148,17 +148,39 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
 // =========================================================================
 // Forwards AI requests to the Deloitte Organization Gateway when inside the corporate
 // network, and seamlessly falls back to OpenRouter AI Gateway on personal/local networks.
+const http = require('http');
 const https = require('https');
 const url = require('url');
 
+let gatewayHealth = {
+  lastChecked: null,
+  isLive: null,
+  activeGateway: null
+};
+
 function sendUpstreamAI(targetUrl, apiKey, payload, extraHeaders = {}, timeoutMs = 8000) {
   return new Promise((resolve, reject) => {
+    let isSettled = false;
+    const safeResolve = (val) => {
+      if (!isSettled) {
+        isSettled = true;
+        resolve(val);
+      }
+    };
+    const safeReject = (err) => {
+      if (!isSettled) {
+        isSettled = true;
+        reject(err);
+      }
+    };
+
     const parsedUrl = url.parse(targetUrl);
     const bodyString = JSON.stringify(payload);
+    const client = parsedUrl.protocol === 'http:' ? http : https;
 
     const reqOptions = {
       hostname: parsedUrl.hostname,
-      port: parsedUrl.port || 443,
+      port: parsedUrl.port || (parsedUrl.protocol === 'http:' ? 80 : 443),
       path: parsedUrl.path,
       method: 'POST',
       headers: {
@@ -171,28 +193,46 @@ function sendUpstreamAI(targetUrl, apiKey, payload, extraHeaders = {}, timeoutMs
       timeout: timeoutMs
     };
 
-    const upstreamReq = https.request(reqOptions, (upstreamRes) => {
+    const upstreamReq = client.request(reqOptions, (upstreamRes) => {
       let data = '';
       upstreamRes.on('data', (chunk) => { data += chunk; });
       upstreamRes.on('end', () => {
         if (upstreamRes.statusCode >= 200 && upstreamRes.statusCode < 300) {
-          resolve({ status: upstreamRes.statusCode, data });
+          safeResolve({ status: upstreamRes.statusCode, data });
         } else {
-          reject(new Error(`Gateway responded with HTTP ${upstreamRes.statusCode}: ${data.slice(0, 300)}`));
+          safeReject(new Error(`Gateway responded with HTTP ${upstreamRes.statusCode}: ${data.slice(0, 300)}`));
         }
       });
     });
 
-    upstreamReq.on('error', (err) => reject(err));
+    upstreamReq.on('error', (err) => safeReject(err));
     upstreamReq.on('timeout', () => {
       upstreamReq.destroy();
-      reject(new Error('Gateway request timed out'));
+      safeReject(new Error('Gateway request timed out'));
     });
 
     upstreamReq.write(bodyString);
     upstreamReq.end();
   });
 }
+
+app.get('/api/ai/status', (req, res) => {
+  const deloitteUrl = process.env.DELOITTE_AI_GATEWAY_URL || 'https://chat.inuatintgenw.deloitte.com/api/chat/completions';
+  const deloitteKey = process.env.DELOITTE_AI_API_KEY || 'sk-58ff3cb5176742f99d4f09421fbb570b';
+  const openRouterKey = process.env.OPENROUTER_AI_API_KEY || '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';
+  
+  const isConfigured = Boolean((deloitteUrl && deloitteKey) || openRouterKey);
+  const mode = gatewayHealth.isLive === false ? 'heuristic' : (isConfigured ? 'live' : 'heuristic');
+
+  res.json({
+    status: 'online',
+    deloitteGatewayConfigured: Boolean(deloitteUrl && deloitteKey),
+    openRouterConfigured: Boolean(openRouterKey),
+    mode,
+    activeGateway: gatewayHealth.activeGateway || (deloitteUrl ? 'Deloitte AI Gateway' : 'OpenRouter Gateway'),
+    engine: 'Enterprise PMO Knowledge Engine'
+  });
+});
 
 app.post('/api/ai/chat', async (req, res) => {
   // Read config dynamically from environment
@@ -207,15 +247,16 @@ app.post('/api/ai/chat', async (req, res) => {
     max_tokens: req.body.max_tokens || 2048
   };
 
-  // 1. Try Deloitte Organization Gateway if configured
+  // 1. Try Deloitte Organization Gateway if configured (Fast fail for corporate network dropouts)
   if (deloitteUrl && deloitteKey) {
     try {
       const deloittePayload = {
         ...payload,
         model: payload.model && !payload.model.includes('gemini') ? payload.model : 'gpt-4o'
       };
-      const result = await sendUpstreamAI(deloitteUrl, deloitteKey, deloittePayload, {}, 5000);
+      const result = await sendUpstreamAI(deloitteUrl, deloitteKey, deloittePayload, {}, 3500);
       console.log(`[AI Smart Proxy] Successfully processed by Deloitte Organization AI Gateway (200 OK)`);
+      gatewayHealth = { lastChecked: Date.now(), isLive: true, activeGateway: 'Deloitte AI Gateway' };
       return res.status(result.status).type('application/json').send(result.data);
     } catch (deloitteErr) {
       console.warn(`[AI Smart Proxy] Deloitte Gateway unavailable (${deloitteErr.message}). Seamlessly routing to OpenRouter fallback...`);
@@ -233,16 +274,19 @@ app.post('/api/ai/chat', async (req, res) => {
       const result = await sendUpstreamAI(openRouterUrl, openRouterKey, openRouterPayload, {
         'HTTP-Referer': 'http://localhost:5173',
         'X-Title': 'Deloitte PMO Platform'
-      }, 15000);
+      }, 5500);
       console.log(`[AI Smart Proxy] Successfully processed by OpenRouter AI Gateway (200 OK)`);
+      gatewayHealth = { lastChecked: Date.now(), isLive: true, activeGateway: 'OpenRouter AI Gateway' };
       return res.status(result.status).type('application/json').send(result.data);
     } catch (openRouterErr) {
       console.error(`[AI Smart Proxy] OpenRouter Gateway failed:`, openRouterErr.message);
-      return res.status(502).json({ error: 'AI Gateway request failed', detail: openRouterErr.message });
+      gatewayHealth = { lastChecked: Date.now(), isLive: false, activeGateway: 'Enterprise PMO Knowledge Engine' };
+      return res.status(502).json({ error: 'AI Gateway request failed', detail: openRouterErr.message, fallbackSuggested: true });
     }
   }
 
-  return res.status(500).json({ error: 'No AI Gateway credentials configured in backend .env file.' });
+  gatewayHealth = { lastChecked: Date.now(), isLive: false, activeGateway: 'Enterprise PMO Knowledge Engine' };
+  return res.status(500).json({ error: 'No AI Gateway credentials configured in backend .env file.', fallbackSuggested: true });
 });
 
 // ----------------------------------------------------

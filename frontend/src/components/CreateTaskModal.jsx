@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { X, Clock, UserPlus, HeartPulse } from 'lucide-react';
-import { recommendBestResource, getSelfHealingActions } from '../utils/learningEngine';
+import { recommendBestResource, getSelfHealingActions, predictETA } from '../utils/learningEngine';
 
 export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = '' }) {
   const { state, dispatch } = useApp();
@@ -121,7 +121,26 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
           });
         }
 
-        // 2. Fetch main ETA Prediction from Python microservice
+        // 2. Fetch main ETA Prediction from Python microservice with local fallback
+        const computeLocalETAFallback = () => {
+          const localPred = predictETA({ ...taskInput, assigneeId: formData.assigneeId || undefined }, taskCompletionHistory, users);
+          setEtaSuggestion(localPred);
+
+          if (rec && rec.recommended) {
+            const recHours = predictETA({ ...taskInput, assigneeId: rec.recommended.userId }, taskCompletionHistory, users)?.predictedHours || 20.0;
+            const recommendedWithETA = { ...rec.recommended, predictedHours: recHours };
+            const alternativesWithETA = rec.alternatives.map(alt => ({
+              ...alt,
+              predictedHours: predictETA({ ...taskInput, assigneeId: alt.userId }, taskCompletionHistory, users)?.predictedHours || 20.0
+            }));
+            setResourceRecommendations({
+              recommended: recommendedWithETA,
+              alternatives: alternativesWithETA,
+              reasoning: rec.reasoning
+            });
+          }
+        };
+
         try {
           const apiBase = import.meta.env.VITE_API_URL || '/api';
           const response = await fetch(`${apiBase}/predict-eta`, {
@@ -153,10 +172,12 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                   });
                   if (r.ok) {
                     const d = await r.json();
-                    return d.predictedHours;
+                    if (d && typeof d.predictedHours === 'number') {
+                      return d.predictedHours;
+                    }
                   }
                 } catch (e) {}
-                return 20.0;
+                return predictETA({ ...taskInput, assigneeId: uId }, taskCompletionHistory, users)?.predictedHours || 20.0;
               };
 
               const recHours = await getSpecificETA(rec.recommended.userId);
@@ -173,10 +194,12 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                 reasoning: rec.reasoning
               });
             }
+          } else {
+            computeLocalETAFallback();
           }
         } catch (fetchErr) {
           if (fetchErr.name !== 'AbortError') {
-             console.error('[CreateTaskModal] Prediction error:', fetchErr);
+            computeLocalETAFallback();
           }
         }
       } finally {
