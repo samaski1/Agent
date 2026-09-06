@@ -1,15 +1,11 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const helmet = require('helmet');
 const fs = require('fs');
-const path = require('path');
-const { 
-  sequelize, 
-  Session, 
-  Message 
-} = require('./models/index');
+const getModels = () => require('./models/index');
 
 // Bypass corporate network SSL interceptors/proxies
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
@@ -76,7 +72,7 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
     }
 
     const { originalname, filename, mimetype, size, path: filePath } = req.file;
-    const fileUrl = `http://localhost:5000/uploads/${filename}`;
+    const fileUrl = `/uploads/${filename}`;
     const ext = path.extname(originalname).toLowerCase();
     
     let parsedText = '';
@@ -250,20 +246,21 @@ app.post('/api/ai/chat', async (req, res) => {
 });
 
 // ----------------------------------------------------
-// API ENDPOINTS: SESSIONS (SUPABASE POSTGRESQL)
+// API ENDPOINTS: SESSIONS
 // ----------------------------------------------------
 
 // Get all chat sessions for a specific user
 app.get('/api/sessions/:userId', async (req, res) => {
   const { userId } = req.params;
   try {
+    const { Session } = getModels();
     const list = await Session.findAll({ 
       where: { userId }, 
       order: [['lastActive', 'DESC']] 
     });
     res.json(list);
   } catch (err) {
-    console.error('[Supabase DB] Error fetching sessions:', err.message);
+    console.error('[Chat API] Error fetching sessions:', err.message);
     res.status(500).json({ error: 'Failed to fetch chat sessions.' });
   }
 });
@@ -272,6 +269,7 @@ app.get('/api/sessions/:userId', async (req, res) => {
 app.post('/api/sessions', async (req, res) => {
   const { id, userId, title } = req.body;
   try {
+    const { Session } = getModels();
     let [sessionObj, created] = await Session.findOrCreate({
       where: { id },
       defaults: { id, userId, title, lastActive: new Date() }
@@ -283,7 +281,7 @@ app.post('/api/sessions', async (req, res) => {
     }
     res.status(201).json(sessionObj);
   } catch (err) {
-    console.error('[Supabase DB] Error saving session:', err.message);
+    console.error('[Chat API] Error saving session:', err.message);
     res.status(500).json({ error: 'Failed to save chat session.' });
   }
 });
@@ -292,30 +290,32 @@ app.post('/api/sessions', async (req, res) => {
 app.delete('/api/sessions/:id', async (req, res) => {
   const sessionId = req.params.id;
   try {
+    const { Session, Message } = getModels();
     await Message.destroy({ where: { sessionId } });
     await Session.destroy({ where: { id: sessionId } });
     res.json({ success: true, message: `Session ${sessionId} deleted.` });
   } catch (err) {
-    console.error('[Supabase DB] Error deleting session:', err.message);
+    console.error('[Chat API] Error deleting session:', err.message);
     res.status(500).json({ error: 'Failed to delete chat session.' });
   }
 });
 
 // ----------------------------------------------------
-// API ENDPOINTS: MESSAGES (SUPABASE POSTGRESQL)
+// API ENDPOINTS: MESSAGES
 // ----------------------------------------------------
 
 // Get transcript for a session
 app.get('/api/messages/:sessionId', async (req, res) => {
   const { sessionId } = req.params;
   try {
+    const { Message } = getModels();
     const list = await Message.findAll({ 
       where: { sessionId }, 
       order: [['timestamp', 'ASC']] 
     });
     res.json(list);
   } catch (err) {
-    console.error('[Supabase DB] Error fetching messages:', err.message);
+    console.error('[Chat API] Error fetching messages:', err.message);
     res.status(500).json({ error: 'Failed to fetch messages.' });
   }
 });
@@ -327,6 +327,7 @@ app.post('/api/messages', async (req, res) => {
   const timestamp = new Date();
 
   try {
+    const { Session, Message } = getModels();
     const [msg, created] = await Message.findOrCreate({
       where: { id: msgId },
       defaults: {
@@ -347,7 +348,7 @@ app.post('/api/messages', async (req, res) => {
 
     res.status(201).json(msg);
   } catch (err) {
-    console.error('[Supabase DB] Error saving message:', err.message);
+    console.error('[Chat API] Error saving message:', err.message);
     res.status(500).json({ error: 'Failed to save message.' });
   }
 });
@@ -360,6 +361,7 @@ app.post('/api/sessions/bulk-sync', async (req, res) => {
   }
 
   try {
+    const { Session, Message } = getModels();
     for (const session of sessions) {
       await Session.upsert({
         id: session.id,
@@ -562,171 +564,207 @@ app.post('/api/predict-eta', (req, res) => {
   }
 });
 
-// --- PostgreSQL REST API Routes ---
-const authRoutes = require('./routes/auth');
-const usersRoutes = require('./routes/users');
-const projectsRoutes = require('./routes/projects');
-const tasksRoutes = require('./routes/tasks');
-const dependenciesRoutes = require('./routes/dependencies');
-const risksRoutes = require('./routes/risks');
-const escalationsRoutes = require('./routes/escalations');
-const notificationsRoutes = require('./routes/notifications');
-const budgetRoutes = require('./routes/budget');
-const auditLogsRoutes = require('./routes/audit-logs');
-const knowledgeBaseRoutes = require('./routes/knowledge-base');
-const vendorsRoutes = require('./routes/vendors');
-const changeRequestsRoutes = require('./routes/change-requests');
-const meetingsRoutes = require('./routes/meetings');
-const dailyPlanRoutes = require('./routes/daily-plan');
-const activityFeedRoutes = require('./routes/activity-feed');
-const activityRequestsRoutes = require('./routes/activity-requests');
-const taskHistoryRoutes = require('./routes/task-history');
+// --- Function to Mount REST API Routes ---
+function mountRoutes() {
+  const authRoutes = require('./routes/auth');
+  const usersRoutes = require('./routes/users');
+  const projectsRoutes = require('./routes/projects');
+  const tasksRoutes = require('./routes/tasks');
+  const dependenciesRoutes = require('./routes/dependencies');
+  const risksRoutes = require('./routes/risks');
+  const escalationsRoutes = require('./routes/escalations');
+  const notificationsRoutes = require('./routes/notifications');
+  const budgetRoutes = require('./routes/budget');
+  const auditLogsRoutes = require('./routes/audit-logs');
+  const knowledgeBaseRoutes = require('./routes/knowledge-base');
+  const vendorsRoutes = require('./routes/vendors');
+  const changeRequestsRoutes = require('./routes/change-requests');
+  const meetingsRoutes = require('./routes/meetings');
+  const dailyPlanRoutes = require('./routes/daily-plan');
+  const activityFeedRoutes = require('./routes/activity-feed');
+  const activityRequestsRoutes = require('./routes/activity-requests');
+  const taskHistoryRoutes = require('./routes/task-history');
 
-// New Routes for Advanced PMO Governance
-const assumptionsRoutes = require('./routes/assumptions');
-const issuesRoutes = require('./routes/issues');
-const programsRoutes = require('./routes/programs');
-const benefitsRoutes = require('./routes/benefits');
-const documentsRoutes = require('./routes/documents');
-const contractsRoutes = require('./routes/contracts');
-const workspacesRoutes = require('./routes/workspaces');
+  // New Routes for Advanced PMO Governance
+  const assumptionsRoutes = require('./routes/assumptions');
+  const issuesRoutes = require('./routes/issues');
+  const programsRoutes = require('./routes/programs');
+  const benefitsRoutes = require('./routes/benefits');
+  const documentsRoutes = require('./routes/documents');
+  const contractsRoutes = require('./routes/contracts');
+  const workspacesRoutes = require('./routes/workspaces');
 
-app.use('/auth', authRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/users', usersRoutes);
-app.use('/api/projects', projectsRoutes);
-app.use('/api/tasks', tasksRoutes);
-app.use('/api/dependencies', dependenciesRoutes);
-app.use('/api/risks', risksRoutes);
-app.use('/api/escalations', escalationsRoutes);
-app.use('/api/notifications', notificationsRoutes);
-app.use('/api/budget', budgetRoutes);
-app.use('/api/audit-logs', auditLogsRoutes);
-app.use('/api/knowledge-base', knowledgeBaseRoutes);
-app.use('/api/vendors', vendorsRoutes);
-app.use('/api/change-requests', changeRequestsRoutes);
-app.use('/api/meetings', meetingsRoutes);
-app.use('/api/daily-plan', dailyPlanRoutes);
-app.use('/api/activity-feed', activityFeedRoutes);
-app.use('/api/activity-requests', activityRequestsRoutes);
-app.use('/api/task-history', taskHistoryRoutes);
+  app.use('/auth', authRoutes);
+  app.use('/api/auth', authRoutes);
+  app.use('/api/users', usersRoutes);
+  app.use('/api/projects', projectsRoutes);
+  app.use('/api/tasks', tasksRoutes);
+  app.use('/api/dependencies', dependenciesRoutes);
+  app.use('/api/risks', risksRoutes);
+  app.use('/api/escalations', escalationsRoutes);
+  app.use('/api/notifications', notificationsRoutes);
+  app.use('/api/budget', budgetRoutes);
+  app.use('/api/audit-logs', auditLogsRoutes);
+  app.use('/api/knowledge-base', knowledgeBaseRoutes);
+  app.use('/api/vendors', vendorsRoutes);
+  app.use('/api/change-requests', changeRequestsRoutes);
+  app.use('/api/meetings', meetingsRoutes);
+  app.use('/api/daily-plan', dailyPlanRoutes);
+  app.use('/api/activity-feed', activityFeedRoutes);
+  app.use('/api/activity-requests', activityRequestsRoutes);
+  app.use('/api/task-history', taskHistoryRoutes);
 
-// New mounted endpoints
-app.use('/api/assumptions', assumptionsRoutes);
-app.use('/api/issues', issuesRoutes);
-app.use('/api/programs', programsRoutes);
-app.use('/api/benefits', benefitsRoutes);
-app.use('/api/documents', documentsRoutes);
-app.use('/api/contracts', contractsRoutes);
-app.use('/api/workspaces', workspacesRoutes);
-
-// Initialize Database connection & Sync
-sequelize.authenticate()
-  .then(async () => {
-    console.log('[Database] Connected to database successfully!');
-    // Sync models in development mode
-    if (process.env.NODE_ENV !== 'production') {
-      try {
-        const { 
-          AccessRequest, 
-          EmailVerification, 
-          PasswordResetToken, 
-          User,
-          Project,
-          Workspace,
-          WorkspaceMember,
-          WorkspaceAccessRequest,
-          WorkspaceActivity,
-          WorkspaceInvite
-        } = require('./models/index');
-        await User.sync();
-        await AccessRequest.sync();
-        await EmailVerification.sync();
-        await PasswordResetToken.sync();
-        
-        await Workspace.sync();
-        await WorkspaceMember.sync();
-        await WorkspaceAccessRequest.sync();
-        await WorkspaceActivity.sync();
-        await WorkspaceInvite.sync();
-
-        // Ensure columns exist if running against existing tables
-        try {
-          if (sequelize.getDialect() === 'postgres') {
-            await sequelize.query("ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ;");
-            await sequelize.query("ALTER TABLE projects ADD COLUMN IF NOT EXISTS workspace_id TEXT;");
-          } else {
-            await sequelize.query("ALTER TABLE workspaces ADD COLUMN last_activity_at DATETIME;");
-            await sequelize.query("ALTER TABLE projects ADD COLUMN workspace_id TEXT;");
-          }
-        } catch (colErr) {
-          // Column already exists
-        }
-        await Project.sync();
-
-        // Option A Migration: Auto-migrate any unassigned legacy projects into Legacy Workspace
-        try {
-          const orphanProjects = await Project.findAll({ where: { workspace_id: null } });
-          if (orphanProjects.length > 0) {
-            let legacyWs = await Workspace.findOne({ where: { name: 'Legacy PMO Workspace' } });
-            if (!legacyWs) {
-              legacyWs = await Workspace.create({
-                name: 'Legacy PMO Workspace',
-                description: 'Default workspace for pre-existing system projects.',
-                workspace_code: 'PMO1-LEG8',
-                created_by: 'u1',
-                status: 'active'
-              });
-            }
-
-            // Assign orphan projects
-            for (const proj of orphanProjects) {
-              proj.workspace_id = legacyWs.id;
-              await proj.save();
-            }
-
-            // Enroll all active users in legacy workspace
-            const allUsers = await User.findAll();
-            for (const u of allUsers) {
-              const [wm] = await WorkspaceMember.findOrCreate({
-                where: { workspace_id: legacyWs.id, user_id: u.id },
-                defaults: { status: 'active', joined_at: new Date() }
-              });
-            }
-            console.log(`[Database Migration] Successfully migrated ${orphanProjects.length} legacy projects to Legacy PMO Workspace (${legacyWs.id}).`);
-          }
-        } catch (migErr) {
-          console.warn('[Database Migration Note]:', migErr.message);
-        }
-
-        console.log('[Database] Core authentication, access request, and workspace models synchronized.');
-      } catch (syncErr) {
-        console.warn('[Database] Model sync note:', syncErr.message);
-      }
-    }
-  })
-  .catch((err) => {
-    console.warn('[Database] Database connection failed! Make sure DATABASE_URL or SQLite is configured.');
-    console.warn(err.message);
-  });
+  // New mounted endpoints
+  app.use('/api/assumptions', assumptionsRoutes);
+  app.use('/api/issues', issuesRoutes);
+  app.use('/api/programs', programsRoutes);
+  app.use('/api/benefits', benefitsRoutes);
+  app.use('/api/documents', documentsRoutes);
+  app.use('/api/contracts', contractsRoutes);
+  app.use('/api/workspaces', workspacesRoutes);
+}
 
 // Serve static frontend production build if it exists (Serverwise Single-Port Mode)
-const frontendDistPath = path.join(__dirname, '../frontend/dist');
-if (fs.existsSync(frontendDistPath)) {
-  console.log(`[Server] Production mode: Serving static frontend from ${frontendDistPath}`);
-  app.use(express.static(frontendDistPath));
-  // Catch-all route to serve index.html for Single Page App routing
-  app.get('*', (req, res) => {
-    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads')) {
-      res.sendFile(path.join(frontendDistPath, 'index.html'));
+function setupStaticFrontend() {
+  const frontendDistPath = path.join(__dirname, '../frontend/dist');
+  if (fs.existsSync(frontendDistPath)) {
+    console.log(`[Server] Production mode: Serving static frontend from ${frontendDistPath}`);
+    app.use(express.static(frontendDistPath));
+    // Catch-all route to serve index.html for Single Page App routing
+    app.get('*', (req, res) => {
+      if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads')) {
+        res.sendFile(path.join(frontendDistPath, 'index.html'));
+      }
+    });
+  }
+}
+
+// Initialize Database connection, synchronize all models, and auto-seed if empty
+async function initDatabase() {
+  let db = require('./config/database');
+  let dialect = db.getDialect();
+
+  if (dialect === 'postgres') {
+    try {
+      await db.authenticate();
+      console.log(`[Database] Connected to POSTGRES database successfully!`);
+    } catch (pgErr) {
+      console.warn(`[Database] PostgreSQL connection failed (${pgErr.name}: ${pgErr.message}).`);
+      console.log(`[Database] Organizational network or firewall detected. Gracefully falling back to local SQLite database...`);
+      process.env.USE_LOCAL_DB = 'true';
+      const backendDir = path.resolve(__dirname);
+      Object.keys(require.cache).forEach(k => {
+        if (k.startsWith(backendDir) && !k.includes('node_modules')) {
+          delete require.cache[k];
+        }
+      });
+      db = require('./config/database');
+      dialect = db.getDialect();
+      await db.authenticate();
+      console.log(`[Database] Connected to SQLITE database successfully!`);
     }
-  });
+  } else {
+    await db.authenticate();
+    console.log(`[Database] Connected to ${dialect.toUpperCase()} database successfully!`);
+  }
+
+  const {
+    sequelize,
+    User,
+    Project,
+    Workspace,
+    WorkspaceMember
+  } = require('./models/index');
+
+  // Synchronize ALL registered Sequelize models
+  console.log('[Database] Synchronizing all database models...');
+  await sequelize.sync();
+  console.log('[Database] All database models synchronized successfully.');
+
+  // Ensure columns exist across all models if running against older schemas
+  const queryInterface = sequelize.getQueryInterface();
+  const allModels = require('./models/index');
+  for (const [modelName, model] of Object.entries(allModels)) {
+    if (modelName === 'sequelize' || !model.tableName || !model.rawAttributes) continue;
+    try {
+      const tableDescription = await queryInterface.describeTable(model.tableName);
+      for (const [attrName, attrDef] of Object.entries(model.rawAttributes)) {
+        const colName = attrDef.field || attrName;
+        if (!tableDescription[colName]) {
+          console.log(`[Database Migration] Adding missing column '${colName}' to table '${model.tableName}'...`);
+          const safeAttrDef = { ...attrDef };
+          if (dialect === 'sqlite') {
+            delete safeAttrDef.unique;
+            delete safeAttrDef.primaryKey;
+            if (safeAttrDef.allowNull === false && safeAttrDef.defaultValue === undefined) {
+              safeAttrDef.allowNull = true;
+            }
+          }
+          try {
+            await queryInterface.addColumn(model.tableName, colName, safeAttrDef);
+          } catch (addColErr) {
+            console.warn(`[Database Migration Note] Could not add column '${colName}' to '${model.tableName}':`, addColErr.message);
+          }
+        }
+      }
+    } catch (colErr) {
+      // Table may not exist yet or describeTable note
+    }
+  }
+
+  // Check if database is empty (e.g. fresh SQLite or clean database)
+  const userCount = await User.count();
+  if (userCount === 0) {
+    console.log('[Database] Fresh/empty database detected. Running automated initial seeding...');
+    const { seedDatabase } = require('./seeders/seed');
+    await seedDatabase({ force: false });
+    console.log('[Database] Initial automated seeding complete!');
+  } else {
+    // Option A Migration: Auto-migrate any unassigned legacy projects into Legacy Workspace
+    try {
+      const orphanProjects = await Project.findAll({ where: { workspace_id: null } });
+      let legacyWs = await Workspace.findOne({ where: { name: 'Legacy PMO Workspace' } }) ||
+                     await Workspace.findOne({ where: { workspace_code: 'PMO1-LEG8' } });
+      if (!legacyWs) {
+        const creatorUser = (await User.findByPk('u1')) ? 'u1' : ((await User.findOne())?.id || 'u1');
+        legacyWs = await Workspace.create({
+          name: 'Legacy PMO Workspace',
+          description: 'Default workspace for pre-existing system projects.',
+          workspace_code: 'PMO1-LEG8',
+          created_by: creatorUser,
+          status: 'active'
+        });
+      }
+
+      if (orphanProjects.length > 0) {
+        for (const proj of orphanProjects) {
+          proj.workspace_id = legacyWs.id;
+          await proj.save();
+        }
+        console.log(`[Database Migration] Successfully migrated ${orphanProjects.length} legacy projects to Legacy PMO Workspace (${legacyWs.id}).`);
+      }
+
+      // Enroll all active users in legacy workspace
+      const allUsers = await User.findAll();
+      for (const u of allUsers) {
+        await WorkspaceMember.findOrCreate({
+          where: { workspace_id: legacyWs.id, user_id: u.id },
+          defaults: { status: 'active', joined_at: new Date() }
+        });
+      }
+    } catch (migErr) {
+      console.warn('[Database Migration Note]:', migErr.message);
+    }
+  }
+
+  console.log('[Database] Core models, schemas, and workspaces initialized.');
+  return true;
 }
 
 // Start listening with automatic port fallback if port is in use
 function startServer(portToTry) {
-  const server = app.listen(portToTry, () => {
-    console.log(`[Server] Backend microservice running on port ${portToTry}`);
+  const server = app.listen(portToTry, '0.0.0.0', () => {
+    console.log(`[Server] Backend microservice running on port ${portToTry} (http://127.0.0.1:${portToTry})`);
   });
 
   server.on('error', (err) => {
@@ -739,4 +777,18 @@ function startServer(portToTry) {
   });
 }
 
-startServer(PORT);
+// Bootstrap: wait for full database schema synchronization and seeding BEFORE mounting routes & starting listening
+async function bootstrap() {
+  try {
+    await initDatabase();
+  } catch (dbErr) {
+    console.error('[Server] Fatal database initialization error:', dbErr.message);
+  }
+  mountRoutes();
+  setupStaticFrontend();
+  startServer(PORT);
+}
+
+bootstrap();
+
+module.exports = { app, initDatabase, bootstrap, startServer };

@@ -59,7 +59,8 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
           // Helper to get ETA for specific suggested user from Python API
           const getSpecificETA = async (uId) => {
             try {
-              const r = await fetch('http://localhost:5000/api/predict-eta', {
+              const apiBase = import.meta.env.VITE_API_URL || '/api';
+              const r = await fetch(`${apiBase}/predict-eta`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

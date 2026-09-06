@@ -25,7 +25,8 @@ const sendLogToServer = (type, args) => {
     stack = new Error().stack;
   }
   
-  fetch('http://localhost:5000/api/logs', {
+  const apiBase = import.meta.env.VITE_API_URL || '/api';
+  fetch(`${apiBase}/logs`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ type, message, stack })

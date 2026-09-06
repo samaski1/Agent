@@ -18,9 +18,33 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: 'http://127.0.0.1:5000',
         changeOrigin: true,
-        secure: false
+        secure: false,
+        configure: (proxy) => {
+          proxy.on('error', (err, req, res) => {
+            if (res.writeHead && !res.headersSent) {
+              res.writeHead(503, {
+                'Content-Type': 'application/json',
+                'Retry-After': '1'
+              });
+              res.end(JSON.stringify({ error: 'Backend microservice is initializing. Please retry in a few moments.' }));
+            }
+          });
+        }
+      },
+      '/uploads': {
+        target: 'http://127.0.0.1:5000',
+        changeOrigin: true,
+        secure: false,
+        configure: (proxy) => {
+          proxy.on('error', (err, req, res) => {
+            if (res.writeHead && !res.headersSent) {
+              res.writeHead(503, { 'Content-Type': 'text/plain' });
+              res.end('Backend microservice is initializing.');
+            }
+          });
+        }
       }
     }
   }

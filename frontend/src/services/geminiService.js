@@ -2,7 +2,7 @@
 // The gateway blocks direct browser calls (CORS: "Disallowed CORS origin"),
 // so requests are routed through our backend proxy, which injects the API key
 // server-side and forwards to https://chat.inuatintgenw.deloitte.com/api/chat/completions
-const OPENROUTER_URL = import.meta.env.VITE_AI_URL || 'http://localhost:5000/api/ai/chat';
+const OPENROUTER_URL = import.meta.env.VITE_AI_URL || '/api/ai/chat';
 const DEFAULT_MODEL = import.meta.env.VITE_DEFAULT_MODEL || 'google/gemini-2.5-flash';
 
 // Define tools recognized by the OpenRouter AI model

@@ -123,7 +123,8 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
 
         // 2. Fetch main ETA Prediction from Python microservice
         try {
-          const response = await fetch('http://localhost:5000/api/predict-eta', {
+          const apiBase = import.meta.env.VITE_API_URL || '/api';
+          const response = await fetch(`${apiBase}/predict-eta`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -141,7 +142,7 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
             if (rec && rec.recommended) {
               const getSpecificETA = async (uId) => {
                 try {
-                  const r = await fetch('http://localhost:5000/api/predict-eta', {
+                  const r = await fetch(`${apiBase}/predict-eta`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

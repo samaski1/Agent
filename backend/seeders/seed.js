@@ -24,7 +24,9 @@ const {
   Benefit,
   Document,
   DocumentVersion,
-  Contract
+  Contract,
+  Workspace,
+  WorkspaceMember
 } = require('../models/index');
 
 // Static Initial Seed Data derived from frontend/src/data/mockData.js
@@ -342,130 +344,271 @@ const seedDailyPlanItems = [
   { id: 'dp_u8_2', userId: 'u8', title: 'Design microservices communication architecture', completed: false, priority: 'High' }
 ];
 
-async function runSeed() {
+async function seedDatabase({ force = false } = {}) {
   try {
-    console.log('[Seeder] Starting database sync and seeding...');
-    await sequelize.sync({ force: true });
-    console.log('[Seeder] Tables truncated and created successfully.');
+    console.log(`[Seeder] Starting database sync and seeding (force: ${force})...`);
+    if (force) {
+      await sequelize.sync({ force: true });
+      console.log('[Seeder] Tables truncated and created successfully.');
+    } else {
+      await sequelize.sync();
+      console.log('[Seeder] Database models synchronized.');
+    }
 
     // 1. Seed Users
-    console.log('[Seeder] Seeding Users...');
-    const hashedUsers = await Promise.all(seedUsers.map(async (u) => {
-      // Default password: Password123!
-      const password_hash = await bcrypt.hash('Password123!', 10);
-      return {
-        ...u,
-        password_hash
-      };
-    }));
-    await User.bulkCreate(hashedUsers);
+    const userCount = await User.count();
+    if (force || userCount === 0) {
+      console.log('[Seeder] Seeding Users...');
+      const hashedUsers = await Promise.all(seedUsers.map(async (u) => {
+        // Default password: Password123!
+        const password_hash = await bcrypt.hash('Password123!', 10);
+        return {
+          ...u,
+          password_hash
+        };
+      }));
+      await User.bulkCreate(hashedUsers);
+    }
 
     // Seed Programs (Must run before Projects to resolve FK constraints)
-    console.log('[Seeder] Seeding Programs...');
-    await Program.bulkCreate(seedPrograms);
+    const programCount = await Program.count();
+    if (force || programCount === 0) {
+      console.log('[Seeder] Seeding Programs...');
+      await Program.bulkCreate(seedPrograms);
+    }
 
     // 2. Seed Projects & Milestones
-    console.log('[Seeder] Seeding Projects and Milestones...');
-    for (const projData of seedProjects) {
-      const { milestones, ...projFields } = projData;
-      await Project.create(projFields);
-      if (milestones && milestones.length > 0) {
-        const milestonesWithProject = milestones.map(m => ({
-          ...m,
-          projectId: projFields.id
-        }));
-        await Milestone.bulkCreate(milestonesWithProject);
+    const projectCount = await Project.count();
+    if (force || projectCount === 0) {
+      console.log('[Seeder] Seeding Projects and Milestones...');
+      for (const projData of seedProjects) {
+        const { milestones, ...projFields } = projData;
+        await Project.create(projFields);
+        if (milestones && milestones.length > 0) {
+          const milestonesWithProject = milestones.map(m => ({
+            ...m,
+            projectId: projFields.id
+          }));
+          await Milestone.bulkCreate(milestonesWithProject);
+        }
       }
     }
 
     // 3. Seed Budget Allocations
-    console.log('[Seeder] Seeding Budget Allocations...');
-    const budgetList = Object.entries(seedBudgetData).map(([projectId, budgetObj]) => ({
-      id: `b_${projectId}`,
-      projectId,
-      ...budgetObj
-    }));
-    await BudgetAllocation.bulkCreate(budgetList);
+    const budgetCount = await BudgetAllocation.count();
+    if (force || budgetCount === 0) {
+      console.log('[Seeder] Seeding Budget Allocations...');
+      const budgetList = Object.entries(seedBudgetData).map(([projectId, budgetObj]) => ({
+        id: `b_${projectId}`,
+        projectId,
+        ...budgetObj
+      }));
+      await BudgetAllocation.bulkCreate(budgetList);
+    }
 
     // 4. Seed Tasks
-    console.log('[Seeder] Seeding Tasks...');
-    await Task.bulkCreate(seedTasks);
+    const taskCount = await Task.count();
+    if (force || taskCount === 0) {
+      console.log('[Seeder] Seeding Tasks...');
+      await Task.bulkCreate(seedTasks);
+    }
 
     // 5. Seed Dependencies
-    console.log('[Seeder] Seeding Dependencies...');
-    await Dependency.bulkCreate(seedDependencies);
+    const depCount = await Dependency.count();
+    if (force || depCount === 0) {
+      console.log('[Seeder] Seeding Dependencies...');
+      await Dependency.bulkCreate(seedDependencies);
+    }
 
     // 6. Seed Risks
-    console.log('[Seeder] Seeding Risks...');
-    await Risk.bulkCreate(seedRisks);
+    const riskCount = await Risk.count();
+    if (force || riskCount === 0) {
+      console.log('[Seeder] Seeding Risks...');
+      await Risk.bulkCreate(seedRisks);
+    }
 
     // 7. Seed Escalations
-    console.log('[Seeder] Seeding Escalations...');
-    await Escalation.bulkCreate(seedEscalations);
+    const escCount = await Escalation.count();
+    if (force || escCount === 0) {
+      console.log('[Seeder] Seeding Escalations...');
+      await Escalation.bulkCreate(seedEscalations);
+    }
 
     // 8. Seed Notifications
-    console.log('[Seeder] Seeding Notifications...');
-    await Notification.bulkCreate(seedNotifications);
+    const notifCount = await Notification.count();
+    if (force || notifCount === 0) {
+      console.log('[Seeder] Seeding Notifications...');
+      await Notification.bulkCreate(seedNotifications);
+    }
 
     // 9. Seed Activity Feed
-    console.log('[Seeder] Seeding Activity Feed...');
-    await ActivityFeed.bulkCreate(seedActivityFeed);
+    const actCount = await ActivityFeed.count();
+    if (force || actCount === 0) {
+      console.log('[Seeder] Seeding Activity Feed...');
+      await ActivityFeed.bulkCreate(seedActivityFeed);
+    }
 
     // 10. Seed Audit Logs
-    console.log('[Seeder] Seeding Audit Logs...');
-    await AuditLog.bulkCreate(seedAuditLog);
+    const auditCount = await AuditLog.count();
+    if (force || auditCount === 0) {
+      console.log('[Seeder] Seeding Audit Logs...');
+      await AuditLog.bulkCreate(seedAuditLog);
+    }
 
     // 11. Seed Knowledge Base Articles
-    console.log('[Seeder] Seeding Knowledge Articles...');
-    await KnowledgeArticle.bulkCreate(seedKnowledgeBase);
+    const kbCount = await KnowledgeArticle.count();
+    if (force || kbCount === 0) {
+      console.log('[Seeder] Seeding Knowledge Articles...');
+      await KnowledgeArticle.bulkCreate(seedKnowledgeBase);
+    }
 
     // 12. Seed Vendors
-    console.log('[Seeder] Seeding Vendors...');
-    await Vendor.bulkCreate(seedVendors);
+    const vendorCount = await Vendor.count();
+    if (force || vendorCount === 0) {
+      console.log('[Seeder] Seeding Vendors...');
+      await Vendor.bulkCreate(seedVendors);
+    }
 
     // 13. Seed Change Requests
-    console.log('[Seeder] Seeding Change Requests...');
-    await ChangeRequest.bulkCreate(seedChangeRequests);
+    const crCount = await ChangeRequest.count();
+    if (force || crCount === 0) {
+      console.log('[Seeder] Seeding Change Requests...');
+      await ChangeRequest.bulkCreate(seedChangeRequests);
+    }
 
     // 14. Seed Meetings
-    console.log('[Seeder] Seeding Meetings...');
-    await Meeting.bulkCreate(seedMeetings);
+    const meetingCount = await Meeting.count();
+    if (force || meetingCount === 0) {
+      console.log('[Seeder] Seeding Meetings...');
+      await Meeting.bulkCreate(seedMeetings);
+    }
 
     // 15. Seed Task Completion History
-    console.log('[Seeder] Seeding Task Completion History...');
-    await TaskCompletionHistory.bulkCreate(seedTaskCompletionHistory);
+    const historyCount = await TaskCompletionHistory.count();
+    if (force || historyCount === 0) {
+      console.log('[Seeder] Seeding Task Completion History...');
+      await TaskCompletionHistory.bulkCreate(seedTaskCompletionHistory);
+    }
 
     // 17. Seed Assumptions
-    console.log('[Seeder] Seeding Assumptions...');
-    await Assumption.bulkCreate(seedAssumptions);
+    const assumptionCount = await Assumption.count();
+    if (force || assumptionCount === 0) {
+      console.log('[Seeder] Seeding Assumptions...');
+      await Assumption.bulkCreate(seedAssumptions);
+    }
 
     // 18. Seed Issues
-    console.log('[Seeder] Seeding Issues...');
-    await Issue.bulkCreate(seedIssues);
+    const issueCount = await Issue.count();
+    if (force || issueCount === 0) {
+      console.log('[Seeder] Seeding Issues...');
+      await Issue.bulkCreate(seedIssues);
+    }
 
     // 19. Seed Benefits
-    console.log('[Seeder] Seeding Benefits...');
-    await Benefit.bulkCreate(seedBenefits);
+    const benefitCount = await Benefit.count();
+    if (force || benefitCount === 0) {
+      console.log('[Seeder] Seeding Benefits...');
+      await Benefit.bulkCreate(seedBenefits);
+    }
 
     // 20. Seed Documents & Versions
-    console.log('[Seeder] Seeding Documents & Versions...');
-    await Document.bulkCreate(seedDocuments);
-    await DocumentVersion.bulkCreate(seedDocumentVersions);
+    const docCount = await Document.count();
+    if (force || docCount === 0) {
+      console.log('[Seeder] Seeding Documents & Versions...');
+      await Document.bulkCreate(seedDocuments);
+      await DocumentVersion.bulkCreate(seedDocumentVersions);
+    }
 
     // 21. Seed Contracts
-    console.log('[Seeder] Seeding Contracts...');
-    await Contract.bulkCreate(seedContracts);
+    const contractCount = await Contract.count();
+    if (force || contractCount === 0) {
+      console.log('[Seeder] Seeding Contracts...');
+      await Contract.bulkCreate(seedContracts);
+    }
 
     // 22. Seed Daily Plan Items
-    console.log('[Seeder] Seeding Daily Plan Items...');
-    await DailyPlanItem.bulkCreate(seedDailyPlanItems);
+    const dailyCount = await DailyPlanItem.count();
+    if (force || dailyCount === 0) {
+      console.log('[Seeder] Seeding Daily Plan Items...');
+      await DailyPlanItem.bulkCreate(seedDailyPlanItems);
+    }
+
+    // 23. Seed Default Workspace and assign projects and users
+    console.log('[Seeder] Ensuring default workspace and memberships...');
+    let legacyWs = await Workspace.findOne({ where: { name: 'Legacy PMO Workspace' } }) ||
+                   await Workspace.findOne({ where: { workspace_code: 'PMO1-LEG8' } });
+    if (!legacyWs) {
+      const creatorUser = (await User.findByPk('u1')) ? 'u1' : ((await User.findOne())?.id || 'u1');
+      legacyWs = await Workspace.create({
+        name: 'Legacy PMO Workspace',
+        description: 'Default workspace for pre-existing system projects.',
+        workspace_code: 'PMO1-LEG8',
+        created_by: creatorUser,
+        status: 'active'
+      });
+      console.log(`[Seeder] Created Legacy PMO Workspace (${legacyWs.id})`);
+    }
+
+    // Assign all projects without workspace_id
+    const unassignedProjects = await Project.findAll({ where: { workspace_id: null } });
+    for (const proj of unassignedProjects) {
+      proj.workspace_id = legacyWs.id;
+      await proj.save();
+    }
+    if (unassignedProjects.length > 0) {
+      console.log(`[Seeder] Assigned ${unassignedProjects.length} projects to Legacy PMO Workspace`);
+    }
+
+    // Enroll all active users into the legacy workspace
+    const allUsers = await User.findAll();
+    for (const u of allUsers) {
+      await WorkspaceMember.findOrCreate({
+        where: { workspace_id: legacyWs.id, user_id: u.id },
+        defaults: { status: 'active', joined_at: new Date() }
+      });
+    }
+    console.log(`[Seeder] Enrolled ${allUsers.length} users into Legacy PMO Workspace`);
 
     console.log('[Seeder] Database seeding completed successfully!');
-    process.exit(0);
+    return true;
   } catch (err) {
     console.error('[Seeder] Error during database seeding:', err);
-    process.exit(1);
+    throw err;
   }
 }
 
-runSeed();
+module.exports = {
+  seedDatabase,
+  seedUsers,
+  seedProjects,
+  seedTasks,
+  seedTaskCompletionHistory,
+  seedRisks,
+  seedEscalations,
+  seedNotifications,
+  seedActivityFeed,
+  seedAuditLog,
+  seedKnowledgeBase,
+  seedBudgetData,
+  seedVendors,
+  seedChangeRequests,
+  seedMeetings,
+  seedPrograms,
+  seedAssumptions,
+  seedIssues,
+  seedBenefits,
+  seedDocuments,
+  seedDocumentVersions,
+  seedContracts,
+  seedDailyPlanItems
+};
+
+if (require.main === module) {
+  seedDatabase({ force: true })
+    .then(() => {
+      process.exit(0);
+    })
+    .catch(() => {
+      process.exit(1);
+    });
+}

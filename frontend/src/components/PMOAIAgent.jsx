@@ -370,7 +370,7 @@ I can perform system updates directly in response to your requests. Try using th
     timestamp: new Date().toISOString()
   };
 
-  const API_BASE = 'http://localhost:5000/api';
+  const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
   // Fetch session history from MongoDB
   const fetchMessagesForSession = async (sessionId) => {

@@ -38,10 +38,24 @@ const getAuthHeaders = () => {
   return headers;
 };
 
-const resilientFetch = async (endpoint, options) => {
+const resilientFetch = async (endpoint, options, retries = 2, delayMs = 600) => {
   const apiBase = import.meta.env.VITE_API_URL || '/api';
-  const res = await fetch(`${apiBase}${endpoint}`, options);
-  return res;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(`${apiBase}${endpoint}`, options);
+      if (res.status === 503 && attempt < retries) {
+        await new Promise(r => setTimeout(r, delayMs));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      if (attempt < retries) {
+        await new Promise(r => setTimeout(r, delayMs));
+        continue;
+      }
+      throw err;
+    }
+  }
 };
 
 export const api = {
