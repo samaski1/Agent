@@ -3,7 +3,8 @@ import {
   predictProjectDelay, 
   recommendResource, 
   generateAIInsights, 
-  generateStandupBriefing, 
+  generateStandupBriefing,
+  generateAsyncStatusSummary, 
   getPortfolioMetrics 
 } from '../utils/aiEngine';
 import { generateDailyPlan } from '../data/mockData';
@@ -175,9 +176,13 @@ export function buildToolHandlers(state, dispatch, navigate) {
       };
     },
 
-    async generate_standup_briefing() {
-      const briefing = generateStandupBriefing(state.projects, state.tasks, state.escalations);
+    async generate_status_summary() {
+      const briefing = generateAsyncStatusSummary(state.projects, state.tasks, state.escalations);
       return briefing;
+    },
+
+    async generate_standup_briefing() {
+      return this.generate_status_summary();
     },
 
     async run_portfolio_risk_scan() {
@@ -191,7 +196,11 @@ export function buildToolHandlers(state, dispatch, navigate) {
           priority: ins.priority,
           title: ins.title,
           detail: ins.detail,
-          suggestedAction: ins.action
+          suggestedAction: ins.action,
+          actionType: ins.actionType,
+          taskId: ins.taskId,
+          projectId: ins.projectId,
+          riskId: ins.riskId
         }))
       };
     },

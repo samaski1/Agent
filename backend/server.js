@@ -446,36 +446,42 @@ app.post('/api/logs', (req, res) => {
 });
 
 // Local JS Fallback Predictor (runs if python is not installed on the system)
-function fallbackPredictor(task, history, users) {
-  const taskType = task.taskType || 'Backend';
+function fallbackPredictor(task, history = [], users = []) {
+  const taskType = task.taskType || task.task_type || 'Backend';
   const complexity = task.complexity || 'Medium';
   const priority = parseInt(task.priority) || 3;
-  const assigneeId = task.assigneeId;
+  const assigneeId = task.assigneeId || task.assignee_id;
+  const taskManualEst = parseFloat(task.estimatedHours || task.estimated_hours || 0);
 
   const baselineEstimates = { Low: 8.0, Medium: 20.0, High: 50.0 };
-  const baseline = baselineEstimates[complexity] || 20.0;
+  let baseline = baselineEstimates[complexity] || 20.0;
+  if (taskManualEst > 0) baseline = taskManualEst;
 
-  if (!history || history.length === 0) {
+  // Edge Case 2: Brand new task category never completed by anyone
+  const tasksOfType = history.filter(h => (h.taskType === taskType || h.task_type === taskType));
+  if (!history || history.length === 0 || tasksOfType.length === 0) {
     return {
       predictedHours: baseline,
-      confidence: 60,
+      confidence: 40,
       basedOn: 0,
-      adjustmentReason: `Using default baseline estimate for a ${complexity}-complexity task.`
+      status: 'insufficient_data',
+      confidenceLabel: 'insufficient data — first time estimate',
+      adjustmentReason: 'insufficient data — first time estimate'
     };
   }
 
   const now = new Date();
   const scoredTasks = history.map(item => {
     let similarityScore = 0;
-    if (item.taskType === taskType) similarityScore += 40;
+    if (item.taskType === taskType || item.task_type === taskType) similarityScore += 40;
     if (item.complexity === complexity) similarityScore += 30;
     if (parseInt(item.priority) === priority) similarityScore += 10;
-    if (assigneeId && item.assigneeId === assigneeId) similarityScore += 20;
+    if (assigneeId && (item.assigneeId === assigneeId || item.assignee_id === assigneeId)) similarityScore += 20;
 
     let recencyWeight = 1.0;
-    if (item.completedAt) {
+    if (item.completedAt || item.completed_at) {
       try {
-        const completedAt = new Date(item.completedAt);
+        const completedAt = new Date(item.completedAt || item.completed_at);
         const ageDays = (now - completedAt) / (1000 * 60 * 60 * 24);
         recencyWeight = Math.exp(-Math.max(0, ageDays) / 60.0);
       } catch (e) {}
@@ -493,17 +499,43 @@ function fallbackPredictor(task, history, users) {
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 8);
 
+  // Edge Case 1: Candidate has ZERO completed tasks of this task_type
+  const candidateTypeTasks = history.filter(h => 
+    (h.assigneeId === assigneeId || h.assignee_id === assigneeId) &&
+    (h.taskType === taskType || h.task_type === taskType) &&
+    (h.status === 'Completed' || (h.loggedHours > 0 || h.logged_hours > 0))
+  );
+  const isCandidateFirstTime = Boolean(assigneeId && candidateTypeTasks.length === 0);
+
+  // If candidate has zero tasks of this type, fall back to team-wide tasks of this task_type
+  if (isCandidateFirstTime) {
+    const teamTypeMatches = scoredTasks.filter(x => (x.item.taskType === taskType || x.item.task_type === taskType));
+    if (teamTypeMatches.length > 0) {
+      matches.splice(0, matches.length, ...teamTypeMatches.sort((a, b) => b.weight - a.weight).slice(0, 8));
+    }
+  }
+
   let predictedHours = baseline;
   let confidence = 60;
   let basedOn = matches.length;
+  let status = 'confident';
+  let confidenceLabel = 'confident';
   let adjustmentReason = `Using default baseline estimate for a ${complexity}-complexity task.`;
 
   if (matches.length > 0) {
+    // Edge Case 15: Outlier capping (Winsorization)
+    const rawHours = matches.map(m => parseFloat(m.item.loggedHours || m.item.logged_hours || m.item.estimatedHours || m.item.estimated_hours || 0.0));
+    const sorted = [...rawHours].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    const med = sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    const cap = med > 0 ? med * 2.5 : Infinity;
+    const cappedHours = rawHours.map(h => Math.min(h, cap));
+
     let weightedHoursSum = 0;
     let totalWeight = 0;
 
-    matches.forEach(m => {
-      const logged = parseFloat(m.item.loggedHours || m.item.estimatedHours || 0.0);
+    matches.forEach((m, idx) => {
+      const logged = cappedHours[idx];
       weightedHoursSum += logged * m.weight;
       totalWeight += m.weight;
     });
@@ -515,7 +547,13 @@ function fallbackPredictor(task, history, users) {
 
     confidence = Math.min(95, 60 + (matches.length * 4) + Math.floor(matches[0].similarity / 4));
 
-    const avgHistEst = matches.reduce((sum, m) => sum + parseFloat(m.item.estimatedHours || 1.0), 0) / matches.length;
+    if (isCandidateFirstTime) {
+      confidence = Math.min(confidence, 45);
+      confidenceLabel = 'low confidence';
+      status = 'low_confidence';
+    }
+
+    const avgHistEst = matches.reduce((sum, m) => sum + parseFloat(m.item.estimatedHours || m.item.estimated_hours || 1.0), 0) / matches.length;
     const ratio = predictedHours / avgHistEst;
 
     let userName = 'Unassigned';
@@ -525,23 +563,40 @@ function fallbackPredictor(task, history, users) {
     }
     const userStr = assigneeId ? ` when assigned to ${userName}` : '';
 
-    if (ratio > 1.15) {
+    if (isCandidateFirstTime) {
+      adjustmentReason = `Candidate has 0 completed ${taskType} tasks; prediction falls back to team-wide average with low confidence.`;
+    } else if (ratio > 1.15) {
       const pct = Math.round((ratio - 1.0) * 100);
-      adjustmentReason = `Python ML Engine adjusted estimate upwards by ${pct}% because similar ${taskType} tasks${userStr} historically show scope overruns.`;
+      adjustmentReason = `AI Engine adjusted estimate upwards by ${pct}% because similar ${taskType} tasks${userStr} historically show scope overruns.`;
     } else if (ratio < 0.85) {
       const pct = Math.round((1.0 - ratio) * 100);
-      adjustmentReason = `Python ML Engine adjusted estimate downwards by ${pct}% because similar ${taskType} tasks${userStr} historically finish ahead of schedule.`;
+      adjustmentReason = `AI Engine adjusted estimate downwards by ${pct}% because similar ${taskType} tasks${userStr} historically finish ahead of schedule.`;
     } else {
-      adjustmentReason = `Estimate verified by Python ML Engine matching ${matches.length} similar completed ${taskType} tasks.`;
+      adjustmentReason = `Estimate verified by AI Engine matching ${matches.length} similar completed ${taskType} tasks.`;
     }
+  }
+
+  // Edge Case 16: Sanity-check floor
+  if (predictedHours <= 0) {
+    predictedHours = baseline > 0 ? baseline : 8.0;
+    confidence = 35;
+    status = 'insufficient_data';
+    confidenceLabel = 'insufficient data — first time estimate';
+    adjustmentReason = 'insufficient data — first time estimate';
   }
 
   return {
     predictedHours,
     confidence,
     basedOn,
-    adjustmentReason
+    status,
+    confidenceLabel,
+    isLowConfidence: isCandidateFirstTime,
+    isInsufficientData: status === 'insufficient_data',
+    adjustmentReason,
+    retrainingCadenceDays: 7
   };
+
 }
 
 // API endpoint for Python-based ETA predictions

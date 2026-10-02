@@ -172,8 +172,11 @@ const seedRisks = [
 ];
 
 const seedEscalations = [
-  { id: 'esc1', projectId: 'p2', title: 'JVM leaks blocking concurrency tests', detail: 'The payment kernel crashes during high-throughput tests. Needs engineering reviews.', level: 'PMO', status: 'Open', raisedById: 'u2', assignedToId: 'u1', priority: 'Critical', raisedDate: '2026-06-15', dueDate: '2026-06-22' },
-  { id: 'esc2', projectId: 'p3', title: 'Rallip UI layouts pending feedback', detail: 'Bulk tax layouts blocked by design reviews. Requesting fast-track signoffs.', level: 'Manager', status: 'Acknowledged', raisedById: 'u3', assignedToId: 'u7', priority: 'High', raisedDate: '2026-06-18', dueDate: '2026-06-25' }
+  { id: 'esc1', projectId: 'p2', title: 'JVM leaks blocking concurrency tests', detail: 'The payment kernel crashes during high-throughput tests. Needs engineering reviews.', level: 'PMO', status: 'Open', raisedById: 'u2', assignedToId: 'u1', priority: 'Critical', raisedDate: '2026-06-15', dueDate: '2026-06-22', taskId: 't2' },
+  { id: 'esc2', projectId: 'p3', title: 'Rallip UI layouts pending feedback', detail: 'Bulk tax layouts blocked by design reviews. Requesting fast-track signoffs.', level: 'Manager', status: 'Open', raisedById: 'u3', assignedToId: 'u7', priority: 'High', raisedDate: '2026-06-18', dueDate: '2026-06-25', taskId: 't8' },
+  { id: 'esc3', projectId: 'p1', title: 'Commercial Lending API Gateway Block', detail: 'Task "Implement backend API endpoints for commercial lending" is Blocked pending schema signoff.', level: 'PMO', status: 'Open', raisedById: 'u8', assignedToId: 'u1', priority: 'Critical', raisedDate: '2026-06-15', dueDate: '2026-06-28', taskId: 't10' },
+  { id: 'esc4', projectId: 'p2', title: 'PMO Lending Audit Compliance Block', detail: 'Task "Verify PMO Audit Lending Compliance" is Blocked pending gateway performance tuning.', level: 'PMO', status: 'Open', raisedById: 'u1', assignedToId: 'u2', priority: 'Critical', raisedDate: '2026-06-20', dueDate: '2026-07-02', taskId: 't13' },
+  { id: 'esc5', projectId: 'p1', title: 'Commercial Lending Frontend UI Forms Block', detail: 'Task "Develop React frontend forms for commercial lending" is Blocked pending backend API completion.', level: 'Manager', status: 'Open', raisedById: 'u4', assignedToId: 'u2', priority: 'High', raisedDate: '2026-06-16', dueDate: '2026-07-01', taskId: 't11' }
 ];
 
 const seedNotifications = [
@@ -223,15 +226,15 @@ const seedChangeRequests = [
 const seedMeetings = [
   {
     id: 'm1',
-    subject: 'Project Sun Dharma Daily Standup',
+    subject: 'Project Sun Dharma Technical Architecture Review',
     date: '2026-06-24',
     startTime: '10:00 AM',
     endTime: '10:30 AM',
     platform: 'Teams',
     organizer: 'Thrishin Anchan',
     attendees: ['Sachin Maski', 'Pratik Deshmukh', 'Sneha Patel'],
-    description: 'Daily synchronization to align on active tasks, discuss dependency blocks, and review milestone progress.',
-    link: 'https://teams.microsoft.com/l/meetup-join/standup-sun-dharma',
+    description: 'Technical alignment and architecture review for Sun Dharma commercial credit line.',
+    link: 'https://teams.microsoft.com/l/meetup-join/arch-review-sun-dharma',
     synced: true,
     actionItems: [
       { id: 'ma1_1', title: 'Review API gateway routing constraints', assigneeId: 'u3', status: 'Pending' },

@@ -742,7 +742,7 @@ async function runAllRolesComponentTests() {
       user: actors.manager,
       body: {
         id: 'meet_test_1',
-        subject: 'UPI Integration Standup',
+        subject: 'UPI Integration Architecture Sync',
         date: '2026-09-02',
         startTime: '10:00 AM',
         endTime: '10:30 AM',

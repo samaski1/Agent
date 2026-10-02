@@ -92,21 +92,12 @@ export default function TopBar() {
   };
 
   // Check if there is an active meeting reminder starting soon
-  const getActiveMeetingAlert = () => {
-    if (!currentUser || !meetings || meetings.length === 0) return null;
-    
-    // Calendar must be connected
-    const { outlookConnected, teamsConnected } = integrations;
-    if (!outlookConnected && !teamsConnected) return null;
+  const [statusDismissed, setStatusDismissed] = useState(false);
 
-    // Scan for relevant synced meetings for this user that are not dismissed
-    return meetings.find(m => {
-      const isUserAttendee = m.attendees?.some(name => name === currentUser.name) || m.organizer === currentUser.name;
-      return isUserAttendee && m.synced && !m.reminderResolved;
-    });
-  };
-
-  const activeMeeting = getActiveMeetingAlert();
+  // Real-time task visibility (replaces scheduled daily standup reminders)
+  const blockedTasks = (tasks || []).filter(t => t.status === 'Blocked');
+  const criticalBlockers = blockedTasks.filter(t => t.priority === 'Critical' || t.severity === 'Critical');
+  const inProgressCount = (tasks || []).filter(t => t.status === 'In Progress').length;
 
   const totalResultsCount = searchResults.projects.length + searchResults.tasks.length + searchResults.users.length + searchResults.articles.length;
 
@@ -129,19 +120,19 @@ export default function TopBar() {
           <span className="shortcut-badge">⌘K</span>
         </div>
 
-        {/* Sync Alert HUD Banner */}
-        {activeMeeting && (
+        {/* Real-Time Async Status Visibility HUD (Standup Elimination Applied) */}
+        {!statusDismissed && (blockedTasks.length > 0 || inProgressCount > 0) && (
           <div style={{
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            backgroundColor: activeMeeting.platform === 'Teams' ? 'rgba(70, 36, 70, 0.12)' : 'rgba(0, 120, 212, 0.12)',
-            border: `1px solid ${activeMeeting.platform === 'Teams' ? 'rgba(198, 180, 198, 0.25)' : 'rgba(143, 178, 255, 0.25)'}`,
+            backgroundColor: criticalBlockers.length > 0 ? 'rgba(239, 68, 68, 0.10)' : 'rgba(59, 130, 246, 0.10)',
+            border: `1px solid ${criticalBlockers.length > 0 ? 'rgba(239, 68, 68, 0.3)' : 'rgba(59, 130, 246, 0.25)'}`,
             borderRadius: '4px',
             padding: '4px 10px',
             fontSize: '11px',
             marginLeft: '16px',
-            maxWidth: '360px',
+            maxWidth: '430px',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap'
@@ -149,27 +140,27 @@ export default function TopBar() {
             <span style={{ 
               width: '6px', 
               height: '6px', 
-              backgroundColor: activeMeeting.platform === 'Teams' ? '#c8b4c8' : '#0078d4', 
+              backgroundColor: criticalBlockers.length > 0 ? '#ef4444' : '#3b82f6', 
               borderRadius: '50%',
-              display: 'inline-block' 
+              display: 'inline-block',
+              boxShadow: criticalBlockers.length > 0 ? '0 0 6px #ef4444' : 'none'
             }} />
             <span style={{ color: 'var(--text-secondary)' }}>
-              <strong>{activeMeeting.platform} Alert:</strong> "{activeMeeting.subject}" ({activeMeeting.startTime})
+              <strong style={{ color: criticalBlockers.length > 0 ? '#ef4444' : 'var(--text-primary)' }}>Live Pulse:</strong>{' '}
+              {criticalBlockers.length > 0 
+                ? `${criticalBlockers.length} critical blocker${criticalBlockers.length > 1 ? 's' : ''} surfaced · ${inProgressCount} in flight`
+                : `${blockedTasks.length} blocker(s) surfaced directly · ${inProgressCount} in flight`}
             </span>
             <div style={{ display: 'flex', gap: '6px', marginLeft: '6px' }}>
-              {activeMeeting.link && (
-                <a 
-                  href={activeMeeting.link} 
-                  target="_blank" 
-                  rel="noreferrer"
-                  className="btn btn-primary"
-                  style={{ padding: '1px 8px', fontSize: '9px', display: 'flex', alignItems: 'center', gap: '3px', textDecoration: 'none' }}
-                >
-                  <Video size={10} /> Join Call
-                </a>
-              )}
               <button 
-                onClick={() => dispatch({ type: 'UPDATE_MEETING', payload: { id: activeMeeting.id, reminderResolved: true } })}
+                onClick={() => navigate('/tasks')}
+                className="btn btn-primary"
+                style={{ padding: '1px 8px', fontSize: '9px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}
+              >
+                View Tasks →
+              </button>
+              <button 
+                onClick={() => setStatusDismissed(true)}
                 className="btn btn-ghost"
                 style={{ padding: '1px 6px', fontSize: '9px', color: 'var(--text-muted)' }}
               >

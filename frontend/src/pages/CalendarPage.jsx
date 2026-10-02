@@ -866,7 +866,7 @@ export default function CalendarPage() {
                     type="text" 
                     className="form-input" 
                     required
-                    placeholder="e.g. Project standup, Board steering alignment"
+                    placeholder="e.g. Architecture review, Board steering alignment"
                     value={formSubject}
                     onChange={e => setFormSubject(e.target.value)}
                   />

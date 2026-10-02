@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { X, Calendar, Clock, AlertTriangle, HeartPulse, UserPlus } from 'lucide-react';
+import { X, Calendar, Clock, AlertTriangle, HeartPulse, UserPlus, Play, Pause, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { recommendBestResource, getSelfHealingActions, predictETA } from '../utils/learningEngine';
 
 export default function TaskDetailModal({ isOpen, onClose, taskId }) {
   const { state, dispatch } = useApp();
-  const { tasks, projects, users, dependencies, currentUser, taskCompletionHistory = [] } = state;
+  const { tasks, projects, users, dependencies, currentUser, escalations = [], taskCompletionHistory = [] } = state;
 
   const task = tasks.find(t => t.id === taskId);
   const project = task ? projects.find(p => p.id === task.projectId) : null;
@@ -18,8 +18,41 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
     loggedHours: 0
   });
 
+  const [isAssigning, setIsAssigning] = useState(false);
   const [resourceRecommendations, setResourceRecommendations] = useState(null);
   const [loadingPrediction, setLoadingPrediction] = useState(false);
+
+  const handleQuickStart = () => {
+    setFormData(prev => ({ ...prev, status: 'In Progress' }));
+    dispatch({
+      type: 'START_TASK',
+      payload: { taskId: task?.id, assigneeName: currentUser?.name || 'Assignee' }
+    });
+  };
+
+  const handleQuickPause = () => {
+    setFormData(prev => ({ ...prev, status: 'Paused' }));
+    dispatch({
+      type: 'PAUSE_TASK',
+      payload: { taskId: task?.id, assigneeName: currentUser?.name || 'Assignee' }
+    });
+  };
+
+  const handleQuickResume = () => {
+    setFormData(prev => ({ ...prev, status: 'In Progress' }));
+    dispatch({
+      type: 'RESUME_TASK',
+      payload: { taskId: task?.id, assigneeName: currentUser?.name || 'Assignee' }
+    });
+  };
+
+  const handleQuickComplete = () => {
+    setFormData(prev => ({ ...prev, status: 'Completed', progress: 100 }));
+    dispatch({
+      type: 'COMPLETE_TASK',
+      payload: { taskId: task?.id, assigneeName: currentUser?.name || 'Assignee' }
+    });
+  };
 
   useEffect(() => {
     if (task) {
@@ -76,21 +109,31 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
               if (r.ok) {
                 const d = await r.json();
                 if (d && typeof d.predictedHours === 'number') {
-                  return d.predictedHours;
+                  return {
+                    predictedHours: d.predictedHours,
+                    isLowConfidence: d.status === 'low_confidence' || d.confidenceLabel === 'low confidence',
+                    isInsufficientData: d.status === 'insufficient_data' || d.confidenceLabel === 'insufficient data — first time estimate',
+                    confidenceLabel: d.confidenceLabel || 'confident'
+                  };
                 }
               }
             } catch (e) {}
             // Offline heuristic fallback: compute via built-in self-learning ETA prediction model
             const localPred = predictETA({ ...taskInput, assigneeId: uId }, taskCompletionHistory, users);
-            return localPred?.predictedHours || 20.0;
+            return {
+              predictedHours: localPred?.predictedHours || 20.0,
+              isLowConfidence: Boolean(localPred?.isLowConfidence),
+              isInsufficientData: Boolean(localPred?.isInsufficientData),
+              confidenceLabel: localPred?.confidenceLabel || 'confident'
+            };
           };
 
-          const recHours = await getSpecificETA(rec.recommended.userId);
-          const recommendedWithETA = { ...rec.recommended, predictedHours: recHours };
+          const recEta = await getSpecificETA(rec.recommended.userId);
+          const recommendedWithETA = { ...rec.recommended, ...recEta };
 
           const alternativesWithETA = await Promise.all(rec.alternatives.map(async alt => {
-            const altHours = await getSpecificETA(alt.userId);
-            return { ...alt, predictedHours: altHours };
+            const altEta = await getSpecificETA(alt.userId);
+            return { ...alt, ...altEta };
           }));
 
           setResourceRecommendations({
@@ -145,6 +188,41 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
       type: 'UPDATE_TASK',
       payload: updatedTask
     });
+
+    // Auto-escalate if task was moved to Blocked
+    if (formData.status === 'Blocked' && task.status !== 'Blocked') {
+      const existingEsc = (escalations || []).find(e => (e.taskId === task.id || e.title?.includes(task.title)) && e.status !== 'Resolved');
+      if (!existingEsc) {
+        dispatch({
+          type: 'ADD_ESCALATION',
+          payload: {
+            id: `esc_auto_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+            projectId: task.projectId,
+            taskId: task.id,
+            title: `Blocked: ${task.title}`,
+            detail: `Task "${task.title}" was marked as Blocked in Task Details. Auto-escalated for immediate PMO clearance.`,
+            priority: task.priority === 'Critical' ? 'Critical' : 'High',
+            status: 'Open',
+            level: 'PMO',
+            raisedById: currentUser?.id || 'u1',
+            assignedToId: project?.managerId || 'u1',
+            raisedDate: new Date().toISOString().split('T')[0],
+            dueDate: task.deadline || new Date().toISOString().split('T')[0]
+          }
+        });
+      }
+    }
+
+    // Auto-resolve escalation if task was moved OUT of Blocked
+    if (task.status === 'Blocked' && formData.status !== 'Blocked') {
+      const matchingEsc = (escalations || []).find(e => (e.taskId === task.id || e.title?.includes(task.title)) && e.status !== 'Resolved');
+      if (matchingEsc) {
+        dispatch({
+          type: 'RESOLVE_ESCALATION',
+          payload: matchingEsc.id
+        });
+      }
+    }
 
     // Determine details for audit logging
     const changes = [];
@@ -252,6 +330,72 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
               </div>
             )}
 
+            {/* Task Tracking Action Controls */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 14px',
+              borderRadius: '8px',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
+              flexWrap: 'wrap',
+              gap: '8px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Status:</span>
+                <span className={`badge ${formData.status === 'Completed' ? 'badge-success' : formData.status === 'Blocked' ? 'badge-danger' : formData.status === 'In Progress' ? 'badge-info' : formData.status === 'Paused' ? 'badge-warning' : 'badge-ghost'}`} style={{ fontSize: '10px' }}>
+                  {formData.status || 'To Do'}
+                </span>
+                <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
+                  ({formData.progress || 0}%)
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                {formData.status !== 'In Progress' && formData.status !== 'Completed' && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ fontSize: '11px', padding: '4px 10px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                    onClick={handleQuickStart}
+                  >
+                    <Play size={12} fill="currentColor" /> Start Task
+                  </button>
+                )}
+                {formData.status === 'In Progress' && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ fontSize: '11px', padding: '4px 10px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                    onClick={handleQuickPause}
+                  >
+                    <Pause size={12} /> Pause Task
+                  </button>
+                )}
+                {formData.status === 'Paused' && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ fontSize: '11px', padding: '4px 10px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                    onClick={handleQuickResume}
+                  >
+                    <RotateCcw size={12} /> Resume Task
+                  </button>
+                )}
+                {formData.status !== 'Completed' && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ fontSize: '11px', padding: '4px 10px', color: 'var(--success)', display: 'flex', alignItems: 'center', gap: '4px' }}
+                    onClick={handleQuickComplete}
+                  >
+                    <CheckCircle2 size={12} /> Complete Task
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="grid-2" style={{ marginBottom: '4px' }}>
               <div className="form-group">
                 <label className="form-label">Task Status</label>
@@ -266,6 +410,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                 >
                   <option value="To Do">To Do</option>
                   <option value="In Progress">In Progress</option>
+                  <option value="Paused">Paused</option>
                   <option value="Blocked">Blocked</option>
                   <option value="Review">Review</option>
                   <option value="Completed">Completed</option>
@@ -309,22 +454,43 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                       border: formData.assigneeId === resourceRecommendations.recommended.userId ? '1.5px solid var(--accent-cyan)' : '1px solid rgba(6,182,212,0.22)',
                       borderRadius: '6px', padding: '6px 8px',
                       background: formData.assigneeId === resourceRecommendations.recommended.userId ? 'rgba(6,182,212,0.12)' : 'rgba(255,255,255,0.01)',
-                      color: '#fff', cursor: currentUser?.role === 'Team Member' ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left'
+                      color: '#fff', cursor: (currentUser?.role === 'Team Member' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
+                      opacity: isAssigning ? 0.7 : 1
                     }}
                     onClick={() => {
-                      if (currentUser?.role !== 'Team Member') {
+                      if (currentUser?.role !== 'Team Member' && !isAssigning) {
+                        setIsAssigning(true);
                         setFormData({ ...formData, assigneeId: resourceRecommendations.recommended.userId });
+                        setTimeout(() => setIsAssigning(false), 500);
                       }
                     }}
-                    disabled={currentUser?.role === 'Team Member'}
+                    disabled={currentUser?.role === 'Team Member' || isAssigning}
                   >
                     <span style={{ fontSize: '10.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      ⭐ {resourceRecommendations.recommended.name}
+                      {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 ? '⭐' : '👤'} {resourceRecommendations.recommended.name}
+                      {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 && (
+                        <span style={{ fontSize: '8.5px', padding: '0 4px', borderRadius: '3px', background: 'rgba(6,182,212,0.25)', color: 'var(--accent-cyan)' }}>Suggested</span>
+                      )}
                     </span>
-                    <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {resourceRecommendations.recommended.score}%</span>
-                    <span style={{ fontSize: '10px', color: 'var(--accent-cyan)', fontWeight: 600, marginTop: '2px' }}>
-                      Estimate: {resourceRecommendations.recommended.predictedHours} hrs
-                    </span>
+                    <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore}%</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginTop: '2px' }}>
+                      <span style={{ fontSize: '10px', color: 'var(--accent-cyan)', fontWeight: 600 }}>
+                        Estimate: {resourceRecommendations.recommended.predictedHours} hrs
+                      </span>
+                      {resourceRecommendations.recommended.isInsufficientData ? (
+                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)', fontWeight: 600 }}>
+                          ℹ️ Insufficient Data
+                        </span>
+                      ) : resourceRecommendations.recommended.isLowConfidence ? (
+                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)', fontWeight: 600 }}>
+                          ⚠️ Low Confidence (Team Avg)
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'rgba(16,185,129,0.15)', color: '#34d399', border: '1px solid rgba(16,185,129,0.3)', fontWeight: 600 }}>
+                          ✓ Confident
+                        </span>
+                      )}
+                    </div>
                   </button>
 
                   {/* Alternative Suggestion Options */}
@@ -336,20 +502,34 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                         border: formData.assigneeId === alt.userId ? '1.5px solid var(--accent-cyan)' : '1px solid rgba(255,255,255,0.06)',
                         borderRadius: '6px', padding: '6px 8px',
                         background: formData.assigneeId === alt.userId ? 'rgba(6,182,212,0.12)' : 'rgba(255,255,255,0.01)',
-                        color: '#fff', cursor: currentUser?.role === 'Team Member' ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left'
+                        color: '#fff', cursor: (currentUser?.role === 'Team Member' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
+                        opacity: isAssigning ? 0.7 : 1
                       }}
                       onClick={() => {
-                        if (currentUser?.role !== 'Team Member') {
+                        if (currentUser?.role !== 'Team Member' && !isAssigning) {
+                          setIsAssigning(true);
                           setFormData({ ...formData, assigneeId: alt.userId });
+                          setTimeout(() => setIsAssigning(false), 500);
                         }
                       }}
-                      disabled={currentUser?.role === 'Team Member'}
+                      disabled={currentUser?.role === 'Team Member' || isAssigning}
                     >
                       <span style={{ fontSize: '10.5px', fontWeight: 600 }}>👤 {alt.name}</span>
-                      <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {alt.score}%</span>
-                      <span style={{ fontSize: '10px', color: 'var(--success)', fontWeight: 600, marginTop: '2px' }}>
-                        Estimate: {alt.predictedHours} hrs
-                      </span>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {alt.score || alt.matchScore}%</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginTop: '2px' }}>
+                        <span style={{ fontSize: '10px', color: 'var(--success)', fontWeight: 600 }}>
+                          Estimate: {alt.predictedHours} hrs
+                        </span>
+                        {alt.isInsufficientData ? (
+                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)', fontWeight: 600 }}>
+                            ℹ️ Insufficient Data
+                          </span>
+                        ) : alt.isLowConfidence ? (
+                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)', fontWeight: 600 }}>
+                            ⚠️ Low Confidence
+                          </span>
+                        ) : null}
+                      </div>
                     </button>
                   ))}
                 </div>

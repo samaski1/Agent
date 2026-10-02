@@ -7,7 +7,7 @@ import { Plus, Filter, AlertCircle } from 'lucide-react';
 
 export default function Tasks() {
   const { state, dispatch } = useApp();
-  const { tasks, projects, users, currentUser } = state;
+  const { tasks, projects, users, currentUser, escalations = [] } = state;
 
   const [selectedProject, setSelectedProject] = useState('All');
   const [selectedPriority, setSelectedPriority] = useState('All');
@@ -42,6 +42,42 @@ export default function Tasks() {
         type: 'UPDATE_TASK_STATUS',
         payload: { id: taskId, status: targetStatus }
       });
+
+      // Auto-escalate if moved to Blocked
+      if (targetStatus === 'Blocked') {
+        const existingEsc = (escalations || []).find(esc => (esc.taskId === taskId || esc.title?.includes(task.title)) && esc.status !== 'Resolved');
+        if (!existingEsc) {
+          const proj = projects.find(p => p.id === task.projectId);
+          dispatch({
+            type: 'ADD_ESCALATION',
+            payload: {
+              id: `esc_auto_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+              projectId: task.projectId,
+              taskId: task.id,
+              title: `Blocked: ${task.title}`,
+              detail: `Task "${task.title}" was moved to Blocked on Kanban board. Auto-escalated for immediate PMO clearance.`,
+              priority: task.priority === 'Critical' ? 'Critical' : 'High',
+              status: 'Open',
+              level: 'PMO',
+              raisedById: currentUser?.id || 'u1',
+              assignedToId: proj?.managerId || 'u1',
+              raisedDate: new Date().toISOString().split('T')[0],
+              dueDate: task.deadline || new Date().toISOString().split('T')[0]
+            }
+          });
+        }
+      }
+
+      // Auto-resolve escalation if moved OUT of Blocked
+      if (task.status === 'Blocked' && targetStatus !== 'Blocked') {
+        const matchingEsc = (escalations || []).find(esc => (esc.taskId === taskId || esc.title?.includes(task.title)) && esc.status !== 'Resolved');
+        if (matchingEsc) {
+          dispatch({
+            type: 'RESOLVE_ESCALATION',
+            payload: matchingEsc.id
+          });
+        }
+      }
 
       dispatch({
         type: 'ADD_AUDIT_LOG',
@@ -207,6 +243,23 @@ export default function Tasks() {
                       
                       <div className="kanban-card-project">
                         {proj ? proj.code : 'IND'}
+                      </div>
+
+                      {/* Lightweight Progress Bar */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '6px', marginBottom: '4px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: 'var(--text-muted)' }}>
+                          <span>Progress</span>
+                          <span style={{ fontFamily: 'var(--font-mono)' }}>{task.progress || 0}%</span>
+                        </div>
+                        <div className="progress-bar" style={{ height: '3px' }}>
+                          <div 
+                            className="progress-fill" 
+                            style={{ 
+                              width: `${task.progress || 0}%`,
+                              backgroundColor: (task.progress || 0) === 100 ? 'var(--success)' : task.status === 'Blocked' ? 'var(--danger)' : 'var(--accent)'
+                            }} 
+                          />
+                        </div>
                       </div>
 
                       <div className="kanban-card-footer">

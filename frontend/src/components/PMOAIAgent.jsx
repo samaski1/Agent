@@ -452,12 +452,16 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
           
           if (dbSessions.length > 0) {
             // Found sessions on server, set them
-            // Initialize each with an empty messages list
-            const sessionsWithEmptyMsg = dbSessions.map(s => ({ ...s, messages: [] }));
-            setSessions(sessionsWithEmptyMsg);
+            // Clean any legacy standup titles to match async framing
+            const sanitized = dbSessions.map(s => ({
+              ...s,
+              title: (s.title && s.title.toLowerCase().includes('stand')) ? 'Async Status Summary' : s.title,
+              messages: []
+            }));
+            setSessions(sanitized);
             
             // Set active session to the most recent one
-            const activeId = dbSessions[0].id;
+            const activeId = sanitized[0].id;
             setActiveSessionId(activeId);
             
             // Fetch messages for active session
@@ -477,24 +481,28 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
         if (localStored) {
           const parsed = JSON.parse(localStored);
           if (parsed.length > 0) {
+            // Clean any legacy standup titles to match async framing
+            const sanitizedLocal = parsed.map(s => ({
+              ...s,
+              title: (s.title && s.title.toLowerCase().includes('stand')) ? 'Async Status Summary' : s.title
+            }));
+            
             // Attempt to bulk sync local history to MongoDB backend
             try {
               const syncRes = await fetch(`${API_BASE}/sessions/bulk-sync`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userId: currentUser.id, sessions: parsed })
+                body: JSON.stringify({ userId: currentUser.id, sessions: sanitizedLocal })
               });
               if (syncRes.ok) {
                 console.log('Successfully synced local chat sessions to MongoDB.');
-                // Retain local copy as offline-first fallback
-                // localStorage.removeItem(userSessionKey);
               }
             } catch (syncErr) {
               console.error('Failed to sync to DB, sticking to local memory:', syncErr);
             }
             
-            setSessions(parsed);
-            setActiveSessionId(parsed[0].id);
+            setSessions(sanitizedLocal);
+            setActiveSessionId(sanitizedLocal[0].id);
             return;
           }
         }
@@ -721,7 +729,11 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
     const updatedMessages = [...(currentSession.messages || []), userMsg];
     
     const isDefaultTitle = currentSession.title === 'Orchestrator Control' || currentSession.title.startsWith('Session');
-    const newTitle = isDefaultTitle ? text.substring(0, 24) : currentSession.title;
+    const newTitle = isDefaultTitle 
+      ? (text.toLowerCase().includes('status summary') || text.toLowerCase().includes('standup') 
+          ? 'Async Status Summary' 
+          : text.substring(0, 24)) 
+      : currentSession.title;
     
     setSessions(prev => prev.map(s => 
       s.id === currentSession.id 
@@ -785,13 +797,12 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
 
   const quickActions = [
     { label: 'Risk Scan', prompt: 'Run a portfolio risk scan and list flagged insights.' },
-    { label: 'Standup Briefing', prompt: 'Generate the daily standup briefing.' },
+    { label: 'Status Summary', prompt: 'Generate a real-time async status summary.' },
     { label: 'Health Index', prompt: 'Show me the portfolio health metrics.' },
     { label: 'Overdue Tasks', prompt: 'List all overdue tasks in the portfolio.' },
     { label: 'Open Escalations', prompt: 'Fetch open escalations and status.' },
     { label: 'Capacity Forecast', prompt: 'Provide a resource capacity forecast.' },
-    { label: 'Sync Calendar', prompt: 'Sync my Outlook and Teams calendars.' },
-    { label: 'Book Standup', prompt: 'Schedule a Teams meeting called Standup Alignment with Priya and Arjun tomorrow at 10 AM.' }
+    { label: 'Sync Calendar', prompt: 'Sync my Outlook and Teams calendars.' }
   ];
 
   const getStatusIcon = (status) => {

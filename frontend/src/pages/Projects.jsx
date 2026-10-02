@@ -1,20 +1,25 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
+import { useApp, selectProjects } from '../context/AppContext';
+import { ENABLE_FINANCIAL_METRICS } from '../config/features';
 import CreateProjectModal from '../components/CreateProjectModal';
-import { Plus, Calendar, DollarSign, ArrowRight, FolderKanban } from 'lucide-react';
+import { Plus, Calendar, DollarSign, ArrowRight, FolderKanban, Layers } from 'lucide-react';
 
 export default function Projects() {
   const { state } = useApp();
   const navigate = useNavigate();
-  const { projects, currentUser } = state;
+  const { currentUser, activeWorkspace, activeWorkspaceId, workspaces } = state;
   
   const [activeTab, setActiveTab] = useState('All');
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
   const canCreate = currentUser?.role === 'PMO' || currentUser?.role === 'Manager';
 
-  const filteredProjects = projects.filter(p => {
+  // Workspace-aware project filtering
+  const currentWorkspace = activeWorkspace || workspaces?.find(w => w.id === activeWorkspaceId);
+  const scopedProjects = selectProjects(state);
+
+  const filteredProjects = scopedProjects.filter(p => {
     if (activeTab === 'All') return true;
     return p.status === activeTab;
   });
@@ -47,6 +52,34 @@ export default function Projects() {
             <Plus size={14} /> Create Project
           </button>
         )}
+      </div>
+
+      {/* Active Workspace Breadcrumb / Scope Banner */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '8px 14px',
+        borderRadius: '6px',
+        backgroundColor: 'var(--bg-elevated)',
+        border: '1px solid var(--border)',
+        fontSize: '12px'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Layers size={14} style={{ color: 'var(--accent)' }} />
+          <span style={{ color: 'var(--text-muted)' }}>Workspace:</span>
+          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+            {currentWorkspace ? currentWorkspace.name : 'All Enterprise Portfolios'}
+          </span>
+          {currentWorkspace?.description && (
+            <span style={{ color: 'var(--text-secondary)' }}>
+              · {currentWorkspace.description}
+            </span>
+          )}
+        </div>
+        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+          {scopedProjects.length} initiative{scopedProjects.length === 1 ? '' : 's'} visible
+        </span>
       </div>
 
       {/* Tabs */}
@@ -133,9 +166,15 @@ export default function Projects() {
                 <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <Calendar size={12} /> {p.endDate}
                 </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <DollarSign size={12} /> INR {p.spent / 100000}L spent ({spentPct}%)
-                </span>
+                {ENABLE_FINANCIAL_METRICS ? (
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <DollarSign size={12} /> INR {p.spent / 100000}L spent ({spentPct}%)
+                  </span>
+                ) : (
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <FolderKanban size={12} /> {p.status || 'Active'}
+                  </span>
+                )}
               </div>
             </div>
           );

@@ -103,8 +103,16 @@ export const AGENT_TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'generate_status_summary',
+      description: 'Synthesize real-time continuous async status summaries highlighting live task state, in-flight work, and active blockages across the portfolio at any time of day.',
+      parameters: { type: 'object', properties: {} }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'generate_standup_briefing',
-      description: 'Synthesize standard daily standup briefings highlighting tasks needing immediate attention.',
+      description: 'Synthesize real-time continuous async status summaries highlighting live task state and blockages (alias for generate_status_summary).',
       parameters: { type: 'object', properties: {} }
     }
   },

@@ -443,7 +443,7 @@ export default function Settings() {
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Daily Plan Generation</span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Automated morning synthesis of standup tasks & Outlook calendar events.</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Automated morning synthesis of daily focus tasks & Outlook calendar events.</span>
                 </div>
               </div>
 

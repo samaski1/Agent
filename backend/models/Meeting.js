@@ -53,7 +53,7 @@ const Meeting = sequelize.define('Meeting', {
   },
   meetingType: {
     type: DataTypes.STRING,
-    defaultValue: 'Daily Standup' // 'Steering Committee', 'Governance Board', 'Daily Standup', 'Architecture Board'
+    defaultValue: 'Technical Review' // 'Steering Committee', 'Governance Board', 'Technical Review', 'Architecture Board'
   },
   agenda: {
     type: DataTypes.TEXT,

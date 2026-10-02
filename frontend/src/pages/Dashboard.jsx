@@ -11,6 +11,8 @@ import {
   getProjectHealthScore, 
   generateAIInsights 
 } from '../utils/aiEngine';
+import { ENABLE_FINANCIAL_METRICS } from '../config/features';
+import AIActionModal from '../components/AIActionModal';
 import { 
   FolderKanban, AlertTriangle, CheckSquare, Zap, Activity, 
   ArrowRight, ShieldAlert, Sparkles, DollarSign, User,
@@ -289,7 +291,7 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
             <span style={{ fontSize: '12px', fontWeight: 600 }}>My Smart Daily Agenda Tips</span>
             <ul style={{ paddingLeft: '16px', fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <li>Complete task validations early.</li>
-              <li>Keep ticket updates synchronized before the 10:00 AM scrum.</li>
+              <li>Keep ticket updates synchronized for continuous async status visibility.</li>
               <li>If blocked, update status to "Blocked" to alert your project manager.</li>
             </ul>
           </div>
@@ -696,6 +698,7 @@ function ManagerDashboard({ state, dispatch, navigate }) {
 // ==========================================
 function LeadershipDashboard({ state, navigate }) {
   const { currentUser, projects, tasks, risks, escalations, users, taskCompletionHistory = [] } = state;
+  const [selectedInsight, setSelectedInsight] = useState(null);
 
   const metrics = getPortfolioMetrics(projects, tasks, risks, escalations, users);
   const insights = generateAIInsights(projects, tasks, risks, escalations, users);
@@ -739,13 +742,25 @@ function LeadershipDashboard({ state, navigate }) {
           </div>
         </div>
 
-        <div className="metric-card">
-          <span className="metric-label">Financial Utilization</span>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-value" style={{ color: 'var(--accent)' }}>{metrics.budgetPct}%</span>
-            <DollarSign size={16} style={{ color: 'var(--accent)' }} />
+        {ENABLE_FINANCIAL_METRICS ? (
+          <div className="metric-card">
+            <span className="metric-label">Financial Utilization</span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span className="metric-value" style={{ color: 'var(--accent)' }}>{metrics.budgetPct}%</span>
+              <DollarSign size={16} style={{ color: 'var(--accent)' }} />
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="metric-card">
+            <span className="metric-label">Open Escalations</span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span className="metric-value" style={{ color: metrics.openEsc > 0 ? 'var(--danger)' : 'inherit' }}>
+                {metrics.openEsc}
+              </span>
+              <Zap size={16} style={{ color: 'var(--danger)' }} />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* AI Performance Insights Row */}
@@ -797,41 +812,43 @@ function LeadershipDashboard({ state, navigate }) {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Financial Outlays (INR Lakhs)</h2>
-            <div style={{
-              border: '1px solid var(--border)',
-              borderRadius: '8px',
-              backgroundColor: 'var(--bg-surface)',
-              padding: '16px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '14px'
-            }}>
-              {projects.map(p => {
-                const spentPct = Math.round((p.spent / p.budget) * 100);
-                return (
-                  <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
-                      <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.code} — {p.name}</span>
-                      <span style={{ color: 'var(--text-secondary)' }}>
-                        {p.spent / 100000}L spent ({spentPct})
-                      </span>
+          {ENABLE_FINANCIAL_METRICS && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Financial Outlays (INR Lakhs)</h2>
+              <div style={{
+                border: '1px solid var(--border)',
+                borderRadius: '8px',
+                backgroundColor: 'var(--bg-surface)',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '14px'
+              }}>
+                {projects.map(p => {
+                  const spentPct = Math.round((p.spent / p.budget) * 100);
+                  return (
+                    <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                        <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.code} — {p.name}</span>
+                        <span style={{ color: 'var(--text-secondary)' }}>
+                          {p.spent / 100000}L spent ({spentPct})
+                        </span>
+                      </div>
+                      <div className="progress-bar" style={{ height: '5px' }}>
+                        <div 
+                          className="progress-fill" 
+                          style={{ 
+                            width: `${spentPct}%`,
+                            backgroundColor: spentPct > 80 ? 'var(--danger)' : spentPct > 60 ? 'var(--warning)' : 'var(--success)'
+                          }} 
+                        />
+                      </div>
                     </div>
-                    <div className="progress-bar" style={{ height: '5px' }}>
-                      <div 
-                        className="progress-fill" 
-                        style={{ 
-                          width: `${spentPct}%`,
-                          backgroundColor: spentPct > 80 ? 'var(--danger)' : spentPct > 60 ? 'var(--warning)' : 'var(--success)'
-                        }} 
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Strategic Advisory Warnings</h2>
@@ -845,7 +862,7 @@ function LeadershipDashboard({ state, navigate }) {
                   fontSize: '11px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '4px'
+                  gap: '6px'
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{ins.title}</span>
@@ -860,12 +877,33 @@ function LeadershipDashboard({ state, navigate }) {
                     </span>
                   </div>
                   <span style={{ color: 'var(--text-secondary)', lineHeight: 1.3 }}>{ins.detail}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', paddingTop: '6px', borderTop: '1px solid var(--border)' }}>
+                    <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--accent)' }}>
+                      Mitigate: {ins.action}
+                    </span>
+                    <button
+                      className="btn btn-ghost"
+                      style={{ fontSize: '10px', padding: '2px 8px', color: ins.priority === 'Critical' ? 'var(--danger)' : 'var(--accent-cyan)', fontWeight: 600 }}
+                      onClick={() => setSelectedInsight(ins)}
+                    >
+                      {ins.actionType === 'reassign_task' ? 'Reassign Task →' :
+                       ins.actionType === 'offload_resource' ? 'Offload Workload →' :
+                       ins.actionType === 'expedite_escalation' ? 'Expedite Escalation →' :
+                       'Take Action →'}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
         </div>
       </div>
+
+      <AIActionModal
+        isOpen={!!selectedInsight}
+        onClose={() => setSelectedInsight(null)}
+        insight={selectedInsight}
+      />
     </div>
   );
 }
@@ -875,6 +913,7 @@ function LeadershipDashboard({ state, navigate }) {
 // ==========================================
 function PmoDashboard({ state, navigate }) {
   const { projects, tasks, risks, escalations, users, activityFeed, taskCompletionHistory = [] } = state;
+  const [selectedInsight, setSelectedInsight] = useState(null);
   const metrics = getPortfolioMetrics(projects, tasks, risks, escalations, users);
   const insights = generateAIInsights(projects, tasks, risks, escalations, users);
   const executiveInsights = getExecutiveInsights(projects, tasks, users, taskCompletionHistory, risks, escalations);
@@ -958,6 +997,9 @@ function PmoDashboard({ state, navigate }) {
             </span>
             <Zap size={16} style={{ color: 'var(--danger)' }} />
           </div>
+          <span style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
+            {metrics.blockedTasks} blocked task{metrics.blockedTasks === 1 ? '' : 's'} tracked
+          </span>
         </div>
 
         <div className="metric-card">
@@ -1058,12 +1100,14 @@ function PmoDashboard({ state, navigate }) {
                                     {users.find(u => u.id === p.managerId)?.name || 'Unassigned'}
                                   </span>
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
-                                  <span style={{ color: 'var(--text-muted)' }}>Budget Status:</span>
-                                  <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
-                                    INR {p.spent / 100000}L / {p.budget / 100000}L ({Math.round((p.spent / p.budget) * 100)}%)
-                                  </span>
-                                </div>
+                                {ENABLE_FINANCIAL_METRICS && (
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                                    <span style={{ color: 'var(--text-muted)' }}>Budget Status:</span>
+                                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
+                                      INR {p.spent / 100000}L / {p.budget / 100000}L ({Math.round((p.spent / p.budget) * 100)}%)
+                                    </span>
+                                  </div>
+                                )}
                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
                                   <span style={{ color: 'var(--text-muted)' }}>Timeline:</span>
                                   <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
@@ -1138,23 +1182,33 @@ function PmoDashboard({ state, navigate }) {
                 <span style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.3 }}>
                   {ins.detail}
                 </span>
-                <span style={{ 
-                  fontSize: '10px', 
-                  fontFamily: 'var(--font-mono)', 
-                  color: 'var(--accent)', 
-                  marginTop: '4px',
-                  borderTop: '1px solid var(--border)',
-                  paddingTop: '6px'
-                }}>
-                  Mitigate: {ins.action}
-                </span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid var(--border)', gap: '8px' }}>
+                  <span style={{ 
+                    fontSize: '10px', 
+                    fontFamily: 'var(--font-mono)', 
+                    color: 'var(--accent)',
+                    flex: 1
+                  }}>
+                    Mitigate: {ins.action}
+                  </span>
+                  <button
+                    className={`btn ${ins.priority === 'Critical' ? 'btn-danger' : 'btn-primary'}`}
+                    style={{ fontSize: '10px', padding: '3px 8px', whiteSpace: 'nowrap', fontWeight: 600, flexShrink: 0 }}
+                    onClick={() => setSelectedInsight(ins)}
+                  >
+                    {ins.actionType === 'reassign_task' ? 'Reassign & Mitigate' :
+                     ins.actionType === 'offload_resource' ? 'Offload Workload' :
+                     ins.actionType === 'expedite_escalation' ? 'Expedite Escalation' :
+                     'Approve Action'}
+                  </button>
+                </div>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      <div className="grid-2">
+      <div className={ENABLE_FINANCIAL_METRICS ? "grid-2" : "grid-1"}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Activity Ledger</h2>
           <div style={{
@@ -1194,42 +1248,50 @@ function PmoDashboard({ state, navigate }) {
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Financial Utilization (INR)</h2>
-          <div style={{
-            border: '1px solid var(--border)',
-            borderRadius: '8px',
-            backgroundColor: 'var(--bg-surface)',
-            padding: '16px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '14px'
-          }}>
-            {projects.map(p => {
-              const spentPct = Math.round((p.spent / p.budget) * 100);
-              return (
-                <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
-                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.code} — {p.name}</span>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      INR {p.spent / 100000}L / {p.budget / 100000}L ({spentPct}%)
-                    </span>
+        {ENABLE_FINANCIAL_METRICS && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Financial Utilization (INR)</h2>
+            <div style={{
+              border: '1px solid var(--border)',
+              borderRadius: '8px',
+              backgroundColor: 'var(--bg-surface)',
+              padding: '16px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px'
+            }}>
+              {projects.map(p => {
+                const spentPct = Math.round((p.spent / p.budget) * 100);
+                return (
+                  <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                      <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.code} — {p.name}</span>
+                      <span style={{ color: 'var(--text-secondary)' }}>
+                        INR {p.spent / 100000}L / {p.budget / 100000}L ({spentPct}%)
+                      </span>
+                    </div>
+                    <div className="progress-bar" style={{ height: '5px' }}>
+                      <div 
+                        className="progress-fill" 
+                        style={{ 
+                          width: `${spentPct}%`,
+                          backgroundColor: spentPct > 80 ? 'var(--danger)' : spentPct > 60 ? 'var(--warning)' : 'var(--success)'
+                        }} 
+                      />
+                    </div>
                   </div>
-                  <div className="progress-bar" style={{ height: '5px' }}>
-                    <div 
-                      className="progress-fill" 
-                      style={{ 
-                        width: `${spentPct}%`,
-                        backgroundColor: spentPct > 80 ? 'var(--danger)' : spentPct > 60 ? 'var(--warning)' : 'var(--success)'
-                      }} 
-                    />
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
       </div>
+
+      <AIActionModal
+        isOpen={!!selectedInsight}
+        onClose={() => setSelectedInsight(null)}
+        insight={selectedInsight}
+      />
     </div>
   );
 }

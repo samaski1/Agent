@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { generateAIInsights } from '../utils/aiEngine';
+import AIActionModal from './AIActionModal';
 import { 
   Bot, X, AlertTriangle, UserMinus, TrendingUp, Zap, DollarSign 
 } from 'lucide-react';
@@ -8,6 +9,7 @@ import {
 export default function AIAdvisorPanel() {
   const { state, dispatch } = useApp();
   const { aiAdvisorOpen, projects, tasks, risks, escalations, users } = state;
+  const [selectedInsight, setSelectedInsight] = useState(null);
 
   if (!aiAdvisorOpen) return null;
 
@@ -92,12 +94,28 @@ export default function AIAdvisorPanel() {
                 marginTop: '4px',
                 paddingTop: '8px',
                 borderTop: '1px solid var(--border)',
-                fontSize: '10px',
-                fontFamily: 'var(--font-mono)',
-                color: 'var(--accent)',
-                lineHeight: 1.3
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px'
               }}>
-                <span style={{ fontWeight: 600 }}>RECOMMENDED:</span> {ins.action}
+                <div style={{
+                  fontSize: '10px',
+                  fontFamily: 'var(--font-mono)',
+                  color: 'var(--accent)',
+                  lineHeight: 1.3
+                }}>
+                  <span style={{ fontWeight: 600 }}>RECOMMENDED:</span> {ins.action}
+                </div>
+                <button
+                  className={`btn ${ins.priority === 'Critical' ? 'btn-danger' : 'btn-primary'}`}
+                  style={{ fontSize: '10.5px', padding: '4px 10px', width: '100%', justifyContent: 'center', fontWeight: 600 }}
+                  onClick={() => setSelectedInsight(ins)}
+                >
+                  {ins.actionType === 'reassign_task' ? (ins.taskTitle ? `Reassign ${ins.taskTitle.length > 24 ? ins.taskTitle.substring(0, 22) + '...' : ins.taskTitle}` : 'Reassign & Mitigate') :
+                   ins.actionType === 'offload_resource' ? 'Offload Workload' :
+                   ins.actionType === 'expedite_escalation' ? 'Expedite Escalation' :
+                   'Approve Recommendation'}
+                </button>
               </div>
             </div>
           ))
@@ -107,6 +125,12 @@ export default function AIAdvisorPanel() {
       <div className="ai-drawer-footer">
         nexus_advisor_agent_v1.0
       </div>
+
+      <AIActionModal
+        isOpen={!!selectedInsight}
+        onClose={() => setSelectedInsight(null)}
+        insight={selectedInsight}
+      />
     </div>
   );
 }

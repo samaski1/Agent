@@ -2,6 +2,7 @@
 import assert from 'assert';
 import { runEnterpriseHeuristicEngine } from './src/services/pmoKnowledgeEngine.js';
 import { callGeminiAgent } from './src/services/geminiService.js';
+import { generateAIInsights } from './src/utils/aiEngine.js';
 
 console.log('================================================================');
 console.log('   STARTING PMO ENTERPRISE RESILIENT AI VERIFICATION SUITE       ');
@@ -153,21 +154,40 @@ const mockToolHandlers = {
     overdueTasksCount: 1,
     blockedTasksCount: 1
   }),
-  generate_standup_briefing: async () => ({
-    summary: 'Portfolio standup: 1 task in flight, 1 blocker registered.',
+  generate_status_summary: async () => ({
+    summary: 'Portfolio status summary: 1 task in flight, 1 blocker registered.',
     noDiscussion: ['IND-PAY: UPI Gateway is 60% complete.'],
     atRisk: ['IND-LMS (LMS Modernization): Currently marked At Risk with 1 blocked task.'],
     needsDiscussion: [
       { type: 'Blocked Task', title: 'IND-LMS: Fix reconciliations heap memory leak', detail: 'Critical blockage' }
     ]
   }),
-  run_portfolio_risk_scan: async () => ({
-    criticalThreatsCount: 1,
-    highThreatsCount: 1,
-    flaggedInsights: [
-      { id: 'i1', priority: 'Critical', title: 'Critical Blockage in IND-LMS', detail: 'Task t2 is blocked', suggestedAction: 'Reassign or clear blocker' }
+  generate_standup_briefing: async () => ({
+    summary: 'Portfolio status summary: 1 task in flight, 1 blocker registered.',
+    noDiscussion: ['IND-PAY: UPI Gateway is 60% complete.'],
+    atRisk: ['IND-LMS (LMS Modernization): Currently marked At Risk with 1 blocked task.'],
+    needsDiscussion: [
+      { type: 'Blocked Task', title: 'IND-LMS: Fix reconciliations heap memory leak', detail: 'Critical blockage' }
     ]
   }),
+  run_portfolio_risk_scan: async () => {
+    const insights = generateAIInsights(mockState.projects, mockState.tasks, mockState.risks, mockState.escalations, mockState.users);
+    return {
+      criticalThreatsCount: insights.filter(i => i.priority === 'Critical').length,
+      highThreatsCount: insights.filter(i => i.priority === 'High').length,
+      flaggedInsights: insights.map(ins => ({
+        id: ins.id,
+        priority: ins.priority,
+        title: ins.title,
+        detail: ins.detail,
+        suggestedAction: ins.action,
+        actionType: ins.actionType,
+        taskId: ins.taskId,
+        projectId: ins.projectId,
+        riskId: ins.riskId
+      }))
+    };
+  },
   get_budget_status: async () => ({
     allocated: 'INR 150 Lakhs',
     spent: 'INR 120 Lakhs',
@@ -247,16 +267,21 @@ async function runAllTests() {
     }
   }
 
-  // 1. Test Standup Briefing
-  await asyncTest('Heuristic Engine produces structured Standup Briefing', async () => {
-    const history = [{ sender: 'user', text: 'Generate the daily standup briefing.' }];
+  // 1. Test Continuous Async Status Summary (Standup Elimination Applied)
+  await asyncTest('Heuristic Engine produces structured Async Status Summary', async () => {
+    const history = [{ sender: 'user', text: 'Generate a real-time async status summary.' }];
     const res = await runEnterpriseHeuristicEngine(history, mockState, mockToolHandlers);
     assert(res.mode === 'heuristic', 'Expected mode to be heuristic');
     assert(res.isOffline === true, 'Expected isOffline to be true');
-    assert(res.text.includes('Daily Standup Executive Briefing'), 'Expected standup title in markdown');
+    assert(res.text.includes('Continuous Async Status Summary'), 'Expected status summary title in markdown');
     assert(res.text.includes('Green Path'), 'Expected green path in markdown');
-    assert(res.text.includes('NeedsDiscussion') || res.text.includes('Critical Blockers'), 'Expected blockers section');
-    assert(res.toolLogs.some(l => l.toolName === 'generate_standup_briefing'), 'Expected tool log for standup');
+    assert(res.text.includes('Critical Blockers') || res.text.includes('NeedsDiscussion'), 'Expected blockers section');
+    assert(res.toolLogs.some(l => l.toolName === 'generate_status_summary' || l.toolName === 'generate_standup_briefing'), 'Expected tool log for status summary');
+
+    // Also verify legacy prompt phrase triggers the exact same async status summary
+    const legacyHistory = [{ sender: 'user', text: 'Generate the daily standup briefing.' }];
+    const legacyRes = await runEnterpriseHeuristicEngine(legacyHistory, mockState, mockToolHandlers);
+    assert(legacyRes.text.includes('Continuous Async Status Summary'), 'Legacy phrase should trigger async status summary');
   });
 
   // 2. Test Portfolio Risk Scan
@@ -508,6 +533,92 @@ async function runAllTests() {
     assert(res.mode === 'heuristic', 'Must return heuristic mode');
     assert(res.isOffline === true, 'Must flag isOffline');
     assert(res.text.includes('Task Status Updated Successfully') || res.text.includes('Completed'), 'Expected completion summary');
+  });
+
+  // 29. Test Issue 2: Unified Risk Alignment between Overview Advisory and Copilot Risk Scan
+  await asyncTest('Issue 2: Critical blocker appears identically in Overview Advisory and Copilot Risk Scan', async () => {
+    // 1. Overview Active Agent Advisory calculation
+    const overviewInsights = generateAIInsights(mockState.projects, mockState.tasks, mockState.risks, mockState.escalations, mockState.users);
+    const criticalInsight = overviewInsights.find(i => i.priority === 'Critical' && i.taskId === 't2');
+    assert(criticalInsight !== undefined, 'Overview advisory must surface critical blocked task t2');
+    assert(criticalInsight.actionType === 'reassign_task', 'Must specify reassign_task actionType');
+
+    // 2. Copilot run_portfolio_risk_scan tool
+    const scanResult = await mockToolHandlers.run_portfolio_risk_scan();
+    assert(scanResult.criticalThreatsCount >= 1, 'Copilot risk scan must count at least 1 critical threat');
+    const scannedThreat = scanResult.flaggedInsights.find(i => i.priority === 'Critical' && i.taskId === 't2');
+    assert(scannedThreat !== undefined, 'Copilot risk scan flaggedInsights must include critical blocked task t2');
+    assert.strictEqual(criticalInsight.title, scannedThreat.title, 'Insight titles must match identically');
+    assert.strictEqual(criticalInsight.detail, scannedThreat.detail, 'Insight details must match identically');
+
+    // 3. Copilot natural language risk audit generation
+    const history = [{ sender: 'user', text: 'Run a portfolio risk scan' }];
+    const res = await runEnterpriseHeuristicEngine(history, mockState, mockToolHandlers);
+    assert(res.text.includes('CRITICAL'), 'Copilot chat must report CRITICAL threat');
+    assert(res.text.includes(criticalInsight.title), 'Copilot chat output must contain the exact critical blockage title');
+    assert(!res.text.includes('No critical systemic threats detected'), 'Must NOT contradict overview by saying no critical threats');
+  });
+
+  // 30. Test Issue 2 Requirement: Create a task with Critical severity flag and confirm BOTH Overview and Copilot reflect it consistently
+  await asyncTest('Issue 2: Newly created task with Critical severity flag reflects identically in Overview Advisory and Copilot Risk Scan', async () => {
+    const dynamicCriticalTask = {
+      id: 'task_dyn_crit_99',
+      title: 'Payment Switchboard Memory Fault',
+      projectId: 'p2',
+      status: 'Blocked',
+      severity: 'Critical',
+      priority: 'Critical',
+      assigneeId: 'u2',
+      deadline: '2026-07-20',
+      progress: 30
+    };
+
+    const dynamicState = {
+      ...mockState,
+      tasks: [...mockState.tasks, dynamicCriticalTask]
+    };
+
+    // Dynamic tool handler simulating run_portfolio_risk_scan over dynamic state
+    const dynamicToolHandlers = {
+      ...mockToolHandlers,
+      run_portfolio_risk_scan: async () => {
+        const insights = generateAIInsights(dynamicState.projects, dynamicState.tasks, dynamicState.risks, dynamicState.escalations, dynamicState.users);
+        return {
+          criticalThreatsCount: insights.filter(i => i.priority === 'Critical').length,
+          highThreatsCount: insights.filter(i => i.priority === 'High').length,
+          flaggedInsights: insights.map(ins => ({
+            id: ins.id,
+            priority: ins.priority,
+            title: ins.title,
+            detail: ins.detail,
+            suggestedAction: ins.action,
+            actionType: ins.actionType,
+            taskId: ins.taskId,
+            projectId: ins.projectId
+          }))
+        };
+      }
+    };
+
+    // 1. Check Overview advisory
+    const overviewInsights = generateAIInsights(dynamicState.projects, dynamicState.tasks, dynamicState.risks, dynamicState.escalations, dynamicState.users);
+    const dynamicInsight = overviewInsights.find(i => i.taskId === dynamicCriticalTask.id);
+    assert(dynamicInsight !== undefined, 'Overview advisory must detect newly created critical task');
+    assert.strictEqual(dynamicInsight.priority, 'Critical', 'Overview advisory priority must be Critical');
+
+    // 2. Check Copilot risk scan
+    const scanResult = await dynamicToolHandlers.run_portfolio_risk_scan();
+    const dynamicThreat = scanResult.flaggedInsights.find(i => i.taskId === dynamicCriticalTask.id);
+    assert(dynamicThreat !== undefined, 'Copilot risk scan must detect newly created critical task');
+    assert.strictEqual(dynamicThreat.priority, 'Critical', 'Copilot risk scan priority must be Critical');
+    assert.strictEqual(dynamicInsight.title, dynamicThreat.title, 'Insight titles must match identically');
+    assert.strictEqual(dynamicInsight.detail, dynamicThreat.detail, 'Insight details must match identically');
+
+    // 3. Check natural language heuristic generation
+    const history = [{ sender: 'user', text: 'Run a portfolio risk scan' }];
+    const res = await runEnterpriseHeuristicEngine(history, dynamicState, dynamicToolHandlers);
+    assert(res.text.includes(dynamicInsight.title), 'Copilot chat must output the new critical blockage title');
+    assert(res.text.includes('CRITICAL'), 'Copilot chat must output CRITICAL status badge');
   });
 
   console.log('\n================================================================');

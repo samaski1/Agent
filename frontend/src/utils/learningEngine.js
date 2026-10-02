@@ -95,30 +95,86 @@ export function getEffortAnalytics(history = []) {
  * 2. Self-Learning ETA Prediction Model
  * Predicts actual completion hours for a given task using k-NN weighted history.
  */
-export function predictETA(task, history = [], users = []) {
-  if (!task) return { predictedHours: 8, confidence: 50, basedOn: 0, adjustmentReason: 'Default baseline' };
+/**
+ * Outlier capping (Winsorization) & Median helper
+ * Edge Case 15: Outlier handling to prevent single 200h crisis task from skewing estimates
+ */
+function calculateMedian(arr) {
+  if (!arr || arr.length === 0) return 0;
+  const sorted = [...arr].filter(n => typeof n === 'number' && !isNaN(n)).sort((a, b) => a - b);
+  if (sorted.length === 0) return 0;
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
 
-  const taskType = task.taskType || 'Backend';
+function capOutliers(values, maxMultiplier = 2.5) {
+  if (!values || values.length <= 2) return values;
+  const median = calculateMedian(values);
+  if (median <= 0) return values;
+  const capThreshold = median * maxMultiplier;
+  return values.map(v => Math.min(v, capThreshold));
+}
+
+/**
+ * 2. Self-Learning ETA Prediction Model
+ * Predicts actual completion hours for a given task using k-NN weighted history with edge-case protections.
+ */
+export function predictETA(task, history = [], users = []) {
+  if (!task) {
+    return {
+      predictedHours: 8,
+      confidence: 40,
+      basedOn: 0,
+      status: 'insufficient_data',
+      confidenceLabel: 'insufficient data — first time estimate',
+      adjustmentReason: 'insufficient data — first time estimate'
+    };
+  }
+
+  const taskType = task.taskType || task.task_type || 'Backend';
   const complexity = task.complexity || 'Medium';
   const priority = Number(task.priority) || 3;
-  const assigneeId = task.assigneeId;
+  const assigneeId = task.assigneeId || task.assignee_id;
+  const taskManualEst = parseFloat(task.estimatedHours || task.estimated_hours || 0);
 
   // Baseline estimate based on complexity
   const baselineEstimates = { Low: 8, Medium: 20, High: 50 };
-  const baseline = baselineEstimates[complexity] || 20;
+  let baseline = baselineEstimates[complexity] || 20;
+  if (taskManualEst > 0) baseline = taskManualEst;
+
+  // Edge Case 2: Brand new task category never completed by ANYONE on the team
+  const tasksOfType = history.filter(h => (h.taskType === taskType || h.task_type === taskType));
+  if (!history.length || tasksOfType.length === 0) {
+    return {
+      predictedHours: baseline,
+      confidence: 40,
+      basedOn: 0,
+      status: 'insufficient_data',
+      confidenceLevel: 'insufficient_data',
+      confidenceLabel: 'insufficient data — first time estimate',
+      isInsufficientData: true,
+      adjustmentReason: 'insufficient data — first time estimate'
+    };
+  }
 
   // Filter history for similar tasks to calculate weighted average
   const scoredTasks = history.map(h => {
     let similarityScore = 0;
 
-    if (h.taskType === taskType) similarityScore += 40;
+    if (h.taskType === taskType || h.task_type === taskType) similarityScore += 40;
     if (h.complexity === complexity) similarityScore += 30;
-    if (h.priority === priority) similarityScore += 10;
-    if (assigneeId && h.assigneeId === assigneeId) similarityScore += 20;
+    if (Number(h.priority) === priority) similarityScore += 10;
+    if (assigneeId && (h.assigneeId === assigneeId || h.assignee_id === assigneeId)) similarityScore += 20;
 
     // Recency weighting: more recent completed tasks have higher weight
-    const ageInDays = (new Date() - new Date(h.completedAt)) / (1000 * 60 * 60 * 24);
-    const recencyWeight = Math.exp(-ageInDays / 60); // decay over 60 days
+    const completedAtStr = h.completedAt || h.completed_at;
+    let recencyWeight = 1.0;
+    if (completedAtStr) {
+      try {
+        const ageInDays = (new Date() - new Date(completedAtStr)) / (1000 * 60 * 60 * 24);
+        recencyWeight = Math.exp(-Math.max(0, ageInDays) / 60); // decay over 60 days
+      } catch (e) {}
+    }
 
     return {
       h,
@@ -127,31 +183,63 @@ export function predictETA(task, history = [], users = []) {
     };
   });
 
-  // Take top 8 matching historical records with similarityScore > 40
+  // Take top 8 matching historical records with similarityScore >= 40
   const matches = scoredTasks
     .filter(x => x.similarityScore >= 40)
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 8);
 
+  // Edge Case 1: Candidate has ZERO completed tasks of this task_type
+  const candidateTypeTasks = history.filter(h => 
+    (h.assigneeId === assigneeId || h.assignee_id === assigneeId) &&
+    (h.taskType === taskType || h.task_type === taskType) &&
+    (h.status === 'Completed' || (h.loggedHours > 0 || h.logged_hours > 0))
+  );
+  const isCandidateFirstTime = Boolean(assigneeId && candidateTypeTasks.length === 0);
+
+  // If candidate has zero tasks of this type, fall back to team-wide tasks of this task_type
+  if (isCandidateFirstTime) {
+    const teamTypeMatches = scoredTasks.filter(x => (x.h.taskType === taskType || x.h.task_type === taskType));
+    if (teamTypeMatches.length > 0) {
+      matches.splice(0, matches.length, ...teamTypeMatches.sort((a, b) => b.weight - a.weight).slice(0, 8));
+    }
+  }
+
   let predictedHours = baseline;
   let confidence = 60; // baseline confidence
   let basedOn = matches.length;
+  let status = 'confident';
+  let confidenceLabel = 'confident';
   let adjustmentReason = `Based on default complexity baseline for a ${complexity}-complexity task.`;
 
   if (matches.length > 0) {
+    // Edge Case 15: Outlier handling
+    const rawHours = matches.map(m => parseFloat(m.h.loggedHours || m.h.logged_hours || m.h.estimatedHours || m.h.estimated_hours || 0.0));
+    const cappedHours = capOutliers(rawHours, 2.5);
+
     let weightedHoursSum = 0;
     let totalWeight = 0;
 
-    matches.forEach(m => {
-      weightedHoursSum += (m.h.loggedHours || m.h.estimatedHours) * m.weight;
+    matches.forEach((m, idx) => {
+      const logged = cappedHours[idx];
+      weightedHoursSum += logged * m.weight;
       totalWeight += m.weight;
     });
 
-    predictedHours = Number((weightedHoursSum / totalWeight).toFixed(1));
+    if (totalWeight > 0) {
+      predictedHours = Number((weightedHoursSum / totalWeight).toFixed(1));
+    }
+
     confidence = Math.min(95, 60 + (matches.length * 4) + (matches[0].similarityScore / 4));
 
+    if (isCandidateFirstTime) {
+      confidence = Math.min(confidence, 45);
+      confidenceLabel = 'low confidence';
+      status = 'low_confidence';
+    }
+
     // Determine adjustment reason
-    const avgHistoricalEstimate = matches.reduce((sum, m) => sum + m.h.estimatedHours, 0) / matches.length;
+    const avgHistoricalEstimate = matches.reduce((sum, m) => sum + (parseFloat(m.h.estimatedHours || m.h.estimated_hours) || 1.0), 0) / matches.length;
     const ratio = predictedHours / avgHistoricalEstimate;
     
     let userSpecificStr = '';
@@ -160,7 +248,9 @@ export function predictETA(task, history = [], users = []) {
       if (user) userSpecificStr = ` when assigned to ${user.name}`;
     }
 
-    if (ratio > 1.15) {
+    if (isCandidateFirstTime) {
+      adjustmentReason = `Candidate has 0 completed ${taskType} tasks; prediction falls back to team-wide average with low confidence.`;
+    } else if (ratio > 1.15) {
       adjustmentReason = `AI Engine adjusted estimate upwards by ${Math.round((ratio - 1) * 100)}% because similar ${taskType} tasks${userSpecificStr} historically experience scope overruns.`;
     } else if (ratio < 0.85) {
       adjustmentReason = `AI Engine adjusted estimate downwards by ${Math.round((1 - ratio) * 100)}% because similar ${taskType} tasks${userSpecificStr} historically finish ahead of schedule.`;
@@ -169,12 +259,28 @@ export function predictETA(task, history = [], users = []) {
     }
   }
 
+  // Edge Case 16: Sanity-check floor: any prediction returning <= 0 must fall back to insufficient data state
+  if (predictedHours <= 0) {
+    predictedHours = baseline > 0 ? baseline : 8.0;
+    confidence = 35;
+    status = 'insufficient_data';
+    confidenceLabel = 'insufficient data — first time estimate';
+    adjustmentReason = 'insufficient data — first time estimate';
+  }
+
   return {
     predictedHours,
     confidence: Math.round(confidence),
     basedOn,
+    status,
+    confidenceLevel: status === 'insufficient_data' ? 'insufficient_data' : isCandidateFirstTime ? 'low' : 'confident',
+    confidenceLabel,
+    isLowConfidence: isCandidateFirstTime,
+    isInsufficientData: status === 'insufficient_data',
+    retrainingCadenceDays: 7,
     adjustmentReason
   };
+
 }
 
 /**
@@ -188,7 +294,7 @@ export function getResourceProfiles(history = [], users = []) {
   return users.map(user => {
     const stats = userStats[user.id] || { count: 0, avgAccuracy: 80, avgOverrun: 0 };
     
-    // Calculate velocity factor: estimated / actual (e.g. 1.2 = finishes 20% faster than estimated)
+    // Calculate velocity factor: estimated / actual
     const velocity = stats.avgActual > 0 ? (stats.avgEstimated / stats.avgActual) : 1.0;
     
     // Strengths evaluation based on taskType completions
@@ -196,16 +302,18 @@ export function getResourceProfiles(history = [], users = []) {
     const taskTypes = ['API', 'Frontend', 'Backend', 'Testing', 'Design', 'Database', 'DevOps', 'Documentation'];
     
     taskTypes.forEach(type => {
-      const userCompletionsOnType = history.filter(h => h.assigneeId === user.id && h.taskType === type);
+      const userCompletionsOnType = history.filter(h => (h.assigneeId === user.id || h.assignee_id === user.id) && (h.taskType === type || h.task_type === type));
       const count = userCompletionsOnType.length;
       if (count === 0) {
         // Fallback to listed user skills match
-        const skillMatches = user.skills.some(s => s.toLowerCase().includes(type.toLowerCase()));
+        const skillMatches = Array.isArray(user.skills) && user.skills.some(s => String(s).toLowerCase().includes(type.toLowerCase()));
         strengths[type] = skillMatches ? 'Good' : 'Developing';
       } else {
         let totalAcc = 0;
         userCompletionsOnType.forEach(item => {
-          const error = Math.abs(item.loggedHours - item.estimatedHours) / (item.estimatedHours || 1);
+          const est = parseFloat(item.estimatedHours || item.estimated_hours || 1);
+          const act = parseFloat(item.loggedHours || item.logged_hours || est);
+          const error = Math.abs(act - est) / (est || 1);
           totalAcc += Math.max(0, 1 - error);
         });
         const avgAcc = totalAcc / count;
@@ -222,11 +330,154 @@ export function getResourceProfiles(history = [], users = []) {
       department: user.department,
       avatar: user.avatar,
       strengths,
-      avgAccuracy: Math.round(stats.avgAccuracy),
-      totalCompleted: stats.count,
+      avgAccuracy: Math.round(stats.avgAccuracy || 80),
+      totalCompleted: stats.count || 0,
       avgVelocity: Number(velocity.toFixed(2))
     };
   });
+}
+
+/**
+ * Detailed Candidate Ranking & Scoring Engine
+ * Implements Edge Cases 1 through 9 & 14 through 19 in frontend.
+ */
+export function getCandidateSuggestions(task, history = [], users = [], customWeights = null) {
+  if (!task || !users.length) return [];
+
+  const weights = customWeights || {
+    skill: 0.40,
+    availability: 0.25,
+    performance: 0.25,
+    workload: 0.10
+  };
+
+  const taskType = task.taskType || task.task_type || 'Backend';
+  const requiredSkills = task.required_skills || task.requiredSkills || task.tags || [];
+
+  // Edge Case 9: Skip deactivated users silently
+  const validUsers = users.filter(u => 
+    u &&
+    u.status !== 'deactivated' &&
+    u.is_active !== false &&
+    u.active !== false &&
+    u.is_verified !== false &&
+    !u.deactivated
+  );
+
+  const scored = validUsers.map(user => {
+    // 1. Skill Score
+    let skillScore = 0.5; // neutral default
+    if (!requiredSkills || requiredSkills.length === 0) {
+      // Edge Case 4: Task has NO required_skills defined
+      console.warn(`[LearningEngine] Legacy task detected: no required_skills defined. Defaulting skill_score to 0.5.`);
+      skillScore = 0.5;
+    } else if (!user.skills || !Array.isArray(user.skills) || user.skills.length === 0) {
+      // Edge Case 5: Candidate has NO skills array populated
+      skillScore = 0.0;
+    } else {
+      const userSkillsNorm = user.skills.map(s => String(s).toLowerCase());
+      const reqSkillsNorm = requiredSkills.map(s => String(s).toLowerCase());
+      let matchedCount = 0;
+      reqSkillsNorm.forEach(req => {
+        if (userSkillsNorm.includes(req) || userSkillsNorm.some(u => u.includes(req) || req.includes(u))) {
+          matchedCount++;
+        }
+      });
+      skillScore = Math.min(1.0, matchedCount / reqSkillsNorm.length);
+    }
+
+    // 2. Availability Score
+    // Edge Case 8: Unavailable person scores 0 and can NEVER be suggested
+    const isAvailable = user.available !== false && !user.on_leave && user.status !== 'on_leave' && user.status !== 'on leave' && user.availability !== 0;
+    const availabilityScore = isAvailable ? 1.0 : 0.0;
+
+    // 3. Past Performance Score
+    const userHistory = history.filter(h => 
+      (h.assigneeId === user.id || h.assignee_id === user.id) &&
+      (h.status === 'Completed' || (h.loggedHours > 0 || h.logged_hours > 0))
+    );
+    const completedCount = userHistory.length;
+    let performanceScore = 0.0; // Strictly monotonic: 0 completed tasks = 0.0
+
+    if (completedCount > 0) {
+      const actuals = userHistory.map(h => parseFloat(h.loggedHours || h.logged_hours || h.estimatedHours || 8));
+      const estimates = userHistory.map(h => parseFloat(h.estimatedHours || h.estimated_hours || 8));
+      const cappedActuals = capOutliers(actuals, 2.5);
+
+      let accSum = 0;
+      for (let i = 0; i < completedCount; i++) {
+        const est = estimates[i] || 8;
+        const act = cappedActuals[i];
+        const error = est > 0 ? Math.abs(act - est) / est : 0;
+        accSum += Math.max(0, Math.min(1, 1 - error));
+      }
+      const rawAcc = accSum / completedCount;
+
+      // Edge Case 3: Candidate has fewer than 5 completed tasks total (confidence discount)
+      const confidenceDiscount = completedCount < 5 ? (completedCount / 5.0) : 1.0;
+      performanceScore = rawAcc * confidenceDiscount;
+    }
+
+    // 4. Workload Score
+    const load = Math.max(0, Math.min(100, parseInt(user.workload, 10) || 0));
+    const workloadScore = (100 - load) / 100.0;
+
+    // Match percentage
+    const rawMatch = (
+      (skillScore * weights.skill) +
+      (availabilityScore * weights.availability) +
+      (performanceScore * weights.performance) +
+      (workloadScore * weights.workload)
+    );
+    const matchScore = Math.max(0, Math.min(100, Math.round(rawMatch * 100)));
+
+    // Prediction
+    const etaPred = predictETA({ ...task, assigneeId: user.id }, history, users);
+
+    // Edge Case 7 & 8: Auto-highlight threshold (90%+ required and MUST be available)
+    const isSuggested = Boolean(isAvailable && matchScore >= 90);
+
+    return {
+      userId: user.id,
+      candidate_id: user.id,
+      name: user.name,
+      avatar: user.avatar,
+      workload: parseInt(user.workload, 10) || 0,
+      available: isAvailable,
+      skills: user.skills || [],
+      skill_score: Number(skillScore.toFixed(2)),
+      availability_score: Number(availabilityScore.toFixed(2)),
+      past_performance_score: Number(performanceScore.toFixed(2)),
+      workload_score: Number(workloadScore.toFixed(2)),
+      matchScore,
+      match_score: matchScore,
+      score: matchScore,
+      isSuggested,
+      is_suggested: isSuggested,
+      predictedHours: etaPred.predictedHours,
+      predicted_hours: etaPred.predictedHours,
+      confidenceLevel: etaPred.confidenceLevel,
+      confidenceLabel: etaPred.confidenceLabel,
+      isLowConfidence: etaPred.isLowConfidence,
+      isInsufficientData: etaPred.isInsufficientData
+    };
+  });
+
+  // Edge Case 6: Tiebreaker - lowest current workload wins tie, followed by alphabetical name
+  return scored.sort((a, b) => {
+    if (b.matchScore !== a.matchScore) {
+      return b.matchScore - a.matchScore;
+    }
+    const loadA = parseInt(a.workload, 10) || 0;
+    const loadB = parseInt(b.workload, 10) || 0;
+    if (loadA !== loadB) {
+      return loadA - loadB;
+    }
+    const nameA = a.name || a.userId || '';
+    const nameB = b.name || b.userId || '';
+    return nameA.localeCompare(nameB);
+  });
+
 }
 
 /**
@@ -236,105 +487,25 @@ export function getResourceProfiles(history = [], users = []) {
 export function recommendBestResource(task, history = [], users = [], project = null) {
   if (!task || !users.length) return { recommended: null, alternatives: [], reasoning: 'No task or resources specified.' };
   
-  const profiles = getResourceProfiles(history, users);
-  const taskType = task.taskType || 'Backend';
-  const title = (task.title || '').toLowerCase();
-  const desc = (task.description || '').toLowerCase();
-
-  const scored = profiles.map(p => {
-    const user = users.find(u => u.id === p.userId);
-    if (!user || !user.available || user.role === 'Leadership') return null;
-
-    let score = 30; // base score
-    let reasons = [];
-
-    // A. Project Team Alignment
-    if (project && project.teamIds && project.teamIds.includes(user.id)) {
-      score += 35;
-      reasons.push('On project team');
-    }
-
-    // B. Skillset Keyword Matching (matches title & description against user.skills)
-    const userSkills = user.skills || [];
-    let matchedSkills = [];
-    userSkills.forEach(skill => {
-      const s = skill.toLowerCase();
-      // Match whole words or prefixes
-      if (title.includes(s) || desc.includes(s) || s.split(' ').some(word => word.length > 2 && (title.includes(word) || desc.includes(word)))) {
-        matchedSkills.push(skill);
-      }
-    });
-
-    if (matchedSkills.length > 0) {
-      score += 40;
-      reasons.push(`Skills match: ${matchedSkills.join(', ')}`);
-    }
-
-    // C. Previous Task Type Strengths
-    const strength = p.strengths[taskType];
-    if (strength === 'Excellent') {
-      score += 25;
-      reasons.push(`Excellent track record in ${taskType}`);
-    } else if (strength === 'Good') {
-      score += 15;
-      reasons.push(`Good track record in ${taskType}`);
-    } else if (strength === 'Medium') {
-      score += 5;
-    } else {
-      score -= 10;
-    }
-
-    // D. Workload Optimization
-    const load = user.workload || 0;
-    if (load > 85) {
-      score -= 30;
-      reasons.push('Overloaded (burnout risk)');
-    } else if (load < 30) {
-      score += 15;
-      reasons.push('High availability');
-    } else {
-      score += (80 - load) * 0.15;
-    }
-
-    // E. Historical Accuracy
-    if (p.avgAccuracy > 85) {
-      score += 10;
-    }
-
-    return {
-      profile: p,
-      user,
-      score: Math.max(0, Math.min(100, Math.round(score))),
-      reasons
-    };
-  }).filter(Boolean);
-
-  const sorted = scored.sort((a, b) => b.score - a.score);
-
-  if (!sorted.length) {
+  const suggestions = getCandidateSuggestions(task, history, users);
+  
+  if (!suggestions.length) {
     return { recommended: null, alternatives: [], reasoning: 'No available resources matching required skills.' };
   }
 
-  const best = sorted[0];
-  const alternatives = sorted.slice(1, 3).map(x => ({
-    userId: x.profile.userId,
-    name: x.profile.name,
-    score: x.score,
-    accuracy: x.profile.avgAccuracy,
-    reasons: x.reasons
-  }));
+  // Edge Case 7 & 8: Highlight recommended only if clearing suggested threshold
+  const hasSuggested = suggestions.some(s => s.isSuggested);
+  const best = suggestions[0];
+  const alternatives = suggestions.slice(1, 4);
 
-  const reasoning = `${best.profile.name} is recommended (${best.score}% match) based on matching criteria.`;
+  const reasoning = hasSuggested
+    ? `${best.name} is recommended (${best.matchScore}% match) based on skills and performance criteria.`
+    : `Candidate pool ranked. No candidates met the 90%+ auto-highlight suggested threshold.`;
 
   return {
-    recommended: {
-      userId: best.profile.userId,
-      name: best.profile.name,
-      score: best.score,
-      accuracy: best.profile.avgAccuracy,
-      reasons: best.reasons
-    },
+    recommended: best,
     alternatives,
+    hasSuggested,
     reasoning
   };
 }
@@ -399,7 +570,7 @@ export function getProjectPlanningInsights(project, tasks = [], users = [], hist
     recommendations.push('Add one senior backend or fullstack engineer to accelerate current feature delivery.');
     recommendations.push('Negotiate minor scope reduction of 2-3 low-priority backlog deliverables.');
   } else {
-    recommendations.push('Continue with the current sprint plan. Maintain regular standups to verify API checkpoints.');
+    recommendations.push('Continue with the current sprint plan. Maintain continuous async updates to verify API checkpoints.');
   }
 
   return {

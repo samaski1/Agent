@@ -89,25 +89,73 @@ export function recommendResource(task, users = []) {
     }));
 }
 
+import { ENABLE_FINANCIAL_METRICS } from '../config/features.js';
+
 export function generateAIInsights(projects = [], tasks = [], risks = [], escalations = [], users = []) {
   const insights = [];
 
-  // Insight 1: Blocked critical task impacting LMS Modernization
-  const lmsBlocked = tasks.find(t => t.projectId === 'p1' && t.status === 'Blocked' && t.priority === 'Critical');
-  if (lmsBlocked) {
+  // Insight 1: Blocked critical & high tasks across all projects
+  const blockedTasks = tasks.filter(t => t.status === 'Blocked');
+  const criticalBlocked = blockedTasks.filter(t => t.priority === 'Critical' || t.severity === 'Critical');
+  
+  criticalBlocked.forEach(blockedTask => {
+    const proj = projects.find(p => p.id === blockedTask.projectId);
+    const projCode = proj ? proj.code : (blockedTask.projectId === 'p1' ? 'IND-LMS' : 'IND');
     insights.push({
-      id: 'ins1',
+      id: `ins_blocker_${blockedTask.id}`,
       type: 'blocker',
       priority: 'Critical',
-      title: 'Critical Blockage in IND-LMS',
-      detail: `Task "${lmsBlocked.title}" is Blocked. This blocks CIBIL disbursal milestones and increases regulatory risk.`,
-      action: 'Reassign JWT Gateway token review or adjust resource allocation.',
-      projectId: 'p1',
+      title: `Critical Blockage in ${projCode}`,
+      detail: `Task "${blockedTask.title}" is Blocked. This blocks delivery milestones and increases regulatory and schedule risk.`,
+      action: `Reassign ${blockedTask.title} or adjust resource allocation.`,
+      actionType: 'reassign_task',
+      projectId: blockedTask.projectId,
+      taskId: blockedTask.id,
+      taskTitle: blockedTask.title,
+      assigneeId: blockedTask.assigneeId,
       icon: 'AlertTriangle'
     });
-  }
+  });
 
-  // Insight 2: Resource overload detection
+  // High priority blockers (if no critical blockers or in addition)
+  const highBlocked = blockedTasks.filter(t => t.priority === 'High' && !criticalBlocked.some(cb => cb.id === t.id));
+  highBlocked.slice(0, 2).forEach(blockedTask => {
+    const proj = projects.find(p => p.id === blockedTask.projectId);
+    insights.push({
+      id: `ins_blocker_${blockedTask.id}`,
+      type: 'blocker',
+      priority: 'High',
+      title: `High-Priority Blocker in ${proj ? proj.code : 'IND'}`,
+      detail: `Task "${blockedTask.title}" is Blocked. Pending dependency resolution.`,
+      action: `Expedite dependency clearance for ${blockedTask.title}.`,
+      actionType: 'reassign_task',
+      projectId: blockedTask.projectId,
+      taskId: blockedTask.id,
+      taskTitle: blockedTask.title,
+      assigneeId: blockedTask.assigneeId,
+      icon: 'AlertTriangle'
+    });
+  });
+
+  // Insight 2: High-impact risks from Risk Register
+  const highImpactRisks = (risks || []).filter(r => (r.score >= 8.5 || r.priority === 'Critical' || r.severity === 'Critical') && r.status === 'Open');
+  highImpactRisks.slice(0, 2).forEach(r => {
+    const proj = projects.find(p => p.id === r.projectId);
+    insights.push({
+      id: `ins_risk_${r.id}`,
+      type: 'risk',
+      priority: r.score >= 9.0 ? 'Critical' : 'High',
+      title: `High-Impact Risk: ${r.title}`,
+      detail: `${r.category || 'Portfolio'} risk scored at ${r.score}/10. ${r.mitigation ? `Mitigation: ${r.mitigation}` : ''}`,
+      action: r.mitigation || 'Implement proactive risk control strategy.',
+      actionType: 'mitigate_risk',
+      projectId: r.projectId,
+      riskId: r.id,
+      icon: 'ShieldAlert'
+    });
+  });
+
+  // Insight 3: Resource overload detection
   const overloadedUser = users.find(u => u.workload >= 85);
   if (overloadedUser) {
     insights.push({
@@ -115,14 +163,17 @@ export function generateAIInsights(projects = [], tasks = [], risks = [], escala
       type: 'resource',
       priority: 'High',
       title: `Resource Overload: ${overloadedUser.name}`,
-      detail: `${overloadedUser.name} (${overloadedUser.role}) is loaded at ${overloadedUser.workload}% capacities. Risk of burnout and task delays.`,
+      detail: `${overloadedUser.name} (${overloadedUser.role}) is loaded at ${overloadedUser.workload}% capacity. Risk of burnout and task delays.`,
       action: 'Offload non-critical tasks to Sachin Maski or Sneha Patel.',
+      actionType: 'offload_resource',
+      userId: overloadedUser.id,
+      userName: overloadedUser.name,
       projectId: null,
       icon: 'UserMinus'
     });
   }
 
-  // Insight 3: Project delay forecast
+  // Insight 4: Project delay forecast
   projects.forEach(p => {
     const projectTasks = tasks.filter(t => t.projectId === p.id);
     const delayProb = predictProjectDelay(p, projectTasks);
@@ -134,13 +185,14 @@ export function generateAIInsights(projects = [], tasks = [], risks = [], escala
         title: `High Delay Forecast for ${p.code}`,
         detail: `${p.name} has a ${delayProb}% probability of schedule slippage due to unresolved blockers.`,
         action: 'Review resource availability and expedite open escalations.',
+        actionType: 'review_delay',
         projectId: p.id,
         icon: 'TrendingUp'
       });
     }
   });
 
-  // Insight 4: Active critical escalations
+  // Insight 5: Active critical escalations
   const activeEsc = escalations.filter(e => e.status !== 'Resolved' && e.priority === 'Critical');
   if (activeEsc.length > 0) {
     insights.push({
@@ -148,33 +200,38 @@ export function generateAIInsights(projects = [], tasks = [], risks = [], escala
       type: 'escalation',
       priority: 'Critical',
       title: `${activeEsc.length} Open Critical Escalation(s)`,
-      detail: `Critical path issues require senior leadership approvals. Chennai customs or JVM memory leaks are pending review.`,
-      action: 'Conduct quick sync with Karan Joshi / Pratik Deshmukh to resolve.',
-      projectId: null,
+      detail: `Critical path issues require senior leadership approvals: ${activeEsc.map(e => e.title).slice(0, 2).join(', ')}.`,
+      action: 'Expedite open critical escalations with project managers.',
+      actionType: 'expedite_escalation',
+      escalationId: activeEsc[0].id,
+      projectId: activeEsc[0].projectId,
       icon: 'Zap'
     });
   }
 
-  // Insight 5: Budget depletion warning
-  projects.forEach(p => {
-    if (p.spent / p.budget > 0.75) {
-      insights.push({
-        id: `ins_budget_${p.id}`,
-        type: 'budget',
-        priority: 'High',
-        title: `Budget Threshold Alert: ${p.code}`,
-        detail: `Actual spent is at ${Math.round((p.spent / p.budget) * 100)}% of total INR ${p.budget / 100000} Lakhs budget allocations.`,
-        action: 'Perform audit log burn review to identify scope creeps.',
-        projectId: p.id,
-        icon: 'DollarSign'
-      });
-    }
-  });
+  // Insight 6: Budget depletion warning (Only when financial metrics are enabled)
+  if (ENABLE_FINANCIAL_METRICS) {
+    projects.forEach(p => {
+      if (p.spent && p.budget && (p.spent / p.budget > 0.75)) {
+        insights.push({
+          id: `ins_budget_${p.id}`,
+          type: 'budget',
+          priority: 'High',
+          title: `Budget Threshold Alert: ${p.code}`,
+          detail: `Actual spent is at ${Math.round((p.spent / p.budget) * 100)}% of total INR ${p.budget / 100000} Lakhs budget allocations.`,
+          action: 'Perform audit log burn review to identify scope creeps.',
+          actionType: 'review_budget',
+          projectId: p.id,
+          icon: 'DollarSign'
+        });
+      }
+    });
+  }
 
   return insights.slice(0, 6);
 }
 
-export function generateStandupBriefing(projects = [], tasks = [], escalations = []) {
+export function generateAsyncStatusSummary(projects = [], tasks = [], escalations = []) {
   const activeTasks = tasks.filter(t => t.status === 'In Progress' || t.status === 'Review');
   const blockedTasks = tasks.filter(t => t.status === 'Blocked');
   const activeEsc = escalations.filter(e => e.status !== 'Resolved');
@@ -182,9 +239,9 @@ export function generateStandupBriefing(projects = [], tasks = [], escalations =
   const atRiskProjects = projects.filter(p => p.health === 'At Risk' || p.health === 'Delayed');
 
   // Summary counts
-  const summary = `Portfolio standup: ${activeTasks.length} tasks actively in flight across ${projects.length} banking divisions. ${blockedTasks.length} blockages registered.`;
+  const summary = `Portfolio Async Status Pulse: ${activeTasks.length} tasks actively in flight across ${projects.length} banking divisions. ${blockedTasks.length} blockages registered.`;
 
-  // Tasks that require zero discussion (On track, progressing)
+  // Tasks that require zero immediate intervention (On track, progressing)
   const noDiscussion = activeTasks
     .filter(t => t.status === 'In Progress' && t.progress > 50 && t.priority !== 'Critical')
     .map(t => {
@@ -198,7 +255,7 @@ export function generateStandupBriefing(projects = [], tasks = [], escalations =
     return `${p.code} (${p.name}): Currently marked ${p.health} with ${projBlocked} blocked task(s).`;
   });
 
-  // Items requiring immediate standup discussion
+  // Items requiring immediate async clearance
   const needsDiscussion = [];
   
   blockedTasks.forEach(t => {
@@ -206,7 +263,7 @@ export function generateStandupBriefing(projects = [], tasks = [], escalations =
     needsDiscussion.push({
       type: 'Blocked Task',
       title: `${proj ? proj.code : 'IND'}: ${t.title}`,
-      detail: `Blocked. Priority: ${t.priority}. Assigned to: User ID ${t.assigneeId}. Needs dependency clearance.`
+      detail: `Blocked. Priority: ${t.priority}. Assigned to: User ID ${t.assigneeId}. Needs async dependency clearance.`
     });
   });
 
@@ -226,6 +283,9 @@ export function generateStandupBriefing(projects = [], tasks = [], escalations =
     needsDiscussion
   };
 }
+
+// Backwards-compatible alias for existing callers
+export const generateStandupBriefing = generateAsyncStatusSummary;
 
 export function getPortfolioMetrics(projects = [], tasks = [], risks = [], escalations = [], users = []) {
   const totalProjects = projects.length;

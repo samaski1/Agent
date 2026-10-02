@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { 
   MessageSquare, Send, Calendar, User, Cpu, Play, Check, 
-  Loader2, AlertTriangle, AlertOctagon, ShieldCheck, Zap
+  Loader2, AlertTriangle, AlertOctagon, ShieldCheck, Zap, RefreshCw
 } from 'lucide-react';
 import { useToast } from '../components/Toast';
 
@@ -14,9 +14,11 @@ export default function Collaboration() {
   const [commentText, setCommentText] = useState('');
   const [selectedProject, setSelectedProject] = useState('All');
 
-  // Teams Ingestion Simulator State
+  // Universal Input Engine Continuous Ingestion State
   const [simStep, setSimStep] = useState('idle'); // idle -> parsing -> complete
   const [parsingLogs, setParsingLogs] = useState([]);
+  const [autoIngestActive, setAutoIngestActive] = useState(true);
+  const [lastSyncTime, setLastSyncTime] = useState(new Date().toLocaleTimeString());
 
   // Calculate active task dynamically based on logged in user
   const getUserActiveTask = () => {
@@ -73,9 +75,9 @@ export default function Collaboration() {
   };
 
   // Scenario 9: Ingest Teams message and automatically update tasks/escalations (user-specific)
-  const runTeamsIngestionSimulation = () => {
+  const runTeamsIngestionSimulation = (isBackground = false) => {
     if (!activeTask) {
-      showToast('No active tasks found to simulate ingestion.', 'warning');
+      if (!isBackground) showToast('No active tasks found to simulate ingestion.', 'warning');
       return;
     }
 
@@ -83,7 +85,7 @@ export default function Collaboration() {
     setParsingLogs([]);
 
     const logs = [
-      'Reading webhook raw telemetry from Microsoft Teams channel...',
+      'Universal Input Webhook received inbound telemetry stream from MS Teams channel...',
       `Natural Language Parser matched token: "${activeTask.title} is basically done"`,
       `Mapping intent to Active Task: [${activeTask.id}] "${activeTask.title}"`,
       `Updating task ${activeTask.id} state: Status ➔ Review, Progress ➔ 95%`,
@@ -94,6 +96,7 @@ export default function Collaboration() {
     ];
 
     let i = 0;
+    const stepDelay = isBackground ? 350 : 500;
     const interval = setInterval(() => {
       if (i < logs.length) {
         setParsingLogs(prev => [...prev, logs[i]]);
@@ -129,8 +132,8 @@ export default function Collaboration() {
             raisedById: currentUser?.id || 'u3',
             assignedToId: 'u1', // Thrishin Anchan
             priority: 'High',
-            raisedDate: '2026-06-28',
-            dueDate: '2026-07-02'
+            raisedDate: new Date().toISOString().split('T')[0],
+            dueDate: new Date(Date.now() + 86400000 * 5).toISOString().split('T')[0]
           }
         });
 
@@ -154,7 +157,7 @@ export default function Collaboration() {
           type: 'ADD_AUDIT_LOG',
           payload: {
             action: 'TEAMS_CHAT_INGESTION',
-            details: `Parsed status update and raised credentials block on task ${activeTask.id} via Teams webhook.`,
+            details: `Universal Input background ingestion: parsed status update and raised credentials block on task ${activeTask.id} via Teams webhook.`,
             targetEntity: 'Task / Escalation',
           }
         });
@@ -166,17 +169,30 @@ export default function Collaboration() {
             id: `act_teams_${Date.now()}`,
             type: 'system',
             userName: 'Universal Input Engine',
-            action: `parsed chat webhook update on "${activeTask.title}"`,
+            action: `background-parsed chat webhook on "${activeTask.title}"`,
             timestamp,
             priority: 'High'
           }
         });
 
+        setLastSyncTime(new Date().toLocaleTimeString());
         setSimStep('complete');
-        showToast('Teams chat successfully ingested. Project state synchronized.', 'success');
+        showToast(isBackground ? 'Continuous background ingestion: Telemetry ingested and synced.' : 'Teams chat telemetry manually forced and synchronized.', 'success');
       }
-    }, 650);
+    }, stepDelay);
   };
+
+  // Continuous background webhook ingestion listener
+  useEffect(() => {
+    if (!autoIngestActive || simStep !== 'idle') return;
+
+    // Background webhook poller: captures live telemetry automatically after 3.5s if not yet ingested
+    const backgroundTimer = setTimeout(() => {
+      runTeamsIngestionSimulation(true);
+    }, 3500);
+
+    return () => clearTimeout(backgroundTimer);
+  }, [autoIngestActive, simStep]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -258,16 +274,38 @@ export default function Collaboration() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           
           {/* Scenario 9 Ingestion Simulator */}
-          <div className="card" style={{ padding: '22px', border: '1px dashed rgba(129,140,248,0.4)', backgroundColor: 'rgba(99,102,241,0.02)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-              <Cpu size={16} style={{ color: '#818cf8' }} />
-              <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Universal Input Engine (Teams Webhook)</h2>
+          <div className="card" style={{ padding: '22px', border: '1px solid rgba(129,140,248,0.4)', backgroundColor: 'rgba(99,102,241,0.02)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Cpu size={16} style={{ color: '#818cf8' }} />
+                <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Universal Input Engine (Teams Webhook)</h2>
+              </div>
+              <span className="badge badge-success" style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} />
+                Continuous Ingestion Active
+              </span>
+            </div>
+
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '8px 12px',
+              backgroundColor: 'rgba(34,197,94,0.06)',
+              border: '1px solid rgba(34,197,94,0.2)',
+              borderRadius: '6px',
+              fontSize: '11px',
+              color: 'var(--text-secondary)',
+              marginBottom: '14px'
+            }}>
+              <span>Automated background telemetry listener. Last sync: <strong style={{ color: 'var(--text-primary)' }}>{lastSyncTime}</strong></span>
+              <span style={{ color: 'var(--accent-cyan)', fontWeight: 600 }}>Auto-sync ON</span>
             </div>
 
             {simStep === 'idle' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
-                  Simulate the system's Universal Input Engine capturing progress truth automatically from background workspace communications (like MS Teams or Slack).
+                  The Universal Input Engine continuously captures progress truth automatically from background workspace communications (Teams/Slack). Use the manual trigger below to force an immediate telemetry sync.
                 </p>
 
                 {/* Mock Teams Message Bubble */}
@@ -296,8 +334,8 @@ export default function Collaboration() {
                   </div>
                 </div>
 
-                <button className="btn btn-primary" onClick={runTeamsIngestionSimulation} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px' }}>
-                  <Play size={13} fill="currentColor" /> Ingest Teams Chat Telemetry
+                <button className="btn btn-secondary" onClick={() => runTeamsIngestionSimulation(false)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px' }}>
+                  <RefreshCw size={13} /> Force Telemetry Ingestion (Manual Fallback)
                 </button>
               </div>
             )}
@@ -384,9 +422,14 @@ export default function Collaboration() {
                   </div>
                 </div>
 
-                <button className="btn" onClick={() => setSimStep('idle')} style={{ fontSize: '12px', marginTop: '6px' }}>
-                  Reset Webhook Simulator
-                </button>
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', marginTop: '6px' }}>
+                  <button className="btn btn-secondary" onClick={() => setSimStep('idle')} style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    Reset View
+                  </button>
+                  <button className="btn btn-primary" onClick={() => runTeamsIngestionSimulation(false)} style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <RefreshCw size={12} /> Force Re-sync (Manual Fallback)
+                  </button>
+                </div>
               </div>
             )}
           </div>

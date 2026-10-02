@@ -3,6 +3,36 @@ import json
 import math
 from datetime import datetime
 
+# Edge Case 14: Retraining cadence defined per AI Estimation Engine spec (Weekly = 7 days)
+RETRAINING_CADENCE_DAYS = 7
+
+def calculate_median(values):
+    if not values:
+        return 0.0
+    sorted_vals = sorted([float(v) for v in values if v is not None])
+    if not sorted_vals:
+        return 0.0
+    n = len(sorted_vals)
+    mid = n // 2
+    if n % 2 != 0:
+        return sorted_vals[mid]
+    return (sorted_vals[mid - 1] + sorted_vals[mid]) / 2.0
+
+def cap_outliers(values, max_multiplier=2.5):
+    """
+    Edge Case 15: Outlier capping (Winsorization) to prevent one 200h crisis task
+    from disproportionately swinging future estimates.
+    """
+    if not values or len(values) <= 2:
+        return values
+    med = calculate_median(values)
+    if med <= 0:
+        return values
+    cap_val = med * max_multiplier
+    return [min(float(v), cap_val) for v in values]
+
+capOutliers = cap_outliers
+
 def predict_eta():
     try:
         # Read JSON string from stdin
@@ -12,6 +42,7 @@ def predict_eta():
             "predictedHours": 20.0,
             "confidence": 50,
             "basedOn": 0,
+            "status": "insufficient_data",
             "adjustmentReason": f"Error parsing input data: {str(e)}"
         }))
         return
@@ -20,21 +51,28 @@ def predict_eta():
     history = input_data.get("history", [])
     users = input_data.get("users", [])
 
-    task_type = task.get("taskType", "Backend")
+    task_type = task.get("taskType") or task.get("task_type") or "Backend"
     complexity = task.get("complexity", "Medium")
     priority = int(task.get("priority", 3))
-    assignee_id = task.get("assigneeId")
+    assignee_id = task.get("assigneeId") or task.get("assignee_id")
+    task_manual_est = float(task.get("estimatedHours") or task.get("estimated_hours") or 0.0)
 
     # Baseline estimations
     baseline_estimates = {"Low": 8.0, "Medium": 20.0, "High": 50.0}
     baseline = baseline_estimates.get(complexity, 20.0)
+    if task_manual_est > 0:
+        baseline = task_manual_est
 
-    if not history:
+    # Edge Case 2: Brand new task category never completed by anyone
+    tasks_of_type = [h for h in history if (h.get("taskType") == task_type or h.get("task_type") == task_type)]
+    if not history or not tasks_of_type:
         print(json.dumps({
             "predictedHours": baseline,
-            "confidence": 60,
+            "confidence": 40,
             "basedOn": 0,
-            "adjustmentReason": f"Using default baseline estimate for a {complexity}-complexity task."
+            "status": "insufficient_data",
+            "confidenceLabel": "insufficient data — first time estimate",
+            "adjustmentReason": "insufficient data — first time estimate"
         }))
         return
 
@@ -43,17 +81,17 @@ def predict_eta():
 
     for item in history:
         similarity_score = 0
-        if item.get("taskType") == task_type:
+        if item.get("taskType") == task_type or item.get("task_type") == task_type:
             similarity_score += 40
         if item.get("complexity") == complexity:
             similarity_score += 30
         if int(item.get("priority", 3)) == priority:
             similarity_score += 10
-        if assignee_id and item.get("assigneeId") == assignee_id:
+        if assignee_id and (item.get("assigneeId") == assignee_id or item.get("assignee_id") == assignee_id):
             similarity_score += 20
 
         # Calculate age in days for exponential recency decay
-        completed_at_str = item.get("completedAt")
+        completed_at_str = item.get("completedAt") or item.get("completed_at")
         recency_weight = 1.0
         if completed_at_str:
             try:
@@ -75,17 +113,38 @@ def predict_eta():
     matches = [x for x in scored_tasks if x["similarity"] >= 40]
     matches = sorted(matches, key=lambda x: x["weight"], reverse=True)[:8]
 
+    # Edge Case 1: Candidate has ZERO completed tasks of this task_type
+    candidate_type_tasks = [
+        h for h in history
+        if (h.get("assigneeId") == assignee_id or h.get("assignee_id") == assignee_id)
+        and (h.get("taskType") == task_type or h.get("task_type") == task_type)
+        and (h.get("status") == "Completed" or float(h.get("loggedHours") or h.get("logged_hours") or 0.0) > 0)
+    ]
+    is_candidate_first_time = (assignee_id is not None) and (len(candidate_type_tasks) == 0)
+
+    # If candidate has zero tasks of this type, fall back to team-wide tasks of this task_type
+    if is_candidate_first_time:
+        team_type_matches = [x for x in scored_tasks if (x["item"].get("taskType") == task_type or x["item"].get("task_type") == task_type)]
+        if team_type_matches:
+            matches = sorted(team_type_matches, key=lambda x: x["weight"], reverse=True)[:8]
+
     predicted_hours = baseline
     confidence = 60
     based_on = len(matches)
     adjustment_reason = f"Using default baseline estimate for a {complexity}-complexity task."
+    status = "confident"
+    confidence_label = "confident"
 
     if matches:
+        # Edge Case 15: Outlier handling
+        raw_hours = [float(m["item"].get("loggedHours") or m["item"].get("logged_hours") or m["item"].get("estimatedHours") or m["item"].get("estimated_hours") or 0.0) for m in matches]
+        capped_hours = cap_outliers(raw_hours, 2.5)
+
         weighted_hours_sum = 0.0
         total_weight = 0.0
 
-        for m in matches:
-            logged = float(m["item"].get("loggedHours") or m["item"].get("estimatedHours") or 0.0)
+        for idx, m in enumerate(matches):
+            logged = capped_hours[idx]
             weighted_hours_sum += logged * m["weight"]
             total_weight += m["weight"]
 
@@ -94,8 +153,13 @@ def predict_eta():
 
         confidence = min(95, 60 + (len(matches) * 4) + int(matches[0]["similarity"] / 4))
 
-        # Determine average historical estimate of these matches to explain the scaling ratio
-        avg_hist_est = sum(float(m["item"].get("estimatedHours") or 1.0) for m in matches) / len(matches)
+        if is_candidate_first_time:
+            confidence = min(confidence, 45)
+            confidence_label = "low confidence"
+            status = "low_confidence"
+
+        # Determine average historical estimate of these matches to explain scaling ratio
+        avg_hist_est = sum(float(m["item"].get("estimatedHours") or m["item"].get("estimated_hours") or 1.0) for m in matches) / len(matches)
         ratio = predicted_hours / avg_hist_est if avg_hist_est > 0 else 1.0
 
         user_name = "Unassigned"
@@ -106,8 +170,9 @@ def predict_eta():
 
         user_str = f" when assigned to {user_name}" if assignee_id else ""
 
-        # Construct analytical python-based explanation
-        if ratio > 1.15:
+        if is_candidate_first_time:
+            adjustment_reason = f"Candidate has 0 completed {task_type} tasks; prediction falls back to team-wide average with low confidence."
+        elif ratio > 1.15:
             pct = int((ratio - 1.0) * 100)
             adjustment_reason = f"Python ML Engine adjusted estimate upwards by {pct}% because similar {task_type} tasks{user_str} historically show scope overruns."
         elif ratio < 0.85:
@@ -116,12 +181,26 @@ def predict_eta():
         else:
             adjustment_reason = f"Estimate verified by Python ML Engine matching {len(matches)} similar completed {task_type} tasks."
 
+    # Edge Case 16: Sanity-check floor: any prediction returning <= 0 must be rejected
+    if predicted_hours <= 0:
+        predicted_hours = baseline if baseline > 0 else 8.0
+        confidence = 35
+        status = "insufficient_data"
+        confidence_label = "insufficient data — first time estimate"
+        adjustment_reason = "insufficient data — first time estimate"
+
     print(json.dumps({
         "predictedHours": predicted_hours,
         "confidence": confidence,
         "basedOn": based_on,
-        "adjustmentReason": adjustment_reason
+        "status": status,
+        "confidenceLabel": confidence_label,
+        "isLowConfidence": is_candidate_first_time,
+        "isInsufficientData": status == "insufficient_data",
+        "adjustmentReason": adjustment_reason,
+        "retrainingCadenceDays": RETRAINING_CADENCE_DAYS
     }))
+
 
 if __name__ == "__main__":
     predict_eta()
