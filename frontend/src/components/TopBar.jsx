@@ -334,22 +334,20 @@ export default function TopBar() {
               style={{
                 width: '100%',
                 maxWidth: '640px',
-                backgroundColor: 'rgba(12, 16, 26, 0.96)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                borderRadius: '16px',
-                boxShadow: '0 24px 60px rgba(0, 0, 0, 0.75), 0 0 30px rgba(134, 188, 37, 0.1)',
+                backgroundColor: 'var(--bg-surface)',
+                border: '1px solid var(--border)',
+                borderRadius: '12px',
+                boxShadow: '0 24px 60px rgba(0, 0, 0, 0.6)',
                 display: 'flex',
                 flexDirection: 'column',
                 maxHeight: '80vh',
                 overflow: 'hidden',
-                position: 'relative',
-                backdropFilter: 'blur(28px)',
-                WebkitBackdropFilter: 'blur(28px)'
+                position: 'relative'
               }} 
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Aceternity Spotlight Effect in Deloitte Green */}
-              <Spotlight className="-top-40 left-0 md:left-20 md:-top-20" fill="#86bc25" />
+              {/* Aceternity Spotlight Effect */}
+              <Spotlight className="-top-40 left-0 md:left-20 md:-top-20" fill="var(--text-primary)" />
               
               {/* Search Input Box */}
               <div style={{

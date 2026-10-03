@@ -95,27 +95,26 @@ export default function WorkspaceSwitcher() {
           alignItems: 'center',
           gap: '8px',
           padding: '5px 12px',
-          borderRadius: '9px',
-          border: isOpen ? '1px solid rgba(134, 188, 37, 0.4)' : '1px solid rgba(255, 255, 255, 0.08)',
-          backgroundColor: isOpen ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.04)',
+          borderRadius: '8px',
+          border: '1px solid var(--border)',
+          backgroundColor: isOpen ? 'var(--bg-subtle)' : 'var(--bg-elevated)',
           color: 'var(--text-primary)',
           fontSize: '12px',
           fontWeight: 600,
           cursor: 'pointer',
-          transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
-          outline: 'none',
-          boxShadow: isOpen ? '0 0 14px rgba(134, 188, 37, 0.15)' : 'none'
+          transition: 'all 0.15s ease',
+          outline: 'none'
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.borderColor = 'rgba(134, 188, 37, 0.4)';
-          e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
+          e.currentTarget.style.borderColor = 'var(--border-hover)';
+          e.currentTarget.style.backgroundColor = 'var(--bg-subtle)';
         }}
         onMouseLeave={(e) => {
-          e.currentTarget.style.borderColor = isOpen ? 'rgba(134, 188, 37, 0.4)' : 'rgba(255, 255, 255, 0.08)';
-          e.currentTarget.style.backgroundColor = isOpen ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.04)';
+          e.currentTarget.style.borderColor = isOpen ? 'var(--border-hover)' : 'var(--border)';
+          e.currentTarget.style.backgroundColor = isOpen ? 'var(--bg-subtle)' : 'var(--bg-elevated)';
         }}
       >
-        <Building2 size={14} style={{ color: 'var(--brand-primary, #86bc25)', flexShrink: 0 }} />
+        <Building2 size={14} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
         
         <span style={{ 
           maxWidth: '160px', 
@@ -143,20 +142,18 @@ export default function WorkspaceSwitcher() {
         <div
           style={{
             position: 'absolute',
-            top: 'calc(100% + 8px)',
+            top: 'calc(100% + 6px)',
             left: 0,
             width: '280px',
-            backgroundColor: 'rgba(12, 16, 26, 0.96)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            borderRadius: '14px',
-            backdropFilter: 'blur(28px)',
-            WebkitBackdropFilter: 'blur(28px)',
-            boxShadow: '0 16px 40px rgba(0, 0, 0, 0.7), 0 0 24px rgba(134, 188, 37, 0.1)',
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border)',
+            borderRadius: '8px',
+            boxShadow: '0 12px 32px rgba(0,0,0,0.25)',
             zIndex: 1000,
-            padding: '8px',
+            padding: '6px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '3px'
+            gap: '2px'
           }}
         >
           <div style={{
@@ -182,10 +179,10 @@ export default function WorkspaceSwitcher() {
                 justifyContent: 'space-between',
                 width: '100%',
                 padding: '8px 10px',
-                borderRadius: '8px',
-                border: !activeWorkspaceId ? '1px solid rgba(134, 188, 37, 0.35)' : '1px solid transparent',
-                backgroundColor: !activeWorkspaceId ? 'rgba(134, 188, 37, 0.12)' : 'transparent',
-                color: !activeWorkspaceId ? '#ffffff' : 'var(--text-secondary)',
+                borderRadius: '6px',
+                border: !activeWorkspaceId ? '1px solid var(--border-hover)' : '1px solid transparent',
+                backgroundColor: !activeWorkspaceId ? 'var(--bg-subtle)' : 'transparent',
+                color: !activeWorkspaceId ? 'var(--text-primary)' : 'var(--text-secondary)',
                 fontSize: '12.5px',
                 fontWeight: !activeWorkspaceId ? 600 : 500,
                 cursor: 'pointer',
@@ -194,7 +191,7 @@ export default function WorkspaceSwitcher() {
               }}
               onMouseEnter={(e) => {
                 if (activeWorkspaceId) {
-                  e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.05)';
+                  e.currentTarget.style.backgroundColor = 'var(--bg-subtle)';
                   e.currentTarget.style.color = 'var(--text-primary)';
                 }
               }}
@@ -206,15 +203,10 @@ export default function WorkspaceSwitcher() {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Layers size={13} style={{ flexShrink: 0, color: !activeWorkspaceId ? '#86bc25' : 'var(--text-muted)' }} />
+                <Layers size={13} style={{ flexShrink: 0, color: !activeWorkspaceId ? 'var(--text-primary)' : 'var(--text-muted)' }} />
                 <span>All Workspaces (Unfiltered)</span>
               </div>
-              {!activeWorkspaceId && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#86bc25', boxShadow: '0 0 8px #86bc25' }} />
-                  <Check size={14} style={{ color: '#86bc25', flexShrink: 0 }} />
-                </div>
-              )}
+              {!activeWorkspaceId && <Check size={14} style={{ color: 'var(--text-primary)', flexShrink: 0, marginLeft: '6px' }} />}
             </button>
 
             {workspaces.length === 0 ? (
@@ -241,10 +233,10 @@ export default function WorkspaceSwitcher() {
                       justifyContent: 'space-between',
                       width: '100%',
                       padding: '8px 10px',
-                      borderRadius: '8px',
-                      border: isActive ? '1px solid rgba(134, 188, 37, 0.35)' : '1px solid transparent',
-                      backgroundColor: isActive ? 'rgba(134, 188, 37, 0.12)' : 'transparent',
-                      color: isActive ? '#ffffff' : 'var(--text-secondary)',
+                      borderRadius: '6px',
+                      border: isActive ? '1px solid var(--border-hover)' : '1px solid transparent',
+                      backgroundColor: isActive ? 'var(--bg-subtle)' : 'transparent',
+                      color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
                       fontSize: '12.5px',
                       fontWeight: isActive ? 600 : 500,
                       cursor: 'pointer',
@@ -253,7 +245,7 @@ export default function WorkspaceSwitcher() {
                     }}
                     onMouseEnter={(e) => {
                       if (!isActive) {
-                        e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.05)';
+                        e.currentTarget.style.backgroundColor = 'var(--bg-subtle)';
                         e.currentTarget.style.color = 'var(--text-primary)';
                       }
                     }}
@@ -265,18 +257,13 @@ export default function WorkspaceSwitcher() {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden' }}>
-                      <Layers size={13} style={{ flexShrink: 0, color: isActive ? '#86bc25' : 'var(--text-muted)' }} />
+                      <Layers size={13} style={{ flexShrink: 0, color: isActive ? 'var(--accent)' : 'var(--text-muted)' }} />
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {ws.name}
                       </span>
                     </div>
 
-                    {isActive && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#86bc25', boxShadow: '0 0 8px #86bc25', flexShrink: 0 }} />
-                        <Check size={14} style={{ color: '#86bc25', flexShrink: 0 }} />
-                      </div>
-                    )}
+                    {isActive && <Check size={14} style={{ color: 'var(--accent)', flexShrink: 0, marginLeft: '6px' }} />}
                   </button>
                 );
               })
