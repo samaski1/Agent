@@ -37,7 +37,7 @@ export const CanvasRipple = ({ className }) => {
       ctx.clearRect(0, 0, width, height);
 
       const isLight = typeof document !== 'undefined' && document.body?.classList?.contains('light-theme');
-      const strokeColor = isLight ? "#71717a" : "#fafafa";
+      const strokeColor = isLight ? "#659218" : "#86bc25";
 
       for (let i = ripples.length - 1; i >= 0; i--) {
         const r = ripples[i];

@@ -122,22 +122,23 @@ export default function Tasks() {
           display: 'inline-flex', 
           alignItems: 'center', 
           gap: '5px',
-          padding: '2px 7px',
+          padding: '2px 8px',
           borderRadius: '9999px',
-          backgroundColor: 'var(--bg-subtle)',
-          border: '1px solid var(--border-focus)'
+          backgroundColor: 'var(--danger-dim)',
+          border: '1px solid var(--danger-border)'
         }}>
           <span style={{ 
             width: '5px', 
             height: '5px', 
             borderRadius: '50%',
-            backgroundColor: 'var(--text-primary)'
+            backgroundColor: 'var(--danger)',
+            boxShadow: '0 0 6px var(--danger)'
           }} />
           <span style={{ 
             fontSize: '10px', 
             fontFamily: 'var(--font-mono)', 
             fontWeight: 700,
-            color: 'var(--text-primary)'
+            color: 'var(--danger)'
           }}>
             CRITICAL
           </span>
@@ -150,24 +151,53 @@ export default function Tasks() {
           display: 'inline-flex', 
           alignItems: 'center', 
           gap: '5px',
-          padding: '2px 7px',
+          padding: '2px 8px',
           borderRadius: '9999px',
-          backgroundColor: 'var(--bg-elevated)',
-          border: '1px solid var(--border)'
+          backgroundColor: 'var(--warning-dim)',
+          border: '1px solid var(--warning-border)'
         }}>
           <span style={{ 
             width: '5px', 
             height: '5px', 
             borderRadius: '50%',
-            backgroundColor: 'var(--text-secondary)'
+            backgroundColor: 'var(--warning)',
+            boxShadow: '0 0 4px var(--warning)'
           }} />
           <span style={{ 
             fontSize: '10px', 
             fontFamily: 'var(--font-mono)', 
             fontWeight: 600,
-            color: 'var(--text-secondary)'
+            color: 'var(--warning)'
           }}>
             HIGH
+          </span>
+        </div>
+      );
+    }
+    if (priority === 'Low') {
+      return (
+        <div style={{ 
+          display: 'inline-flex', 
+          alignItems: 'center', 
+          gap: '5px',
+          padding: '2px 8px',
+          borderRadius: '9999px',
+          backgroundColor: 'var(--brand-dim)',
+          border: '1px solid var(--brand-border)'
+        }}>
+          <span style={{ 
+            width: '5px', 
+            height: '5px', 
+            borderRadius: '50%',
+            backgroundColor: 'var(--brand-primary)'
+          }} />
+          <span style={{ 
+            fontSize: '10px', 
+            fontFamily: 'var(--font-mono)', 
+            fontWeight: 500,
+            color: 'var(--brand-primary)'
+          }}>
+            LOW
           </span>
         </div>
       );
@@ -177,22 +207,22 @@ export default function Tasks() {
         display: 'inline-flex', 
         alignItems: 'center', 
         gap: '5px',
-        padding: '2px 7px',
+        padding: '2px 8px',
         borderRadius: '9999px',
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border)'
+        backgroundColor: 'var(--info-dim)',
+        border: '1px solid var(--info-border)'
       }}>
         <span style={{ 
           width: '5px', 
           height: '5px', 
           borderRadius: '50%',
-          backgroundColor: 'var(--text-muted)'
+          backgroundColor: 'var(--info)'
         }} />
         <span style={{ 
           fontSize: '10px', 
           fontFamily: 'var(--font-mono)', 
           fontWeight: 500,
-          color: 'var(--text-muted)'
+          color: 'var(--info)'
         }}>
           {priority || 'MED'}
         </span>

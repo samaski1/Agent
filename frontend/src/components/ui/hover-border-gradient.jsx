@@ -24,16 +24,16 @@ export function HoverBorderGradient({
   };
 
   const movingMap = {
-    TOP: "radial-gradient(20.7% 50% at 50% 0%, #fafafa 0%, rgba(250, 250, 250, 0) 100%)",
-    LEFT: "radial-gradient(16.6% 43.1% at 0% 50%, #fafafa 0%, rgba(250, 250, 250, 0) 100%)",
+    TOP: "radial-gradient(20.7% 50% at 50% 0%, var(--brand-primary, #86bc25) 0%, rgba(134, 188, 37, 0) 100%)",
+    LEFT: "radial-gradient(16.6% 43.1% at 0% 50%, var(--brand-primary, #86bc25) 0%, rgba(134, 188, 37, 0) 100%)",
     BOTTOM:
-      "radial-gradient(20.7% 50% at 50% 100%, #fafafa 0%, rgba(250, 250, 250, 0) 100%)",
+      "radial-gradient(20.7% 50% at 50% 100%, var(--brand-primary, #86bc25) 0%, rgba(134, 188, 37, 0) 100%)",
     RIGHT:
-      "radial-gradient(16.2% 41.199999999999996% at 100% 50%, #fafafa 0%, rgba(250, 250, 250, 0) 100%)",
+      "radial-gradient(16.2% 41.199999999999996% at 100% 50%, var(--brand-primary, #86bc25) 0%, rgba(134, 188, 37, 0) 100%)",
   };
 
   const highlight =
-    "radial-gradient(75% 181.15942028985506% at 50% 50%, #fafafa 0%, rgba(250, 250, 250, 0) 100%)";
+    "radial-gradient(75% 181.15942028985506% at 50% 50%, var(--brand-primary, #86bc25) 0%, rgba(134, 188, 37, 0) 100%)";
 
   useEffect(() => {
     if (!hovered) {

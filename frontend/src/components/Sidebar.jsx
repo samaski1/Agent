@@ -119,7 +119,7 @@ export default function Sidebar() {
           flexShrink: 0,
           boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)'
         }}>
-          <Cpu size={18} style={{ color: 'var(--text-primary)' }} className="transition-transform duration-300 group-hover:rotate-12" />
+          <Cpu size={18} style={{ color: 'var(--brand-primary, #86bc25)' }} className="transition-transform duration-300 group-hover:rotate-12" />
         </div>
         {!sidebarCollapsed && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', lineHeight: 1 }}>
@@ -129,7 +129,7 @@ export default function Sidebar() {
               letterSpacing: '-0.02em', 
               color: 'var(--text-primary)'
             }}>
-              Deloitte
+              Deloitte<span style={{ color: 'var(--brand-primary, #86bc25)' }}>.</span>
             </span>
             <span style={{ 
               fontSize: '11px', 
@@ -205,7 +205,7 @@ export default function Sidebar() {
                         {isActive && (
                           <motion.div 
                             layoutId="activeSidebarIndicator"
-                            className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r bg-[var(--text-primary)]"
+                            className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r bg-[var(--brand-primary)] shadow-[0_0_10px_var(--brand-primary)]"
                             transition={{ type: "spring", stiffness: 350, damping: 30 }}
                           />
                         )}

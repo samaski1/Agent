@@ -141,8 +141,8 @@ export default function TopBar() {
             boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
           }}>
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-zinc-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-zinc-100" />
+              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${criticalBlockers.length > 0 ? 'bg-rose-500' : 'bg-emerald-500'} opacity-75`} />
+              <span className={`relative inline-flex rounded-full h-2 w-2 ${criticalBlockers.length > 0 ? 'bg-rose-500' : 'bg-emerald-500'}`} />
             </span>
             <span style={{ color: 'var(--text-secondary)' }}>
               <strong style={{ color: 'var(--text-primary)' }}>Live Pulse:</strong>{' '}
@@ -193,7 +193,7 @@ export default function TopBar() {
                 marginRight: '6px'
               }}
             >
-              <Sparkles size={14} style={{ color: 'var(--text-primary)' }} />
+              <Sparkles size={14} style={{ color: 'var(--brand-primary)' }} />
               <span>Daily Plan</span>
             </button>
           </>
@@ -212,8 +212,9 @@ export default function TopBar() {
               right: '6px',
               width: '6px',
               height: '6px',
-              backgroundColor: 'var(--text-primary)',
-              borderRadius: '50%'
+              backgroundColor: 'var(--brand-primary)',
+              borderRadius: '50%',
+              boxShadow: '0 0 6px var(--brand-primary)'
             }} />
           )}
         </button>
@@ -223,7 +224,7 @@ export default function TopBar() {
           onClick={() => dispatch({ type: 'TOGGLE_AI_ADVISOR' })}
           title="Toggle AI Advisor Drawer"
         >
-          <Bot size={18} />
+          <Bot size={18} style={{ color: 'var(--ai-accent)' }} />
         </button>
 
         <button 

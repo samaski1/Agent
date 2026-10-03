@@ -6,6 +6,7 @@ import CreateProjectModal from '../components/CreateProjectModal';
 import { Plus, Calendar, DollarSign, ArrowRight, FolderKanban, Layers, CheckCircle2, Clock } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import { ShimmerButton } from '../components/ui/shimmer-button';
+import { VgpuMesh } from '../components/ui/vgpu-mesh';
 
 export default function Projects() {
   const { state } = useApp();
@@ -37,20 +38,20 @@ export default function Projects() {
   const getPriorityBadge = (priority) => {
     switch (priority) {
       case 'Critical': return (
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-focus)]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-primary)]" />
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-[var(--danger-dim)] text-[var(--danger)] border border-[var(--danger-border)]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] shadow-[0_0_6px_var(--danger)]" />
           CRIT
         </span>
       );
       case 'High': return (
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] text-[var(--text-secondary)] border border-[var(--border)]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-secondary)]" />
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-[var(--warning-dim)] text-[var(--warning)] border border-[var(--warning-border)]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning)]" />
           HIGH
         </span>
       );
       default: return (
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border)]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-muted)]" />
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-[var(--info-dim)] text-[var(--info)] border border-[var(--info-border)]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--info)]" />
           MED
         </span>
       );
@@ -72,19 +73,23 @@ export default function Projects() {
       </div>
 
       {/* Active Workspace Breadcrumb / Scope Banner */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '12px 18px',
-        borderRadius: '10px',
-        background: 'var(--bg-elevated)',
-        border: '1px solid var(--border)',
-        fontSize: '12px',
-        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Layers size={14} style={{ color: 'var(--text-primary)', filter: 'none' }} />
+      <div 
+        className="relative overflow-hidden group"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '12px 18px',
+          borderRadius: '10px',
+          background: 'var(--bg-elevated)',
+          border: '1px solid var(--border)',
+          fontSize: '12px',
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
+        }}
+      >
+        <VgpuMesh className="opacity-25 pointer-events-none" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative', zIndex: 1 }}>
+          <Layers size={14} style={{ color: 'var(--brand-primary)', filter: 'none' }} />
           <span style={{ color: 'var(--text-muted)' }}>Workspace:</span>
           <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
             {currentWorkspace ? currentWorkspace.name : 'All Enterprise Portfolios'}
@@ -95,7 +100,7 @@ export default function Projects() {
             </span>
           )}
         </div>
-        <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+        <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', position: 'relative', zIndex: 1 }}>
           {scopedProjects.length} initiative{scopedProjects.length === 1 ? '' : 's'} visible
         </span>
       </div>

@@ -25,6 +25,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
+import { VgpuMesh } from '../components/ui/vgpu-mesh';
 
 
 export default function WorkspaceList() {
@@ -306,8 +307,9 @@ export default function WorkspaceList() {
           borderRadius: '10px',
           overflow: 'hidden'
         }}>
-          <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
+          <div className="relative overflow-hidden group" style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <VgpuMesh className="opacity-20 pointer-events-none" />
+            <div style={{ position: 'relative', zIndex: 1 }}>
               <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
                 Cross-Workspace Portfolio Oversight
               </h3>
@@ -315,7 +317,7 @@ export default function WorkspaceList() {
                 System-wide rollup across all {portfolioData.length} administered workspaces.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', position: 'relative', zIndex: 1 }}>
               <span className="badge badge-success" style={{ fontSize: '11px' }}>
                 {portfolioData.filter(w => w.status === 'active').length} Active
               </span>
@@ -352,7 +354,7 @@ export default function WorkspaceList() {
                     >
                       <td style={{ padding: '12px 16px' }}>
                         <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{ws.name}</div>
-                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--accent)' }}>{ws.workspace_code}</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--brand-primary)' }}>{ws.workspace_code}</div>
                       </td>
                       <td style={{ padding: '12px 16px', color: 'var(--text-secondary)' }}>
                         {ws.creator?.name || 'System Admin'}
@@ -362,7 +364,7 @@ export default function WorkspaceList() {
                       </td>
                       <td style={{ padding: '12px 16px' }}>
                         {ws.pendingRequestsCount > 0 ? (
-                          <span style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border)', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, fontSize: '11px' }}>
+                          <span style={{ backgroundColor: 'var(--warning-dim)', color: 'var(--warning)', border: '1px solid var(--warning-border)', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, fontSize: '11px' }}>
                             {ws.pendingRequestsCount} Pending
                           </span>
                         ) : (
@@ -378,15 +380,7 @@ export default function WorkspaceList() {
                         </div>
                       </td>
                       <td style={{ padding: '12px 16px' }}>
-                        <span style={{
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          padding: '3px 8px',
-                          borderRadius: '4px',
-                          backgroundColor: 'var(--bg-elevated)',
-                          color: 'var(--text-primary)',
-                          border: '1px solid var(--border)'
-                        }}>
+                        <span className={`badge ${ws.overallHealth === 'On Track' ? 'badge-success' : ws.overallHealth === 'At Risk' ? 'badge-warning' : 'badge-danger'}`} style={{ fontSize: '11px' }}>
                           {ws.overallHealth}
                         </span>
                       </td>

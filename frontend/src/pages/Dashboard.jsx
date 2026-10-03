@@ -117,24 +117,24 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Assigned Projects</span>
-            <FolderKanban size={16} style={{ color: 'var(--accent)' }} />
+            <FolderKanban size={16} style={{ color: 'var(--brand-primary)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
             <span className="metric-value">{projects.length}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>initiatives</span>
           </div>
           <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, projects.length * 25)}%`, background: '#fafafa' }} />
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, projects.length * 25)}%`, background: 'var(--brand-primary)' }} />
           </div>
         </SpotlightCard>
 
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">My Pending Tasks</span>
-            <Activity size={16} style={{ color: pendingTasks.length > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+            <Activity size={16} style={{ color: pendingTasks.length > 0 ? 'var(--warning)' : 'var(--text-muted)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: pendingTasks.length > 0 ? 'var(--text-primary)' : 'inherit' }}>
+            <span className="metric-value" style={{ color: pendingTasks.length > 0 ? 'var(--warning)' : 'inherit' }}>
               {pendingTasks.length}
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -144,7 +144,7 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
           <div className="metric-progress-track">
             <div className="metric-progress-fill" style={{ 
               width: `${myTasks.length > 0 ? Math.round((pendingTasks.length / myTasks.length) * 100) : 0}%`, 
-              background: '#d4d4d8' 
+              background: 'var(--warning)' 
             }} />
           </div>
         </SpotlightCard>
@@ -152,10 +152,10 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">My Blocked Tasks</span>
-            <AlertTriangle size={16} style={{ color: blockedTasks.length > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+            <AlertTriangle size={16} style={{ color: blockedTasks.length > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: blockedTasks.length > 0 ? 'var(--text-primary)' : 'inherit' }}>
+            <span className="metric-value" style={{ color: blockedTasks.length > 0 ? 'var(--danger)' : 'inherit' }}>
               {blockedTasks.length}
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -165,7 +165,7 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
           <div className="metric-progress-track">
             <div className="metric-progress-fill" style={{ 
               width: `${myTasks.length > 0 ? Math.round((blockedTasks.length / myTasks.length) * 100) : 0}%`, 
-              background: '#fafafa' 
+              background: blockedTasks.length > 0 ? 'var(--danger)' : 'var(--success)' 
             }} />
           </div>
         </SpotlightCard>
@@ -173,10 +173,10 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Completed Tasks</span>
-            <CheckCircle2 size={16} style={{ color: 'var(--text-primary)' }} />
+            <CheckCircle2 size={16} style={{ color: 'var(--success)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: 'var(--text-primary)' }}>{completedTasks.length}</span>
+            <span className="metric-value" style={{ color: 'var(--success)' }}>{completedTasks.length}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
               {myTasks.length > 0 ? `${Math.round((completedTasks.length / myTasks.length) * 100)}% done` : 'done'}
             </span>
@@ -184,7 +184,7 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
           <div className="metric-progress-track">
             <div className="metric-progress-fill" style={{ 
               width: `${myTasks.length > 0 ? Math.round((completedTasks.length / myTasks.length) * 100) : 0}%`, 
-              background: '#fafafa' 
+              background: 'var(--success)' 
             }} />
           </div>
         </SpotlightCard>
@@ -449,38 +449,38 @@ function ManagerDashboard({ state, dispatch, navigate }) {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Managed Portfolios</span>
-            <FolderKanban size={16} style={{ color: 'var(--accent)' }} />
+            <FolderKanban size={16} style={{ color: 'var(--brand-primary)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
             <span className="metric-value">{projects.length}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>initiatives</span>
           </div>
           <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, projects.length * 20)}%`, background: '#fafafa' }} />
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, projects.length * 20)}%`, background: 'var(--brand-primary)' }} />
           </div>
         </SpotlightCard>
 
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Team Task Backlog</span>
-            <Activity size={16} style={{ color: 'var(--text-muted)' }} />
+            <Activity size={16} style={{ color: 'var(--info)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
             <span className="metric-value">{tasks.length}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>tasks tracked</span>
           </div>
           <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, tasks.length * 10)}%`, background: '#d4d4d8' }} />
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, tasks.length * 10)}%`, background: 'var(--info)' }} />
           </div>
         </SpotlightCard>
 
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Open Escalations</span>
-            <Zap size={16} style={{ color: openEscalations.length > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+            <Zap size={16} style={{ color: openEscalations.length > 0 ? 'var(--warning)' : 'var(--text-muted)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: openEscalations.length > 0 ? 'var(--text-primary)' : 'inherit' }}>
+            <span className="metric-value" style={{ color: openEscalations.length > 0 ? 'var(--warning)' : 'inherit' }}>
               {openEscalations.length}
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -490,7 +490,7 @@ function ManagerDashboard({ state, dispatch, navigate }) {
           <div className="metric-progress-track">
             <div className="metric-progress-fill" style={{ 
               width: `${Math.min(100, openEscalations.length * 33)}%`, 
-              background: '#fafafa' 
+              background: openEscalations.length > 0 ? 'var(--warning)' : 'var(--success)' 
             }} />
           </div>
         </SpotlightCard>
@@ -498,10 +498,10 @@ function ManagerDashboard({ state, dispatch, navigate }) {
         <SpotlightCard className="metric-card cursor-pointer" onClick={() => navigate('/silent-monitor')}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Blocked Tasks</span>
-            <AlertTriangle size={16} style={{ color: blockedTasks.length > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+            <AlertTriangle size={16} style={{ color: blockedTasks.length > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: blockedTasks.length > 0 ? 'var(--text-primary)' : 'inherit' }}>
+            <span className="metric-value" style={{ color: blockedTasks.length > 0 ? 'var(--danger)' : 'inherit' }}>
               {blockedTasks.length}
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -511,7 +511,7 @@ function ManagerDashboard({ state, dispatch, navigate }) {
           <div className="metric-progress-track">
             <div className="metric-progress-fill" style={{ 
               width: `${tasks.length > 0 ? Math.round((blockedTasks.length / tasks.length) * 100) : 0}%`, 
-              background: '#71717a' 
+              background: blockedTasks.length > 0 ? 'var(--danger)' : 'var(--success)' 
             }} />
           </div>
         </SpotlightCard>
@@ -828,38 +828,38 @@ function LeadershipDashboard({ state, navigate }) {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Portfolio Health Index</span>
-            <Sparkles size={16} style={{ color: 'var(--text-primary)' }} />
+            <Sparkles size={16} style={{ color: 'var(--brand-primary)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: 'var(--text-primary)' }}>{metrics.avgHealth}%</span>
+            <span className="metric-value" style={{ color: 'var(--brand-primary)' }}>{metrics.avgHealth}%</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>target: 90%</span>
           </div>
           <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.avgHealth)}%`, background: '#fafafa' }} />
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.avgHealth)}%`, background: 'var(--brand-primary)' }} />
           </div>
         </SpotlightCard>
 
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Active Initiatives</span>
-            <FolderKanban size={16} style={{ color: 'var(--accent)' }} />
+            <FolderKanban size={16} style={{ color: 'var(--info)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
             <span className="metric-value">{projects.length}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>initiatives</span>
           </div>
           <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, projects.length * 25)}%`, background: '#fafafa' }} />
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, projects.length * 25)}%`, background: 'var(--info)' }} />
           </div>
         </SpotlightCard>
 
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Strategic Risks Flags</span>
-            <ShieldAlert size={16} style={{ color: metrics.highRisks > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+            <ShieldAlert size={16} style={{ color: metrics.highRisks > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: metrics.highRisks > 0 ? 'var(--text-primary)' : 'inherit' }}>
+            <span className="metric-value" style={{ color: metrics.highRisks > 0 ? 'var(--danger)' : 'inherit' }}>
               {metrics.highRisks}
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -869,7 +869,7 @@ function LeadershipDashboard({ state, navigate }) {
           <div className="metric-progress-track">
             <div className="metric-progress-fill" style={{ 
               width: `${Math.min(100, metrics.highRisks * 33)}%`, 
-              background: '#fafafa' 
+              background: metrics.highRisks > 0 ? 'var(--danger)' : 'var(--success)' 
             }} />
           </div>
         </SpotlightCard>
@@ -878,24 +878,24 @@ function LeadershipDashboard({ state, navigate }) {
           <SpotlightCard className="metric-card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span className="metric-label">Financial Utilization</span>
-              <DollarSign size={16} style={{ color: 'var(--accent)' }} />
+              <DollarSign size={16} style={{ color: 'var(--ai-accent)' }} />
             </div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-              <span className="metric-value" style={{ color: 'var(--accent)' }}>{metrics.budgetPct}%</span>
+              <span className="metric-value" style={{ color: 'var(--ai-accent)' }}>{metrics.budgetPct}%</span>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>budget spent</span>
             </div>
             <div className="metric-progress-track">
-              <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.budgetPct)}%`, background: '#d4d4d8' }} />
+              <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.budgetPct)}%`, background: 'var(--ai-accent)' }} />
             </div>
           </SpotlightCard>
         ) : (
           <SpotlightCard className="metric-card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span className="metric-label">Open Escalations</span>
-              <Zap size={16} style={{ color: metrics.openEsc > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+              <Zap size={16} style={{ color: metrics.openEsc > 0 ? 'var(--warning)' : 'var(--text-muted)' }} />
             </div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-              <span className="metric-value" style={{ color: metrics.openEsc > 0 ? 'var(--text-primary)' : 'inherit' }}>
+              <span className="metric-value" style={{ color: metrics.openEsc > 0 ? 'var(--warning)' : 'inherit' }}>
                 {metrics.openEsc}
               </span>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -905,7 +905,7 @@ function LeadershipDashboard({ state, navigate }) {
             <div className="metric-progress-track">
               <div className="metric-progress-fill" style={{ 
                 width: `${Math.min(100, metrics.openEsc * 33)}%`, 
-                background: '#fafafa' 
+                background: metrics.openEsc > 0 ? 'var(--warning)' : 'var(--success)' 
               }} />
             </div>
           </SpotlightCard>
@@ -1117,24 +1117,24 @@ function PmoDashboard({ state, navigate }) {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Active Projects</span>
-            <FolderKanban size={16} style={{ color: 'var(--accent)' }} />
+            <FolderKanban size={16} style={{ color: 'var(--brand-primary)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
             <span className="metric-value">{metrics.totalProjects}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>initiatives</span>
           </div>
           <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.totalProjects * 20)}%`, background: '#fafafa' }} />
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.totalProjects * 20)}%`, background: 'var(--brand-primary)' }} />
           </div>
         </SpotlightCard>
 
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Projects At Risk</span>
-            <AlertTriangle size={16} style={{ color: metrics.atRisk > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+            <AlertTriangle size={16} style={{ color: metrics.atRisk > 0 ? 'var(--warning)' : 'var(--text-muted)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: metrics.atRisk > 0 ? 'var(--text-primary)' : 'inherit' }}>
+            <span className="metric-value" style={{ color: metrics.atRisk > 0 ? 'var(--warning)' : 'inherit' }}>
               {metrics.atRisk}
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -1144,7 +1144,7 @@ function PmoDashboard({ state, navigate }) {
           <div className="metric-progress-track">
             <div className="metric-progress-fill" style={{ 
               width: `${metrics.totalProjects > 0 ? Math.round((metrics.atRisk / metrics.totalProjects) * 100) : 0}%`, 
-              background: '#71717a' 
+              background: metrics.atRisk > 0 ? 'var(--warning)' : 'var(--success)' 
             }} />
           </div>
         </SpotlightCard>
@@ -1152,10 +1152,10 @@ function PmoDashboard({ state, navigate }) {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Overdue Tasks</span>
-            <CheckSquare size={16} style={{ color: metrics.overdueTasks > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+            <CheckSquare size={16} style={{ color: metrics.overdueTasks > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: metrics.overdueTasks > 0 ? 'var(--text-primary)' : 'inherit' }}>
+            <span className="metric-value" style={{ color: metrics.overdueTasks > 0 ? 'var(--danger)' : 'inherit' }}>
               {metrics.overdueTasks}
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -1165,7 +1165,7 @@ function PmoDashboard({ state, navigate }) {
           <div className="metric-progress-track">
             <div className="metric-progress-fill" style={{ 
               width: `${metrics.totalTasks > 0 ? Math.min(100, Math.round((metrics.overdueTasks / metrics.totalTasks) * 100)) : 0}%`, 
-              background: '#fafafa' 
+              background: metrics.overdueTasks > 0 ? 'var(--danger)' : 'var(--success)' 
             }} />
           </div>
         </SpotlightCard>
@@ -1173,10 +1173,10 @@ function PmoDashboard({ state, navigate }) {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Open Escalations</span>
-            <Zap size={16} style={{ color: metrics.openEsc > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+            <Zap size={16} style={{ color: metrics.openEsc > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: metrics.openEsc > 0 ? 'var(--text-primary)' : 'inherit' }}>
+            <span className="metric-value" style={{ color: metrics.openEsc > 0 ? 'var(--danger)' : 'inherit' }}>
               {metrics.openEsc}
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -1186,7 +1186,7 @@ function PmoDashboard({ state, navigate }) {
           <div className="metric-progress-track">
             <div className="metric-progress-fill" style={{ 
               width: `${Math.min(100, metrics.openEsc * 33)}%`, 
-              background: '#fafafa' 
+              background: metrics.openEsc > 0 ? 'var(--danger)' : 'var(--success)' 
             }} />
           </div>
         </SpotlightCard>
@@ -1194,14 +1194,14 @@ function PmoDashboard({ state, navigate }) {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Portfolio Health Index</span>
-            <Sparkles size={16} style={{ color: 'var(--text-primary)' }} />
+            <Sparkles size={16} style={{ color: 'var(--brand-primary)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: 'var(--text-primary)' }}>{metrics.avgHealth}%</span>
+            <span className="metric-value" style={{ color: 'var(--brand-primary)' }}>{metrics.avgHealth}%</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>target: 90%</span>
           </div>
           <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.avgHealth)}%`, background: '#fafafa' }} />
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.avgHealth)}%`, background: 'var(--brand-primary)' }} />
           </div>
         </SpotlightCard>
       </div>
