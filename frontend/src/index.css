@@ -235,7 +235,11 @@ body.light-theme ::-webkit-scrollbar-thumb:hover {
   height: 100vh;
   width: 100vw;
   overflow: hidden;
-  background-color: var(--bg-page);
+  background-color: #070a13;
+  background-image: 
+    radial-gradient(ellipse 45% 55% at 6% 32%, rgba(29, 78, 216, 0.28) 0%, transparent 70%),
+    radial-gradient(ellipse 35% 42% at 12% 80%, rgba(37, 99, 235, 0.18) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 60% at 50% 50%, rgba(10, 14, 26, 0.5) 0%, transparent 100%);
 }
 
 .main-container {
@@ -244,8 +248,8 @@ body.light-theme ::-webkit-scrollbar-thumb:hover {
   flex: 1;
   height: 100%;
   overflow: hidden;
-  border-left: 1px solid var(--border);
-  background-color: var(--bg-page);
+  border-left: none;
+  background-color: transparent;
 }
 
 .content-area {
@@ -309,38 +313,109 @@ body.light-theme ::-webkit-scrollbar-thumb:hover {
 }
 
 
-/* Sidebar */
+/* Canvas UI Floating Glassmorphic Sidebar */
 .sidebar {
   width: 240px;
-  height: 100%;
+  height: calc(100vh - 20px);
+  margin: 10px 0 10px 10px;
+  border-radius: 20px;
   display: flex;
   flex-direction: column;
-  background-color: #09090b;
-  border-right: 1px solid var(--border);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  padding: 16px 12px;
+  background: rgba(10, 14, 26, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  padding: 16px 12px 12px 12px;
   flex-shrink: 0;
-  transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-  border-right: 1px solid var(--border);
-  z-index: 20;
+  transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), padding 0.22s ease;
+  z-index: 25;
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  position: relative;
 }
 
 body.light-theme .sidebar {
-  background-color: rgba(255, 255, 255, 0.92);
-  border-right: 1px solid var(--border);
+  background-color: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
 }
 
+.sidebar.collapsed {
+  width: 68px;
+  padding: 16px 8px 12px 8px;
+}
+
+/* Canvas Header */
+.canvas-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 14px 6px;
+  margin-bottom: 4px;
+}
+
+.canvas-brand-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: #ffffff;
+  outline: none;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.canvas-brand-link:hover {
+  opacity: 0.9;
+}
+
+.canvas-logo-icon {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ffffff;
+}
+
+.canvas-brand-name {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.canvas-collapse-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.canvas-collapse-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Canvas Nav Scroll Container */
 .sidebar-nav-container {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  margin-bottom: 12px;
-  padding-right: 4px;
+  margin-bottom: 10px;
+  padding-right: 2px;
 }
 
 .sidebar-nav-container::-webkit-scrollbar {
-  width: 4px;
+  width: 3px;
 }
 .sidebar-nav-container::-webkit-scrollbar-track {
   background: transparent;
@@ -350,79 +425,40 @@ body.light-theme .sidebar {
   border-radius: 9999px;
 }
 .sidebar-nav-container:hover::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.12);
 }
 
-.sidebar.collapsed {
-  width: 64px;
+.canvas-section {
+  margin-bottom: 12px;
 }
 
-.sidebar-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 8px;
-  margin-bottom: 20px;
-  overflow: hidden;
-  white-space: nowrap;
-  transition: opacity 0.2s ease;
-}
-
-.sidebar-header:hover {
-  opacity: 0.9;
-}
-
-.logo-icon {
-  color: var(--text-primary);
-  flex-shrink: 0;
-  filter: none;
-}
-
-.logo-text {
-  font-weight: 700;
-  font-size: var(--fs-lg);
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-}
-
-.logo-sub {
-  font-size: var(--fs-2xs);
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  margin-left: 4px;
-}
-
-.sidebar-section {
-  margin-bottom: 20px;
-}
-
-.sidebar-section-title {
-  font-size: 11px;
+.canvas-section-title {
+  font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--text-muted);
-  font-weight: 700;
-  padding: 6px 10px;
-  margin-bottom: 4px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.32);
+  font-weight: 600;
+  padding: 8px 10px 4px 10px;
   white-space: nowrap;
 }
 
-.sidebar.collapsed .sidebar-section-title {
+.sidebar.collapsed .canvas-section-title {
   display: none;
 }
 
-.sidebar-link {
+/* Canvas UI Text-first Link */
+.canvas-nav-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 10px;
-  border-radius: 8px;
-  color: var(--text-secondary);
+  padding: 7px 12px;
+  border-radius: 9px;
+  color: #8e9ca8;
   text-decoration: none;
-  font-size: var(--fs-sm);
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 450;
   cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
   margin-bottom: 2px;
   white-space: nowrap;
   outline: none;
@@ -430,111 +466,108 @@ body.light-theme .sidebar {
   border: 1px solid transparent;
 }
 
-.sidebar-link-content {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.canvas-nav-item:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.04);
 }
 
-.sidebar-link:hover {
-  background-color: #18181b;
-  color: #fafafa;
-  border-color: #27272a;
+body.light-theme .canvas-nav-item {
+  color: #64748b;
 }
 
-body.light-theme .sidebar-link:hover {
-  background-color: #f4f4f5;
-  color: #09090b;
+body.light-theme .canvas-nav-item:hover {
+  color: #0f172a;
+  background-color: #f1f5f9;
 }
 
-.sidebar-link.active {
-  background-color: var(--brand-dim);
+/* Active State: subtle dark pill like "Liquid" in Canvas UI */
+.canvas-nav-item.active {
+  background-color: #232731;
   color: #ffffff;
   font-weight: 600;
-  border-color: var(--brand-border);
-  box-shadow: 0 0 16px rgba(134, 188, 37, 0.08);
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
 }
 
-body.light-theme .sidebar-link.active {
-  background-color: var(--brand-dim);
-  color: #09090b;
-  border-color: var(--brand-border);
+body.light-theme .canvas-nav-item.active {
+  background-color: #e2e8f0;
+  color: #0f172a;
+  border-color: #cbd5e1;
   box-shadow: none;
 }
 
-.sidebar-link.active::before {
-  display: none;
+.sidebar.collapsed .canvas-nav-item {
+  justify-content: center;
+  padding: 9px 0;
 }
 
-.sidebar-link.active svg {
-  color: var(--brand-primary);
-  filter: drop-shadow(0 0 6px var(--brand-glow));
-}
-
-body.light-theme .sidebar-link.active svg {
-  color: var(--brand-primary);
-  filter: none;
-}
-
-.sidebar-badge {
-  font-size: var(--fs-2xs);
-  font-family: var(--font-mono);
-  padding: 2px 7px;
+/* Canvas Status Dot (●) */
+.canvas-dot {
+  width: 6px;
+  height: 6px;
   border-radius: 9999px;
-  background-color: #27272a;
-  color: #a1a1aa;
-  border: 1px solid #3f3f46;
+  margin-left: 6px;
+  flex-shrink: 0;
+  box-shadow: 0 0 6px currentColor;
 }
 
-body.light-theme .sidebar-badge {
-  background-color: #f4f4f5;
-  color: #52525b;
-  border: 1px solid #e4e4e7;
+.canvas-badge {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
 }
 
-.sidebar-badge.highlight {
-  background-color: #27272a;
-  color: #fafafa;
-  border: 1px solid #52525b;
-  box-shadow: none;
-}
-
-body.light-theme .sidebar-badge.highlight {
-  background-color: #09090b;
-  color: #ffffff;
-  border: 1px solid #09090b;
-}
-
-.sidebar-footer {
-  margin-top: auto;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-}
-
-.user-profile {
+/* Bottom Playground Button (Canvas UI Signature) */
+.canvas-playground-btn {
+  width: 100%;
+  background-color: #ffffff;
+  color: #09090b !important;
+  font-weight: 600;
+  font-size: 13.5px;
+  border-radius: 12px;
+  padding: 9px 14px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   cursor: pointer;
-  background: #18181b;
-  border: 1px solid var(--border);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  border: none;
+  margin-bottom: 8px;
 }
 
-.user-profile:hover {
-  background: #18181b;
-  border-color: #3f3f46;
-  transform: none;
-  box-shadow: none;
+.canvas-playground-btn:hover {
+  background-color: #f1f5f9;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
 }
 
-body.light-theme .user-profile {
-  background: rgba(0, 0, 0, 0.02);
+.sidebar.collapsed .canvas-playground-btn {
+  padding: 10px 0;
+  border-radius: 10px;
 }
-body.light-theme .user-profile:hover {
-  background: rgba(0, 0, 0, 0.05);
+
+/* Bottom User Profile Strip */
+.canvas-user-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  transition: all 0.15s ease;
+}
+
+.canvas-user-strip:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 .avatar {

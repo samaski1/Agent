@@ -3,11 +3,11 @@ import { NavLink, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { 
-  Cpu, LayoutDashboard, FolderKanban, CheckSquare, Users, 
+  LayoutGrid, Compass, LayoutDashboard, FolderKanban, CheckSquare, Users, 
   MessageSquare, GitMerge, ShieldAlert, AlertOctagon, Bell, 
   DollarSign, FileSpreadsheet, Database, BookOpen, Sparkles, 
   Settings, LogOut, ChevronLeft, ChevronRight, Bot, Calendar,
-  BarChart3, Presentation, Eye, UserCheck, Building2
+  BarChart3, Presentation, Eye, Building2
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -50,37 +50,37 @@ export default function Sidebar() {
     {
       title: 'Core',
       links: [
-        { path: '/', label: 'Overview', icon: LayoutDashboard, badge: null, shortcut: 'D' },
-        { path: '/workspaces', label: 'Workspaces', icon: Building2, badge: null, shortcut: 'W' },
-        { path: '/projects', label: 'Projects', icon: FolderKanban, badge: null, shortcut: 'P' },
-        { path: '/tasks', label: 'Tasks & Sprints', icon: CheckSquare, badge: null, shortcut: 'T' },
-        { path: '/calendar', label: 'Calendar', icon: Calendar, badge: null },
-        { path: '/collaboration', label: 'Chat & Collab', icon: MessageSquare, badge: null, shortcut: 'C' },
-        { path: '/agent', label: 'PMO Copilot', icon: Bot, badge: null, highlight: true },
+        { path: '/', label: 'Overview', icon: LayoutDashboard },
+        { path: '/workspaces', label: 'Workspaces', icon: Building2, dot: '#38bdf8' },
+        { path: '/projects', label: 'Projects', icon: FolderKanban },
+        { path: '/tasks', label: 'Tasks & Sprints', icon: CheckSquare },
+        { path: '/calendar', label: 'Calendar', icon: Calendar },
+        { path: '/collaboration', label: 'Chat & Collab', icon: MessageSquare, dot: '#38bdf8' },
+        { path: '/agent', label: 'PMO Copilot', icon: Bot, dot: '#86bc25' },
       ]
     },
     {
       title: 'Delivery & Governance',
       links: [
-        { path: '/resources', label: 'Resources', icon: Users, badge: null },
-        { path: '/dependencies', label: 'Dependencies', icon: GitMerge, badge: null },
-        { path: '/risks', label: 'Risks', icon: ShieldAlert, badge: null },
-        { path: '/escalations', label: 'Escalations', icon: AlertOctagon, badge: openEscalationsCount, highlight: true },
-        { path: '/notifications', label: 'Notifications', icon: Bell, badge: unreadNotificationsCount, highlight: true },
+        { path: '/resources', label: 'Resources', icon: Users },
+        { path: '/dependencies', label: 'Dependencies', icon: GitMerge },
+        { path: '/risks', label: 'Risks', icon: ShieldAlert },
+        { path: '/escalations', label: 'Escalations', icon: AlertOctagon, dot: openEscalationsCount > 0 ? '#ef4444' : null, badge: openEscalationsCount },
+        { path: '/notifications', label: 'Notifications', icon: Bell, dot: unreadNotificationsCount > 0 ? '#38bdf8' : null, badge: unreadNotificationsCount },
       ]
     },
     {
       title: 'Enterprise',
       links: [
-        { path: '/budget', label: 'Budget', icon: DollarSign, badge: null },
-        { path: '/analytics', label: 'Analytics', icon: BarChart3, badge: null, shortcut: 'N' },
-        { path: '/reports', label: 'Reports', icon: FileSpreadsheet, badge: null },
-        { path: '/board-deck', label: 'Board Deck', icon: Presentation, badge: null },
-        { path: '/silent-monitor', label: 'Silent Monitor', icon: Eye, badge: null },
-        { path: '/audit-log', label: 'Audit Trail', icon: Database, badge: null },
-        { path: '/knowledge-base', label: 'Knowledge Base', icon: BookOpen, badge: null },
-        { path: '/daily-plan', label: 'Daily Plan', icon: Sparkles, badge: null },
-        { path: '/settings', label: 'Settings', icon: Settings, badge: null },
+        { path: '/budget', label: 'Budget', icon: DollarSign },
+        { path: '/analytics', label: 'Analytics', icon: BarChart3 },
+        { path: '/reports', label: 'Reports', icon: FileSpreadsheet },
+        { path: '/board-deck', label: 'Board Deck', icon: Presentation },
+        { path: '/silent-monitor', label: 'Silent Monitor', icon: Eye, dot: '#86bc25' },
+        { path: '/audit-log', label: 'Audit Trail', icon: Database },
+        { path: '/knowledge-base', label: 'Knowledge Base', icon: BookOpen },
+        { path: '/daily-plan', label: 'Daily Plan', icon: Sparkles, dot: '#38bdf8' },
+        { path: '/settings', label: 'Settings', icon: Settings },
       ]
     }
   ];
@@ -91,95 +91,35 @@ export default function Sidebar() {
   })).filter(section => section.links.length > 0);
 
   return (
-    <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''} transition-all duration-300 relative select-none`}>
-      <Link 
-        to="/" 
-        className="sidebar-header group" 
-        style={{ 
-          textDecoration: 'none', 
-          cursor: 'pointer', 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '10px', 
-          padding: '8px', 
-          marginBottom: '16px',
-          borderRadius: '8px',
-          transition: 'all 0.2s ease'
-        }}
-      >
-        <div style={{
-          width: '32px',
-          height: '32px',
-          borderRadius: '8px',
-          backgroundColor: 'var(--bg-elevated)',
-          border: '1px solid var(--border)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)'
-        }}>
-          <Cpu size={18} style={{ color: 'var(--brand-primary, #86bc25)' }} className="transition-transform duration-300 group-hover:rotate-12" />
-        </div>
-        {!sidebarCollapsed && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', lineHeight: 1 }}>
-            <span style={{ 
-              fontWeight: 700, 
-              fontSize: '17px', 
-              letterSpacing: '-0.02em', 
-              color: 'var(--text-primary)'
-            }}>
-              Deloitte<span style={{ color: 'var(--brand-primary, #86bc25)' }}>.</span>
-            </span>
-            <span style={{ 
-              fontSize: '11px', 
-              fontWeight: 600, 
-              color: 'var(--text-muted)',
-              letterSpacing: '0.05em',
-              fontFamily: 'var(--font-mono)',
-              padding: '2px 6px',
-              borderRadius: '4px',
-              backgroundColor: 'var(--bg-elevated)',
-              border: '1px solid var(--border)'
-            }}>
-              PMO
-            </span>
+    <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''} select-none`}>
+      {/* Canvas UI Header */}
+      <div className="canvas-sidebar-header">
+        <Link to="/" className="canvas-brand-link">
+          <div className="canvas-logo-icon">
+            <LayoutGrid size={21} className="text-white" />
           </div>
-        )}
-      </Link>
+          {!sidebarCollapsed && (
+            <span className="canvas-brand-name">
+              Canvas PMO
+            </span>
+          )}
+        </Link>
+        <button 
+          className="canvas-collapse-btn" 
+          onClick={() => dispatch({ type: 'TOGGLE_SIDEBAR' })}
+          title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {sidebarCollapsed ? <ChevronRight size={13} /> : <ChevronLeft size={13} />}
+        </button>
+      </div>
 
-      <button 
-        className="btn btn-ghost btn-icon group" 
-        onClick={() => dispatch({ type: 'TOGGLE_SIDEBAR' })}
-        title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        style={{ 
-          alignSelf: sidebarCollapsed ? 'center' : 'flex-end', 
-          marginBottom: '16px',
-          width: '28px',
-          height: '28px',
-          borderRadius: '6px',
-          border: '1px solid var(--border)',
-          background: 'rgba(255, 255, 255, 0.03)',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          transition: 'all 0.2s ease'
-        }}
-      >
-        {sidebarCollapsed ? (
-          <ChevronRight size={14} className="transition-transform group-hover:translate-x-0.5" />
-        ) : (
-          <ChevronLeft size={14} className="transition-transform group-hover:-translate-x-0.5" />
-        )}
-      </button>
-
+      {/* Canvas UI Navigation Scroll Area */}
       <div className="sidebar-nav-container">
         {filteredNavSections.map((section, idx) => (
-          <div key={idx} className="sidebar-section">
+          <div key={idx} className="canvas-section">
             {!sidebarCollapsed && (
-              <div className="sidebar-section-title flex items-center justify-between">
-                <span>{section.title}</span>
+              <div className="canvas-section-title">
+                {section.title}
               </div>
             )}
             {section.links.map((link, linkIdx) => {
@@ -198,30 +138,30 @@ export default function Sidebar() {
                   <NavLink 
                     to={link.path}
                     end={link.path === '/'}
-                    className={({ isActive }) => `sidebar-link group ${isActive ? 'active' : ''}`}
+                    className={({ isActive }) => `canvas-nav-item ${isActive ? 'active' : ''}`}
                   >
                     {({ isActive }) => (
                       <>
-                        {isActive && (
-                          <motion.div 
-                            layoutId="activeSidebarIndicator"
-                            className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r bg-[var(--brand-primary)] shadow-[0_0_10px_var(--brand-primary)]"
-                            transition={{ type: "spring", stiffness: 350, damping: 30 }}
-                          />
-                        )}
-                        <div className="sidebar-link-content">
-                          <Icon size={16} className="transition-transform duration-200 group-hover:scale-110 flex-shrink-0" />
-                          {!sidebarCollapsed && <span>{link.label}</span>}
-                        </div>
-                        {!sidebarCollapsed && (
+                        {sidebarCollapsed ? (
+                          <div className="flex items-center justify-center w-full py-1">
+                            <Icon size={16} className={`transition-transform duration-150 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                          </div>
+                        ) : (
                           <>
-                            {link.badge > 0 ? (
-                              <span className={`sidebar-badge ${link.highlight ? 'highlight' : ''}`}>
-                                {link.badge}
-                              </span>
-                            ) : link.shortcut ? (
-                              <span className="shortcut-badge font-mono text-[10px]">{link.shortcut}</span>
-                            ) : null}
+                            <span className="truncate">{link.label}</span>
+                            <div className="flex items-center gap-1.5 flex-shrink-0">
+                              {link.dot && (
+                                <span 
+                                  className="canvas-dot" 
+                                  style={{ backgroundColor: link.dot }} 
+                                />
+                              )}
+                              {link.badge > 0 && !link.dot && (
+                                <span className="canvas-badge">
+                                  {link.badge}
+                                </span>
+                              )}
+                            </div>
                           </>
                         )}
                       </>
@@ -236,12 +176,12 @@ export default function Sidebar() {
                         animate={{ opacity: 1, x: 0 }}
                         exit={{ opacity: 0, x: -6 }}
                         transition={{ duration: 0.15 }}
-                        className="fixed left-[72px] z-50 flex items-center gap-2 rounded-md bg-[var(--bg-card)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] border border-[var(--border)] shadow-xl pointer-events-none whitespace-nowrap -translate-y-1/2"
+                        className="fixed left-[76px] z-50 flex items-center gap-2 rounded-md bg-[#161b26] px-3 py-1.5 text-xs font-medium text-white border border-white/10 shadow-2xl pointer-events-none whitespace-nowrap -translate-y-1/2"
                         style={{ top: `${tooltipTop}px` }}
                       >
                         <span>{link.label}</span>
                         {link.badge > 0 && (
-                          <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[var(--text-primary)]">
+                          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-mono font-bold text-white">
                             {link.badge}
                           </span>
                         )}
@@ -255,45 +195,54 @@ export default function Sidebar() {
         ))}
       </div>
 
-      <div className="sidebar-footer">
+      {/* Signature Canvas UI White Rounded Button */}
+      <Link 
+        to="/agent" 
+        className={`canvas-playground-btn ${sidebarCollapsed ? 'collapsed' : ''}`}
+        title="Open PMO Copilot Playground"
+      >
+        <Compass size={17} />
+        {!sidebarCollapsed && <span>Playground</span>}
+      </Link>
+
+      {/* User Profile & Sign-out Strip */}
+      <div className="canvas-user-strip">
         <div 
-          className="user-profile transition-all duration-200 hover:border-[var(--border-hover)]" 
-          style={{ cursor: 'pointer' }} 
+          className="flex items-center gap-2.5 overflow-hidden flex-1 cursor-pointer"
           onClick={() => navigate('/settings')}
+          title="Account Settings"
         >
           {currentUser.avatar_url ? (
             <img 
               src={currentUser.avatar_url} 
               alt={currentUser.name} 
-              style={{ width: '28px', height: '28px', borderRadius: '6px', objectFit: 'cover', flexShrink: 0, border: '1px solid var(--border)' }} 
+              className="w-6 h-6 rounded-md object-cover flex-shrink-0 border border-white/10"
             />
           ) : (
-            <div className="avatar ring-1 ring-[var(--border)]">
+            <div className="w-6 h-6 rounded-md bg-white/10 text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0 border border-white/10">
               {currentUser.avatar || currentUser.name.charAt(0)}
             </div>
           )}
           {!sidebarCollapsed && (
-            <div className="user-info" style={{ flex: 1, minWidth: 0 }}>
-              <div className="user-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px', fontWeight: 600 }}>{currentUser.name}</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '2px' }}>
-                <span className="user-role" style={{ 
-                  fontSize: '11px', 
-                  fontWeight: 500, 
-                  color: 'var(--text-muted)'
-                }}>{currentUser.role}</span>
-              </div>
+            <div className="flex flex-col min-w-0">
+              <span className="text-[12px] font-medium text-white truncate leading-tight">
+                {currentUser.name}
+              </span>
+              <span className="text-[10px] text-slate-400 font-mono truncate leading-tight">
+                {currentUser.role}
+              </span>
             </div>
           )}
-          {!sidebarCollapsed && (
-            <button 
-              className="btn btn-ghost btn-icon hover:bg-[var(--bg-subtle)] transition-colors" 
-              onClick={(e) => { e.stopPropagation(); handleLogout(); }} 
-              title="Sign Out"
-            >
-              <LogOut size={14} />
-            </button>
-          )}
         </div>
+        {!sidebarCollapsed && (
+          <button 
+            className="w-6 h-6 rounded flex items-center justify-center text-slate-400 hover:text-rose-400 hover:bg-white/5 transition-colors cursor-pointer border-none bg-transparent"
+            onClick={handleLogout} 
+            title="Sign Out"
+          >
+            <LogOut size={13} />
+          </button>
+        )}
       </div>
     </aside>
   );
