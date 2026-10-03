@@ -190,30 +190,55 @@ export default function Dependencies() {
       </div>
 
       {/* Metrics Row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
-        <SpotlightCard className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Total Dependencies
-          </span>
-          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
-            {dependencies.length}
-          </span>
+      <div className="grid-3">
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Total Dependencies</span>
+            <GitMerge size={16} style={{ color: 'var(--brand-primary)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value">{dependencies.length}</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>links tracked</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, dependencies.length * 20)}%`, background: 'var(--brand-primary)' }} />
+          </div>
         </SpotlightCard>
-        <SpotlightCard className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Active Blockers
-          </span>
-          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
-            {activeCount}
-          </span>
+
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Active Blockers</span>
+            <AlertTriangle size={16} style={{ color: activeCount > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: activeCount > 0 ? 'var(--danger)' : 'inherit' }}>
+              {activeCount}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {activeCount > 0 ? 'impediments' : 'all clear'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, activeCount * 33)}%`, background: activeCount > 0 ? 'var(--danger)' : 'var(--success)' }} />
+          </div>
         </SpotlightCard>
-        <SpotlightCard className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Critical Path Risks
-          </span>
-          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
-            {criticalCount}
-          </span>
+
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Critical Path Risks</span>
+            <Zap size={16} style={{ color: criticalCount > 0 ? 'var(--warning)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: criticalCount > 0 ? 'var(--warning)' : 'inherit' }}>
+              {criticalCount}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {criticalCount > 0 ? 'schedule threats' : 'stable'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, criticalCount * 33)}%`, background: criticalCount > 0 ? 'var(--warning)' : 'var(--success)' }} />
+          </div>
         </SpotlightCard>
       </div>
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
-import { Mail, Bell, Sparkles } from 'lucide-react';
+import { Mail, Bell, Sparkles, Users, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { getResourceProfiles } from '../utils/learningEngine';
 import { SpotlightCard } from '../components/ui/spotlight';
 
@@ -72,20 +72,51 @@ export default function Resources() {
       {/* Stats Cards */}
       <div className="grid-3">
         <SpotlightCard className="metric-card">
-          <span className="metric-label">Active Developers</span>
-          <span className="metric-value">{activeEngineeringCount}</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Active Developers</span>
+            <Users size={16} style={{ color: 'var(--brand-primary)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value">{activeEngineeringCount}</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>engineers</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, activeEngineeringCount * 20)}%`, background: 'var(--brand-primary)' }} />
+          </div>
         </SpotlightCard>
+
         <SpotlightCard className="metric-card">
-          <span className="metric-label">Overloaded Team Members</span>
-          <span className="metric-value" style={{ color: overloadedCount > 0 ? 'var(--danger)' : 'inherit' }}>
-            {overloadedCount}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Overloaded Team Members</span>
+            <AlertTriangle size={16} style={{ color: overloadedCount > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: overloadedCount > 0 ? 'var(--danger)' : 'inherit' }}>
+              {overloadedCount}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {overloadedCount > 0 ? 'capacity risk' : 'balanced'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, overloadedCount * 33)}%`, background: overloadedCount > 0 ? 'var(--danger)' : 'var(--success)' }} />
+          </div>
         </SpotlightCard>
+
         <SpotlightCard className="metric-card">
-          <span className="metric-label">Available Capacity</span>
-          <span className="metric-value" style={{ color: 'var(--success)' }}>
-            {availableCount} / {users.length}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Available Capacity</span>
+            <CheckCircle2 size={16} style={{ color: 'var(--success)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: 'var(--success)' }}>
+              {availableCount} <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>/ {users.length}</span>
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>available</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${users.length > 0 ? Math.round((availableCount / users.length) * 100) : 0}%`, background: 'var(--success)' }} />
+          </div>
         </SpotlightCard>
       </div>
 

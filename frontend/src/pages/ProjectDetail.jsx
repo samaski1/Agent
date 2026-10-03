@@ -221,25 +221,27 @@ export default function ProjectDetail() {
 
           {/* KPI Mini Row */}
           <div className="grid-4">
-            <div className="card" style={{ padding: '12px', alignItems: 'center' }}>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>TOTAL TASKS</span>
-              <span style={{ fontSize: '16px', fontWeight: 600, marginTop: '4px' }}>{projectTasks.length}</span>
+            <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>TOTAL TASKS</span>
+              <span style={{ fontSize: '22px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', lineHeight: 1 }}>
+                {projectTasks.length}
+              </span>
             </div>
-            <div className="card" style={{ padding: '12px', alignItems: 'center' }}>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>COMPLETED</span>
-              <span style={{ fontSize: '16px', fontWeight: 600, color: 'var(--success)', marginTop: '4px' }}>
+            <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>COMPLETED</span>
+              <span style={{ fontSize: '22px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--success)', lineHeight: 1 }}>
                 {projectTasks.filter(t => t.status === 'Completed').length}
               </span>
             </div>
-            <div className="card" style={{ padding: '12px', alignItems: 'center' }}>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>BLOCKED</span>
-              <span style={{ fontSize: '16px', fontWeight: 600, color: 'var(--danger)', marginTop: '4px' }}>
+            <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>BLOCKED</span>
+              <span style={{ fontSize: '22px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: projectTasks.filter(t => t.status === 'Blocked').length > 0 ? 'var(--danger)' : 'var(--text-muted)', lineHeight: 1 }}>
                 {projectTasks.filter(t => t.status === 'Blocked').length}
               </span>
             </div>
-            <div className="card" style={{ padding: '12px', alignItems: 'center' }}>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>OVERDUE</span>
-              <span style={{ fontSize: '16px', fontWeight: 600, color: 'var(--warning)', marginTop: '4px' }}>
+            <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>OVERDUE</span>
+              <span style={{ fontSize: '22px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: projectTasks.filter(t => t.status !== 'Completed' && new Date(t.deadline) < new Date()).length > 0 ? 'var(--warning)' : 'var(--text-muted)', lineHeight: 1 }}>
                 {projectTasks.filter(t => t.status !== 'Completed' && new Date(t.deadline) < new Date()).length}
               </span>
             </div>

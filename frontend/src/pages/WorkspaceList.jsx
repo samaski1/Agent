@@ -635,7 +635,7 @@ export default function WorkspaceList() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                       <Users size={13} />
-                      <span>{ws.memberCount || 1}</span>
+                      <span>{ws.memberCount || 1} {(ws.memberCount || 1) === 1 ? 'member' : 'members'}</span>
                     </div>
                     <span>•</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>

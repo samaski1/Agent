@@ -164,30 +164,59 @@ export default function Escalations() {
       </div>
 
       {/* KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
-        <SpotlightCard className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Open Blockers
-          </span>
-          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
-            {openCount}
-          </span>
+      <div className="grid-3">
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Open Blockers</span>
+            <AlertOctagon size={16} style={{ color: openCount > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: openCount > 0 ? 'var(--danger)' : 'inherit' }}>
+              {openCount}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {openCount > 0 ? 'requires triage' : 'all clear'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, openCount * 33)}%`, background: openCount > 0 ? 'var(--danger)' : 'var(--success)' }} />
+          </div>
         </SpotlightCard>
-        <SpotlightCard className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Acknowledged Issues
-          </span>
-          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
-            {acknowledgedCount}
-          </span>
+
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Acknowledged Issues</span>
+            <Clock size={16} style={{ color: acknowledgedCount > 0 ? 'var(--warning)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: acknowledgedCount > 0 ? 'var(--warning)' : 'inherit' }}>
+              {acknowledgedCount}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {acknowledgedCount > 0 ? 'in progress' : 'none'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, acknowledgedCount * 33)}%`, background: acknowledgedCount > 0 ? 'var(--warning)' : 'var(--info)' }} />
+          </div>
         </SpotlightCard>
-        <SpotlightCard className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Resolved Items
-          </span>
-          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
-            {resolvedCount}
-          </span>
+
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Resolved Items</span>
+            <ShieldCheck size={16} style={{ color: 'var(--success)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: 'var(--success)' }}>
+              {resolvedCount}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              cleared
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, resolvedCount * 20)}%`, background: 'var(--success)' }} />
+          </div>
         </SpotlightCard>
       </div>
 

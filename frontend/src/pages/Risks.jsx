@@ -172,20 +172,53 @@ export default function Risks() {
       {/* Stats Cards */}
       <div className="grid-3">
         <SpotlightCard className="metric-card">
-          <span className="metric-label">Total Threats Logged</span>
-          <span className="metric-value">{totalRisks}</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Total Threats Logged</span>
+            <ShieldAlert size={16} style={{ color: 'var(--brand-primary)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value">{totalRisks}</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>registered risks</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, totalRisks * 20)}%`, background: 'var(--brand-primary)' }} />
+          </div>
         </SpotlightCard>
+
         <SpotlightCard className="metric-card">
-          <span className="metric-label">Critical Threat Levels</span>
-          <span className="metric-value" style={{ color: criticalRisksCount > 0 ? 'var(--danger)' : 'inherit' }}>
-            {criticalRisksCount}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Critical Threat Levels</span>
+            <AlertTriangle size={16} style={{ color: criticalRisksCount > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: criticalRisksCount > 0 ? 'var(--danger)' : 'inherit' }}>
+              {criticalRisksCount}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {criticalRisksCount > 0 ? 'immediate review' : 'none'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, criticalRisksCount * 33)}%`, background: criticalRisksCount > 0 ? 'var(--danger)' : 'var(--success)' }} />
+          </div>
         </SpotlightCard>
+
         <SpotlightCard className="metric-card">
-          <span className="metric-label">Active Warnings</span>
-          <span className="metric-value" style={{ color: 'var(--warning)' }}>
-            {openCount}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Active Warnings</span>
+            <AlertTriangle size={16} style={{ color: openCount > 0 ? 'var(--warning)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: openCount > 0 ? 'var(--warning)' : 'inherit' }}>
+              {openCount}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {openCount > 0 ? 'under observation' : 'all clear'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, openCount * 33)}%`, background: openCount > 0 ? 'var(--warning)' : 'var(--success)' }} />
+          </div>
         </SpotlightCard>
       </div>
 

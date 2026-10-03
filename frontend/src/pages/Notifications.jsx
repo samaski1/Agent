@@ -237,81 +237,53 @@ export default function Notifications() {
         gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
         gap: '12px'
       }}>
-        <SpotlightCard style={{
-          padding: '16px',
-          borderRadius: '10px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '14px'
-        }}>
-          <div style={{
-            width: '40px',
-            height: '40px',
-            borderRadius: '8px',
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--text-primary)'
-          }}>
-            <Bell size={20} />
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Total System Alerts</span>
+            <Bell size={16} style={{ color: 'var(--brand-primary)' }} />
           </div>
-          <div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>{notifications.length}</div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Total System Alerts</div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value">{notifications.length}</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>events</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, notifications.length * 10)}%`, background: 'var(--brand-primary)' }} />
           </div>
         </SpotlightCard>
 
-        <SpotlightCard style={{
-          padding: '16px',
-          borderRadius: '10px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '14px'
-        }}>
-          <div style={{
-            width: '40px',
-            height: '40px',
-            borderRadius: '8px',
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--text-primary)'
-          }}>
-            <Zap size={20} />
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Unread Alerts</span>
+            <Zap size={16} style={{ color: unreadCount > 0 ? 'var(--warning)' : 'var(--text-muted)' }} />
           </div>
-          <div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>{unreadCount}</div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Unread Alerts</div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: unreadCount > 0 ? 'var(--warning)' : 'inherit' }}>
+              {unreadCount}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {unreadCount > 0 ? 'unread' : 'caught up'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, unreadCount * 25)}%`, background: unreadCount > 0 ? 'var(--warning)' : 'var(--success)' }} />
           </div>
         </SpotlightCard>
 
-        <SpotlightCard style={{
-          padding: '16px',
-          borderRadius: '10px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '14px'
-        }}>
-          <div style={{
-            width: '40px',
-            height: '40px',
-            borderRadius: '8px',
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--text-primary)'
-          }}>
-            <AlertOctagon size={20} />
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">High Priority Blockers</span>
+            <AlertOctagon size={16} style={{ color: (criticalCount + highCount) > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
           </div>
-          <div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>{criticalCount + highCount}</div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>High Priority Blockers</div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: (criticalCount + highCount) > 0 ? 'var(--danger)' : 'inherit' }}>
+              {criticalCount + highCount}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {(criticalCount + highCount) > 0 ? 'action required' : 'stable'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, (criticalCount + highCount) * 33)}%`, background: (criticalCount + highCount) > 0 ? 'var(--danger)' : 'var(--success)' }} />
           </div>
         </SpotlightCard>
       </div>

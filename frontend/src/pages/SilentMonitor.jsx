@@ -8,6 +8,7 @@ import {
   ChevronDown, ChevronRight, Zap, ArrowRight, RefreshCw,
   AlertOctagon, Radio, ShieldAlert
 } from 'lucide-react';
+import { SpotlightCard } from '../components/ui/spotlight';
 
 const SCAN_LOGS = [
   'Loading active task telemetry signals...',
@@ -227,25 +228,27 @@ export default function SilentMonitor() {
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
             {[
-              { label: 'Total Flagged', value: summary.total, color: '#fafafa', icon: Activity },
-              { label: 'Critical Stalls', value: summary.criticalStalls, color: '#fafafa', icon: AlertOctagon },
-              { label: 'Silent Failures', value: summary.silentFailures, color: '#d4d4d8', icon: AlertTriangle },
-              { label: 'At Risk', value: summary.atRisk, color: '#a1a1aa', icon: Clock }
-            ].map(({ label, value, color, icon: Icon }) => (
-              <div key={label} style={{
-                backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)',
-                borderRadius: '10px', padding: '16px 18px',
-                display: 'flex', flexDirection: 'column', gap: '10px'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 600 }}>{label}</span>
-                  <Icon size={13} style={{ color }} />
+              { label: 'Total Flagged', value: summary.total, color: 'var(--brand-primary)', icon: Activity, subtext: 'telemetry anomalies' },
+              { label: 'Critical Stalls', value: summary.criticalStalls, color: summary.criticalStalls > 0 ? 'var(--danger)' : 'var(--text-muted)', icon: AlertOctagon, subtext: 'immediate intervention' },
+              { label: 'Silent Failures', value: summary.silentFailures, color: summary.silentFailures > 0 ? 'var(--warning)' : 'var(--text-muted)', icon: AlertTriangle, subtext: 'dormant progress risks' },
+              { label: 'At Risk', value: summary.atRisk, color: summary.atRisk > 0 ? 'var(--info)' : 'var(--text-muted)', icon: Clock, subtext: 'approaching deadline' }
+            ].map(({ label, value, color, icon: Icon, subtext }) => (
+              <SpotlightCard key={label} className="metric-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span className="metric-label">{label}</span>
+                  <Icon size={16} style={{ color }} />
                 </div>
-                <span style={{ fontSize: '30px', fontWeight: 800, color, lineHeight: 1 }}>{value}</span>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-                  {lastScanTime && `Last scan ${new Date(lastScanTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`}
-                </span>
-              </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+                  <span className="metric-value" style={{ color }}>{value}</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{subtext}</span>
+                </div>
+                <div className="metric-progress-track">
+                  <div className="metric-progress-fill" style={{ 
+                    width: `${summary.total > 0 ? Math.min(100, Math.round((value / summary.total) * 100)) : 0}%`, 
+                    background: color 
+                  }} />
+                </div>
+              </SpotlightCard>
             ))}
           </div>
 

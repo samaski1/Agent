@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { getPortfolioMetrics } from '../utils/aiEngine';
-import { DollarSign, TrendingUp, AlertTriangle, Edit2, X } from 'lucide-react';
+import { DollarSign, TrendingUp, AlertTriangle, Edit2, X, Flame, Activity } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import {
   Dialog,
@@ -108,22 +108,61 @@ export default function Budget() {
       {/* Top metrics summary cards */}
       <div className="grid-4">
         <SpotlightCard className="metric-card">
-          <span className="metric-label">Total Allocated (INR)</span>
-          <span className="metric-value">{(totalAllocated / 10000000).toFixed(2)} Cr</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Total Allocated</span>
+            <DollarSign size={16} style={{ color: 'var(--brand-primary)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value">₹{(totalAllocated / 10000000).toFixed(2)} Cr</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>pool</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: '100%', background: 'var(--brand-primary)' }} />
+          </div>
         </SpotlightCard>
+
         <SpotlightCard className="metric-card">
-          <span className="metric-label">Total Spent (INR)</span>
-          <span className="metric-value">{(totalSpent / 10000000).toFixed(2)} Cr</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Total Spent</span>
+            <TrendingUp size={16} style={{ color: 'var(--info)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value">₹{(totalSpent / 10000000).toFixed(2)} Cr</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>executed</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.budgetPct)}%`, background: 'var(--info)' }} />
+          </div>
         </SpotlightCard>
+
         <SpotlightCard className="metric-card">
-          <span className="metric-label">Spent Utilization</span>
-          <span className="metric-value" style={{ color: 'var(--warning)' }}>{metrics.budgetPct}%</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Spent Utilization</span>
+            <Activity size={16} style={{ color: 'var(--warning)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: 'var(--warning)' }}>{metrics.budgetPct}%</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>of total</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.budgetPct)}%`, background: 'var(--warning)' }} />
+          </div>
         </SpotlightCard>
+
         <SpotlightCard className="metric-card">
-          <span className="metric-label">Monthly Burn (INR)</span>
-          <span className="metric-value" style={{ color: 'var(--danger)' }}>
-            {(totalMonthlyBurn / 100000).toFixed(1)} L/mo
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Monthly Burn</span>
+            <Flame size={16} style={{ color: 'var(--danger)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: 'var(--danger)' }}>
+              ₹{(totalMonthlyBurn / 100000).toFixed(1)} L/mo
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>rate</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, (totalMonthlyBurn / 100000) * 8)}%`, background: 'var(--danger)' }} />
+          </div>
         </SpotlightCard>
       </div>
 

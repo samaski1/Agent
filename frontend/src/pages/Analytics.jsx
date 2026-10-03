@@ -144,66 +144,85 @@ export default function Analytics() {
       {/* Top Level KPIs */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
         {/* KPI 1: Budget */}
-        <SpotlightCard className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px' }}>
-          <div style={{ backgroundColor: 'var(--accent-dim)', color: 'var(--accent)', padding: '10px', borderRadius: '8px' }}>
-            <DollarSign size={20} />
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Allocated Capital</span>
+            <DollarSign size={16} style={{ color: 'var(--brand-primary)' }} />
           </div>
-          <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Allocated Capital</div>
-            <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>
-              ₹{totalAllocatedLakhs.toFixed(1)}L
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-              Across {projects.length} commercial programs
-            </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value">₹{totalAllocatedLakhs.toFixed(1)}L</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              across {projects.length} programs
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: '100%', background: 'var(--brand-primary)' }} />
           </div>
         </SpotlightCard>
 
         {/* KPI 2: Spent */}
-        <SpotlightCard className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px' }}>
-          <div style={{ backgroundColor: 'var(--info-dim)', color: 'var(--info)', padding: '10px', borderRadius: '8px' }}>
-            <Activity size={20} />
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Actual Expenditure</span>
+            <Activity size={16} style={{ color: metrics.budgetPct > 90 ? 'var(--danger)' : 'var(--info)' }} />
           </div>
-          <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Actual Expenditure</div>
-            <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: metrics.budgetPct > 90 ? 'var(--danger)' : 'inherit' }}>
               ₹{totalSpentLakhs.toFixed(1)}L
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-              {metrics.budgetPct}% total budget utilization
-            </div>
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {metrics.budgetPct}% utilized
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ 
+              width: `${Math.min(100, metrics.budgetPct)}%`, 
+              background: metrics.budgetPct > 90 ? 'var(--danger)' : 'var(--info)' 
+            }} />
           </div>
         </SpotlightCard>
 
         {/* KPI 3: Overloaded */}
-        <SpotlightCard className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px' }}>
-          <div style={{ backgroundColor: 'var(--danger-dim)', color: 'var(--danger)', padding: '10px', borderRadius: '8px' }}>
-            <Users size={20} />
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Overloaded Resources</span>
+            <Users size={16} style={{ color: metrics.overloaded > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
           </div>
-          <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Overloaded Resources</div>
-            <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: metrics.overloaded > 0 ? 'var(--danger)' : 'inherit' }}>
               {metrics.overloaded}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-              Exceeding 85% safe utilization limit
-            </div>
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {metrics.overloaded > 0 ? '>85% workload' : 'all nominal'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ 
+              width: `${users.length > 0 ? Math.min(100, Math.round((metrics.overloaded / users.length) * 100)) : 0}%`, 
+              background: metrics.overloaded > 0 ? 'var(--danger)' : 'var(--success)' 
+            }} />
           </div>
         </SpotlightCard>
 
         {/* KPI 4: Health */}
-        <SpotlightCard className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px' }}>
-          <div style={{ backgroundColor: 'var(--success-dim)', color: 'var(--success)', padding: '10px', borderRadius: '8px' }}>
-            <Award size={20} />
+        <SpotlightCard className="metric-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Overall Health Index</span>
+            <Award size={16} style={{ color: metrics.avgHealth >= 75 ? 'var(--success)' : 'var(--warning)' }} />
           </div>
-          <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Overall Health Index</div>
-            <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: metrics.avgHealth >= 75 ? 'var(--success)' : 'var(--warning)' }}>
               {metrics.avgHealth}%
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-              Weighted delivery execution score
-            </div>
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              weighted delivery score
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ 
+              width: `${Math.min(100, metrics.avgHealth)}%`, 
+              background: metrics.avgHealth >= 75 ? 'var(--success)' : 'var(--warning)' 
+            }} />
           </div>
         </SpotlightCard>
       </div>

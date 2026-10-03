@@ -736,22 +736,23 @@ export default function DailyPlan() {
       {/* ── Stat Cards ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
         {[
-          { label: 'Project Tasks', value: myTasks.length, sub: `${pendingTasks.length} pending`, icon: Target, color: 'var(--text-primary)' },
-          { label: 'Custom Actions', value: dailyPlanItems.length, sub: `${pendingCustom.length} pending`, icon: ClipboardList, color: 'var(--text-primary)' },
-          { label: 'Escalations', value: plan.escalations.length, sub: plan.escalations.length > 0 ? 'needs attention' : 'all clear', icon: Zap, color: 'var(--text-primary)' },
-          { label: 'Workload', value: `${currentUser.workload}%`, sub: currentUser.workload > 80 ? 'overloaded' : 'healthy', icon: TrendingUp, color: 'var(--text-primary)' },
+          { label: 'Project Tasks', value: myTasks.length, sub: `${pendingTasks.length} pending`, icon: Target, color: 'var(--brand-primary)', fillPct: myTasks.length > 0 ? Math.round(((myTasks.length - pendingTasks.length) / myTasks.length) * 100) : 0 },
+          { label: 'Custom Actions', value: dailyPlanItems.length, sub: `${pendingCustom.length} pending`, icon: ClipboardList, color: 'var(--accent)', fillPct: dailyPlanItems.length > 0 ? Math.round(((dailyPlanItems.length - pendingCustom.length) / dailyPlanItems.length) * 100) : 0 },
+          { label: 'Escalations', value: plan.escalations.length, sub: plan.escalations.length > 0 ? 'needs attention' : 'all clear', icon: Zap, color: plan.escalations.length > 0 ? 'var(--danger)' : 'var(--success)', fillPct: plan.escalations.length > 0 ? 100 : 0 },
+          { label: 'Workload', value: `${currentUser.workload}%`, sub: currentUser.workload > 80 ? 'overloaded' : 'healthy', icon: TrendingUp, color: currentUser.workload > 80 ? 'var(--danger)' : 'var(--brand-primary)', fillPct: Math.min(100, currentUser.workload || 0) },
         ].map((stat, i) => (
-          <SpotlightCard key={i} className="p-5 flex flex-col gap-2.5">
+          <SpotlightCard key={i} className="metric-card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                {stat.label}
-              </span>
+              <span className="metric-label">{stat.label}</span>
               <stat.icon size={16} style={{ color: stat.color }} />
             </div>
-            <div style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', lineHeight: 1 }}>
-              {stat.value}
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+              <span className="metric-value" style={{ color: stat.color }}>{stat.value}</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{stat.sub}</span>
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>{stat.sub}</div>
+            <div className="metric-progress-track">
+              <div className="metric-progress-fill" style={{ width: `${stat.fillPct}%`, background: stat.color }} />
+            </div>
           </SpotlightCard>
         ))}
       </div>

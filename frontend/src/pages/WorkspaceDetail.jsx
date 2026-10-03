@@ -43,6 +43,7 @@ import {
   Briefcase,
   DollarSign
 } from 'lucide-react';
+import { SpotlightCard } from '../components/ui/spotlight';
 
 export default function WorkspaceDetail() {
   const { workspaceId } = useParams();
@@ -843,45 +844,89 @@ export default function WorkspaceDetail() {
             <>
               {/* Stat Cards */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
-                <div className="card" style={{ padding: '16px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-card)' }}>
-                  <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Total Budget</span>
-                  <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>
-                    ${(reports.totalBudget / 1000000).toFixed(2)}M
+                <SpotlightCard className="metric-card">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span className="metric-label">Total Budget</span>
+                    <DollarSign size={16} style={{ color: 'var(--brand-primary)' }} />
                   </div>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                    ${(reports.totalSpent / 1000000).toFixed(2)}M Spent
-                  </span>
-                </div>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+                    <span className="metric-value">
+                      ${(reports.totalBudget / 1000000).toFixed(2)}M
+                    </span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      ${(reports.totalSpent / 1000000).toFixed(2)}M spent
+                    </span>
+                  </div>
+                  <div className="metric-progress-track">
+                    <div className="metric-progress-fill" style={{ 
+                      width: `${reports.totalBudget > 0 ? Math.min(100, Math.round((reports.totalSpent / reports.totalBudget) * 100)) : 0}%`, 
+                      background: 'var(--brand-primary)' 
+                    }} />
+                  </div>
+                </SpotlightCard>
 
-                <div className="card" style={{ padding: '16px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-card)' }}>
-                  <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Task Delivery Rate</span>
-                  <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--accent)', marginTop: '4px' }}>
-                    {reports.taskCompletionRate}%
+                <SpotlightCard className="metric-card">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span className="metric-label">Task Delivery Rate</span>
+                    <CheckSquare size={16} style={{ color: 'var(--accent)' }} />
                   </div>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                    {reports.completedTasks} of {reports.totalTasks} tasks done
-                  </span>
-                </div>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+                    <span className="metric-value" style={{ color: 'var(--accent)' }}>
+                      {reports.taskCompletionRate}%
+                    </span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      {reports.completedTasks} of {reports.totalTasks} tasks
+                    </span>
+                  </div>
+                  <div className="metric-progress-track">
+                    <div className="metric-progress-fill" style={{ 
+                      width: `${Math.min(100, reports.taskCompletionRate || 0)}%`, 
+                      background: 'var(--accent)' 
+                    }} />
+                  </div>
+                </SpotlightCard>
 
-                <div className="card" style={{ padding: '16px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-card)' }}>
-                  <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Milestone Progress</span>
-                  <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--success)', marginTop: '4px' }}>
-                    {reports.milestoneCompletionRate}%
+                <SpotlightCard className="metric-card">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span className="metric-label">Milestone Progress</span>
+                    <TrendingUp size={16} style={{ color: 'var(--success)' }} />
                   </div>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                    {reports.completedMilestones} of {reports.totalMilestones} delivered
-                  </span>
-                </div>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+                    <span className="metric-value" style={{ color: 'var(--success)' }}>
+                      {reports.milestoneCompletionRate}%
+                    </span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      {reports.completedMilestones} of {reports.totalMilestones} delivered
+                    </span>
+                  </div>
+                  <div className="metric-progress-track">
+                    <div className="metric-progress-fill" style={{ 
+                      width: `${Math.min(100, reports.milestoneCompletionRate || 0)}%`, 
+                      background: 'var(--success)' 
+                    }} />
+                  </div>
+                </SpotlightCard>
 
-                <div className="card" style={{ padding: '16px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-card)' }}>
-                  <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Active Risks</span>
-                  <div style={{ fontSize: '20px', fontWeight: 700, color: reports.highRisks > 0 ? 'var(--danger)' : 'var(--text-primary)', marginTop: '4px' }}>
-                    {reports.totalRisks}
+                <SpotlightCard className="metric-card">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span className="metric-label">Active Risks</span>
+                    <AlertTriangle size={16} style={{ color: reports.highRisks > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
                   </div>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                    {reports.highRisks} High/Critical
-                  </span>
-                </div>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+                    <span className="metric-value" style={{ color: reports.highRisks > 0 ? 'var(--danger)' : 'inherit' }}>
+                      {reports.totalRisks}
+                    </span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      {reports.highRisks} High/Critical
+                    </span>
+                  </div>
+                  <div className="metric-progress-track">
+                    <div className="metric-progress-fill" style={{ 
+                      width: `${reports.totalRisks > 0 ? Math.min(100, Math.round((reports.highRisks / reports.totalRisks) * 100)) : 0}%`, 
+                      background: reports.highRisks > 0 ? 'var(--danger)' : 'var(--success)' 
+                    }} />
+                  </div>
+                </SpotlightCard>
               </div>
 
               {/* Health Distribution */}
@@ -890,23 +935,23 @@ export default function WorkspaceDetail() {
                   Portfolio Health Distribution
                 </h4>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
-                  <div style={{ padding: '12px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: '12px', color: 'var(--text-primary)', fontWeight: 600 }}>On Track</span>
-                    <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>
+                  <div style={{ padding: '14px', borderRadius: '8px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--success)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>On Track</span>
+                    <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--success)', fontFamily: 'var(--font-mono)' }}>
                       {reports.healthBreakdown?.['On Track'] || 0}
                     </div>
                   </div>
 
-                  <div style={{ padding: '12px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>At Risk</span>
-                    <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>
+                  <div style={{ padding: '14px', borderRadius: '8px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--warning)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>At Risk</span>
+                    <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--warning)', fontFamily: 'var(--font-mono)' }}>
                       {reports.healthBreakdown?.['At Risk'] || 0}
                     </div>
                   </div>
 
-                  <div style={{ padding: '12px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: '12px', color: 'var(--text-primary)', fontWeight: 600 }}>Critical</span>
-                    <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>
+                  <div style={{ padding: '14px', borderRadius: '8px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--danger)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Critical</span>
+                    <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--danger)', fontFamily: 'var(--font-mono)' }}>
                       {reports.healthBreakdown?.['Critical'] || 0}
                     </div>
                   </div>
