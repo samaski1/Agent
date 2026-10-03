@@ -358,13 +358,13 @@ export default function CreateWorkspace() {
                     style={{
                       padding: '12px',
                       borderRadius: '8px',
-                      border: isSelected ? '1.5px solid #fafafa' : '1px solid var(--border)',
-                      backgroundColor: isSelected ? '#18181b' : 'var(--bg-surface)',
+                      border: isSelected ? '1.5px solid var(--brand-primary)' : '1px solid var(--border)',
+                      backgroundColor: isSelected ? 'var(--brand-dim)' : 'var(--bg-surface)',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease'
                     }}
                   >
-                    <div style={{ fontSize: '12.5px', fontWeight: 600, color: isSelected ? '#fafafa' : 'var(--text-primary)', marginBottom: '4px' }}>
+                    <div style={{ fontSize: '12.5px', fontWeight: 600, color: isSelected ? 'var(--brand-primary)' : 'var(--text-primary)', marginBottom: '4px' }}>
                       {t.title}
                     </div>
                     <div style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>

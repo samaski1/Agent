@@ -818,11 +818,12 @@ body.light-theme .btn-ghost:hover {
   box-shadow: 0 0 10px rgba(239, 68, 68, 0.1);
 }
 
-.badge-info {
-  background-color: var(--info-dim);
-  color: var(--info);
-  border-color: var(--info-border);
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.1);
+.badge-info,
+.badge-brand {
+  background-color: var(--brand-dim);
+  color: var(--brand-primary);
+  border-color: var(--brand-border);
+  box-shadow: none;
 }
 
 body.light-theme .badge {
@@ -851,10 +852,11 @@ body.light-theme .badge-danger {
   box-shadow: none;
 }
 
-body.light-theme .badge-info {
-  background-color: var(--info-dim);
-  color: var(--info);
-  border-color: var(--info-border);
+body.light-theme .badge-info,
+body.light-theme .badge-brand {
+  background-color: var(--brand-dim);
+  color: var(--brand-primary);
+  border-color: var(--brand-border);
   box-shadow: none;
 }
 

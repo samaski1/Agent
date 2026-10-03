@@ -463,14 +463,14 @@ function ManagerDashboard({ state, dispatch, navigate }) {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Team Task Backlog</span>
-            <Activity size={16} style={{ color: 'var(--info)' }} />
+            <Activity size={16} style={{ color: 'var(--brand-primary)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
             <span className="metric-value">{tasks.length}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>tasks tracked</span>
           </div>
           <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, tasks.length * 10)}%`, background: 'var(--info)' }} />
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, tasks.length * 10)}%`, background: 'var(--brand-primary)' }} />
           </div>
         </SpotlightCard>
 
@@ -842,14 +842,14 @@ function LeadershipDashboard({ state, navigate }) {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Active Initiatives</span>
-            <FolderKanban size={16} style={{ color: 'var(--info)' }} />
+            <FolderKanban size={16} style={{ color: 'var(--brand-primary)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
             <span className="metric-value">{projects.length}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>initiatives</span>
           </div>
           <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, projects.length * 25)}%`, background: 'var(--info)' }} />
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, projects.length * 25)}%`, background: 'var(--brand-primary)' }} />
           </div>
         </SpotlightCard>
 
@@ -925,13 +925,13 @@ function LeadershipDashboard({ state, navigate }) {
           <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>AI Learning Engine Insights:</span>
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-          Estimation Accuracy: <strong style={{ color: 'var(--accent-cyan)' }}>{executiveInsights.avgEstimationAccuracy}%</strong>
+          Estimation Accuracy: <strong style={{ color: 'var(--brand-primary)' }}>{executiveInsights.avgEstimationAccuracy}%</strong>
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
           Optimal Delivery Team: <strong style={{ color: 'var(--success)' }}>{executiveInsights.mostEfficientTeam}</strong>
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-          Forecast Reliability: <strong style={{ color: 'var(--info)' }}>{executiveInsights.forecastAccuracy}%</strong>
+          Forecast Reliability: <strong style={{ color: 'var(--brand-primary)' }}>{executiveInsights.forecastAccuracy}%</strong>
         </div>
       </div>
 
@@ -1219,13 +1219,13 @@ function PmoDashboard({ state, navigate }) {
           <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>AI Learning Engine Insights:</span>
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-          Estimation Accuracy: <strong style={{ color: 'var(--accent-cyan)' }}>{executiveInsights.avgEstimationAccuracy}%</strong>
+          Estimation Accuracy: <strong style={{ color: 'var(--brand-primary)' }}>{executiveInsights.avgEstimationAccuracy}%</strong>
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
           Optimal Delivery Team: <strong style={{ color: 'var(--success)' }}>{executiveInsights.mostEfficientTeam}</strong>
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-          Forecast Reliability: <strong style={{ color: 'var(--info)' }}>{executiveInsights.forecastAccuracy}%</strong>
+          Forecast Reliability: <strong style={{ color: 'var(--brand-primary)' }}>{executiveInsights.forecastAccuracy}%</strong>
         </div>
       </div>
 

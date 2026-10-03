@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '../components/Toast';
 import { SpotlightCard } from '../components/ui/spotlight';
+import { ShimmerButton } from '../components/ui/shimmer-button';
 
 export default function Dependencies() {
   const { state, dispatch } = useApp();
@@ -374,13 +375,13 @@ export default function Dependencies() {
                             </div>
                           ) : (
                             <button
-                              className="btn"
+                              className="btn btn-secondary"
                               style={{
                                 fontSize: '10.5px',
                                 padding: '4px 10px',
-                                border: '1px solid #3f3f46',
-                                backgroundColor: 'transparent',
-                                color: '#fafafa',
+                                border: '1px solid var(--border)',
+                                backgroundColor: 'var(--bg-elevated)',
+                                color: 'var(--text-primary)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: '6px'
@@ -406,9 +407,9 @@ export default function Dependencies() {
         </div>
 
         {/* Right Side: Autonomous Recovery Simulation Center */}
-        <div className="card" style={{ padding: '22px', border: '1px dashed #3f3f46', backgroundColor: '#121215' }}>
+        <SpotlightCard className="card" style={{ padding: '22px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-            <Cpu size={16} style={{ color: '#fafafa' }} />
+            <Cpu size={16} style={{ color: 'var(--brand-primary)' }} />
             <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Agentic AI Recovery Simulator</h2>
           </div>
 
@@ -428,18 +429,18 @@ export default function Dependencies() {
                   A backend developer reports that the <strong>API Integration task</strong> is delayed by <strong>5 days</strong> due to scoping changes.
                 </div>
               </div>
-              <button className="btn btn-primary" onClick={startSimulation} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px' }}>
+              <ShimmerButton onClick={startSimulation} className="w-full py-2.5 text-xs font-semibold gap-2">
                 <Play size={13} fill="currentColor" /> Trigger Delay Scenario
-              </button>
+              </ShimmerButton>
             </div>
           )}
 
           {simStep === 'running_agents' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Loader2 size={16} className="spinner" style={{ animation: 'spin 1s linear infinite', color: '#fafafa' }} />
+                <Loader2 size={16} className="spinner" style={{ animation: 'spin 1s linear infinite', color: 'var(--brand-primary)' }} />
                 <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                  Multi-Agent Orchestrator Routing: <span style={{ color: '#fafafa' }}>{currentAgent}</span>
+                  Multi-Agent Orchestrator Routing: <span style={{ color: 'var(--brand-primary)' }}>{currentAgent}</span>
                 </span>
               </div>
 
@@ -461,7 +462,7 @@ export default function Dependencies() {
                   if (!log) return null;
                   return (
                     <div key={idx} style={{ color: 'var(--text-secondary)', lineHeight: '1.4' }}>
-                      <strong style={{ color: '#fafafa' }}>[{log.agent}]</strong> {log.text}
+                      <strong style={{ color: 'var(--brand-primary)' }}>[{log.agent}]</strong> {log.text}
                     </div>
                   );
                 })}
@@ -536,9 +537,9 @@ export default function Dependencies() {
               {/* Actions */}
               <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                 <button className="btn" onClick={resetSimulation} style={{ fontSize: '12px' }}>Discard</button>
-                <button className="btn btn-primary" onClick={approveRecovery} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+                <ShimmerButton onClick={approveRecovery} className="px-3.5 py-1.5 text-xs font-semibold gap-1.5">
                   <Check size={12} /> One-Click Approve & Execute
-                </button>
+                </ShimmerButton>
               </div>
             </div>
           )}
@@ -601,7 +602,7 @@ export default function Dependencies() {
             </div>
           )}
 
-        </div>
+        </SpotlightCard>
       </div>
     </div>
   );

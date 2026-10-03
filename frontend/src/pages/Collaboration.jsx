@@ -283,7 +283,7 @@ export default function Collaboration() {
                 <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Universal Input Engine (Teams Webhook)</h2>
               </div>
               <span className="badge" style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#fafafa', display: 'inline-block' }} />
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--brand-primary)', display: 'inline-block', boxShadow: '0 0 6px var(--brand-primary)' }} />
                 Continuous Ingestion Active
               </span>
             </div>
@@ -327,7 +327,7 @@ export default function Collaboration() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <div style={{
                         width: '18px', height: '18px', borderRadius: '50%',
-                        backgroundColor: '#27272a', color: '#fafafa', border: '1px solid #3f3f46', fontSize: '9px',
+                        backgroundColor: 'var(--brand-dim)', color: 'var(--brand-primary)', border: '1px solid var(--brand-border)', fontSize: '9px',
                         display: 'flex', alignItems: 'center', justifySelf: 'center', justifyContent: 'center', fontWeight: 'bold'
                       }}>{currentUser?.avatar || 'SM'}</div>
                       <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)' }}>{currentUser?.name || 'Sachin Maski'} (Developer Chat)</span>

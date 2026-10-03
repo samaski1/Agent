@@ -9,6 +9,8 @@ import {
   ArrowLeft, Calendar, DollarSign, Users, AlertTriangle, 
   CheckCircle2, Clock, PlayCircle, Plus, Settings, Sparkles 
 } from 'lucide-react';
+import { SpotlightCard } from '../components/ui/spotlight';
+import { ShimmerButton } from '../components/ui/shimmer-button';
 
 export default function ProjectDetail() {
   const { id } = useParams();
@@ -87,13 +89,12 @@ export default function ProjectDetail() {
               <span className="badge" style={{ fontFamily: 'var(--font-mono)' }}>{project.code}</span>
               {getHealthBadge(project.health)}
               {canEdit && (
-                <button 
-                  className="btn btn-ghost" 
+                <ShimmerButton 
                   onClick={() => setEditModalOpen(true)}
-                  style={{ padding: '2px 8px', height: 'auto', fontSize: '11px', gap: '4px' }}
+                  className="px-2.5 py-1 text-[11px] gap-1.5"
                 >
                   <Settings size={12} /> Edit Details
-                </button>
+                </ShimmerButton>
               )}
             </div>
             <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em', marginTop: '6px' }}>
@@ -136,24 +137,16 @@ export default function ProjectDetail() {
       {/* Tab Panels */}
       {activeTab === 'Overview' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <div className="card">
+          <SpotlightCard className="card">
             <span className="card-title">Project Summary</span>
             <span className="card-body">{project.description}</span>
-          </div>
+          </SpotlightCard>
 
           {/* AI Forecast & Planning Audit Panel */}
-          <div style={{
-            border: '1px solid var(--border)',
-            borderRadius: '12px',
-            padding: '16px',
-            background: 'var(--bg-card)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: 'var(--accent)' }}>
-              <Sparkles size={16} style={{ color: 'var(--accent)' }} />
-              <span>💡 AI FORECAST & PLANNING AUDIT</span>
+          <SpotlightCard className="p-4 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] flex flex-col gap-3">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: 'var(--brand-primary)' }}>
+              <Sparkles size={16} style={{ color: 'var(--brand-primary)' }} />
+              <span>AI FORECAST & PLANNING AUDIT</span>
             </div>
             
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', margin: '4px 0' }}>
@@ -177,7 +170,7 @@ export default function ProjectDetail() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
               <div>
                 <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>Early Warning Signals</div>
                 <ul style={{ paddingLeft: '14px', margin: 0, display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', color: 'var(--text-secondary)' }}>
@@ -191,60 +184,60 @@ export default function ProjectDetail() {
                 </ul>
               </div>
             </div>
-          </div>
+          </SpotlightCard>
 
           <div className="grid-3">
-            <div className="metric-card">
+            <SpotlightCard className="metric-card">
               <span className="metric-label">Schedule Projections</span>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
                 <span style={{ fontSize: '12px', color: 'var(--text-primary)' }}>Start: {project.startDate}</span>
                 <span style={{ fontSize: '12px', color: 'var(--text-primary)' }}>End: {project.endDate}</span>
               </div>
-            </div>
+            </SpotlightCard>
 
-            <div className="metric-card">
+            <SpotlightCard className="metric-card">
               <span className="metric-label">Delay Probability</span>
               <span className="metric-value" style={{ 
                 color: delayProbability > 50 ? 'var(--danger)' : delayProbability > 30 ? 'var(--warning)' : 'var(--success)' 
               }}>
                 {delayProbability}%
               </span>
-            </div>
+            </SpotlightCard>
 
-            <div className="metric-card">
+            <SpotlightCard className="metric-card">
               <span className="metric-label">Client Division</span>
               <span style={{ fontSize: '12px', color: 'var(--text-primary)', fontWeight: 500, marginTop: '4px' }}>
                 {project.clientName}
               </span>
-            </div>
+            </SpotlightCard>
           </div>
 
           {/* KPI Mini Row */}
           <div className="grid-4">
-            <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+            <SpotlightCard className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
               <span style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>TOTAL TASKS</span>
               <span style={{ fontSize: '22px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', lineHeight: 1 }}>
                 {projectTasks.length}
               </span>
-            </div>
-            <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+            </SpotlightCard>
+            <SpotlightCard className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
               <span style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>COMPLETED</span>
               <span style={{ fontSize: '22px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--success)', lineHeight: 1 }}>
                 {projectTasks.filter(t => t.status === 'Completed').length}
               </span>
-            </div>
-            <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+            </SpotlightCard>
+            <SpotlightCard className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
               <span style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>BLOCKED</span>
               <span style={{ fontSize: '22px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: projectTasks.filter(t => t.status === 'Blocked').length > 0 ? 'var(--danger)' : 'var(--text-muted)', lineHeight: 1 }}>
                 {projectTasks.filter(t => t.status === 'Blocked').length}
               </span>
-            </div>
-            <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+            </SpotlightCard>
+            <SpotlightCard className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
               <span style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>OVERDUE</span>
               <span style={{ fontSize: '22px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: projectTasks.filter(t => t.status !== 'Completed' && new Date(t.deadline) < new Date()).length > 0 ? 'var(--warning)' : 'var(--text-muted)', lineHeight: 1 }}>
                 {projectTasks.filter(t => t.status !== 'Completed' && new Date(t.deadline) < new Date()).length}
               </span>
-            </div>
+            </SpotlightCard>
           </div>
         </div>
       )}
@@ -290,14 +283,12 @@ export default function ProjectDetail() {
       {activeTab === 'Milestones' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {milestones.map((ms, msIdx) => (
-            <div key={ms.id} style={{
+            <SpotlightCard key={ms.id} style={{
               display: 'flex',
               alignItems: 'center',
               gap: '16px',
               padding: '12px 16px',
-              border: '1px solid var(--border)',
-              borderRadius: '6px',
-              backgroundColor: 'var(--bg-surface)'
+              borderRadius: '10px'
             }}>
               {ms.status === 'Completed' ? (
                 <CheckCircle2 size={16} style={{ color: 'var(--success)' }} />
@@ -313,7 +304,7 @@ export default function ProjectDetail() {
               <span className={`badge ${ms.status === 'Completed' ? 'badge-success' : ms.status === 'In Progress' ? 'badge-warning' : ''}`}>
                 {ms.status}
               </span>
-            </div>
+            </SpotlightCard>
           ))}
         </div>
       )}

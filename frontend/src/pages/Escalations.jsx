@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '../components/Toast';
 import { SpotlightCard } from '../components/ui/spotlight';
+import { ShimmerButton } from '../components/ui/shimmer-button';
 
 export default function Escalations() {
   const { state, dispatch } = useApp();
@@ -288,9 +289,9 @@ export default function Escalations() {
         </div>
 
         {/* Right Side: Silent Failure Monitor */}
-        <div className="card" style={{ padding: '22px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-card)' }}>
+        <SpotlightCard className="card" style={{ padding: '22px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-            <Cpu size={16} style={{ color: 'var(--text-primary)' }} />
+            <Cpu size={16} style={{ color: 'var(--brand-primary)' }} />
             <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Silent Task Failure Monitor</h2>
           </div>
 
@@ -315,9 +316,9 @@ export default function Escalations() {
                 </div>
               </div>
 
-              <button className="btn btn-secondary" onClick={startSimulation} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px' }}>
+              <ShimmerButton onClick={startSimulation} className="w-full py-2.5 text-xs font-semibold gap-2">
                 <Play size={13} fill="currentColor" /> Run Silent Failure Analysis
-              </button>
+              </ShimmerButton>
             </div>
           )}
 
@@ -408,9 +409,9 @@ export default function Escalations() {
               {/* Action Buttons */}
               <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                 <button className="btn" onClick={() => setSimStep('idle')} style={{ fontSize: '12px' }}>Discard</button>
-                <button className="btn btn-secondary" onClick={approveReassignment} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+                <ShimmerButton onClick={approveReassignment} className="px-3.5 py-1.5 text-xs font-semibold gap-1.5">
                   <Check size={12} /> One-Click Reassign & Stabilize
-                </button>
+                </ShimmerButton>
               </div>
             </div>
           )}
@@ -473,7 +474,7 @@ export default function Escalations() {
             </div>
           )}
 
-        </div>
+        </SpotlightCard>
       </div>
     </div>
   );

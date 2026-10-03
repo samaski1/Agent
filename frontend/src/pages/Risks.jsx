@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { ShieldAlert, Plus, X, AlertTriangle } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
+import { ShimmerButton } from '../components/ui/shimmer-button';
 
 export default function Risks() {
   const { state, dispatch } = useApp();
@@ -20,7 +21,7 @@ export default function Risks() {
   const getSeverityBadge = (score) => {
     if (score >= 10.0) return <span className="badge badge-danger">Critical ({score})</span>;
     if (score >= 6.0) return <span className="badge badge-warning">High ({score})</span>;
-    return <span className="badge badge-info">Monitoring ({score})</span>;
+    return <span className="badge badge-brand">Monitoring ({score})</span>;
   };
 
   const handleCreateRisk = (e) => {
@@ -82,9 +83,9 @@ export default function Risks() {
           <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Risk Register</h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Monitor security, regulatory, technical, and resource factors.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setCreateOpen(!createOpen)}>
+        <ShimmerButton onClick={() => setCreateOpen(!createOpen)} className="px-3.5 py-1.5 text-xs font-semibold gap-1.5">
           {createOpen ? <X size={14} /> : <Plus size={14} />} Log Threat
-        </button>
+        </ShimmerButton>
       </div>
 
       {createOpen && (
@@ -162,9 +163,9 @@ export default function Risks() {
               />
             </div>
 
-            <button type="submit" className="btn btn-primary" style={{ display: 'flex', alignSelf: 'flex-end' }}>
+            <ShimmerButton type="submit" className="px-4 py-2 text-xs font-semibold self-end">
               Register Threat
-            </button>
+            </ShimmerButton>
           </form>
         </div>
       )}

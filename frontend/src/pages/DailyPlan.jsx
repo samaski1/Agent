@@ -791,7 +791,7 @@ export default function DailyPlan() {
                         <div key={req.id} style={{
                           padding: '14px 16px', borderRadius: '10px',
                           backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
-                          borderLeft: req.status === 'Idle' ? '4px solid #71717a' : '4px solid #fafafa',
+                          borderLeft: req.status === 'Idle' ? '4px solid #71717a' : '4px solid var(--brand-primary)',
                           display: 'flex', flexDirection: 'column', gap: '10px'
                         }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
@@ -799,8 +799,8 @@ export default function DailyPlan() {
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                 <span style={{
                                   fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '4px',
-                                  backgroundColor: '#18181b', color: '#fafafa',
-                                  border: '1px solid #3f3f46', textTransform: 'uppercase'
+                                  backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)',
+                                  border: '1px solid var(--border)', textTransform: 'uppercase'
                                 }}>
                                   {req.category}
                                 </span>
@@ -975,8 +975,8 @@ export default function DailyPlan() {
                                 onClick={() => setRejectingId(req.id)}
                                 disabled={processingId !== null}
                                 style={{
-                                  padding: '5px 12px', borderRadius: '6px', border: '1px solid #3f3f46',
-                                  backgroundColor: 'transparent', color: '#fafafa',
+                                  padding: '5px 12px', borderRadius: '6px', border: '1px solid var(--border)',
+                                  backgroundColor: 'transparent', color: 'var(--text-secondary)',
                                   fontSize: '11px', fontWeight: 600, cursor: 'pointer',
                                   display: 'flex', alignItems: 'center', gap: '4px'
                                 }}
@@ -1020,7 +1020,7 @@ export default function DailyPlan() {
                       <div key={req.id} style={{
                         padding: '14px 16px', borderRadius: '10px',
                         backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
-                        borderLeft: req.status === 'Approved' ? '4px solid #fafafa' : req.status === 'Rejected' ? '4px solid #71717a' : req.status === 'Idle' ? '4px solid #a1a1aa' : '4px solid #52525b',
+                        borderLeft: req.status === 'Approved' ? '4px solid var(--brand-primary)' : req.status === 'Rejected' ? '4px solid var(--danger)' : req.status === 'Idle' ? '4px solid #a1a1aa' : '4px solid #52525b',
                         display: 'flex', flexDirection: 'column', gap: '10px'
                       }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
@@ -1093,7 +1093,7 @@ export default function DailyPlan() {
             <SectionHeader 
               icon={Sparkles} 
               title="Assigned Focus Tasks" 
-              iconColor="#fafafa" 
+              iconColor="var(--brand-primary)" 
               count={myTasks.length} 
               isCollapsible={true}
               isCollapsed={sectionsCollapsed.focusTasks}
@@ -1121,8 +1121,8 @@ export default function DailyPlan() {
 
                   // Border and background styles
                   let cardBg = isDone ? 'var(--bg-page)' : 'var(--bg-elevated)';
-                  let cardBorder = isBlocked ? '1px solid #3f3f46' : 'var(--border)';
-                  let cardBorderLeftColor = isDone ? 'var(--border)' : isBlocked ? '#71717a' : '#fafafa';
+                  let cardBorder = isBlocked ? '1px solid var(--danger-border)' : 'var(--border)';
+                  let cardBorderLeftColor = isDone ? 'var(--border)' : isBlocked ? 'var(--danger)' : 'var(--brand-primary)';
 
                   if (isPendingApproval) {
                     cardBg = 'rgba(255, 255, 255, 0.03)';
@@ -1162,8 +1162,8 @@ export default function DailyPlan() {
                           title={checkboxDisabled ? 'Locked (Requires approval)' : isDone ? 'Mark incomplete' : 'Mark complete'}
                           style={{
                             width: '22px', height: '22px', borderRadius: '6px', flexShrink: 0, marginTop: '2px',
-                            border: `2px solid ${isDone ? '#fafafa' : checkboxDisabled ? 'rgba(255,255,255,0.1)' : 'var(--border)'}`,
-                            backgroundColor: isDone ? '#fafafa' : 'transparent',
+                            border: `2px solid ${isDone ? 'var(--brand-primary)' : checkboxDisabled ? 'rgba(255,255,255,0.1)' : 'var(--border)'}`,
+                            backgroundColor: isDone ? 'var(--brand-primary)' : 'transparent',
                             cursor: checkboxDisabled ? 'not-allowed' : 'pointer', 
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             transition: 'all 0.15s', padding: 0,
@@ -1171,7 +1171,7 @@ export default function DailyPlan() {
                           }}
                         >
                           {isDone ? (
-                            <Check size={13} color="#09090b" strokeWidth={3} />
+                            <Check size={13} color="#0c1505" strokeWidth={3} />
                           ) : checkboxDisabled ? (
                             <Clock size={11} style={{ color: 'var(--text-muted)' }} />
                           ) : null}
@@ -1217,7 +1217,7 @@ export default function DailyPlan() {
                             )}
                             <span style={{
                               fontSize: '12px', fontWeight: 600,
-                              color: isBlocked ? '#a1a1aa' : isDone ? '#fafafa' : 'var(--text-secondary)',
+                              color: isBlocked ? 'var(--danger)' : isDone ? 'var(--brand-primary)' : 'var(--text-secondary)',
                             }}>
                               {t.status}
                             </span>
@@ -1239,7 +1239,7 @@ export default function DailyPlan() {
                                 <div style={{
                                   height: '100%', borderRadius: '3px',
                                   width: `${t.progress}%`,
-                                  backgroundColor: isDone ? '#fafafa' : isBlocked ? '#71717a' : '#a1a1aa',
+                                  backgroundColor: isDone ? 'var(--brand-primary)' : isBlocked ? 'var(--danger)' : 'var(--brand-primary)',
                                   transition: 'width 0.4s ease',
                                 }} />
                               </div>
@@ -1287,7 +1287,7 @@ export default function DailyPlan() {
                                     </button>
                                     <button 
                                       className="btn btn-primary" 
-                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: 'none', backgroundColor: '#fafafa', color: '#09090b', cursor: 'pointer', fontWeight: 600 }}
+                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: 'none', backgroundColor: 'var(--brand-primary)', color: '#051b0b', cursor: 'pointer', fontWeight: 600 }}
                                       onClick={() => handleCompleteTask(t.id)}
                                     >
                                       <CheckCircle2 size={11} /> Mark Completed
@@ -1299,14 +1299,14 @@ export default function DailyPlan() {
                                   <>
                                     <button 
                                       className="btn btn-primary" 
-                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: 'none', backgroundColor: 'var(--accent)', color: 'white', cursor: 'pointer', fontWeight: 600 }}
+                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: 'none', backgroundColor: 'var(--brand-primary)', color: '#051b0b', cursor: 'pointer', fontWeight: 600 }}
                                       onClick={() => handleResumeTask(t.id)}
                                     >
                                       Resume
                                     </button>
                                     <button 
                                       className="btn btn-primary" 
-                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: 'none', backgroundColor: '#fafafa', color: '#09090b', cursor: 'pointer', fontWeight: 600 }}
+                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)', cursor: 'pointer', fontWeight: 600 }}
                                       onClick={() => handleCompleteTask(t.id)}
                                     >
                                       Mark Completed
@@ -1553,7 +1553,7 @@ export default function DailyPlan() {
 
                   <button type="submit" style={{
                     padding: '8px 16px', borderRadius: '6px', border: 'none',
-                    backgroundColor: '#fafafa', color: '#09090b', fontSize: '13px',
+                    backgroundColor: 'var(--brand-primary)', color: '#051b0b', fontSize: '13px',
                     fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
                     marginTop: '4px'
                   }}>
@@ -1590,7 +1590,7 @@ export default function DailyPlan() {
           <SectionHeader 
             icon={ClipboardList} 
             title="Custom Daily Checklist" 
-            iconColor="#fafafa" 
+            iconColor="var(--brand-primary)" 
             count={dailyPlanItems.length} 
             isCollapsible={true}
             isCollapsed={sectionsCollapsed.customChecklist}
@@ -1621,13 +1621,13 @@ export default function DailyPlan() {
                         onClick={() => handleToggleCustomItem(item)}
                         style={{
                           width: '22px', height: '22px', borderRadius: '6px', flexShrink: 0,
-                          border: `2px solid ${isDone ? '#fafafa' : 'var(--border)'}`,
-                          backgroundColor: isDone ? '#fafafa' : 'transparent',
+                          border: `2px solid ${isDone ? 'var(--brand-primary)' : 'var(--border)'}`,
+                          backgroundColor: isDone ? 'var(--brand-primary)' : 'transparent',
                           cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
                           transition: 'all 0.15s', padding: 0,
                         }}
                       >
-                        {isDone && <Check size={13} color="#09090b" strokeWidth={3} />}
+                        {isDone && <Check size={13} color="#051b0b" strokeWidth={3} />}
                       </button>
 
                       {isEditing ? (
@@ -1645,7 +1645,7 @@ export default function DailyPlan() {
                             }}
                           />
                           <button onClick={() => handleSaveEdit(item.id)} title="Save" style={{ padding: '6px', border: 'none', background: 'transparent', cursor: 'pointer' }}>
-                            <Check size={16} style={{ color: '#fafafa' }} />
+                            <Check size={16} style={{ color: 'var(--brand-primary)' }} />
                           </button>
                           <button onClick={() => setEditingItemId(null)} title="Cancel" style={{ padding: '6px', border: 'none', background: 'transparent', cursor: 'pointer' }}>
                             <X size={16} style={{ color: '#71717a' }} />
@@ -1708,8 +1708,8 @@ export default function DailyPlan() {
                 </select>
                 <button type="submit" disabled={!newItemTitle.trim()} style={{
                   padding: '7px 18px', borderRadius: '7px', border: 'none',
-                  backgroundColor: newItemTitle.trim() ? '#fafafa' : 'var(--bg-surface)',
-                  color: newItemTitle.trim() ? '#09090b' : 'var(--text-muted)',
+                  backgroundColor: newItemTitle.trim() ? 'var(--brand-primary)' : 'var(--bg-surface)',
+                  color: newItemTitle.trim() ? '#051b0b' : 'var(--text-muted)',
                   fontSize: '13px', fontWeight: 600, cursor: newItemTitle.trim() ? 'pointer' : 'not-allowed',
                   fontFamily: 'inherit', transition: 'all 0.15s',
                 }}>
@@ -1727,7 +1727,7 @@ export default function DailyPlan() {
               <SectionHeader 
                 icon={Zap} 
                 title="Pending Escalations" 
-                iconColor="#fafafa" 
+                iconColor="var(--brand-primary)" 
                 count={plan.escalations.length} 
                 isCollapsible={true}
                 isCollapsed={sectionsCollapsed.escalations}
@@ -1790,7 +1790,7 @@ export default function DailyPlan() {
             <div style={{ marginBottom: '18px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', alignItems: 'center' }}>
                 <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Workload Capacity</span>
-                <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#fafafa' }}>
+                <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--brand-primary)' }}>
                   {currentUser.workload}%
                 </span>
               </div>
@@ -1798,7 +1798,7 @@ export default function DailyPlan() {
                 <div style={{
                   height: '100%', borderRadius: '4px',
                   width: `${currentUser.workload}%`,
-                  backgroundColor: currentUser.workload > 80 ? '#fafafa' : currentUser.workload > 60 ? '#a1a1aa' : '#71717a',
+                  backgroundColor: currentUser.workload > 80 ? 'var(--danger)' : currentUser.workload > 60 ? 'var(--warning)' : 'var(--brand-primary)',
                   transition: 'width 0.6s ease',
                 }} />
               </div>
@@ -1807,10 +1807,10 @@ export default function DailyPlan() {
             {/* Stat grid */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
               {[
-                { label: 'Project Tasks', value: myTasks.length, color: '#fafafa' },
-                { label: 'Completed', value: completedToday, color: '#fafafa' },
-                { label: 'Pending', value: pendingTasks.length + pendingCustom.length, color: '#a1a1aa' },
-                { label: 'Custom Items', value: dailyPlanItems.length, color: '#fafafa' },
+                { label: 'Project Tasks', value: myTasks.length, color: 'var(--brand-primary)' },
+                { label: 'Completed', value: completedToday, color: 'var(--brand-primary)' },
+                { label: 'Pending', value: pendingTasks.length + pendingCustom.length, color: 'var(--text-secondary)' },
+                { label: 'Custom Items', value: dailyPlanItems.length, color: 'var(--brand-primary)' },
               ].map((s, i) => (
                 <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>{s.label}</span>
@@ -1825,7 +1825,7 @@ export default function DailyPlan() {
             <SectionHeader 
               icon={Calendar} 
               title="Synced Calendar" 
-              iconColor="#fafafa" 
+              iconColor="var(--brand-primary)" 
               isCollapsible={true}
               isCollapsed={sectionsCollapsed.calendar}
               onToggle={() => setSectionsCollapsed(prev => ({ ...prev, calendar: !prev.calendar }))}
@@ -1898,7 +1898,7 @@ export default function DailyPlan() {
                               {isTeams && m.link && (
                                 <a href={m.link} target="_blank" rel="noreferrer" style={{
                                   padding: '5px 12px', borderRadius: '6px', textDecoration: 'none',
-                                  backgroundColor: '#fafafa', color: '#09090b', fontSize: '12px',
+                                  backgroundColor: 'var(--brand-primary)', color: '#051b0b', fontSize: '12px',
                                   fontWeight: 600, display: 'flex', alignItems: 'center', gap: '5px',
                                 }}>
                                   <Video size={13} /> Join Call
@@ -1936,7 +1936,7 @@ export default function DailyPlan() {
                                         <span style={{ fontSize: '12px', color: 'var(--text-primary)', lineHeight: 1.4 }}>{item.title}</span>
                                         <button onClick={() => handleImportActionItem(m, item)} style={{
                                           padding: '4px 10px', borderRadius: '5px', border: 'none', flexShrink: 0,
-                                          backgroundColor: '#fafafa', color: '#09090b', fontSize: '11px',
+                                          backgroundColor: 'var(--brand-primary)', color: '#051b0b', fontSize: '11px',
                                           fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontFamily: 'inherit',
                                         }}>
                                           <Plus size={11} /> Add

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Database, Search } from 'lucide-react';
+import { SpotlightCard } from '../components/ui/spotlight';
+import { ShimmerButton } from '../components/ui/shimmer-button';
 
 export default function AuditLog() {
   const { state } = useApp();
@@ -54,8 +56,8 @@ export default function AuditLog() {
         />
       </div>
 
-      {/* Audit table */}
-      <div className="table-container" style={{ border: '1px solid var(--border)', borderRadius: '8px', backgroundColor: 'var(--bg-surface)' }}>
+      {/* Audit table with SpotlightCard */}
+      <SpotlightCard className="table-container" style={{ borderRadius: '12px', border: '1px solid var(--border)' }}>
         <table className="table" style={{ width: '100%' }}>
           <thead>
             <tr>
@@ -86,16 +88,15 @@ export default function AuditLog() {
             ))}
           </tbody>
         </table>
-      </div>
+      </SpotlightCard>
 
       {filtered.length > visibleCount && (
-        <button 
-          className="btn" 
+        <ShimmerButton 
           onClick={() => setVisibleCount(visibleCount + 15)}
-          style={{ alignSelf: 'center', fontSize: '12px', padding: '6px 16px', backgroundColor: 'var(--bg-elevated)' }}
+          className="self-center px-4 py-1.5 text-xs font-medium"
         >
           Show older entries
-        </button>
+        </ShimmerButton>
       )}
     </div>
   );

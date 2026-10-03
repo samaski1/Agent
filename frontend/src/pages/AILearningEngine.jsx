@@ -105,10 +105,13 @@ function PulsingBadge({ text, color = 'var(--success)' }) {
 // ─── Severity/Impact Badge ────────────────────────────────────────
 function SeverityBadge({ level }) {
   const colors = {
-    High: '#fafafa', Critical: '#fafafa',
-    Medium: '#e4e4e7',
-    Low: '#a1a1aa',
-    Excellent: '#fafafa', Good: '#e4e4e7', Developing: '#a1a1aa'
+    Critical: 'var(--danger)',
+    High: 'var(--warning)',
+    Medium: 'var(--brand-primary)',
+    Low: 'var(--text-muted)',
+    Excellent: 'var(--brand-primary)',
+    Good: '#a3e635',
+    Developing: 'var(--text-muted)'
   };
   const c = colors[level] || 'var(--text-muted)';
   return (
@@ -417,7 +420,7 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
   }, [executiveInsights, modelAccuracy]);
 
   const trendConfig = {
-    accuracy: { label: 'Planning Accuracy', color: '#fafafa' }
+    accuracy: { label: 'Planning Accuracy', color: 'var(--brand-primary)' }
   };
 
   // Delay by department chart data
@@ -437,15 +440,15 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
   }, [modelAccuracy]);
 
   const learningConfig = {
-    accuracy: { label: 'Model Accuracy', color: '#fafafa' }
+    accuracy: { label: 'Model Accuracy', color: 'var(--brand-primary)' }
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       {/* 4 KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 16 }}>
-        <KPICard icon={Gauge} label="Model Accuracy" value={accuracy} color="#fafafa" gauge />
-        <KPICard icon={Target} label="Estimation Accuracy" value={estimationAcc} color="#fafafa" subtext="Predicted vs actual hours" />
+        <KPICard icon={Gauge} label="Model Accuracy" value={accuracy} color="var(--brand-primary)" gauge />
+        <KPICard icon={Target} label="Estimation Accuracy" value={estimationAcc} color="var(--brand-primary)" subtext="Predicted vs actual hours" />
         <KPICard icon={Award} label="Project Success Rate" value={successRate} color="#e4e4e7" subtext="On-time delivery rate" />
         <KPICard icon={Activity} label="Forecast Accuracy" value={forecastAcc} color="#d4d4d8" subtext="Completion date predictions" />
       </div>
@@ -557,7 +560,7 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
               backgroundColor: '#18181b',
               border: '1px solid #3f3f46',
             }}>
-              <Brain size={18} style={{ color: '#fafafa' }} />
+              <Brain size={18} style={{ color: 'var(--brand-primary)' }} />
             </div>
             <div>
               <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)' }}>Model Learning Curve</div>
@@ -575,14 +578,14 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
             <AreaChart data={learningCurveData} margin={{ top: 8, right: 16, bottom: 8, left: 16 }}>
               <defs>
                 <linearGradient id="learningGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#fafafa" stopOpacity={0.25} />
-                  <stop offset="100%" stopColor="#fafafa" stopOpacity={0.02} />
+                  <stop offset="0%" stopColor="#86bc25" stopOpacity={0.25} />
+                  <stop offset="100%" stopColor="#86bc25" stopOpacity={0.02} />
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="rgba(255,255,255,0.04)" strokeDasharray="3 3" />
               <XAxis dataKey="period" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} domain={[0, 100]} />
-              <Area type="monotone" dataKey="accuracy" stroke="#fafafa" fill="url(#learningGrad)" strokeWidth={2.5} dot={{ fill: '#fafafa', r: 3, strokeWidth: 0 }} activeDot={{ r: 5, fill: '#fafafa', stroke: '#09090b', strokeWidth: 2 }} />
+              <Area type="monotone" dataKey="accuracy" stroke="#86bc25" fill="url(#learningGrad)" strokeWidth={2.5} dot={{ fill: '#86bc25', r: 3, strokeWidth: 0 }} activeDot={{ r: 5, fill: '#86bc25', stroke: '#080a0d', strokeWidth: 2 }} />
               <ChartTooltip content={<ChartTooltipContent />} />
             </AreaChart>
           </ChartContainer>
@@ -618,7 +621,7 @@ function ETAPredictorTab({ etaForm, setEtaForm, etaPrediction, effortAnalytics, 
   }, [effortAnalytics]);
 
   const effortConfig = {
-    estimated: { label: 'Avg Estimated', color: '#fafafa' },
+    estimated: { label: 'Avg Estimated', color: 'var(--brand-primary)' },
     actual: { label: 'Avg Actual', color: '#d4d4d8' },
   };
 
@@ -638,7 +641,7 @@ function ETAPredictorTab({ etaForm, setEtaForm, etaPrediction, effortAnalytics, 
         {/* Form */}
         <GlassCard>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
-            <Zap size={20} style={{ color: '#fafafa' }} />
+            <Zap size={20} style={{ color: 'var(--brand-primary)' }} />
             <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-primary)' }}>Predict Task Duration</span>
           </div>
 
@@ -695,7 +698,7 @@ function ETAPredictorTab({ etaForm, setEtaForm, etaPrediction, effortAnalytics, 
         {/* Prediction Result */}
         <GlassCard>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
-            <Target size={20} style={{ color: '#fafafa' }} />
+            <Target size={20} style={{ color: 'var(--brand-primary)' }} />
             <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-primary)' }}>AI Prediction</span>
           </div>
 
@@ -705,7 +708,7 @@ function ETAPredictorTab({ etaForm, setEtaForm, etaPrediction, effortAnalytics, 
               <div style={{ textAlign: 'center' }}>
                 <div style={{
                   fontSize: 56, fontWeight: 800, fontFamily: 'var(--font-mono)',
-                  color: '#fafafa',
+                  color: 'var(--brand-primary)',
                   lineHeight: 1,
                 }}>
                   {etaPrediction.predictedHours}

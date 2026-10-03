@@ -54,11 +54,11 @@ export default function Analytics() {
   const budgetConfig = {
     budget: {
       label: "Budget (L)",
-      color: "var(--accent)"
+      color: "var(--brand-primary)"
     },
     spent: {
       label: "Spent (L)",
-      color: "var(--info)"
+      color: "#a3e635"
     }
   };
 
@@ -164,7 +164,7 @@ export default function Analytics() {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Actual Expenditure</span>
-            <Activity size={16} style={{ color: metrics.budgetPct > 90 ? 'var(--danger)' : 'var(--info)' }} />
+            <Activity size={16} style={{ color: metrics.budgetPct > 90 ? 'var(--danger)' : 'var(--brand-primary)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
             <span className="metric-value" style={{ color: metrics.budgetPct > 90 ? 'var(--danger)' : 'inherit' }}>
@@ -177,7 +177,7 @@ export default function Analytics() {
           <div className="metric-progress-track">
             <div className="metric-progress-fill" style={{ 
               width: `${Math.min(100, metrics.budgetPct)}%`, 
-              background: metrics.budgetPct > 90 ? 'var(--danger)' : 'var(--info)' 
+              background: metrics.budgetPct > 90 ? 'var(--danger)' : 'var(--brand-primary)' 
             }} />
           </div>
         </SpotlightCard>
@@ -231,7 +231,7 @@ export default function Analytics() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(450px, 1fr))', gap: '20px' }}>
         
         {/* Chart 1: Budget vs Spend */}
-        <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>Budget Execution by Program</h2>
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Allocated funds vs actual spend in INR Lakhs</p>
@@ -243,15 +243,15 @@ export default function Analytics() {
                 <XAxis dataKey="name" />
                 <YAxis unit="L" />
                 <ChartTooltip content={<ChartTooltipContent />} />
-                <Bar dataKey="budget" fill="var(--accent)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="spent" fill="var(--info)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="budget" fill="var(--brand-primary)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="spent" fill="#a3e635" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ChartContainer>
           </div>
-        </div>
+        </SpotlightCard>
 
         {/* Chart 2: Resource Workload */}
-        <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>Team Workload & Bandwidth</h2>
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Current allocation metrics against safety thresholds</p>
@@ -285,10 +285,10 @@ export default function Analytics() {
               <span>Overloaded (&gt;85%)</span>
             </div>
           </div>
-        </div>
+        </SpotlightCard>
 
         {/* Chart 3: Portfolio Health */}
-        <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>Portfolio Delivery Health</h2>
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Breakdown of initiative statuses</p>
@@ -359,10 +359,10 @@ export default function Analytics() {
               ))}
             </div>
           </div>
-        </div>
+        </SpotlightCard>
 
         {/* Chart 4: Burn Velocity */}
-        <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>Portfolio Burn Velocity</h2>
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Aggregated capital burn projections over the last 6 months</p>
@@ -380,17 +380,17 @@ export default function Analytics() {
                 <XAxis dataKey="month" />
                 <YAxis unit="L" />
                 <ChartTooltip content={<ChartTooltipContent />} />
-                <Area type="monotone" dataKey="burn" stroke="var(--accent)" strokeWidth={2} fillOpacity={1} fill="url(#colorBurn)" />
+                <Area type="monotone" dataKey="burn" stroke="var(--brand-primary)" strokeWidth={2} fillOpacity={1} fill="url(#colorBurn)" />
               </AreaChart>
             </ChartContainer>
           </div>
-        </div>
+        </SpotlightCard>
       </div>
 
       {/* AI Process Bottlenecks & Optimization Panel */}
-      <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px', border: '1px solid var(--border)', background: 'var(--bg-card)' }}>
+      <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Sparkles size={16} style={{ color: 'var(--accent)' }} />
+          <Sparkles size={16} style={{ color: 'var(--brand-primary)' }} />
           <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>AI Process Optimization & Bottleneck Scan</h2>
         </div>
         <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '-8px' }}>
@@ -430,7 +430,7 @@ export default function Analytics() {
             </div>
           ))}
         </div>
-      </div>
+      </SpotlightCard>
     </div>
   );
 }
