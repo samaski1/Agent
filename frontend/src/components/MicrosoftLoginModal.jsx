@@ -68,18 +68,18 @@ export default function MicrosoftLoginModal({ isOpen, onClose, onAccept, platfor
 
         {/* Microsoft Logo */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2px', width: '22px', height: '22px' }}>
-            <div style={{ backgroundColor: '#f25022', width: '10px', height: '10px' }} />
-            <div style={{ backgroundColor: '#7fba00', width: '10px', height: '10px' }} />
-            <div style={{ backgroundColor: '#00a4ef', width: '10px', height: '10px' }} />
-            <div style={{ backgroundColor: '#ffb900', width: '10px', height: '10px' }} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2px', width: '20px', height: '20px' }}>
+            <div style={{ backgroundColor: '#27272a', width: '9px', height: '9px' }} />
+            <div style={{ backgroundColor: '#52525b', width: '9px', height: '9px' }} />
+            <div style={{ backgroundColor: '#71717a', width: '9px', height: '9px' }} />
+            <div style={{ backgroundColor: '#a1a1aa', width: '9px', height: '9px' }} />
           </div>
-          <span style={{ fontSize: '18px', fontWeight: '600', color: '#737373', fontFamily: 'Segoe UI' }}>Microsoft</span>
+          <span style={{ fontSize: '18px', fontWeight: '600', color: '#1b1b1b', fontFamily: 'Segoe UI' }}>Microsoft</span>
         </div>
 
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 0', gap: '16px' }}>
-            <Loader2 size={36} className="spinner" style={{ color: '#00a4ef', animation: 'spin 1s linear infinite' }} />
+            <Loader2 size={36} className="spinner" style={{ color: '#27272a', animation: 'spin 1s linear infinite' }} />
             <span style={{ fontSize: '14px', color: '#505050' }}>Connecting to Microsoft Cloud services...</span>
           </div>
         ) : (
@@ -87,7 +87,7 @@ export default function MicrosoftLoginModal({ isOpen, onClose, onAccept, platfor
             <div>
               <h2 style={{ fontSize: '20px', fontWeight: '600', color: '#1b1b1b', margin: 0 }}>Permissions requested</h2>
               <p style={{ fontSize: '13px', color: '#505050', marginTop: '6px', lineHeight: '1.4' }}>
-                <strong>Nexus PMO OS</strong> needs your permission to access resources in your organization that you have access to:
+                <strong>Deloitte PMO</strong> needs your permission to access resources in your organization that you have access to:
               </p>
             </div>
 
@@ -101,7 +101,7 @@ export default function MicrosoftLoginModal({ isOpen, onClose, onAccept, platfor
               gap: '10px'
             }}>
               <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-                <Check size={14} style={{ color: '#107c41', marginTop: '2px', flexShrink: 0 }} />
+                <Check size={14} style={{ color: '#18181b', marginTop: '2px', flexShrink: 0 }} />
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   <span style={{ fontSize: '12px', fontWeight: '600', color: '#333333' }}>Read and write your calendars</span>
                   <span style={{ fontSize: '11px', color: '#666666' }}>Allows syncing meetings and events from Outlook Calendar.</span>
@@ -109,7 +109,7 @@ export default function MicrosoftLoginModal({ isOpen, onClose, onAccept, platfor
               </div>
               
               <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-                <Check size={14} style={{ color: '#107c41', marginTop: '2px', flexShrink: 0 }} />
+                <Check size={14} style={{ color: '#18181b', marginTop: '2px', flexShrink: 0 }} />
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   <span style={{ fontSize: '12px', fontWeight: '600', color: '#333333' }}>Create and join Teams video meetings</span>
                   <span style={{ fontSize: '11px', color: '#666666' }}>Allows scheduling Teams conference calls and retrieving call join URLs.</span>
@@ -117,7 +117,7 @@ export default function MicrosoftLoginModal({ isOpen, onClose, onAccept, platfor
               </div>
 
               <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-                <Check size={14} style={{ color: '#107c41', marginTop: '2px', flexShrink: 0 }} />
+                <Check size={14} style={{ color: '#18181b', marginTop: '2px', flexShrink: 0 }} />
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   <span style={{ fontSize: '12px', fontWeight: '600', color: '#333333' }}>Access Outlook reminders</span>
                   <span style={{ fontSize: '11px', color: '#666666' }}>Enables push notifications for upcoming appointments in your header HUD.</span>
@@ -146,8 +146,8 @@ export default function MicrosoftLoginModal({ isOpen, onClose, onAccept, platfor
             </div>
 
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '11px', color: '#666666', borderTop: '1px solid #e5e5e5', paddingTop: '12px' }}>
-              <Shield size={12} style={{ color: '#107c41' }} />
-              <span>Verified application publisher: <strong>Nexus Agentic Labs</strong></span>
+              <Shield size={12} style={{ color: '#18181b' }} />
+              <span>Verified application publisher: <strong>Deloitte PMO Workspace</strong></span>
             </div>
 
             {/* Form Actions */}
@@ -158,7 +158,7 @@ export default function MicrosoftLoginModal({ isOpen, onClose, onAccept, platfor
                 style={{
                   padding: '8px 24px',
                   fontSize: '14px',
-                  backgroundColor: '#cccccc',
+                  backgroundColor: '#e4e4e7',
                   color: '#242424',
                   border: 'none',
                   borderRadius: '2px',
@@ -173,7 +173,7 @@ export default function MicrosoftLoginModal({ isOpen, onClose, onAccept, platfor
                 style={{
                   padding: '8px 24px',
                   fontSize: '14px',
-                  backgroundColor: '#00a4ef',
+                  backgroundColor: '#09090b',
                   color: '#ffffff',
                   border: 'none',
                   borderRadius: '2px',

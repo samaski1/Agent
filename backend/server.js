@@ -822,17 +822,21 @@ async function initDatabase() {
     // Option A Migration: Auto-migrate any unassigned legacy projects into Legacy Workspace
     try {
       const orphanProjects = await Project.findAll({ where: { workspace_id: null } });
-      let legacyWs = await Workspace.findOne({ where: { name: 'Legacy PMO Workspace' } }) ||
+      let legacyWs = await Workspace.findOne({ where: { name: 'Deloitte PMO Workspace' } }) ||
+                     await Workspace.findOne({ where: { name: 'Legacy PMO Workspace' } }) ||
                      await Workspace.findOne({ where: { workspace_code: 'PMO1-LEG8' } });
       if (!legacyWs) {
         const creatorUser = (await User.findByPk('u1')) ? 'u1' : ((await User.findOne())?.id || 'u1');
         legacyWs = await Workspace.create({
-          name: 'Legacy PMO Workspace',
+          name: 'Deloitte PMO Workspace',
           description: 'Default workspace for pre-existing system projects.',
           workspace_code: 'PMO1-LEG8',
           created_by: creatorUser,
           status: 'active'
         });
+      } else if (legacyWs.name === 'Legacy PMO Workspace') {
+        legacyWs.name = 'Deloitte PMO Workspace';
+        await legacyWs.save();
       }
 
       if (orphanProjects.length > 0) {

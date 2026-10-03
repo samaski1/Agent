@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
-import { X } from 'lucide-react';
+import { X, FolderKanban } from 'lucide-react';
 
 export default function CreateProjectModal({ isOpen, onClose, workspaceId, onProjectCreated }) {
   const { state, dispatch } = useApp();
@@ -111,15 +111,30 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
     <div className="modal-overlay">
       <div className="modal">
         <div className="modal-header">
-          <span className="modal-title">Create New Project</span>
-          <button className="btn btn-ghost btn-icon" onClick={onClose} style={{ width: '24px', height: '24px' }}>
-            <X size={14} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              backgroundColor: '#18181b',
+              border: '1px solid #27272a',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#fafafa'
+            }}>
+              <FolderKanban size={16} />
+            </div>
+            <span className="modal-title">Create New Project</span>
+          </div>
+          <button className="btn btn-ghost btn-icon" onClick={onClose} style={{ width: '28px', height: '28px' }}>
+            <X size={15} />
           </button>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             {errorMsg && (
-              <div style={{ padding: '10px 14px', marginBottom: '14px', borderRadius: '6px', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#f87171', fontSize: '13px' }}>
+              <div style={{ padding: '10px 14px', marginBottom: '14px', borderRadius: '6px', backgroundColor: '#18181b', border: '1px solid #3f3f46', color: '#fafafa', fontSize: '13px' }}>
                 {errorMsg}
               </div>
             )}

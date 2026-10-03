@@ -132,13 +132,14 @@ export default function Tasks() {
         flexWrap: 'wrap',
         gap: '12px',
         alignItems: 'center',
-        padding: '12px',
+        padding: '10px 16px',
         border: '1px solid var(--border)',
-        borderRadius: '6px',
-        backgroundColor: 'var(--bg-surface)'
+        borderRadius: '8px',
+        backgroundColor: '#18181b',
+        boxShadow: 'none'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>
-          <Filter size={12} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-primary)', fontWeight: 700, letterSpacing: '0.05em' }}>
+          <Filter size={13} style={{ filter: 'none' }} />
           <span>FILTERS</span>
         </div>
 
@@ -200,13 +201,20 @@ export default function Tasks() {
               onDragOver={handleDragOver}
               onDrop={(e) => handleDrop(e, col)}
             >
-              <div className="kanban-column-header">
+              <div 
+                className="kanban-column-header"
+                style={{
+                  background: '#121215',
+                  borderBottom: '1px solid var(--border)'
+                }}
+              >
                 <span className="kanban-column-title">
                   <span style={{ 
                     width: '6px', 
                     height: '6px', 
                     borderRadius: '50%',
-                    backgroundColor: col === 'Blocked' ? 'var(--danger)' : col === 'Completed' ? 'var(--success)' : 'var(--text-muted)'
+                    backgroundColor: '#fafafa',
+                    boxShadow: 'none'
                   }} />
                   {col}
                 </span>
@@ -227,16 +235,31 @@ export default function Tasks() {
                       onDragStart={(e) => handleDragStart(e, task.id)}
                       onClick={() => handleOpenDetail(task.id)}
                     >
-                      <div style={{ display: 'flex', justifySelf: 'flex-start', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-                        <span style={{ 
-                          width: '6px', 
-                          height: '6px', 
-                          borderRadius: '50%',
-                          backgroundColor: getPriorityColor(task.priority)
-                        }} />
-                        <span style={{ fontSize: '9px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-                          {task.priority}
-                        </span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <div style={{ 
+                          display: 'inline-flex', 
+                          alignItems: 'center', 
+                          gap: '5px',
+                          padding: '2px 7px',
+                          borderRadius: '9999px',
+                          backgroundColor: '#27272a',
+                          border: '1px solid #3f3f46'
+                        }}>
+                          <span style={{ 
+                            width: '5px', 
+                            height: '5px', 
+                            borderRadius: '50%',
+                            backgroundColor: '#fafafa'
+                          }} />
+                          <span style={{ 
+                            fontSize: '10px', 
+                            fontFamily: 'var(--font-mono)', 
+                            fontWeight: 600,
+                            color: '#fafafa'
+                          }}>
+                            {task.priority}
+                          </span>
+                        </div>
                       </div>
 
                       <div className="kanban-card-title">{task.title}</div>

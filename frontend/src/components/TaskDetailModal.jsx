@@ -251,16 +251,25 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
 
   return (
     <div className="modal-overlay">
-      <div className="modal" style={{ width: '550px' }}>
+      <div className="modal" style={{ width: '560px' }}>
         <div className="modal-header">
           <div>
-            <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+            <span style={{ 
+              fontSize: '11px', 
+              color: 'var(--text-muted)', 
+              fontFamily: 'var(--font-mono)',
+              fontWeight: 500,
+              backgroundColor: '#18181b',
+              padding: '2px 6px',
+              borderRadius: '4px',
+              border: '1px solid #27272a'
+            }}>
               {project ? `${project.code} / ${task.id}` : task.id}
             </span>
-            <div className="modal-title" style={{ marginTop: '2px' }}>{task.title}</div>
+            <div className="modal-title" style={{ marginTop: '6px' }}>{task.title}</div>
           </div>
-          <button className="btn btn-ghost btn-icon" onClick={onClose} style={{ width: '24px', height: '24px' }}>
-            <X size={14} />
+          <button className="btn btn-ghost btn-icon" onClick={onClose} style={{ width: '28px', height: '28px' }}>
+            <X size={15} />
           </button>
         </div>
         
@@ -274,17 +283,17 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
             {/* AI Self-Healing Corrective Suggestions Widget */}
             {healingActions?.actions && healingActions.actions.length > 0 && healingActions.actions[0].action !== 'No corrective action required at this stage.' && (
               <div style={{
-                border: '1px solid rgba(139,92,246,0.22)',
+                border: '1px solid #27272a',
                 borderRadius: '8px',
                 padding: '12px 14px',
-                backgroundColor: 'rgba(139,92,246,0.04)',
+                backgroundColor: '#18181b',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '8px'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--accent)' }}>
-                  <HeartPulse size={14} style={{ color: 'var(--accent)' }} />
-                  <span>💡 AI SELF-HEALING CORRECTION OPTIONS</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: '#fafafa', letterSpacing: '0.04em' }}>
+                  <HeartPulse size={14} style={{ color: '#fafafa' }} />
+                  <span>AI CORRECTIVE OPTIONS</span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '2px' }}>
                   {healingActions.actions.map((act, actIdx) => (
@@ -295,9 +304,9 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                       <span>• {act.action}</span>
                       <span style={{
                         fontSize: '9px', fontWeight: 600, padding: '1px 6px', borderRadius: 4,
-                        backgroundColor: act.impact === 'High' ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.12)',
-                        color: act.impact === 'High' ? 'var(--danger)' : 'var(--warning)',
-                        border: act.impact === 'High' ? '1px solid rgba(239,68,68,0.2)' : '1px solid rgba(245,158,11,0.2)'
+                        backgroundColor: '#27272a',
+                        color: '#fafafa',
+                        border: '1px solid #3f3f46'
                       }}>
                         {act.impact} Impact
                       </span>
@@ -310,15 +319,15 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
             {/* Blockers alert */}
             {blockerTasks.length > 0 && (
               <div style={{
-                border: '1px solid rgba(239, 68, 68, 0.2)',
+                border: '1px solid #3f3f46',
                 borderRadius: '6px',
                 padding: '10px 12px',
-                backgroundColor: 'var(--danger-dim)',
+                backgroundColor: '#18181b',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '6px'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 600, color: 'var(--danger)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 600, color: '#fafafa' }}>
                   <AlertTriangle size={13} />
                   <span>DEPENDENCY FLAGS</span>
                 </div>
@@ -437,12 +446,12 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
             {resourceRecommendations?.recommended && (
               <div style={{
                 marginTop: '-8px', marginBottom: '8px', display: 'flex', flexDirection: 'column', gap: '8px',
-                padding: '10px 12px', borderRadius: '8px', border: '1px solid rgba(6,182,212,0.18)',
-                background: 'rgba(6,182,212,0.04)',
+                padding: '10px 12px', borderRadius: '8px', border: '1px solid #27272a',
+                background: '#18181b',
                 opacity: currentUser?.role === 'Team Member' ? 0.6 : 1
               }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
-                  <UserPlus size={12} style={{ color: 'var(--accent-cyan)' }} />
+                  <UserPlus size={12} style={{ color: 'var(--text-primary)' }} />
                   <span>AI Resource Suggestions & Python-Estimated ETAs:</span>
                 </div>
                 
@@ -451,9 +460,9 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                   <button
                     type="button"
                     style={{
-                      border: formData.assigneeId === resourceRecommendations.recommended.userId ? '1.5px solid var(--accent-cyan)' : '1px solid rgba(6,182,212,0.22)',
+                      border: formData.assigneeId === resourceRecommendations.recommended.userId ? '1.5px solid #fafafa' : '1px solid #27272a',
                       borderRadius: '6px', padding: '6px 8px',
-                      background: formData.assigneeId === resourceRecommendations.recommended.userId ? 'rgba(6,182,212,0.12)' : 'rgba(255,255,255,0.01)',
+                      background: formData.assigneeId === resourceRecommendations.recommended.userId ? '#27272a' : 'transparent',
                       color: '#fff', cursor: (currentUser?.role === 'Team Member' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
                       opacity: isAssigning ? 0.7 : 1
                     }}
@@ -469,24 +478,24 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                     <span style={{ fontSize: '10.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                       {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 ? '⭐' : '👤'} {resourceRecommendations.recommended.name}
                       {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 && (
-                        <span style={{ fontSize: '8.5px', padding: '0 4px', borderRadius: '3px', background: 'rgba(6,182,212,0.25)', color: 'var(--accent-cyan)' }}>Suggested</span>
+                        <span style={{ fontSize: '8.5px', padding: '0 4px', borderRadius: '3px', background: '#27272a', color: '#fafafa', border: '1px solid #3f3f46' }}>Suggested</span>
                       )}
                     </span>
                     <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore}%</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginTop: '2px' }}>
-                      <span style={{ fontSize: '10px', color: 'var(--accent-cyan)', fontWeight: 600 }}>
+                      <span style={{ fontSize: '10px', color: 'var(--text-primary)', fontWeight: 600 }}>
                         Estimate: {resourceRecommendations.recommended.predictedHours} hrs
                       </span>
                       {resourceRecommendations.recommended.isInsufficientData ? (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)', fontWeight: 600 }}>
+                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#a1a1aa', border: '1px solid #3f3f46', fontWeight: 600 }}>
                           ℹ️ Insufficient Data
                         </span>
                       ) : resourceRecommendations.recommended.isLowConfidence ? (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)', fontWeight: 600 }}>
+                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#e4e4e7', border: '1px solid #3f3f46', fontWeight: 600 }}>
                           ⚠️ Low Confidence (Team Avg)
                         </span>
                       ) : (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'rgba(16,185,129,0.15)', color: '#34d399', border: '1px solid rgba(16,185,129,0.3)', fontWeight: 600 }}>
+                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#fafafa', border: '1px solid #52525b', fontWeight: 600 }}>
                           ✓ Confident
                         </span>
                       )}
@@ -499,9 +508,9 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                       key={altIdx}
                       type="button"
                       style={{
-                        border: formData.assigneeId === alt.userId ? '1.5px solid var(--accent-cyan)' : '1px solid rgba(255,255,255,0.06)',
+                        border: formData.assigneeId === alt.userId ? '1.5px solid #fafafa' : '1px solid #27272a',
                         borderRadius: '6px', padding: '6px 8px',
-                        background: formData.assigneeId === alt.userId ? 'rgba(6,182,212,0.12)' : 'rgba(255,255,255,0.01)',
+                        background: formData.assigneeId === alt.userId ? '#27272a' : 'transparent',
                         color: '#fff', cursor: (currentUser?.role === 'Team Member' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
                         opacity: isAssigning ? 0.7 : 1
                       }}
@@ -517,15 +526,15 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                       <span style={{ fontSize: '10.5px', fontWeight: 600 }}>👤 {alt.name}</span>
                       <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {alt.score || alt.matchScore}%</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginTop: '2px' }}>
-                        <span style={{ fontSize: '10px', color: 'var(--success)', fontWeight: 600 }}>
+                        <span style={{ fontSize: '10px', color: 'var(--text-primary)', fontWeight: 600 }}>
                           Estimate: {alt.predictedHours} hrs
                         </span>
                         {alt.isInsufficientData ? (
-                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)', fontWeight: 600 }}>
+                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#a1a1aa', border: '1px solid #3f3f46', fontWeight: 600 }}>
                             ℹ️ Insufficient Data
                           </span>
                         ) : alt.isLowConfidence ? (
-                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)', fontWeight: 600 }}>
+                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#e4e4e7', border: '1px solid #3f3f46', fontWeight: 600 }}>
                             ⚠️ Low Confidence
                           </span>
                         ) : null}

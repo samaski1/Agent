@@ -126,27 +126,27 @@ export default function TopBar() {
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            backgroundColor: criticalBlockers.length > 0 ? 'rgba(239, 68, 68, 0.10)' : 'rgba(59, 130, 246, 0.10)',
-            border: `1px solid ${criticalBlockers.length > 0 ? 'rgba(239, 68, 68, 0.3)' : 'rgba(59, 130, 246, 0.25)'}`,
-            borderRadius: '4px',
-            padding: '4px 10px',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+            borderRadius: '9999px',
+            padding: '4px 12px',
             fontSize: '11px',
             marginLeft: '16px',
-            maxWidth: '430px',
+            maxWidth: '460px',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap'
+            whiteSpace: 'nowrap',
+            boxShadow: 'none'
           }}>
             <span style={{ 
               width: '6px', 
               height: '6px', 
-              backgroundColor: criticalBlockers.length > 0 ? '#ef4444' : '#3b82f6', 
+              backgroundColor: 'var(--text-primary)', 
               borderRadius: '50%',
-              display: 'inline-block',
-              boxShadow: criticalBlockers.length > 0 ? '0 0 6px #ef4444' : 'none'
+              display: 'inline-block'
             }} />
             <span style={{ color: 'var(--text-secondary)' }}>
-              <strong style={{ color: criticalBlockers.length > 0 ? '#ef4444' : 'var(--text-primary)' }}>Live Pulse:</strong>{' '}
+              <strong style={{ color: 'var(--text-primary)' }}>Live Pulse:</strong>{' '}
               {criticalBlockers.length > 0 
                 ? `${criticalBlockers.length} critical blocker${criticalBlockers.length > 1 ? 's' : ''} surfaced · ${inProgressCount} in flight`
                 : `${blockedTasks.length} blocker(s) surfaced directly · ${inProgressCount} in flight`}
@@ -155,14 +155,14 @@ export default function TopBar() {
               <button 
                 onClick={() => navigate('/tasks')}
                 className="btn btn-primary"
-                style={{ padding: '1px 8px', fontSize: '9px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}
+                style={{ padding: '2px 8px', fontSize: '10px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap', borderRadius: '9999px' }}
               >
                 View Tasks →
               </button>
               <button 
                 onClick={() => setStatusDismissed(true)}
                 className="btn btn-ghost"
-                style={{ padding: '1px 6px', fontSize: '9px', color: 'var(--text-muted)' }}
+                style={{ padding: '2px 6px', fontSize: '10px', color: 'var(--text-muted)' }}
               >
                 Dismiss
               </button>
@@ -177,23 +177,24 @@ export default function TopBar() {
             <WorkspaceSwitcher />
 
             <button 
-              className="btn btn-ghost" 
+              className="btn" 
               onClick={() => navigate('/daily-plan')}
               title="My Smart Daily Plan"
               style={{ 
                 display: 'flex', 
                 alignItems: 'center', 
                 gap: '6px',
-                fontSize: '11px', 
-                padding: '4px 10px',
+                fontSize: '12px', 
+                fontWeight: 500,
+                padding: '5px 12px',
                 border: '1px solid var(--border)',
-                borderRadius: '4px',
+                borderRadius: '6px',
                 backgroundColor: 'var(--bg-elevated)',
                 color: 'var(--text-primary)',
-                marginRight: '8px'
+                marginRight: '6px'
               }}
             >
-              <Sparkles size={15} style={{ color: 'var(--accent)', marginRight: '2px' }} />
+              <Sparkles size={14} style={{ color: 'var(--text-primary)' }} />
               <span>Daily Plan</span>
             </button>
           </>
@@ -204,15 +205,15 @@ export default function TopBar() {
           title="Notifications"
           style={{ position: 'relative' }}
         >
-          <Bell size={18} />
+          <Bell size={17} />
           {hasUnread && (
             <span style={{
               position: 'absolute',
-              top: '7px',
-              right: '7px',
+              top: '6px',
+              right: '6px',
               width: '6px',
               height: '6px',
-              backgroundColor: 'var(--danger)',
+              backgroundColor: 'var(--text-primary)',
               borderRadius: '50%'
             }} />
           )}
@@ -257,46 +258,46 @@ export default function TopBar() {
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              padding: '3px 10px 3px 4px',
-              borderRadius: '20px',
+              padding: '4px 10px 4px 4px',
+              borderRadius: '6px',
               backgroundColor: 'var(--bg-elevated)',
               border: '1px solid var(--border)',
               cursor: 'pointer',
-              marginLeft: '4px',
-              transition: 'all 0.15s ease'
+              marginLeft: '4px'
             }}
           >
             {currentUser.avatar_url ? (
               <img 
                 src={currentUser.avatar_url} 
                 alt={currentUser.name} 
-                style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }} 
+                style={{ width: '22px', height: '22px', borderRadius: '4px', objectFit: 'cover', border: '1px solid var(--border)' }} 
               />
             ) : (
               <div style={{
-                width: '24px',
-                height: '24px',
-                borderRadius: '50%',
-                backgroundColor: 'var(--accent)',
-                color: '#000000',
-                fontWeight: 700,
+                width: '22px',
+                height: '22px',
+                borderRadius: '4px',
+                backgroundColor: 'var(--bg-subtle)',
+                color: 'var(--text-primary)',
+                fontWeight: 600,
                 fontSize: '11px',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center'
+                justifyContent: 'center',
+                border: '1px solid var(--border)'
               }}>
                 {currentUser.avatar || currentUser.name.charAt(0)}
               </div>
             )}
 
             <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.1 }}>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
                 {currentUser.name}
               </span>
               <span style={{ 
                 fontSize: '10px', 
-                fontWeight: 600, 
-                color: currentUser.role === 'PMO' ? '#00d4ff' : currentUser.role === 'Manager' ? '#a78bfa' : currentUser.role === 'Leadership' ? '#f472b6' : '#86bc25' 
+                fontWeight: 500, 
+                color: 'var(--text-muted)'
               }}>
                 {currentUser.role}
               </span>
@@ -310,8 +311,9 @@ export default function TopBar() {
         <div style={{
           position: 'fixed',
           inset: 0,
-          backgroundColor: 'rgba(5, 7, 12, 0.75)',
-          backdropFilter: 'blur(8px)',
+          backgroundColor: 'rgba(0, 0, 0, 0.75)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
           zIndex: 9999,
           display: 'flex',
           justifyContent: 'center',
@@ -321,10 +323,10 @@ export default function TopBar() {
           <div style={{
             width: '100%',
             maxWidth: '640px',
-            backgroundColor: '#0d1117',
-            border: '1px solid #30363d',
-            borderRadius: '12px',
-            boxShadow: '0 20px 50px rgba(0,0,0,0.6)',
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border)',
+            borderRadius: '8px',
+            boxShadow: '0 16px 40px rgba(0, 0, 0, 0.4)',
             display: 'flex',
             flexDirection: 'column',
             maxHeight: '80vh',
@@ -335,11 +337,12 @@ export default function TopBar() {
             <div style={{
               display: 'flex',
               alignItems: 'center',
-              padding: '16px 20px',
-              borderBottom: '1px solid #30363d',
-              gap: '12px'
+              padding: '14px 18px',
+              borderBottom: '1px solid var(--border)',
+              gap: '12px',
+              backgroundColor: 'var(--bg-elevated)'
             }}>
-              <Search size={18} style={{ color: '#8b949e' }} />
+              <Search size={16} style={{ color: 'var(--text-muted)' }} />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -350,7 +353,7 @@ export default function TopBar() {
                   flex: 1,
                   background: 'transparent',
                   border: 'none',
-                  color: '#f0f6fc',
+                  color: 'var(--text-primary)',
                   fontSize: '14px',
                   outline: 'none',
                   fontFamily: 'inherit'
@@ -358,7 +361,7 @@ export default function TopBar() {
               />
               <button 
                 onClick={() => setSearchOpen(false)}
-                style={{ background: 'transparent', border: 'none', color: '#8b949e', cursor: 'pointer', display: 'flex' }}
+                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
               >
                 <X size={16} />
               </button>
@@ -367,11 +370,11 @@ export default function TopBar() {
             {/* Results Body */}
             <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px' }}>
               {!searchQuery.trim() ? (
-                <div style={{ textAlign: 'center', color: '#8b949e', padding: '40px 0', fontSize: '13px' }}>
-                  Type to search workspace data. Shortcut: press <span style={{ fontFamily: 'var(--font-mono)', padding: '2px 6px', border: '1px solid #30363d', borderRadius: '4px', fontSize: '11px', backgroundColor: '#161b22' }}>Esc</span> to close.
+                <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '40px 0', fontSize: '13px' }}>
+                  Type to search workspace data. Shortcut: press <span style={{ fontFamily: 'var(--font-mono)', padding: '2px 6px', border: '1px solid var(--border)', borderRadius: '4px', fontSize: '11px', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}>Esc</span> to close.
                 </div>
               ) : totalResultsCount === 0 ? (
-                <div style={{ textAlign: 'center', color: '#8b949e', padding: '40px 0', fontSize: '13px' }}>
+                <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '40px 0', fontSize: '13px' }}>
                   No workspace items match "<strong>{searchQuery}</strong>"
                 </div>
               ) : (
@@ -380,7 +383,7 @@ export default function TopBar() {
                   {/* Category: Projects */}
                   {searchResults.projects.length > 0 && (
                     <div>
-                      <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
+                      <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
                         Projects ({searchResults.projects.length})
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -389,17 +392,17 @@ export default function TopBar() {
                             key={p.id}
                             onClick={() => handleNavigateResult(`/projects/${p.id}`)}
                             style={{
-                              padding: '10px 14px', borderRadius: '6px', backgroundColor: '#161b22', border: '1px solid #30363d',
+                              padding: '10px 14px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
                               display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', transition: 'all 0.15s'
                             }}
-                            onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--accent-cyan)'}
-                            onMouseLeave={e => e.currentTarget.style.borderColor = '#30363d'}
+                            onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--border-hover)'}
+                            onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <FolderKanban size={14} style={{ color: '#00d4ff' }} />
-                              <span style={{ fontSize: '13px', fontWeight: 600, color: '#f0f6fc' }}>{p.code} — {p.name}</span>
+                              <FolderKanban size={14} style={{ color: 'var(--text-primary)' }} />
+                              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{p.code} — {p.name}</span>
                             </div>
-                            <span style={{ fontSize: '11px', color: '#8b949e' }}>Client: {p.clientName || 'N/A'}</span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Client: {p.clientName || 'N/A'}</span>
                           </div>
                         ))}
                       </div>
@@ -409,7 +412,7 @@ export default function TopBar() {
                   {/* Category: Tasks */}
                   {searchResults.tasks.length > 0 && (
                     <div>
-                      <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
+                      <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
                         Tasks ({searchResults.tasks.length})
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -418,21 +421,21 @@ export default function TopBar() {
                             key={t.id}
                             onClick={() => handleNavigateResult(`/tasks`)}
                             style={{
-                              padding: '10px 14px', borderRadius: '6px', backgroundColor: '#161b22', border: '1px solid #30363d',
+                              padding: '10px 14px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
                               display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', transition: 'all 0.15s'
                             }}
-                            onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--accent-cyan)'}
-                            onMouseLeave={e => e.currentTarget.style.borderColor = '#30363d'}
+                            onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--border-hover)'}
+                            onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
-                              <CheckSquare size={14} style={{ color: '#7c3aed', flexShrink: 0 }} />
-                              <span style={{ fontSize: '13px', fontWeight: 500, color: '#f0f6fc', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <CheckSquare size={14} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                              <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                 {t.title}
                               </span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
-                              <span style={{ fontSize: '11px', color: '#8b949e' }}>{t.status}</span>
-                              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', padding: '1px 5px', backgroundColor: '#21262d', borderRadius: '3px', color: '#8b949e' }}>
+                              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{t.status}</span>
+                              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', padding: '1px 5px', backgroundColor: 'var(--bg-subtle)', borderRadius: '3px', color: 'var(--text-muted)' }}>
                                 {t.priority}
                               </span>
                             </div>
@@ -445,7 +448,7 @@ export default function TopBar() {
                   {/* Category: Resources */}
                   {searchResults.users.length > 0 && (
                     <div>
-                      <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
+                      <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
                         Team Roster ({searchResults.users.length})
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -454,17 +457,17 @@ export default function TopBar() {
                             key={u.id}
                             onClick={() => handleNavigateResult(`/resources`)}
                             style={{
-                              padding: '10px 14px', borderRadius: '6px', backgroundColor: '#161b22', border: '1px solid #30363d',
+                              padding: '10px 14px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
                               display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', transition: 'all 0.15s'
                             }}
-                            onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--accent-cyan)'}
-                            onMouseLeave={e => e.currentTarget.style.borderColor = '#30363d'}
+                            onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--border-hover)'}
+                            onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <User size={14} style={{ color: '#e040fb' }} />
-                              <span style={{ fontSize: '13px', fontWeight: 600, color: '#f0f6fc' }}>{u.name}</span>
+                              <User size={14} style={{ color: 'var(--text-primary)' }} />
+                              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{u.name}</span>
                             </div>
-                            <span style={{ fontSize: '11px', color: '#8b949e' }}>{u.role} · {u.department}</span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{u.role} · {u.department}</span>
                           </div>
                         ))}
                       </div>
@@ -474,7 +477,7 @@ export default function TopBar() {
                   {/* Category: Knowledge Articles */}
                   {searchResults.articles.length > 0 && (
                     <div>
-                      <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
+                      <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
                         Knowledge Base ({searchResults.articles.length})
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -483,17 +486,17 @@ export default function TopBar() {
                             key={kb.id}
                             onClick={() => handleNavigateResult(`/knowledge-base`)}
                             style={{
-                              padding: '10px 14px', borderRadius: '6px', backgroundColor: '#161b22', border: '1px solid #30363d',
+                              padding: '10px 14px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
                               display: 'flex', justifyContent: 'space-between', cursor: 'pointer', transition: 'all 0.15s'
                             }}
-                            onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--accent-cyan)'}
-                            onMouseLeave={e => e.currentTarget.style.borderColor = '#30363d'}
+                            onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--border-hover)'}
+                            onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <BookOpen size={14} style={{ color: '#58a6ff' }} />
-                              <span style={{ fontSize: '13px', fontWeight: 500, color: '#f0f6fc' }}>{kb.title}</span>
+                              <BookOpen size={14} style={{ color: 'var(--text-primary)' }} />
+                              <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>{kb.title}</span>
                             </div>
-                            <span style={{ fontSize: '11px', color: '#8b949e', textTransform: 'uppercase', fontFamily: 'var(--font-mono)' }}>{kb.category}</span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontFamily: 'var(--font-mono)' }}>{kb.category}</span>
                           </div>
                         ))}
                       </div>
@@ -507,15 +510,15 @@ export default function TopBar() {
             {/* Footer hints */}
             <div style={{
               padding: '12px 20px',
-              borderTop: '1px solid #30363d',
-              backgroundColor: '#161b22',
+              borderTop: '1px solid var(--border)',
+              backgroundColor: 'var(--bg-elevated)',
               display: 'flex',
               justifyContent: 'space-between',
               fontSize: '11px',
-              color: '#8b949e'
+              color: 'var(--text-muted)'
             }}>
-              <span>Press <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>⏎</span> to select</span>
-              <span>Use <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>⌘K</span> anywhere to search</span>
+              <span>Press <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-primary)' }}>⏎</span> to select</span>
+              <span>Use <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-primary)' }}>⌘K</span> anywhere to search</span>
             </div>
 
           </div>

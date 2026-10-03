@@ -287,8 +287,8 @@ export default function CalendarPage() {
           justifyContent: 'space-between', 
           alignItems: 'center', 
           padding: '12px 16px', 
-          backgroundColor: 'var(--accent-dim)',
-          borderColor: 'rgba(59, 130, 246, 0.2)'
+          backgroundColor: 'var(--bg-card)',
+          borderColor: 'var(--border)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Info size={16} style={{ color: 'var(--accent)' }} />
@@ -417,15 +417,16 @@ export default function CalendarPage() {
                           setSelectedMeeting(m);
                         }}
                         style={{
-                          backgroundColor: m.platform === 'Teams' ? 'rgba(70, 36, 70, 0.25)' : 'rgba(0, 120, 212, 0.25)',
-                          borderLeft: `2.5px solid ${m.platform === 'Teams' ? '#c8b4c8' : '#0078d4'}`,
+                          backgroundColor: 'var(--bg-elevated)',
+                          borderLeft: '2.5px solid #52525b',
+                          border: '1px solid var(--border)',
                           borderRadius: '3px',
                           padding: '4px 6px',
                           fontSize: '9.5px',
                           display: 'flex',
                           flexDirection: 'column',
                           gap: '1px',
-                          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.1)',
+                          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.2)',
                           cursor: 'pointer'
                         }}
                       >
@@ -483,7 +484,7 @@ export default function CalendarPage() {
                     gap: '2px',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: isToday ? 'rgba(59, 130, 246, 0.02)' : 'transparent'
+                    backgroundColor: isToday ? 'var(--bg-elevated)' : 'transparent'
                   }}
                 >
                   <span style={{ fontSize: '9px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{weekdays[idx].substring(0, 3)}</span>
@@ -546,7 +547,7 @@ export default function CalendarPage() {
                         padding: '4px', 
                         position: 'relative',
                         borderRight: dIdx < 6 ? '1px solid var(--border)' : 'none',
-                        backgroundColor: dayStr === todayStr ? 'rgba(59, 130, 246, 0.01)' : 'transparent',
+                        backgroundColor: dayStr === todayStr ? 'var(--bg-elevated)' : 'transparent',
                         cursor: 'pointer'
                       }}
                     >
@@ -558,8 +559,9 @@ export default function CalendarPage() {
                             setSelectedMeeting(m);
                           }}
                           style={{
-                            backgroundColor: m.platform === 'Teams' ? 'rgba(70, 36, 70, 0.25)' : 'rgba(0, 120, 212, 0.25)',
-                            borderLeft: `3px solid ${m.platform === 'Teams' ? '#c8b4c8' : '#0078d4'}`,
+                            backgroundColor: 'var(--bg-elevated)',
+                            borderLeft: '3px solid #52525b',
+                            border: '1px solid var(--border)',
                             borderRadius: '4px',
                             padding: '6px 8px',
                             fontSize: '10px',
@@ -569,7 +571,7 @@ export default function CalendarPage() {
                             gap: '2px',
                             height: '100%',
                             justifyContent: 'center',
-                            boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                            boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
                           }}
                         >
                           <span style={{ fontWeight: 655, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -654,14 +656,15 @@ export default function CalendarPage() {
                             setSelectedMeeting(m);
                           }}
                           style={{
-                            backgroundColor: m.platform === 'Teams' ? 'rgba(70, 36, 70, 0.2)' : 'rgba(0, 120, 212, 0.2)',
-                            borderLeft: `4px solid ${m.platform === 'Teams' ? '#c8b4c8' : '#0078d4'}`,
+                            backgroundColor: 'var(--bg-elevated)',
+                            borderLeft: '4px solid #52525b',
+                            border: '1px solid var(--border)',
                             padding: '10px 14px',
                             borderRadius: '6px',
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
+                            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
                             cursor: 'pointer'
                           }}
                         >
@@ -756,9 +759,9 @@ export default function CalendarPage() {
               <div>
                 <span className="badge" style={{ 
                   fontSize: '9px', 
-                  color: selectedMeeting.platform === 'Teams' ? '#c8b4c8' : '#8fb2ff',
-                  borderColor: selectedMeeting.platform === 'Teams' ? 'rgba(198,180,198,0.2)' : 'rgba(143,178,255,0.2)',
-                  backgroundColor: selectedMeeting.platform === 'Teams' ? 'rgba(70, 36, 70, 0.2)' : 'rgba(0, 120, 212, 0.2)'
+                  color: 'var(--text-primary)',
+                  borderColor: 'var(--border)',
+                  backgroundColor: 'var(--bg-elevated)'
                 }}>
                   {selectedMeeting.platform.toUpperCase()} EVENT
                 </span>

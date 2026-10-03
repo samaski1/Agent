@@ -147,19 +147,18 @@ export default function AdminLogin() {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: '#07090e',
-      backgroundImage: 'radial-gradient(ellipse 80% 50% at 50% -20%, rgba(134, 188, 37, 0.12), transparent 70%)',
+      backgroundColor: '#09090b',
       padding: '24px',
       fontFamily: 'var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif)'
     }}>
       <div style={{
         width: '100%',
         maxWidth: '490px',
-        backgroundColor: '#10141d',
-        border: '1px solid rgba(134, 188, 37, 0.3)',
+        backgroundColor: '#121215',
+        border: '1px solid #27272a',
         borderRadius: '16px',
         padding: '32px 28px',
-        boxShadow: '0 20px 60px rgba(0, 0, 0, 0.4), 0 0 30px rgba(134, 188, 37, 0.05)',
+        boxShadow: '0 20px 60px rgba(0, 0, 0, 0.6)',
         display: 'flex',
         flexDirection: 'column',
         gap: '20px'
@@ -172,12 +171,12 @@ export default function AdminLogin() {
             gap: '6px',
             padding: '3px 10px',
             borderRadius: '999px',
-            backgroundColor: 'rgba(134, 188, 37, 0.12)',
-            border: '1px solid rgba(134, 188, 37, 0.3)',
+            backgroundColor: '#27272a',
+            border: '1px solid #3f3f46',
             marginBottom: '2px'
           }}>
-            <ShieldCheck size={13} style={{ color: '#86BC25' }} />
-            <span style={{ fontSize: '11px', fontWeight: 700, color: '#86BC25', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+            <ShieldCheck size={13} style={{ color: '#fafafa' }} />
+            <span style={{ fontSize: '11px', fontWeight: 700, color: '#fafafa', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
               Security & Governance Console
             </span>
           </div>
@@ -187,20 +186,20 @@ export default function AdminLogin() {
               width: '38px',
               height: '38px',
               borderRadius: '10px',
-              backgroundColor: 'rgba(134, 188, 37, 0.15)',
-              border: '1px solid rgba(134, 188, 37, 0.3)',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
             }}>
-              <Cpu size={22} style={{ color: '#86BC25' }} />
+              <Cpu size={22} style={{ color: 'var(--text-primary)' }} />
             </div>
-            <span style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '-0.02em', color: '#fafafa' }}>
-              Deloitte<span style={{ color: '#86BC25' }}>.</span> PMO Admin
+            <span style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+              Deloitte PMO Admin
             </span>
           </div>
           
-          <p style={{ fontSize: '12.5px', color: '#a1a1aa', margin: 0 }}>
+          <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: 0 }}>
             Dedicated Portal for User Access Approval & Role Provisioning
           </p>
         </div>
@@ -210,10 +209,10 @@ export default function AdminLogin() {
           display: 'grid',
           gridTemplateColumns: 'repeat(2, 1fr)',
           gap: '4px',
-          backgroundColor: '#181e2b',
+          backgroundColor: '#18181b',
           padding: '3px',
           borderRadius: '8px',
-          border: '1px solid #273142'
+          border: '1px solid #27272a'
         }}>
           <button
             type="button"
@@ -224,8 +223,8 @@ export default function AdminLogin() {
               border: 'none',
               fontSize: '12px',
               fontWeight: activeTab === 'quick' ? 700 : 500,
-              backgroundColor: activeTab === 'quick' ? '#222b3d' : 'transparent',
-              color: activeTab === 'quick' ? '#ffffff' : '#94a3b8',
+              backgroundColor: activeTab === 'quick' ? '#27272a' : 'transparent',
+              color: activeTab === 'quick' ? '#ffffff' : '#a1a1aa',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -234,7 +233,7 @@ export default function AdminLogin() {
               transition: 'all 0.15s ease'
             }}
           >
-            <Sparkles size={13} style={{ color: activeTab === 'quick' ? '#86BC25' : '#94a3b8' }} />
+            <Sparkles size={13} style={{ color: 'inherit' }} />
             <span>Quick Admin Role</span>
           </button>
 
@@ -247,8 +246,8 @@ export default function AdminLogin() {
               border: 'none',
               fontSize: '12px',
               fontWeight: activeTab === 'credentials' ? 700 : 500,
-              backgroundColor: activeTab === 'credentials' ? '#222b3d' : 'transparent',
-              color: activeTab === 'credentials' ? '#ffffff' : '#94a3b8',
+              backgroundColor: activeTab === 'credentials' ? '#27272a' : 'transparent',
+              color: activeTab === 'credentials' ? '#ffffff' : '#a1a1aa',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -257,7 +256,7 @@ export default function AdminLogin() {
               transition: 'all 0.15s ease'
             }}
           >
-            <Lock size={13} style={{ color: activeTab === 'credentials' ? '#86BC25' : '#94a3b8' }} />
+            <Lock size={13} style={{ color: 'inherit' }} />
             <span>Admin Credentials</span>
           </button>
         </div>
@@ -270,9 +269,9 @@ export default function AdminLogin() {
             gap: '8px',
             padding: '10px 12px',
             borderRadius: '8px',
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            color: '#f87171',
+            backgroundColor: '#18181b',
+            border: '1px solid #3f3f46',
+            color: '#fafafa',
             fontSize: '12px'
           }}>
             <AlertCircle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
@@ -283,7 +282,7 @@ export default function AdminLogin() {
         {/* TAB 1: QUICK ADMIN ROLES */}
         {activeTab === 'quick' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ fontSize: '11.5px', color: '#94a3b8', marginBottom: '2px' }}>
+            <div style={{ fontSize: '11.5px', color: '#a1a1aa', marginBottom: '2px' }}>
               Select an authorized Administrator profile to access the governance console:
             </div>
 
@@ -298,8 +297,8 @@ export default function AdminLogin() {
                     style={{
                       padding: '12px 14px',
                       borderRadius: '8px',
-                      backgroundColor: isSelected ? 'rgba(134, 188, 37, 0.08)' : '#181e2b',
-                      border: isSelected ? '1.5px solid #86BC25' : '1px solid #273142',
+                      backgroundColor: isSelected ? '#18181b' : 'transparent',
+                      border: isSelected ? '1.5px solid #fafafa' : '1px solid #27272a',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
@@ -312,14 +311,14 @@ export default function AdminLogin() {
                         width: '36px',
                         height: '36px',
                         borderRadius: '8px',
-                        backgroundColor: 'rgba(134, 188, 37, 0.15)',
-                        border: '1px solid rgba(134, 188, 37, 0.3)',
+                        backgroundColor: isSelected ? '#27272a' : '#18181b',
+                        border: `1px solid ${isSelected ? '#3f3f46' : '#27272a'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontWeight: 700,
                         fontSize: '12px',
-                        color: '#86BC25'
+                        color: '#fafafa'
                       }}>
                         {role.avatar}
                       </div>
@@ -332,13 +331,13 @@ export default function AdminLogin() {
                             fontWeight: 600,
                             padding: '1px 6px',
                             borderRadius: '4px',
-                            backgroundColor: '#273142',
+                            backgroundColor: '#27272a',
                             color: '#a1a1aa'
                           }}>
                             {role.role}
                           </span>
                         </div>
-                        <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+                        <div style={{ fontSize: '11px', color: '#a1a1aa' }}>
                           {role.userName} • {role.email}
                         </div>
                       </div>
@@ -349,11 +348,11 @@ export default function AdminLogin() {
                         width: '18px',
                         height: '18px',
                         borderRadius: '50%',
-                        backgroundColor: '#86BC25',
+                        backgroundColor: '#fafafa',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#000000'
+                        color: '#09090b'
                       }}>
                         <Check size={11} strokeWidth={3} />
                       </div>
@@ -370,8 +369,8 @@ export default function AdminLogin() {
               style={{
                 width: '100%',
                 padding: '11px',
-                backgroundColor: '#86BC25',
-                color: '#000000',
+                backgroundColor: '#fafafa',
+                color: '#09090b',
                 fontWeight: 700,
                 fontSize: '13px',
                 borderRadius: '8px',
@@ -415,8 +414,8 @@ export default function AdminLogin() {
                   style={{
                     width: '100%',
                     padding: '8px 12px 8px 36px',
-                    backgroundColor: '#181e2b',
-                    border: '1px solid #273142',
+                    backgroundColor: '#18181b',
+                    border: '1px solid #27272a',
                     borderRadius: '8px',
                     color: '#fafafa',
                     fontSize: '13px',
@@ -441,8 +440,8 @@ export default function AdminLogin() {
                   style={{
                     width: '100%',
                     padding: '8px 12px 8px 36px',
-                    backgroundColor: '#181e2b',
-                    border: '1px solid #273142',
+                    backgroundColor: '#18181b',
+                    border: '1px solid #27272a',
                     borderRadius: '8px',
                     color: '#fafafa',
                     fontSize: '13px',
@@ -458,8 +457,8 @@ export default function AdminLogin() {
               style={{
                 width: '100%',
                 padding: '11px',
-                backgroundColor: '#86BC25',
-                color: '#000000',
+                backgroundColor: '#fafafa',
+                color: '#09090b',
                 fontWeight: 700,
                 fontSize: '13px',
                 borderRadius: '8px',
@@ -484,7 +483,7 @@ export default function AdminLogin() {
 
         {/* Footer / Navigation to Public App */}
         <div style={{
-          borderTop: '1px solid #273142',
+          borderTop: '1px solid #27272a',
           paddingTop: '16px',
           display: 'flex',
           justifyContent: 'space-between',
@@ -498,7 +497,7 @@ export default function AdminLogin() {
             style={{
               background: 'none',
               border: 'none',
-              color: '#86BC25',
+              color: '#fafafa',
               cursor: 'pointer',
               fontWeight: 600,
               display: 'flex',

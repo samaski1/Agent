@@ -323,10 +323,10 @@ export default function ActivityRequests() {
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'Pending': return { bg: 'rgba(246,194,62,0.1)', color: '#f6c23e', border: 'rgba(246,194,62,0.2)' };
-      case 'Approved': return { bg: 'rgba(56,193,114,0.1)', color: '#38c172', border: 'rgba(56,193,114,0.2)' };
-      case 'Idle': return { bg: 'rgba(129,140,248,0.1)', color: '#818cf8', border: 'rgba(129,140,248,0.2)' };
-      case 'Rejected': return { bg: 'rgba(248,81,73,0.1)', color: '#f85149', border: 'rgba(248,81,73,0.2)' };
+      case 'Pending': return { bg: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border)' };
+      case 'Approved': return { bg: '#27272a', color: '#ffffff', border: '1px solid #3f3f46' };
+      case 'Idle': return { bg: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border)' };
+      case 'Rejected': return { bg: 'var(--bg-elevated)', color: 'var(--text-muted)', border: '1px solid var(--border)' };
       default: return { bg: 'var(--bg-elevated)', color: 'var(--text-muted)', border: 'var(--border)' };
     }
   };
@@ -354,7 +354,7 @@ export default function ActivityRequests() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
           <h1 style={{ fontSize: '18px', fontWeight: 700, letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <HandMetal size={18} style={{ color: '#818cf8' }} /> Activity Requests
+            <HandMetal size={18} style={{ color: 'var(--text-primary)' }} /> Activity Requests
           </h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
             {isTeamMember
@@ -373,10 +373,10 @@ export default function ActivityRequests() {
       {/* Status Summary Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
         {[
-          { label: 'Pending', count: pendingCount, color: '#f6c23e', icon: Clock },
-          { label: 'Approved', count: approvedCount, color: '#38c172', icon: CheckCircle2 },
-          { label: 'On Hold', count: idleCount, color: '#818cf8', icon: PauseCircle },
-          { label: 'Rejected', count: rejectedCount, color: '#f85149', icon: XCircle }
+          { label: 'Pending', count: pendingCount, color: 'var(--text-primary)', icon: Clock },
+          { label: 'Approved', count: approvedCount, color: 'var(--text-primary)', icon: CheckCircle2 },
+          { label: 'On Hold', count: idleCount, color: 'var(--text-primary)', icon: PauseCircle },
+          { label: 'Rejected', count: rejectedCount, color: 'var(--text-primary)', icon: XCircle }
         ].map((stat, idx) => (
           <div
             key={idx}
@@ -509,8 +509,8 @@ export default function ActivityRequests() {
                   {project && (
                     <span className="badge" style={{
                       fontSize: '9px', padding: '2px 6px',
-                      backgroundColor: 'rgba(129,140,248,0.08)', color: '#818cf8',
-                      border: '1px solid rgba(129,140,248,0.15)'
+                      backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)',
+                      border: '1px solid var(--border)'
                     }}>
                       {project.code}
                     </span>
@@ -532,12 +532,12 @@ export default function ActivityRequests() {
                     <strong>{req.status === 'Approved' ? '✅' : req.status === 'Rejected' ? '❌' : '⏸️'} {req.reviewedByName}</strong>
                     {' '}reviewed on {formatTime(req.reviewedAt)}
                     {req.rejectReason && (
-                      <span style={{ display: 'block', marginTop: '4px', color: '#f85149' }}>
+                      <span style={{ display: 'block', marginTop: '4px', color: 'var(--text-primary)' }}>
                         Reason: {req.rejectReason}
                       </span>
                     )}
                     {req.convertedTaskId && (
-                      <span style={{ display: 'block', marginTop: '4px', color: '#38c172' }}>
+                      <span style={{ display: 'block', marginTop: '4px', color: 'var(--text-primary)' }}>
                         → Converted to task <strong>{req.convertedTaskId}</strong>
                       </span>
                     )}
@@ -553,7 +553,7 @@ export default function ActivityRequests() {
                         fontSize: '10px', color: 'var(--text-muted)', fontStyle: 'italic',
                         display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '2px'
                       }}>
-                        {req.status === 'Idle' ? <PauseCircle size={11} style={{ color: '#818cf8' }} /> : <XCircle size={11} style={{ color: '#f85149' }} />}
+                        {req.status === 'Idle' ? <PauseCircle size={11} style={{ color: 'var(--text-secondary)' }} /> : <XCircle size={11} style={{ color: 'var(--text-muted)' }} />}
                         Currently {req.status === 'Idle' ? 'on hold' : 'rejected'} — you can change this decision:
                       </div>
                     )}
@@ -575,8 +575,8 @@ export default function ActivityRequests() {
                             disabled={!rejectReason.trim() || processingId === req.id}
                             style={{
                               fontSize: '11px', padding: '5px 12px',
-                              backgroundColor: 'rgba(248,81,73,0.1)', color: '#f85149',
-                              border: '1px solid rgba(248,81,73,0.2)',
+                              backgroundColor: '#27272a', color: '#ffffff',
+                              border: '1px solid #3f3f46',
                               display: 'flex', alignItems: 'center', gap: '4px'
                             }}
                           >
@@ -596,9 +596,10 @@ export default function ActivityRequests() {
                             disabled={processingId === req.id}
                             style={{
                               fontSize: '11px', padding: '6px 14px',
-                              backgroundColor: 'rgba(56,193,114,0.1)', color: '#38c172',
-                              border: '1px solid rgba(56,193,114,0.2)',
-                              display: 'flex', alignItems: 'center', gap: '5px'
+                              backgroundColor: '#ffffff', color: '#000000',
+                              border: '1px solid #ffffff',
+                              display: 'flex', alignItems: 'center', gap: '5px',
+                              fontWeight: 600
                             }}
                           >
                             {processingId === req.id ? <Loader2 size={11} className="spinner" /> : <Check size={12} />}
@@ -613,8 +614,8 @@ export default function ActivityRequests() {
                               disabled={processingId === req.id}
                               style={{
                                 fontSize: '11px', padding: '6px 14px',
-                                backgroundColor: 'rgba(129,140,248,0.1)', color: '#818cf8',
-                                border: '1px solid rgba(129,140,248,0.2)',
+                                backgroundColor: 'var(--bg-elevated)', color: 'var(--text-secondary)',
+                                border: '1px solid var(--border)',
                                 display: 'flex', alignItems: 'center', gap: '5px'
                               }}
                             >
@@ -629,8 +630,8 @@ export default function ActivityRequests() {
                               onClick={() => setRejectingId(req.id)}
                               style={{
                                 fontSize: '11px', padding: '6px 14px',
-                                backgroundColor: 'rgba(248,81,73,0.08)', color: '#f85149',
-                                border: '1px solid rgba(248,81,73,0.15)',
+                                backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)',
+                                border: '1px solid var(--border)',
                                 display: 'flex', alignItems: 'center', gap: '5px'
                               }}
                             >
@@ -654,7 +655,7 @@ export default function ActivityRequests() {
           <div className="modal" style={{ width: '500px' }} onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <span className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <HandMetal size={14} style={{ color: '#818cf8' }} /> Log Extra Activity
+                <HandMetal size={14} style={{ color: 'var(--text-primary)' }} /> Log Extra Activity
               </span>
               <button type="button" className="btn btn-ghost btn-icon" onClick={() => setIsFormOpen(false)}>
                 <X size={14} />
@@ -667,12 +668,12 @@ export default function ActivityRequests() {
                 {/* Info banner */}
                 <div style={{
                   padding: '10px 14px', borderRadius: '8px',
-                  backgroundColor: 'rgba(129,140,248,0.06)',
-                  border: '1px solid rgba(129,140,248,0.15)',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
                   fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.5,
                   display: 'flex', alignItems: 'flex-start', gap: '8px'
                 }}>
-                  <Info size={14} style={{ color: '#818cf8', flexShrink: 0, marginTop: '1px' }} />
+                  <Info size={14} style={{ color: 'var(--text-primary)', flexShrink: 0, marginTop: '1px' }} />
                   <span>
                     Use this to log unplanned work you've discovered — a bug, a small fix, or an improvement not in the original scope.
                     Your manager will be notified immediately and can approve it as a real task.

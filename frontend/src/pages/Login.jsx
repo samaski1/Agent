@@ -71,8 +71,8 @@ export default function Login({ mode }) {
       email: 'thrishin.anchan@gmail.com',
       avatar: 'TA',
       icon: Shield, 
-      accentColor: '#38bdf8',
-      glowColor: 'rgba(56, 189, 248, 0.12)',
+      accentColor: '#fafafa',
+      glowColor: 'rgba(255, 255, 255, 0.05)',
       description: 'Portfolio orchestration, multi-program RAID controls & executive governance'
     },
     { 
@@ -83,8 +83,8 @@ export default function Login({ mode }) {
       email: 'pratik.deshmukh@gmail.com',
       avatar: 'PD',
       icon: Briefcase, 
-      accentColor: '#c084fc',
-      glowColor: 'rgba(192, 132, 252, 0.12)',
+      accentColor: '#e4e4e7',
+      glowColor: 'rgba(255, 255, 255, 0.05)',
       description: 'Sprint planning, resource allocations, team velocity & milestone gates'
     },
     { 
@@ -95,8 +95,8 @@ export default function Login({ mode }) {
       email: 'sachin.maski@gmail.com',
       avatar: 'SM',
       icon: Code, 
-      accentColor: '#86BC25',
-      glowColor: 'rgba(134, 188, 37, 0.12)',
+      accentColor: '#d4d4d8',
+      glowColor: 'rgba(255, 255, 255, 0.05)',
       description: 'Task execution, Kanban board, daily sprint sync & code delivery'
     },
     { 
@@ -107,8 +107,8 @@ export default function Login({ mode }) {
       email: 'pritish.naik@gmail.com',
       avatar: 'PN',
       icon: Crown, 
-      accentColor: '#f472b6',
-      glowColor: 'rgba(244, 114, 182, 0.12)',
+      accentColor: '#ffffff',
+      glowColor: 'rgba(255, 255, 255, 0.05)',
       description: 'Strategic portfolio ROI, enterprise capital allocation & board oversight'
     }
   ];
@@ -303,11 +303,13 @@ export default function Login({ mode }) {
       <div style={{
         width: '100%',
         maxWidth: '540px',
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border)',
+        background: '#121215',
+        border: '1px solid #27272a',
         borderRadius: '16px',
-        padding: '32px',
-        boxShadow: '0 16px 48px rgba(0, 0, 0, 0.15)',
+        padding: '34px 32px',
+        boxShadow: '0 24px 64px -8px rgba(0, 0, 0, 0.85)',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)',
         display: 'flex',
         flexDirection: 'column',
         gap: '20px'
@@ -320,13 +322,13 @@ export default function Login({ mode }) {
             gap: '6px',
             padding: '3px 10px',
             borderRadius: '999px',
-            backgroundColor: 'rgba(134, 188, 37, 0.12)',
-            border: '1px solid rgba(134, 188, 37, 0.25)',
+            backgroundColor: 'var(--bg-subtle)',
+            border: '1px solid var(--border)',
             marginBottom: '2px'
           }}>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#86BC25' }} />
-            <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#86BC25', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-              Deloitte Enterprise PMO
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--text-primary)' }} />
+            <span style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+              Deloitte PMO Workspace
             </span>
           </div>
 
@@ -335,21 +337,21 @@ export default function Login({ mode }) {
               width: '38px',
               height: '38px',
               borderRadius: '10px',
-              backgroundColor: 'rgba(134, 188, 37, 0.15)',
-              border: '1px solid rgba(134, 188, 37, 0.3)',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
             }}>
-              <Cpu size={22} style={{ color: '#86BC25' }} />
+              <Cpu size={22} style={{ color: 'var(--text-primary)' }} />
             </div>
             <span style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
-              Deloitte<span style={{ color: '#86BC25' }}>.</span> PMO
+              Deloitte PMO
             </span>
           </div>
 
           <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', margin: 0 }}>
-            AI-Powered Portfolio Governance & Execution Platform
+            Portfolio Governance & Execution System
           </p>
         </div>
 
@@ -358,9 +360,9 @@ export default function Login({ mode }) {
           <div style={{
             padding: '12px 14px',
             borderRadius: '8px',
-            backgroundColor: 'rgba(134, 188, 37, 0.12)',
-            border: '1px solid rgba(134, 188, 37, 0.3)',
-            color: '#86BC25',
+            backgroundColor: '#18181b',
+            border: '1px solid #27272a',
+            color: '#fafafa',
             fontSize: '12.5px',
             display: 'flex',
             alignItems: 'center',
@@ -375,9 +377,9 @@ export default function Login({ mode }) {
           <div style={{
             padding: '12px 14px',
             borderRadius: '8px',
-            backgroundColor: 'rgba(239, 68, 68, 0.12)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            color: '#ef4444',
+            backgroundColor: '#18181b',
+            border: '1px solid #3f3f46',
+            color: '#fafafa',
             fontSize: '12.5px',
             display: 'flex',
             alignItems: 'center',
@@ -392,19 +394,19 @@ export default function Login({ mode }) {
           <div style={{
             padding: '10px 14px',
             borderRadius: '8px',
-            backgroundColor: 'rgba(56, 189, 248, 0.1)',
-            border: '1px solid rgba(56, 189, 248, 0.25)',
+            backgroundColor: '#18181b',
+            border: '1px solid #27272a',
             fontSize: '12px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between'
           }}>
-            <span style={{ color: '#38bdf8' }}>Dev Sandbox Preview Available:</span>
+            <span style={{ color: '#fafafa' }}>Dev Sandbox Preview Available:</span>
             <a
               href={activePreviewUrl}
               target="_blank"
               rel="noreferrer"
-              style={{ color: '#38bdf8', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+              style={{ color: '#fafafa', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
               <span>View Mail</span>
               <ExternalLink size={12} />
@@ -442,7 +444,7 @@ export default function Login({ mode }) {
                 transition: 'all 0.15s ease'
               }}
             >
-              <Sparkles size={13} style={{ color: authTab === 'roles' ? '#86BC25' : 'inherit' }} />
+              <Sparkles size={13} style={{ color: 'inherit' }} />
               <span>Quick Roles</span>
             </button>
 
@@ -512,8 +514,8 @@ export default function Login({ mode }) {
                     style={{
                       padding: '14px',
                       borderRadius: '10px',
-                      backgroundColor: isSelected ? role.glowColor : 'var(--bg-elevated)',
-                      border: `1px solid ${isSelected ? role.accentColor : 'var(--border)'}`,
+                      backgroundColor: isSelected ? '#18181b' : 'var(--bg-elevated)',
+                      border: `1px solid ${isSelected ? '#fafafa' : 'var(--border)'}`,
                       cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
@@ -527,13 +529,13 @@ export default function Login({ mode }) {
                         width: '32px',
                         height: '32px',
                         borderRadius: '8px',
-                        backgroundColor: `${role.accentColor}20`,
-                        border: `1px solid ${role.accentColor}40`,
+                        backgroundColor: isSelected ? '#27272a' : '#18181b',
+                        border: `1px solid ${isSelected ? '#3f3f46' : '#27272a'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center'
                       }}>
-                        <IconComponent size={16} style={{ color: role.accentColor }} />
+                        <IconComponent size={16} style={{ color: isSelected ? '#ffffff' : '#a1a1aa' }} />
                       </div>
 
                       {isSelected && (
@@ -541,11 +543,11 @@ export default function Login({ mode }) {
                           width: '18px',
                           height: '18px',
                           borderRadius: '50%',
-                          backgroundColor: role.accentColor,
+                          backgroundColor: '#fafafa',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          color: '#000000'
+                          color: '#09090b'
                         }}>
                           <Check size={11} strokeWidth={3} />
                         </div>
@@ -572,8 +574,8 @@ export default function Login({ mode }) {
               style={{
                 width: '100%',
                 padding: '12px',
-                backgroundColor: '#86BC25',
-                color: '#000000',
+                backgroundColor: '#fafafa',
+                color: '#09090b',
                 fontWeight: 700,
                 fontSize: '13.5px',
                 borderRadius: '8px',
@@ -639,7 +641,7 @@ export default function Login({ mode }) {
                 <button
                   type="button"
                   onClick={() => { setAuthTab('forgot'); setErrorMessage(null); setStatusMessage(null); }}
-                  style={{ background: 'none', border: 'none', color: '#38bdf8', fontSize: '11.5px', cursor: 'pointer', padding: 0, fontWeight: 500 }}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-primary)', fontSize: '11.5px', cursor: 'pointer', padding: 0, fontWeight: 500 }}
                 >
                   Forgot password?
                 </button>
@@ -672,8 +674,8 @@ export default function Login({ mode }) {
               style={{
                 width: '100%',
                 padding: '12px',
-                backgroundColor: '#86BC25',
-                color: '#000000',
+                backgroundColor: '#fafafa',
+                color: '#09090b',
                 fontWeight: 700,
                 fontSize: '13.5px',
                 borderRadius: '8px',
@@ -694,7 +696,7 @@ export default function Login({ mode }) {
               <button
                 type="button"
                 onClick={() => { setAuthTab('request'); setErrorMessage(null); setStatusMessage(null); }}
-                style={{ background: 'none', border: 'none', color: '#86BC25', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                style={{ background: 'none', border: 'none', color: '#fafafa', fontWeight: 600, cursor: 'pointer', padding: 0 }}
               >
                 Request Access
               </button>
@@ -813,8 +815,8 @@ export default function Login({ mode }) {
               style={{
                 width: '100%',
                 padding: '12px',
-                backgroundColor: '#86BC25',
-                color: '#000000',
+                backgroundColor: '#fafafa',
+                color: '#09090b',
                 fontWeight: 700,
                 fontSize: '13.5px',
                 borderRadius: '8px',
@@ -884,8 +886,8 @@ export default function Login({ mode }) {
               style={{
                 width: '100%',
                 padding: '12px',
-                backgroundColor: '#38bdf8',
-                color: '#000000',
+                backgroundColor: '#fafafa',
+                color: '#09090b',
                 fontWeight: 700,
                 fontSize: '13px',
                 borderRadius: '8px',
@@ -968,8 +970,8 @@ export default function Login({ mode }) {
               style={{
                 width: '100%',
                 padding: '12px',
-                backgroundColor: '#86BC25',
-                color: '#000000',
+                backgroundColor: '#fafafa',
+                color: '#09090b',
                 fontWeight: 700,
                 fontSize: '13px',
                 borderRadius: '8px',
@@ -1007,10 +1009,10 @@ export default function Login({ mode }) {
               fontSize: '11.5px',
               transition: 'color 0.15s ease'
             }}
-            onMouseEnter={e => e.currentTarget.style.color = '#86BC25'}
+            onMouseEnter={e => e.currentTarget.style.color = '#fafafa'}
             onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
           >
-            <Shield size={13} style={{ color: '#86BC25' }} />
+            <Shield size={13} style={{ color: 'var(--text-muted)' }} />
             <span>PMO Governance & Security Admin Portal</span>
           </button>
         </div>

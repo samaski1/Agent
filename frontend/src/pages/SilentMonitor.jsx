@@ -22,24 +22,24 @@ const SCAN_LOGS = [
 const CLASSIFICATION_CONFIG = {
   'Critical Stall': {
     emoji: '⚫',
-    border: 'rgba(239,68,68,0.5)',
-    text: '#ef4444',
-    bg: 'rgba(239,68,68,0.06)',
-    scoreColor: '#ef4444'
+    border: '#3f3f46',
+    text: '#fafafa',
+    bg: '#18181b',
+    scoreColor: '#fafafa'
   },
   'Silent Failure': {
-    emoji: '🔴',
-    border: 'rgba(249,115,22,0.5)',
-    text: '#f97316',
-    bg: 'rgba(249,115,22,0.06)',
-    scoreColor: '#f97316'
+    emoji: '⚪',
+    border: '#27272a',
+    text: '#e4e4e7',
+    bg: '#18181b',
+    scoreColor: '#e4e4e7'
   },
   'At Risk': {
-    emoji: '🟡',
-    border: 'rgba(234,179,8,0.4)',
-    text: '#eab308',
-    bg: 'rgba(234,179,8,0.06)',
-    scoreColor: '#eab308'
+    emoji: '🔘',
+    border: '#27272a',
+    text: '#a1a1aa',
+    bg: '#18181b',
+    scoreColor: '#a1a1aa'
   }
 };
 
@@ -150,11 +150,11 @@ export default function SilentMonitor() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
             <div style={{
               width: '34px', height: '34px', borderRadius: '10px',
-              background: 'linear-gradient(135deg, rgba(239,68,68,0.25), rgba(249,115,22,0.12))',
-              border: '1px solid rgba(239,68,68,0.35)',
+              backgroundColor: '#18181b',
+              border: '1px solid #3f3f46',
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
             }}>
-              <Eye size={17} style={{ color: '#ef4444' }} />
+              <Eye size={17} style={{ color: '#fafafa' }} />
             </div>
             <h1 style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
               AI Silent Task Failure Monitor
@@ -169,12 +169,11 @@ export default function SilentMonitor() {
           disabled={isScanning}
           style={{
             display: 'flex', alignItems: 'center', gap: '8px',
-            padding: '10px 20px', borderRadius: '8px', border: 'none',
+            padding: '10px 20px', borderRadius: '8px',
+            border: '1px solid #3f3f46',
             cursor: isScanning ? 'not-allowed' : 'pointer',
-            background: isScanning
-              ? 'rgba(239,68,68,0.12)'
-              : 'linear-gradient(135deg, #ef4444, #f97316)',
-            color: isScanning ? '#ef4444' : 'white',
+            backgroundColor: isScanning ? '#27272a' : '#fafafa',
+            color: isScanning ? '#a1a1aa' : '#09090b',
             fontSize: '13px', fontWeight: 600, flexShrink: 0,
             opacity: isScanning ? 0.8 : 1,
             transition: 'all 0.2s'
@@ -191,12 +190,12 @@ export default function SilentMonitor() {
       {isScanning && (
         <div style={{
           backgroundColor: 'var(--bg-surface)',
-          border: '1px solid rgba(239,68,68,0.25)',
+          border: '1px solid #3f3f46',
           borderRadius: '12px', padding: '22px',
           display: 'flex', flexDirection: 'column', gap: '14px'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Radio size={14} style={{ color: '#ef4444' }} />
+            <Radio size={14} style={{ color: '#fafafa' }} />
             <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
               AI Monitor scanning workspace telemetry...
             </span>
@@ -205,7 +204,7 @@ export default function SilentMonitor() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
             {scanLogVisible.map((log, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
-                <div style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#ef4444', flexShrink: 0 }} />
+                <div style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#fafafa', flexShrink: 0 }} />
                 {log}
               </div>
             ))}
@@ -215,7 +214,7 @@ export default function SilentMonitor() {
             <div style={{
               height: '100%',
               width: `${(scanLogVisible.length / SCAN_LOGS.length) * 100}%`,
-              background: 'linear-gradient(90deg, #ef4444, #f97316)',
+              backgroundColor: '#fafafa',
               borderRadius: '2px',
               transition: 'width 0.3s ease'
             }} />
@@ -228,10 +227,10 @@ export default function SilentMonitor() {
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
             {[
-              { label: 'Total Flagged', value: summary.total, color: 'var(--accent)', icon: Activity },
-              { label: 'Critical Stalls', value: summary.criticalStalls, color: '#ef4444', icon: AlertOctagon },
-              { label: 'Silent Failures', value: summary.silentFailures, color: '#f97316', icon: AlertTriangle },
-              { label: 'At Risk', value: summary.atRisk, color: '#eab308', icon: Clock }
+              { label: 'Total Flagged', value: summary.total, color: '#fafafa', icon: Activity },
+              { label: 'Critical Stalls', value: summary.criticalStalls, color: '#fafafa', icon: AlertOctagon },
+              { label: 'Silent Failures', value: summary.silentFailures, color: '#d4d4d8', icon: AlertTriangle },
+              { label: 'At Risk', value: summary.atRisk, color: '#a1a1aa', icon: Clock }
             ].map(({ label, value, color, icon: Icon }) => (
               <div key={label} style={{
                 backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)',
@@ -330,9 +329,9 @@ export default function SilentMonitor() {
                           {/* Short project-specific task ID e.g. UPK-03 */}
                           <span style={{
                             fontSize: '10px', fontWeight: 700, fontFamily: 'var(--font-mono)',
-                            color: 'var(--accent-cyan)',
-                            backgroundColor: 'rgba(6,182,212,0.08)',
-                            border: '1px solid rgba(6,182,212,0.2)',
+                            color: '#fafafa',
+                            backgroundColor: '#18181b',
+                            border: '1px solid #3f3f46',
                             padding: '2px 6px', borderRadius: '4px', whiteSpace: 'nowrap', flexShrink: 0
                           }}>
                             {project?.code?.replace('IND-', '') || 'TSK'}-{String(alertIndex + 1).padStart(2, '0')}
@@ -347,12 +346,12 @@ export default function SilentMonitor() {
                         </div>
                         <div style={{ display: 'flex', gap: '8px', fontSize: '11px', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
                           <span style={{
-                            color: task.status === 'Blocked' ? '#ef4444' : task.status === 'In Progress' ? 'var(--accent-cyan)' : 'var(--text-muted)'
+                            color: task.status === 'Blocked' ? '#fafafa' : task.status === 'In Progress' ? '#e4e4e7' : 'var(--text-muted)'
                           }}>{task.status}</span>
                           <span>·</span>
                           <span>{task.progress}% done</span>
                           {daysOverdue > 0 && (
-                            <><span>·</span><span style={{ color: '#ef4444', fontWeight: 600 }}>{daysOverdue}d overdue</span></>
+                            <><span>·</span><span style={{ color: '#fafafa', fontWeight: 600 }}>{daysOverdue}d overdue</span></>
                           )}
                         </div>
                       </div>
@@ -384,8 +383,8 @@ export default function SilentMonitor() {
                             style={{
                               display: 'flex', alignItems: 'center', gap: '5px',
                               padding: '5px 10px', borderRadius: '6px', cursor: 'pointer',
-                              backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
-                              color: '#ef4444', fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap'
+                              backgroundColor: '#18181b', border: '1px solid #3f3f46',
+                              color: '#fafafa', fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap'
                             }}
                           >
                             <Zap size={10} /> Auto-Escalate
@@ -429,7 +428,7 @@ export default function SilentMonitor() {
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                             {suggestedActions.map((a, i) => (
                               <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                                <ArrowRight size={11} style={{ color: 'var(--accent-cyan)', marginTop: '3px', flexShrink: 0 }} />
+                                <ArrowRight size={11} style={{ color: '#fafafa', marginTop: '3px', flexShrink: 0 }} />
                                 {a}
                               </div>
                             ))}
@@ -438,7 +437,7 @@ export default function SilentMonitor() {
                             onClick={() => navigate('/tasks')}
                             style={{
                               marginTop: '14px', display: 'flex', alignItems: 'center', gap: '6px',
-                              fontSize: '11px', color: 'var(--accent-cyan)', background: 'none',
+                              fontSize: '11px', color: '#fafafa', background: 'none',
                               border: 'none', cursor: 'pointer', padding: 0, fontWeight: 600
                             }}
                           >
@@ -464,11 +463,11 @@ export default function SilentMonitor() {
         }}>
           <div style={{
             width: '60px', height: '60px', borderRadius: '18px',
-            background: 'linear-gradient(135deg, rgba(239,68,68,0.18), rgba(249,115,22,0.08))',
-            border: '1px solid rgba(239,68,68,0.25)',
+            backgroundColor: '#18181b',
+            border: '1px solid #3f3f46',
             display: 'flex', alignItems: 'center', justifyContent: 'center'
           }}>
-            <Eye size={26} style={{ color: '#ef4444' }} />
+            <Eye size={26} style={{ color: '#fafafa' }} />
           </div>
 
           <div style={{ textAlign: 'center' }}>

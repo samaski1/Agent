@@ -193,9 +193,10 @@ export default function AIActionModal({ isOpen, onClose, insight }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <div style={{
               width: '28px', height: '28px', borderRadius: '6px',
-              backgroundColor: insight.priority === 'Critical' ? 'var(--danger-dim)' : 'rgba(139, 92, 246, 0.15)',
+              backgroundColor: '#18181b',
+              border: '1px solid #27272a',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: insight.priority === 'Critical' ? 'var(--danger)' : 'var(--accent)'
+              color: '#fafafa'
             }}>
               {insight.priority === 'Critical' ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
             </div>

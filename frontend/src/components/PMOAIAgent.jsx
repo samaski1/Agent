@@ -229,67 +229,63 @@ function AIChatLoadingBubble() {
       display: 'flex',
       alignItems: 'center',
       gap: '12px',
-      padding: '12px 16px',
-      borderRadius: '12px',
-      backgroundColor: 'rgba(15, 23, 42, 0.85)',
-      border: '1px solid rgba(134, 188, 37, 0.4)',
-      boxShadow: '0 4px 20px rgba(134, 188, 37, 0.15)',
+      padding: '10px 14px',
+      borderRadius: '8px',
+      backgroundColor: '#18181b',
+      border: '1px solid #27272a',
       margin: '8px 0',
       maxWidth: '85%',
-      backdropFilter: 'blur(10px)',
       boxSizing: 'border-box'
     }}>
       {/* Avatar Icon */}
       <div style={{
         position: 'relative',
-        width: '32px',
-        height: '32px',
-        borderRadius: '50%',
-        backgroundColor: 'rgba(134, 188, 37, 0.15)',
-        border: '1px solid rgba(134, 188, 37, 0.5)',
+        width: '28px',
+        height: '28px',
+        borderRadius: '6px',
+        backgroundColor: '#27272a',
+        border: '1px solid #3f3f46',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0
       }}>
-        <Sparkles size={16} style={{ color: '#86bc25', filter: 'drop-shadow(0 0 6px rgba(134, 188, 37, 0.8))' }} />
+        <Sparkles size={14} style={{ color: '#fafafa' }} />
         <span style={{
           position: 'absolute',
-          top: '0px',
-          right: '0px',
-          width: '7px',
-          height: '7px',
+          top: '-2px',
+          right: '-2px',
+          width: '6px',
+          height: '6px',
           borderRadius: '50%',
-          backgroundColor: '#86bc25',
-          boxShadow: '0 0 8px #86bc25',
-          animation: 'aiPulseDot 1.2s infinite alternate'
+          backgroundColor: '#fafafa'
         }} />
       </div>
 
       {/* Middle Text Column */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ fontSize: '12px', fontWeight: 700, color: '#ffffff', letterSpacing: '0.01em' }}>
-            Deloitte AI Orchestrator
+          <span style={{ fontSize: '12px', fontWeight: 600, color: '#fafafa', letterSpacing: '0.01em' }}>
+            PMO AI Engine
           </span>
           <span style={{ 
             fontSize: '9px', 
-            fontWeight: 800, 
-            color: '#86bc25', 
-            backgroundColor: 'rgba(134, 188, 37, 0.12)', 
+            fontWeight: 600, 
+            color: '#a1a1aa', 
+            backgroundColor: '#27272a', 
             padding: '1px 5px', 
             borderRadius: '4px',
-            border: '1px solid rgba(134, 188, 37, 0.3)',
+            border: '1px solid #3f3f46',
             letterSpacing: '0.05em'
           }}>
-            THINKING
+            PROCESSING
           </span>
         </div>
 
         <span style={{ 
           fontSize: '11px', 
-          color: '#86bc25', 
-          fontWeight: 500,
+          color: '#a1a1aa', 
+          fontWeight: 400,
           whiteSpace: 'nowrap',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
@@ -310,22 +306,18 @@ function AIChatLoadingBubble() {
       <style>{`
         .ai-eq-bar {
           width: 3px;
-          border-radius: 3px;
-          background: linear-gradient(180deg, #86bc25 0%, #10b981 100%);
+          border-radius: 2px;
+          background: #fafafa;
           animation: aiWave 0.9s ease-in-out infinite alternate;
         }
         .bar-1 { height: 8px; animation-delay: 0s; }
-        .bar-2 { height: 16px; animation-delay: 0.2s; }
-        .bar-3 { height: 12px; animation-delay: 0.4s; }
+        .bar-2 { height: 14px; animation-delay: 0.2s; }
+        .bar-3 { height: 10px; animation-delay: 0.4s; }
         .bar-4 { height: 6px; animation-delay: 0.6s; }
 
         @keyframes aiWave {
-          0% { transform: scaleY(0.4); opacity: 0.5; }
-          100% { transform: scaleY(1.1); opacity: 1; filter: drop-shadow(0 0 4px rgba(134, 188, 37, 0.8)); }
-        }
-        @keyframes aiPulseDot {
-          0% { transform: scale(0.8); opacity: 0.6; }
-          100% { transform: scale(1.3); opacity: 1; }
+          0% { transform: scaleY(0.4); opacity: 0.4; }
+          100% { transform: scaleY(1.0); opacity: 0.9; }
         }
       `}</style>
     </div>
@@ -910,23 +902,22 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
             fontFamily: 'var(--font-mono)',
             padding: '3px 10px',
             borderRadius: '12px',
-            border: '1px solid',
+            border: '1px solid #27272a',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
-            backgroundColor: aiEngineMode === 'live' ? 'rgba(34, 197, 94, 0.12)' : 'rgba(59, 130, 246, 0.12)',
-            borderColor: aiEngineMode === 'live' ? 'rgba(34, 197, 94, 0.35)' : 'rgba(59, 130, 246, 0.35)',
-            color: aiEngineMode === 'live' ? '#22c55e' : '#60a5fa',
+            backgroundColor: '#18181b',
+            color: '#fafafa',
             fontWeight: 500
           }}>
             {aiEngineMode === 'live' ? (
               <>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e' }} />
-                Deloitte AI Gateway Connected
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#fafafa' }} />
+                AI Gateway Connected
               </>
             ) : (
               <>
-                <ShieldCheck size={12} style={{ color: '#60a5fa' }} />
+                <ShieldCheck size={12} style={{ color: '#fafafa' }} />
                 Operating in Enterprise Offline / Smart Heuristic Mode
               </>
             )}
@@ -943,12 +934,12 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
                   gap: '5px',
                   fontSize: '10px',
                   fontFamily: 'var(--font-mono)',
-                  color: '#60a5fa',
+                  color: '#fafafa',
                   marginBottom: '8px',
                   padding: '2px 8px',
                   borderRadius: '4px',
-                  backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                  border: '1px solid rgba(59, 130, 246, 0.2)'
+                  backgroundColor: '#18181b',
+                  border: '1px solid #27272a'
                 }}>
                   <ShieldCheck size={11} />
                   <span>Smart PMO Heuristic Engine</span>
@@ -1084,7 +1075,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
             backgroundColor: 'var(--bg-elevated)',
             borderTop: '1px solid var(--border)'
           }}>
-            <ShieldCheck size={13} style={{ color: '#60a5fa', flexShrink: 0 }} />
+            <ShieldCheck size={13} style={{ color: '#fafafa', flexShrink: 0 }} />
             <span>Enterprise offline mode active · Real-time project auditing, risk scans & task mutations running locally.</span>
           </div>
         )}

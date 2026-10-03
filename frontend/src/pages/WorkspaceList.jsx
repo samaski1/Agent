@@ -137,9 +137,9 @@ export default function WorkspaceList() {
               fontWeight: 600,
               padding: '2px 8px',
               borderRadius: '12px',
-              backgroundColor: 'var(--accent-dim)',
-              color: 'var(--accent)',
-              border: '1px solid rgba(134, 188, 37, 0.2)',
+              backgroundColor: '#18181b',
+              color: '#fafafa',
+              border: '1px solid #27272a',
               fontFamily: 'var(--font-mono)'
             }}>
               Multi-Tenant Governance
@@ -273,8 +273,8 @@ export default function WorkspaceList() {
           <div style={{
             width: '32px',
             height: '32px',
-            border: '3px solid rgba(134, 188, 37, 0.2)',
-            borderTop: '3px solid #86bc25',
+            border: '3px solid #27272a',
+            borderTop: '3px solid #fafafa',
             borderRadius: '50%',
             animation: 'spin 1s linear infinite',
             marginBottom: '16px'
@@ -289,9 +289,9 @@ export default function WorkspaceList() {
           gap: '12px',
           padding: '16px',
           borderRadius: '8px',
-          backgroundColor: 'rgba(239, 68, 68, 0.1)',
-          border: '1px solid rgba(239, 68, 68, 0.2)',
-          color: 'var(--danger)'
+          backgroundColor: '#18181b',
+          border: '1px solid #3f3f46',
+          color: '#fafafa'
         }}>
           <AlertCircle size={20} style={{ flexShrink: 0 }} />
           <span>{error}</span>
@@ -360,7 +360,7 @@ export default function WorkspaceList() {
                       </td>
                       <td style={{ padding: '12px 16px' }}>
                         {ws.pendingRequestsCount > 0 ? (
-                          <span style={{ backgroundColor: 'rgba(255, 140, 0, 0.15)', color: '#ff8c00', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, fontSize: '11px' }}>
+                          <span style={{ backgroundColor: '#27272a', color: '#fafafa', border: '1px solid #3f3f46', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, fontSize: '11px' }}>
                             {ws.pendingRequestsCount} Pending
                           </span>
                         ) : (
@@ -381,8 +381,9 @@ export default function WorkspaceList() {
                           fontWeight: 700,
                           padding: '3px 8px',
                           borderRadius: '4px',
-                          backgroundColor: ws.overallHealth === 'Critical' ? 'rgba(248, 81, 73, 0.12)' : (ws.overallHealth === 'At Risk' ? 'rgba(255, 140, 0, 0.12)' : 'rgba(16, 185, 129, 0.12)'),
-                          color: ws.overallHealth === 'Critical' ? 'var(--danger)' : (ws.overallHealth === 'At Risk' ? 'var(--warning)' : 'var(--success)')
+                          backgroundColor: '#27272a',
+                          color: '#fafafa',
+                          border: '1px solid #3f3f46'
                         }}>
                           {ws.overallHealth}
                         </span>
@@ -512,9 +513,9 @@ export default function WorkspaceList() {
                         fontWeight: 700,
                         padding: '2px 8px',
                         borderRadius: '4px',
-                        backgroundColor: 'rgba(0, 212, 255, 0.1)',
-                        color: '#00d4ff',
-                        border: '1px solid rgba(0, 212, 255, 0.2)',
+                        backgroundColor: '#27272a',
+                        color: '#fafafa',
+                        border: '1px solid #3f3f46',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '4px'

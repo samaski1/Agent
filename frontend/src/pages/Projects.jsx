@@ -59,14 +59,15 @@ export default function Projects() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '8px 14px',
-        borderRadius: '6px',
-        backgroundColor: 'var(--bg-elevated)',
-        border: '1px solid var(--border)',
-        fontSize: '12px'
+        padding: '10px 16px',
+        borderRadius: '8px',
+        background: '#18181b',
+        border: '1px solid #27272a',
+        fontSize: '12px',
+        boxShadow: 'none'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Layers size={14} style={{ color: 'var(--accent)' }} />
+          <Layers size={14} style={{ color: 'var(--text-primary)', filter: 'none' }} />
           <span style={{ color: 'var(--text-muted)' }}>Workspace:</span>
           <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
             {currentWorkspace ? currentWorkspace.name : 'All Enterprise Portfolios'}
@@ -77,7 +78,7 @@ export default function Projects() {
             </span>
           )}
         </div>
-        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+        <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
           {scopedProjects.length} initiative{scopedProjects.length === 1 ? '' : 's'} visible
         </span>
       </div>
@@ -113,12 +114,13 @@ export default function Projects() {
                   <span style={{ 
                     fontFamily: 'var(--font-mono)', 
                     fontSize: '11px', 
-                    fontWeight: 600, 
-                    color: 'var(--text-secondary)',
-                    backgroundColor: 'var(--bg-elevated)',
-                    border: '1px solid var(--border)',
-                    padding: '2px 6px',
-                    borderRadius: '4px'
+                    fontWeight: 700, 
+                    color: '#fafafa',
+                    backgroundColor: '#18181b',
+                    border: '1px solid #27272a',
+                    padding: '2px 8px',
+                    borderRadius: '6px',
+                    boxShadow: 'none'
                   }}>
                     {p.code}
                   </span>

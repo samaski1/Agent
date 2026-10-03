@@ -142,10 +142,10 @@ export default function SendReminderModal({ onClose }) {
   };
 
   const priorityColors = {
-    Low: { bg: 'rgba(56,193,114,0.1)', color: '#38c172', border: 'rgba(56,193,114,0.3)' },
-    Medium: { bg: 'rgba(246,194,62,0.1)', color: '#f6c23e', border: 'rgba(246,194,62,0.3)' },
-    High: { bg: 'rgba(255,140,0,0.1)', color: '#ff8c00', border: 'rgba(255,140,0,0.3)' },
-    Critical: { bg: 'rgba(248,81,73,0.1)', color: '#f85149', border: 'rgba(248,81,73,0.3)' },
+    Low: { bg: '#18181b', color: '#a1a1aa', border: '#27272a' },
+    Medium: { bg: '#18181b', color: '#d4d4d8', border: '#27272a' },
+    High: { bg: '#27272a', color: '#fafafa', border: '#3f3f46' },
+    Critical: { bg: '#27272a', color: '#ffffff', border: '#52525b' },
   };
 
   const pColor = priorityColors[priority];
@@ -179,11 +179,11 @@ export default function SendReminderModal({ onClose }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{
               width: '34px', height: '34px', borderRadius: '8px',
-              backgroundColor: 'rgba(99,102,241,0.15)',
-              border: '1px solid rgba(99,102,241,0.3)',
+              backgroundColor: '#18181b',
+              border: '1px solid #27272a',
               display: 'flex', alignItems: 'center', justifyContent: 'center'
             }}>
-              <Bell size={16} style={{ color: '#818cf8' }} />
+              <Bell size={16} style={{ color: '#fafafa' }} />
             </div>
             <div>
               <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
@@ -203,12 +203,12 @@ export default function SendReminderModal({ onClose }) {
           <div style={{ padding: '48px 24px', textAlign: 'center' }}>
             <div style={{
               width: '56px', height: '56px', borderRadius: '50%',
-              backgroundColor: 'rgba(56,193,114,0.15)',
-              border: '1px solid rgba(56,193,114,0.3)',
+              backgroundColor: '#18181b',
+              border: '1px solid #27272a',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               margin: '0 auto 16px'
             }}>
-              <Send size={22} style={{ color: '#38c172' }} />
+              <Send size={22} style={{ color: '#fafafa' }} />
             </div>
             <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
               Reminder Sent!
@@ -397,8 +397,8 @@ export default function SendReminderModal({ onClose }) {
                         style={{
                           display: 'flex', alignItems: 'center', gap: '12px',
                           padding: '10px 14px', borderRadius: '8px', cursor: 'pointer',
-                          border: `1px solid ${isSelected ? 'rgba(99,102,241,0.4)' : 'var(--border)'}`,
-                          backgroundColor: isSelected ? 'rgba(99,102,241,0.07)' : 'var(--bg-surface)',
+                          border: `1px solid ${isSelected ? '#fafafa' : 'var(--border)'}`,
+                          backgroundColor: isSelected ? '#18181b' : 'var(--bg-surface)',
                           transition: 'all 0.15s ease',
                           userSelect: 'none',
                         }}
@@ -406,14 +406,14 @@ export default function SendReminderModal({ onClose }) {
                         {/* Checkbox */}
                         <div style={{
                           width: '16px', height: '16px', borderRadius: '4px', flexShrink: 0,
-                          border: `2px solid ${isSelected ? '#818cf8' : 'var(--border)'}`,
-                          backgroundColor: isSelected ? '#818cf8' : 'transparent',
+                          border: `2px solid ${isSelected ? '#fafafa' : 'var(--border)'}`,
+                          backgroundColor: isSelected ? '#fafafa' : 'transparent',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           transition: 'all 0.15s ease'
                         }}>
                           {isSelected && (
                             <svg width="9" height="7" viewBox="0 0 9 7" fill="none">
-                              <path d="M1 3.5L3.5 6L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                              <path d="M1 3.5L3.5 6L8 1" stroke="#09090b" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                             </svg>
                           )}
                         </div>
@@ -444,9 +444,9 @@ export default function SendReminderModal({ onClose }) {
                           <div style={{
                             fontSize: '9px', fontWeight: 700,
                             padding: '2px 7px', borderRadius: '10px',
-                            backgroundColor: 'rgba(246,194,62,0.15)',
-                            color: '#f6c23e',
-                            border: '1px solid rgba(246,194,62,0.3)',
+                            backgroundColor: '#27272a',
+                            color: '#fafafa',
+                            border: '1px solid #3f3f46',
                             fontFamily: 'var(--font-mono)',
                             flexShrink: 0,
                           }}>
@@ -463,10 +463,10 @@ export default function SendReminderModal({ onClose }) {
             {/* Info banner */}
             <div style={{
               display: 'flex', gap: '8px', padding: '10px 12px', borderRadius: '6px',
-              backgroundColor: 'rgba(99,102,241,0.08)',
-              border: '1px solid rgba(99,102,241,0.2)',
+              backgroundColor: '#18181b',
+              border: '1px solid #27272a',
             }}>
-              <Info size={13} style={{ color: '#818cf8', flexShrink: 0, marginTop: '1px' }} />
+              <Info size={13} style={{ color: '#fafafa', flexShrink: 0, marginTop: '1px' }} />
               <p style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
                 Reminders will appear in real-time in each recipient's notification feed and will be recorded in the audit log for compliance tracking.
               </p>
@@ -483,8 +483,8 @@ export default function SendReminderModal({ onClose }) {
                 style={{
                   display: 'flex', alignItems: 'center', gap: '7px',
                   padding: '8px 18px', borderRadius: '6px', border: 'none',
-                  backgroundColor: canSend ? '#818cf8' : 'var(--bg-page)',
-                  color: canSend ? 'white' : 'var(--text-muted)',
+                  backgroundColor: canSend ? '#fafafa' : '#27272a',
+                  color: canSend ? '#09090b' : '#71717a',
                   fontSize: '12px', fontWeight: 600,
                   cursor: canSend ? 'pointer' : 'not-allowed',
                   transition: 'all 0.15s ease',

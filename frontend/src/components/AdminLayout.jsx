@@ -33,8 +33,8 @@ export default function AdminLayout({ children }) {
       {/* Admin Top Navigation Header */}
       <header style={{
         height: '56px',
-        backgroundColor: '#0f131c',
-        borderBottom: '1px solid #1e2638',
+        backgroundColor: '#09090b',
+        borderBottom: '1px solid #27272a',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -50,24 +50,24 @@ export default function AdminLayout({ children }) {
               width: '28px',
               height: '28px',
               borderRadius: '7px',
-              backgroundColor: 'rgba(134, 188, 37, 0.15)',
-              border: '1px solid rgba(134, 188, 37, 0.3)',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
             }}>
-              <Cpu size={16} style={{ color: '#86BC25' }} />
+              <Cpu size={16} style={{ color: 'var(--text-primary)' }} />
             </div>
-            <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '-0.02em', color: '#fafafa' }}>
-              Deloitte<span style={{ color: '#86BC25' }}>.</span>
+            <span style={{ fontSize: '15px', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+              Deloitte PMO
             </span>
           </div>
 
-          <div style={{ width: '1px', height: '18px', backgroundColor: '#273142' }} />
+          <div style={{ width: '1px', height: '18px', backgroundColor: 'var(--border)' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <ShieldCheck size={15} style={{ color: '#86BC25' }} />
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#e4e4e7', letterSpacing: '-0.01em' }}>
+            <ShieldCheck size={15} style={{ color: 'var(--text-primary)' }} />
+            <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: '-0.01em' }}>
               Governance & Access Admin Console
             </span>
             <span style={{
@@ -75,9 +75,9 @@ export default function AdminLayout({ children }) {
               fontWeight: 700,
               padding: '1px 6px',
               borderRadius: '4px',
-              backgroundColor: 'rgba(134, 188, 37, 0.15)',
-              color: '#86BC25',
-              border: '1px solid rgba(134, 188, 37, 0.3)',
+              backgroundColor: 'var(--bg-subtle)',
+              color: 'var(--text-primary)',
+              border: '1px solid var(--border)',
               marginLeft: '4px'
             }}>
               ADMIN
@@ -98,19 +98,19 @@ export default function AdminLayout({ children }) {
               fontWeight: 600,
               padding: '5px 10px',
               borderRadius: '6px',
-              backgroundColor: '#181e2b',
-              border: '1px solid #273142',
-              color: '#d4d4d8',
+              backgroundColor: '#18181b',
+              border: '1px solid #27272a',
+              color: '#fafafa',
               cursor: 'pointer',
               transition: 'all 0.15s ease'
             }}
             title="Switch to standard PMO project workspace"
           >
-            <ExternalLink size={13} style={{ color: '#86BC25' }} />
+            <ExternalLink size={13} style={{ color: '#a1a1aa' }} />
             <span>Open PMO Workspace</span>
           </button>
 
-          <div style={{ width: '1px', height: '18px', backgroundColor: '#273142' }} />
+          <div style={{ width: '1px', height: '18px', backgroundColor: '#27272a' }} />
 
           {currentUser && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -118,14 +118,14 @@ export default function AdminLayout({ children }) {
                 width: '28px',
                 height: '28px',
                 borderRadius: '6px',
-                backgroundColor: 'rgba(134, 188, 37, 0.2)',
-                border: '1px solid rgba(134, 188, 37, 0.4)',
+                backgroundColor: '#27272a',
+                border: '1px solid #3f3f46',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: '11px',
                 fontWeight: 700,
-                color: '#86BC25'
+                color: '#fafafa'
               }}>
                 {currentUser.avatar || 'AD'}
               </div>
@@ -133,7 +133,7 @@ export default function AdminLayout({ children }) {
                 <span style={{ fontSize: '12px', fontWeight: 600, color: '#fafafa', lineHeight: 1.2 }}>
                   {currentUser.name}
                 </span>
-                <span style={{ fontSize: '10px', color: '#86BC25', fontWeight: 600, lineHeight: 1.2 }}>
+                <span style={{ fontSize: '10px', color: '#a1a1aa', fontWeight: 600, lineHeight: 1.2 }}>
                   {currentUser.role}
                 </span>
               </div>
@@ -152,8 +152,8 @@ export default function AdminLayout({ children }) {
               padding: '5px 10px',
               borderRadius: '6px',
               backgroundColor: 'transparent',
-              border: '1px solid rgba(239, 68, 68, 0.25)',
-              color: '#f87171',
+              border: '1px solid #27272a',
+              color: '#a1a1aa',
               cursor: 'pointer',
               transition: 'all 0.15s ease'
             }}

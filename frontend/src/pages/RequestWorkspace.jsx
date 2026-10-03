@@ -130,11 +130,12 @@ export default function RequestWorkspace() {
             width: '60px',
             height: '60px',
             borderRadius: '50%',
-            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+            backgroundColor: '#18181b',
+            border: '1px solid #27272a',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: 'var(--success)'
+            color: '#fafafa'
           }}>
             <CheckCircle2 size={36} />
           </div>
@@ -244,9 +245,9 @@ export default function RequestWorkspace() {
           <div style={{
             padding: '12px 16px',
             borderRadius: '6px',
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.2)',
-            color: 'var(--danger)',
+            backgroundColor: '#18181b',
+            border: '1px solid #3f3f46',
+            color: '#fafafa',
             fontSize: '12.5px',
             marginBottom: '20px',
             display: 'flex',
@@ -330,7 +331,7 @@ export default function RequestWorkspace() {
               {/* Verified Workspace Card */}
               <div style={{
                 backgroundColor: 'var(--bg-surface)',
-                border: '1px solid rgba(134, 188, 37, 0.4)',
+                border: '1px solid #27272a',
                 borderRadius: '8px',
                 padding: '16px',
                 display: 'flex',
@@ -349,9 +350,9 @@ export default function RequestWorkspace() {
                     fontWeight: 600,
                     padding: '2px 8px',
                     borderRadius: '4px',
-                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                    color: 'var(--success)',
-                    border: '1px solid rgba(16, 185, 129, 0.2)',
+                    backgroundColor: '#27272a',
+                    color: '#fafafa',
+                    border: '1px solid #3f3f46',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '4px'

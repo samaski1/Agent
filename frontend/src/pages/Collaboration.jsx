@@ -274,14 +274,14 @@ export default function Collaboration() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           
           {/* Scenario 9 Ingestion Simulator */}
-          <div className="card" style={{ padding: '22px', border: '1px solid rgba(129,140,248,0.4)', backgroundColor: 'rgba(99,102,241,0.02)' }}>
+          <div className="card" style={{ padding: '22px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-card)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Cpu size={16} style={{ color: '#818cf8' }} />
+                <Cpu size={16} style={{ color: 'var(--text-primary)' }} />
                 <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Universal Input Engine (Teams Webhook)</h2>
               </div>
-              <span className="badge badge-success" style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} />
+              <span className="badge" style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#fafafa', display: 'inline-block' }} />
                 Continuous Ingestion Active
               </span>
             </div>
@@ -291,15 +291,15 @@ export default function Collaboration() {
               alignItems: 'center',
               justifyContent: 'space-between',
               padding: '8px 12px',
-              backgroundColor: 'rgba(34,197,94,0.06)',
-              border: '1px solid rgba(34,197,94,0.2)',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
               borderRadius: '6px',
               fontSize: '11px',
               color: 'var(--text-secondary)',
               marginBottom: '14px'
             }}>
               <span>Automated background telemetry listener. Last sync: <strong style={{ color: 'var(--text-primary)' }}>{lastSyncTime}</strong></span>
-              <span style={{ color: 'var(--accent-cyan)', fontWeight: 600 }}>Auto-sync ON</span>
+              <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>Auto-sync ON</span>
             </div>
 
             {simStep === 'idle' && (
@@ -312,8 +312,8 @@ export default function Collaboration() {
                 <div style={{
                   padding: '12px 16px',
                   borderRadius: '10px',
-                  backgroundColor: '#1f1f2e',
-                  border: '1px solid #3d3d5c',
+                  backgroundColor: 'var(--bg-card)',
+                  border: '1px solid var(--border)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '6px'
@@ -322,14 +322,14 @@ export default function Collaboration() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <div style={{
                         width: '18px', height: '18px', borderRadius: '50%',
-                        backgroundColor: '#6264a7', color: 'white', fontSize: '9px',
+                        backgroundColor: '#27272a', color: '#fafafa', border: '1px solid #3f3f46', fontSize: '9px',
                         display: 'flex', alignItems: 'center', justifySelf: 'center', justifyContent: 'center', fontWeight: 'bold'
                       }}>{currentUser?.avatar || 'SM'}</div>
-                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#f5f5f6' }}>{currentUser?.name || 'Sachin Maski'} (Developer Chat)</span>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)' }}>{currentUser?.name || 'Sachin Maski'} (Developer Chat)</span>
                     </div>
-                    <span style={{ fontSize: '9px', color: '#9e9ebb' }}>12:24 PM</span>
+                    <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>12:24 PM</span>
                   </div>
-                  <div style={{ fontSize: '12px', color: '#e2e2e9', fontStyle: 'italic', lineHeight: 1.4 }}>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontStyle: 'italic', lineHeight: 1.4 }}>
                     "btw the {activeTask?.title || 'payment gateway resets'} integration is basically done, just waiting on the sandbox creds from finance."
                   </div>
                 </div>
@@ -343,7 +343,7 @@ export default function Collaboration() {
             {simStep === 'parsing' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <Loader2 size={16} className="spinner" style={{ animation: 'spin 1s linear infinite', color: '#818cf8' }} />
+                  <Loader2 size={16} className="spinner" style={{ animation: 'spin 1s linear infinite', color: 'var(--text-primary)' }} />
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
                     Universal Input parsing natural language intent...
                   </span>
@@ -364,7 +364,7 @@ export default function Collaboration() {
                 }}>
                   {parsingLogs.map((log, idx) => (
                     <div key={idx} style={{ color: 'var(--text-secondary)', lineHeight: '1.4' }}>
-                      <strong style={{ color: '#818cf8' }}>[PARSER]</strong> {log}
+                      <strong style={{ color: 'var(--text-primary)' }}>[PARSER]</strong> {log}
                     </div>
                   ))}
                 </div>
@@ -377,14 +377,14 @@ export default function Collaboration() {
                   width: '48px',
                   height: '48px',
                   borderRadius: '50%',
-                  backgroundColor: 'rgba(56,193,114,0.12)',
-                  border: '1px solid rgba(56,193,114,0.3)',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   margin: '0 auto'
                 }}>
-                  <ShieldCheck size={22} style={{ color: '#38c172' }} />
+                  <ShieldCheck size={22} style={{ color: 'var(--text-primary)' }} />
                 </div>
 
                 <div>

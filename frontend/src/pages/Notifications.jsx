@@ -57,15 +57,15 @@ export default function Notifications() {
   const getNotificationIcon = (type) => {
     switch (type) {
       case 'escalation': 
-        return <AlertOctagon size={16} style={{ color: '#f85149' }} />;
+        return <AlertOctagon size={16} style={{ color: 'var(--text-primary)' }} />;
       case 'deadline': 
-        return <AlertTriangle size={16} style={{ color: '#ff8c00' }} />;
+        return <AlertTriangle size={16} style={{ color: 'var(--text-primary)' }} />;
       case 'task_update': 
-        return <CheckCircle size={16} style={{ color: '#38c172' }} />;
+        return <CheckCircle size={16} style={{ color: 'var(--text-primary)' }} />;
       case 'budget': 
-        return <DollarSign size={16} style={{ color: '#818cf8' }} />;
+        return <DollarSign size={16} style={{ color: 'var(--text-primary)' }} />;
       case 'reminder': 
-        return <Bell size={16} style={{ color: '#c084fc' }} />;
+        return <Bell size={16} style={{ color: 'var(--text-primary)' }} />;
       default: 
         return <Bell size={16} style={{ color: 'var(--text-muted)' }} />;
     }
@@ -74,13 +74,13 @@ export default function Notifications() {
   const getPriorityConfig = (priority) => {
     switch (priority) {
       case 'Critical': 
-        return { color: '#f85149', bg: 'rgba(248,81,73,0.12)', border: 'rgba(248,81,73,0.3)' };
+        return { color: '#ffffff', bg: '#27272a', border: '#52525b' };
       case 'High': 
-        return { color: '#ff8c00', bg: 'rgba(255,140,0,0.12)', border: 'rgba(255,140,0,0.3)' };
+        return { color: '#ffffff', bg: '#27272a', border: '#3f3f46' };
       case 'Medium': 
-        return { color: '#f6c23e', bg: 'rgba(246,194,62,0.12)', border: 'rgba(246,194,62,0.3)' };
+        return { color: '#d4d4d8', bg: '#18181b', border: '#27272a' };
       case 'Low': 
-        return { color: '#38c172', bg: 'rgba(56,193,114,0.12)', border: 'rgba(56,193,114,0.3)' };
+        return { color: '#a1a1aa', bg: '#18181b', border: '#27272a' };
       default: 
         return { color: 'var(--text-muted)', bg: 'var(--bg-page)', border: 'var(--border)' };
     }
@@ -249,12 +249,12 @@ export default function Notifications() {
             width: '40px',
             height: '40px',
             borderRadius: '8px',
-            backgroundColor: 'rgba(134, 188, 37, 0.12)',
-            border: '1px solid rgba(134, 188, 37, 0.3)',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#86bc25'
+            color: 'var(--text-primary)'
           }}>
             <Bell size={20} />
           </div>
@@ -277,12 +277,12 @@ export default function Notifications() {
             width: '40px',
             height: '40px',
             borderRadius: '8px',
-            backgroundColor: unreadCount > 0 ? 'rgba(255, 140, 0, 0.12)' : 'var(--bg-page)',
-            border: `1px solid ${unreadCount > 0 ? 'rgba(255, 140, 0, 0.3)' : 'var(--border)'}`,
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: unreadCount > 0 ? '#ff8c00' : 'var(--text-muted)'
+            color: 'var(--text-primary)'
           }}>
             <Zap size={20} />
           </div>
@@ -305,12 +305,12 @@ export default function Notifications() {
             width: '40px',
             height: '40px',
             borderRadius: '8px',
-            backgroundColor: criticalCount > 0 ? 'rgba(248, 81, 73, 0.12)' : 'var(--bg-page)',
-            border: `1px solid ${criticalCount > 0 ? 'rgba(248, 81, 73, 0.3)' : 'var(--border)'}`,
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: criticalCount > 0 ? '#f85149' : 'var(--text-muted)'
+            color: 'var(--text-primary)'
           }}>
             <AlertOctagon size={20} />
           </div>
@@ -344,8 +344,9 @@ export default function Notifications() {
             {t}
             {t === 'Unread' && unreadCount > 0 && (
               <span style={{
-                backgroundColor: '#ff8c00',
-                color: 'white',
+                backgroundColor: '#27272a',
+                color: '#ffffff',
+                border: '1px solid #3f3f46',
                 fontSize: '10px',
                 fontWeight: 700,
                 padding: '0 6px',
@@ -476,14 +477,14 @@ export default function Notifications() {
                       <span style={{ 
                         fontSize: '10px', 
                         fontWeight: 700,
-                        color: 'var(--accent)',
+                        color: 'var(--text-primary)',
                         display: 'flex', 
                         alignItems: 'center', 
                         gap: '4px',
-                        backgroundColor: 'rgba(134, 188, 37, 0.1)',
+                        backgroundColor: 'var(--bg-card)',
                         padding: '2px 8px',
                         borderRadius: '4px',
-                        border: '1px solid rgba(134, 188, 37, 0.25)',
+                        border: '1px solid var(--border)',
                         letterSpacing: '0.03em'
                       }}>
                         <Building2 size={10} />
@@ -531,9 +532,9 @@ export default function Notifications() {
                           fontFamily: 'var(--font-mono)',
                           padding: '2px 8px',
                           borderRadius: '4px',
-                          color: 'var(--accent)',
-                          backgroundColor: 'rgba(129,140,248,0.1)',
-                          border: '1px solid rgba(129,140,248,0.2)',
+                          color: 'var(--text-primary)',
+                          backgroundColor: 'var(--bg-elevated)',
+                          border: '1px solid var(--border)',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
@@ -541,10 +542,10 @@ export default function Notifications() {
                           transition: 'all 0.15s ease'
                         }}
                         onMouseEnter={e => {
-                          e.currentTarget.style.backgroundColor = 'rgba(129,140,248,0.2)';
+                          e.currentTarget.style.backgroundColor = '#27272a';
                         }}
                         onMouseLeave={e => {
-                          e.currentTarget.style.backgroundColor = 'rgba(129,140,248,0.1)';
+                          e.currentTarget.style.backgroundColor = 'var(--bg-elevated)';
                         }}
                       >
                         <ExternalLink size={9} />

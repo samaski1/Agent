@@ -13,10 +13,10 @@ import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
 import { useToast } from '../components/Toast';
 
 const PRIORITY_CONFIG = {
-  Critical: { color: '#f85149', bg: 'rgba(248,81,73,0.12)', border: 'rgba(248,81,73,0.35)', label: 'CRITICAL' },
-  High:     { color: '#ff8c00', bg: 'rgba(255,140,0,0.12)', border: 'rgba(255,140,0,0.35)', label: 'HIGH' },
-  Medium:   { color: '#f6c23e', bg: 'rgba(246,194,62,0.12)', border: 'rgba(246,194,62,0.35)', label: 'MEDIUM' },
-  Low:      { color: '#38c172', bg: 'rgba(56,193,114,0.12)', border: 'rgba(56,193,114,0.35)', label: 'LOW' },
+  Critical: { color: '#fafafa', bg: '#27272a', border: '#52525b', label: 'CRITICAL' },
+  High:     { color: '#fafafa', bg: '#27272a', border: '#3f3f46', label: 'HIGH' },
+  Medium:   { color: '#e4e4e7', bg: '#18181b', border: '#27272a', label: 'MEDIUM' },
+  Low:      { color: '#a1a1aa', bg: '#18181b', border: '#27272a', label: 'LOW' },
 };
 
 function PriorityPill({ priority }) {
@@ -704,7 +704,7 @@ export default function DailyPlan() {
             <svg width="64" height="64" viewBox="0 0 64 64">
               <circle cx="32" cy="32" r="26" fill="none" stroke="var(--border)" strokeWidth="6" />
               <circle cx="32" cy="32" r="26" fill="none"
-                stroke={completionPct >= 80 ? '#38c172' : completionPct >= 40 ? '#f6c23e' : '#818cf8'}
+                stroke="#fafafa"
                 strokeWidth="6"
                 strokeDasharray={`${2 * Math.PI * 26}`}
                 strokeDashoffset={`${2 * Math.PI * 26 * (1 - completionPct / 100)}`}
@@ -734,10 +734,10 @@ export default function DailyPlan() {
       {/* ── Stat Cards ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
         {[
-          { label: 'Project Tasks', value: myTasks.length, sub: `${pendingTasks.length} pending`, icon: Target, color: '#818cf8' },
-          { label: 'Custom Actions', value: dailyPlanItems.length, sub: `${pendingCustom.length} pending`, icon: ClipboardList, color: '#38c172' },
-          { label: 'Escalations', value: plan.escalations.length, sub: plan.escalations.length > 0 ? 'needs attention' : 'all clear', icon: Zap, color: plan.escalations.length > 0 ? '#f85149' : '#38c172' },
-          { label: 'Workload', value: `${currentUser.workload}%`, sub: currentUser.workload > 80 ? 'overloaded' : 'healthy', icon: TrendingUp, color: currentUser.workload > 80 ? '#f85149' : '#38c172' },
+          { label: 'Project Tasks', value: myTasks.length, sub: `${pendingTasks.length} pending`, icon: Target, color: '#fafafa' },
+          { label: 'Custom Actions', value: dailyPlanItems.length, sub: `${pendingCustom.length} pending`, icon: ClipboardList, color: '#fafafa' },
+          { label: 'Escalations', value: plan.escalations.length, sub: plan.escalations.length > 0 ? 'needs attention' : 'all clear', icon: Zap, color: '#fafafa' },
+          { label: 'Workload', value: `${currentUser.workload}%`, sub: currentUser.workload > 80 ? 'overloaded' : 'healthy', icon: TrendingUp, color: '#fafafa' },
         ].map((stat, i) => (
           <div key={i} style={{
             padding: '18px 20px', borderRadius: '12px',
@@ -753,7 +753,7 @@ export default function DailyPlan() {
             <div style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', lineHeight: 1 }}>
               {stat.value}
             </div>
-            <div style={{ fontSize: '12px', color: stat.color, fontWeight: 600 }}>{stat.sub}</div>
+            <div style={{ fontSize: '12px', color: '#a1a1aa', fontWeight: 600 }}>{stat.sub}</div>
           </div>
         ))}
       </div>
@@ -790,7 +790,7 @@ export default function DailyPlan() {
                         <div key={req.id} style={{
                           padding: '14px 16px', borderRadius: '10px',
                           backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
-                          borderLeft: req.status === 'Idle' ? '4px solid #f6c23e' : '4px solid var(--accent)',
+                          borderLeft: req.status === 'Idle' ? '4px solid #71717a' : '4px solid #fafafa',
                           display: 'flex', flexDirection: 'column', gap: '10px'
                         }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
@@ -798,16 +798,16 @@ export default function DailyPlan() {
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                 <span style={{
                                   fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '4px',
-                                  backgroundColor: 'rgba(134,188,36,0.12)', color: 'var(--accent)',
-                                  border: '1px solid rgba(134,188,36,0.2)', textTransform: 'uppercase'
+                                  backgroundColor: '#18181b', color: '#fafafa',
+                                  border: '1px solid #3f3f46', textTransform: 'uppercase'
                                 }}>
                                   {req.category}
                                 </span>
                                 {req.status === 'Idle' && (
                                   <span style={{
                                     fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px',
-                                    backgroundColor: 'rgba(246,194,62,0.12)', color: '#f6c23e',
-                                    border: '1px solid rgba(246,194,62,0.3)', textTransform: 'uppercase'
+                                    backgroundColor: '#18181b', color: '#a1a1aa',
+                                    border: '1px solid #3f3f46', textTransform: 'uppercase'
                                   }}>
                                     On Hold
                                   </span>
@@ -904,8 +904,8 @@ export default function DailyPlan() {
                                   onClick={() => handleRejectRequest(req)}
                                   disabled={!rejectReason.trim() || processingId !== null}
                                   style={{
-                                    padding: '6px 12px', borderRadius: '6px', border: 'none',
-                                    backgroundColor: '#f85149', color: 'white', fontSize: '11px', fontWeight: 600,
+                                    padding: '6px 12px', borderRadius: '6px', border: '1px solid #3f3f46',
+                                    backgroundColor: '#27272a', color: '#fafafa', fontSize: '11px', fontWeight: 600,
                                     cursor: 'pointer'
                                   }}
                                 >
@@ -931,8 +931,8 @@ export default function DailyPlan() {
                                 onClick={() => handleApproveRequest(req)}
                                 disabled={processingId !== null}
                                 style={{
-                                  padding: '5px 12px', borderRadius: '6px', border: 'none',
-                                  backgroundColor: 'rgba(56, 193, 114, 0.15)', color: '#38c172',
+                                  padding: '5px 12px', borderRadius: '6px', border: '1px solid #e4e4e7',
+                                  backgroundColor: '#fafafa', color: '#09090b',
                                   fontSize: '11px', fontWeight: 600, cursor: 'pointer',
                                   display: 'flex', alignItems: 'center', gap: '4px'
                                 }}
@@ -944,9 +944,9 @@ export default function DailyPlan() {
                                 onClick={() => handleIdleRequest(req)}
                                 disabled={processingId !== null || req.status === 'Idle'}
                                 style={{
-                                  padding: '5px 12px', borderRadius: '6px', border: 'none',
-                                  backgroundColor: req.status === 'Idle' ? 'rgba(246, 194, 62, 0.3)' : 'rgba(246, 194, 62, 0.15)',
-                                  color: '#f6c23e',
+                                  padding: '5px 12px', borderRadius: '6px', border: '1px solid #27272a',
+                                  backgroundColor: '#18181b',
+                                  color: '#a1a1aa',
                                   fontSize: '11px', fontWeight: 600, cursor: req.status === 'Idle' ? 'default' : 'pointer',
                                   display: 'flex', alignItems: 'center', gap: '4px'
                                 }}
@@ -974,8 +974,8 @@ export default function DailyPlan() {
                                 onClick={() => setRejectingId(req.id)}
                                 disabled={processingId !== null}
                                 style={{
-                                  padding: '5px 12px', borderRadius: '6px', border: 'none',
-                                  backgroundColor: 'rgba(248, 81, 73, 0.15)', color: '#f85149',
+                                  padding: '5px 12px', borderRadius: '6px', border: '1px solid #3f3f46',
+                                  backgroundColor: 'transparent', color: '#fafafa',
                                   fontSize: '11px', fontWeight: 600, cursor: 'pointer',
                                   display: 'flex', alignItems: 'center', gap: '4px'
                                 }}
@@ -1019,7 +1019,7 @@ export default function DailyPlan() {
                       <div key={req.id} style={{
                         padding: '14px 16px', borderRadius: '10px',
                         backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
-                        borderLeft: req.status === 'Approved' ? '4px solid #38c172' : req.status === 'Rejected' ? '4px solid #f85149' : req.status === 'Idle' ? '4px solid #f6c23e' : '4px solid #818cf8',
+                        borderLeft: req.status === 'Approved' ? '4px solid #fafafa' : req.status === 'Rejected' ? '4px solid #71717a' : req.status === 'Idle' ? '4px solid #a1a1aa' : '4px solid #52525b',
                         display: 'flex', flexDirection: 'column', gap: '10px'
                       }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
@@ -1027,16 +1027,16 @@ export default function DailyPlan() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                               <span style={{
                                 fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '4px',
-                                backgroundColor: 'rgba(134,188,36,0.12)', color: 'var(--accent)',
-                                border: '1px solid rgba(134,188,36,0.2)', textTransform: 'uppercase'
+                                backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)',
+                                border: '1px solid var(--border)', textTransform: 'uppercase'
                               }}>
                                 {req.category}
                               </span>
                               <span style={{
                                 fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px',
-                                backgroundColor: req.status === 'Approved' ? 'rgba(56,193,114,0.12)' : req.status === 'Rejected' ? 'rgba(248,81,73,0.12)' : req.status === 'Idle' ? 'rgba(246,194,62,0.12)' : 'rgba(129,140,248,0.12)',
-                                color: req.status === 'Approved' ? '#38c172' : req.status === 'Rejected' ? '#f85149' : req.status === 'Idle' ? '#f6c23e' : '#818cf8',
-                                border: req.status === 'Approved' ? '1px solid rgba(56,193,114,0.3)' : req.status === 'Rejected' ? '1px solid rgba(248,81,73,0.3)' : req.status === 'Idle' ? '1px solid rgba(246,194,62,0.3)' : '1px solid rgba(129,140,248,0.3)',
+                                backgroundColor: req.status === 'Approved' ? '#27272a' : req.status === 'Rejected' ? '#18181b' : req.status === 'Idle' ? '#27272a' : '#18181b',
+                                color: req.status === 'Approved' ? '#fafafa' : req.status === 'Rejected' ? '#a1a1aa' : req.status === 'Idle' ? '#d4d4d8' : '#e4e4e7',
+                                border: '1px solid #3f3f46',
                                 textTransform: 'uppercase'
                               }}>
                                 {req.status === 'Idle' ? 'On Hold' : req.status}
@@ -1053,7 +1053,7 @@ export default function DailyPlan() {
                             {req.comment && (
                               <div style={{
                                 marginTop: '8px', padding: '8px 12px', borderRadius: '6px',
-                                backgroundColor: 'rgba(255, 255, 255, 0.03)', borderLeft: '3px solid var(--accent)',
+                                backgroundColor: 'rgba(255, 255, 255, 0.03)', borderLeft: '3px solid #71717a',
                                 fontSize: '12px', color: 'var(--text-secondary)'
                               }}>
                                 <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Manager Comment: </span>
@@ -1063,10 +1063,10 @@ export default function DailyPlan() {
                             {req.rejectReason && (
                               <div style={{
                                 marginTop: '8px', padding: '8px 12px', borderRadius: '6px',
-                                backgroundColor: 'rgba(248, 81, 73, 0.05)', borderLeft: '3px solid #f85149',
+                                backgroundColor: 'rgba(255, 255, 255, 0.03)', borderLeft: '3px solid #71717a',
                                 fontSize: '12px', color: 'var(--text-secondary)'
                               }}>
-                                <span style={{ fontWeight: 700, color: '#f85149' }}>Decline Reason: </span>
+                                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Decline Reason: </span>
                                 {req.rejectReason}
                               </div>
                             )}
@@ -1092,7 +1092,7 @@ export default function DailyPlan() {
             <SectionHeader 
               icon={Sparkles} 
               title="Assigned Focus Tasks" 
-              iconColor="#818cf8" 
+              iconColor="#fafafa" 
               count={myTasks.length} 
               isCollapsible={true}
               isCollapsed={sectionsCollapsed.focusTasks}
@@ -1120,21 +1120,21 @@ export default function DailyPlan() {
 
                   // Border and background styles
                   let cardBg = isDone ? 'var(--bg-page)' : 'var(--bg-elevated)';
-                  let cardBorder = isBlocked ? 'rgba(248,81,73,0.3)' : 'var(--border)';
-                  let cardBorderLeftColor = isDone ? 'var(--border)' : isBlocked ? '#f85149' : '#818cf8';
+                  let cardBorder = isBlocked ? '1px solid #3f3f46' : 'var(--border)';
+                  let cardBorderLeftColor = isDone ? 'var(--border)' : isBlocked ? '#71717a' : '#fafafa';
 
                   if (isPendingApproval) {
-                    cardBg = 'rgba(255, 140, 0, 0.03)';
-                    cardBorder = '1px dashed rgba(255, 140, 0, 0.4)';
-                    cardBorderLeftColor = '#ff8c00';
+                    cardBg = 'rgba(255, 255, 255, 0.03)';
+                    cardBorder = '1px dashed #3f3f46';
+                    cardBorderLeftColor = '#a1a1aa';
                   } else if (isOnHold) {
-                    cardBg = 'rgba(246, 194, 62, 0.03)';
-                    cardBorder = '1px dashed rgba(246, 194, 62, 0.4)';
-                    cardBorderLeftColor = '#f6c23e';
+                    cardBg = 'rgba(255, 255, 255, 0.03)';
+                    cardBorder = '1px dashed #3f3f46';
+                    cardBorderLeftColor = '#71717a';
                   } else if (isRejected) {
-                    cardBg = 'rgba(248, 81, 73, 0.02)';
-                    cardBorder = '1px solid rgba(248, 81, 73, 0.2)';
-                    cardBorderLeftColor = '#f85149';
+                    cardBg = 'rgba(255, 255, 255, 0.02)';
+                    cardBorder = '1px solid #3f3f46';
+                    cardBorderLeftColor = '#52525b';
                   }
 
                   return (
@@ -1161,8 +1161,8 @@ export default function DailyPlan() {
                           title={checkboxDisabled ? 'Locked (Requires approval)' : isDone ? 'Mark incomplete' : 'Mark complete'}
                           style={{
                             width: '22px', height: '22px', borderRadius: '6px', flexShrink: 0, marginTop: '2px',
-                            border: `2px solid ${isDone ? '#38c172' : checkboxDisabled ? 'rgba(255,255,255,0.1)' : 'var(--border)'}`,
-                            backgroundColor: isDone ? '#38c172' : 'transparent',
+                            border: `2px solid ${isDone ? '#fafafa' : checkboxDisabled ? 'rgba(255,255,255,0.1)' : 'var(--border)'}`,
+                            backgroundColor: isDone ? '#fafafa' : 'transparent',
                             cursor: checkboxDisabled ? 'not-allowed' : 'pointer', 
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             transition: 'all 0.15s', padding: 0,
@@ -1170,7 +1170,7 @@ export default function DailyPlan() {
                           }}
                         >
                           {isDone ? (
-                            <Check size={13} color="white" strokeWidth={3} />
+                            <Check size={13} color="#09090b" strokeWidth={3} />
                           ) : checkboxDisabled ? (
                             <Clock size={11} style={{ color: 'var(--text-muted)' }} />
                           ) : null}
@@ -1189,17 +1189,17 @@ export default function DailyPlan() {
                               </span>
                               {/* Task Approval Badges */}
                               {isPendingApproval && (
-                                <span style={{ fontSize: '10px', color: '#ff8c00', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <span style={{ fontSize: '10px', color: '#a1a1aa', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
                                   <AlertTriangle size={11} /> PENDING MANAGER APPROVAL
                                 </span>
                               )}
                               {isOnHold && (
-                                <span style={{ fontSize: '10px', color: '#f6c23e', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <span style={{ fontSize: '10px', color: '#71717a', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
                                   <Info size={11} /> ON HOLD
                                 </span>
                               )}
                               {isRejected && (
-                                <span style={{ fontSize: '10px', color: '#f85149', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <span style={{ fontSize: '10px', color: '#71717a', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
                                   <XCircle size={11} /> REJECTED BY MANAGER
                                 </span>
                               )}
@@ -1216,7 +1216,7 @@ export default function DailyPlan() {
                             )}
                             <span style={{
                               fontSize: '12px', fontWeight: 600,
-                              color: isBlocked ? '#f85149' : isDone ? '#38c172' : 'var(--text-secondary)',
+                              color: isBlocked ? '#a1a1aa' : isDone ? '#fafafa' : 'var(--text-secondary)',
                             }}>
                               {t.status}
                             </span>
@@ -1238,7 +1238,7 @@ export default function DailyPlan() {
                                 <div style={{
                                   height: '100%', borderRadius: '3px',
                                   width: `${t.progress}%`,
-                                  backgroundColor: isDone ? '#38c172' : isBlocked ? '#f85149' : '#818cf8',
+                                  backgroundColor: isDone ? '#fafafa' : isBlocked ? '#71717a' : '#a1a1aa',
                                   transition: 'width 0.4s ease',
                                 }} />
                               </div>
@@ -1286,7 +1286,7 @@ export default function DailyPlan() {
                                     </button>
                                     <button 
                                       className="btn btn-primary" 
-                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: 'none', backgroundColor: '#38c172', color: 'white', cursor: 'pointer', fontWeight: 600 }}
+                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: 'none', backgroundColor: '#fafafa', color: '#09090b', cursor: 'pointer', fontWeight: 600 }}
                                       onClick={() => handleCompleteTask(t.id)}
                                     >
                                       <CheckCircle2 size={11} /> Mark Completed
@@ -1305,7 +1305,7 @@ export default function DailyPlan() {
                                     </button>
                                     <button 
                                       className="btn btn-primary" 
-                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: 'none', backgroundColor: '#38c172', color: 'white', cursor: 'pointer', fontWeight: 600 }}
+                                      style={{ padding: '4px 10px', borderRadius: '5px', fontSize: '11px', border: 'none', backgroundColor: '#fafafa', color: '#09090b', cursor: 'pointer', fontWeight: 600 }}
                                       onClick={() => handleCompleteTask(t.id)}
                                     >
                                       Mark Completed
@@ -1388,8 +1388,8 @@ export default function DailyPlan() {
                               showToast('Task approved successfully.', 'success');
                             }}
                             style={{
-                              padding: '4px 10px', borderRadius: '5px', border: 'none',
-                              backgroundColor: 'rgba(56, 193, 114, 0.15)', color: '#38c172',
+                              padding: '4px 10px', borderRadius: '5px', border: '1px solid #3f3f46',
+                              backgroundColor: '#27272a', color: '#fafafa',
                               fontSize: '11px', fontWeight: 600, cursor: 'pointer'
                             }}
                           >
@@ -1402,8 +1402,8 @@ export default function DailyPlan() {
                               showToast('Task placed on hold.', 'info');
                             }}
                             style={{
-                              padding: '4px 10px', borderRadius: '5px', border: 'none',
-                              backgroundColor: 'rgba(246, 194, 62, 0.15)', color: '#f6c23e',
+                              padding: '4px 10px', borderRadius: '5px', border: '1px solid #27272a',
+                              backgroundColor: '#18181b', color: '#a1a1aa',
                               fontSize: '11px', fontWeight: 600, cursor: 'pointer'
                             }}
                           >
@@ -1416,8 +1416,8 @@ export default function DailyPlan() {
                               showToast('Task request rejected.', 'error');
                             }}
                             style={{
-                              padding: '4px 10px', borderRadius: '5px', border: 'none',
-                              backgroundColor: 'rgba(248, 81, 73, 0.15)', color: '#f85149',
+                              padding: '4px 10px', borderRadius: '5px', border: '1px solid #27272a',
+                              backgroundColor: '#18181b', color: '#71717a',
                               fontSize: '11px', fontWeight: 600, cursor: 'pointer'
                             }}
                           >
@@ -1431,8 +1431,8 @@ export default function DailyPlan() {
                                 showToast('Rejected task deleted.', 'success');
                               }}
                               style={{
-                                padding: '4px 10px', borderRadius: '5px', border: 'none',
-                                backgroundColor: 'transparent', color: '#f85149',
+                                padding: '4px 10px', borderRadius: '5px', border: '1px solid #27272a',
+                                backgroundColor: 'transparent', color: '#71717a',
                                 fontSize: '11px', fontWeight: 600, cursor: 'pointer'
                               }}
                             >
@@ -1552,7 +1552,7 @@ export default function DailyPlan() {
 
                   <button type="submit" style={{
                     padding: '8px 16px', borderRadius: '6px', border: 'none',
-                    backgroundColor: '#818cf8', color: 'white', fontSize: '13px',
+                    backgroundColor: '#fafafa', color: '#09090b', fontSize: '13px',
                     fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
                     marginTop: '4px'
                   }}>
@@ -1589,7 +1589,7 @@ export default function DailyPlan() {
           <SectionHeader 
             icon={ClipboardList} 
             title="Custom Daily Checklist" 
-            iconColor="#38c172" 
+            iconColor="#fafafa" 
             count={dailyPlanItems.length} 
             isCollapsible={true}
             isCollapsed={sectionsCollapsed.customChecklist}
@@ -1620,13 +1620,13 @@ export default function DailyPlan() {
                         onClick={() => handleToggleCustomItem(item)}
                         style={{
                           width: '22px', height: '22px', borderRadius: '6px', flexShrink: 0,
-                          border: `2px solid ${isDone ? '#38c172' : 'var(--border)'}`,
-                          backgroundColor: isDone ? '#38c172' : 'transparent',
+                          border: `2px solid ${isDone ? '#fafafa' : 'var(--border)'}`,
+                          backgroundColor: isDone ? '#fafafa' : 'transparent',
                           cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
                           transition: 'all 0.15s', padding: 0,
                         }}
                       >
-                        {isDone && <Check size={13} color="white" strokeWidth={3} />}
+                        {isDone && <Check size={13} color="#09090b" strokeWidth={3} />}
                       </button>
 
                       {isEditing ? (
@@ -1644,10 +1644,10 @@ export default function DailyPlan() {
                             }}
                           />
                           <button onClick={() => handleSaveEdit(item.id)} title="Save" style={{ padding: '6px', border: 'none', background: 'transparent', cursor: 'pointer' }}>
-                            <Check size={16} style={{ color: '#38c172' }} />
+                            <Check size={16} style={{ color: '#fafafa' }} />
                           </button>
                           <button onClick={() => setEditingItemId(null)} title="Cancel" style={{ padding: '6px', border: 'none', background: 'transparent', cursor: 'pointer' }}>
-                            <X size={16} style={{ color: '#f85149' }} />
+                            <X size={16} style={{ color: '#71717a' }} />
                           </button>
                         </div>
                       ) : (
@@ -1665,7 +1665,7 @@ export default function DailyPlan() {
                               <Edit2 size={15} style={{ color: 'var(--text-muted)' }} />
                             </button>
                             <button onClick={() => handleDeleteCustomItem(item.id)} title="Delete" style={{ padding: '5px', border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
-                              <Trash2 size={15} style={{ color: '#f85149' }} />
+                              <Trash2 size={15} style={{ color: '#71717a' }} />
                             </button>
                           </div>
                         </>
@@ -1707,8 +1707,8 @@ export default function DailyPlan() {
                 </select>
                 <button type="submit" disabled={!newItemTitle.trim()} style={{
                   padding: '7px 18px', borderRadius: '7px', border: 'none',
-                  backgroundColor: newItemTitle.trim() ? '#818cf8' : 'var(--bg-surface)',
-                  color: newItemTitle.trim() ? 'white' : 'var(--text-muted)',
+                  backgroundColor: newItemTitle.trim() ? '#fafafa' : 'var(--bg-surface)',
+                  color: newItemTitle.trim() ? '#09090b' : 'var(--text-muted)',
                   fontSize: '13px', fontWeight: 600, cursor: newItemTitle.trim() ? 'pointer' : 'not-allowed',
                   fontFamily: 'inherit', transition: 'all 0.15s',
                 }}>
@@ -1722,11 +1722,11 @@ export default function DailyPlan() {
 
           {/* Section 3 — Escalations */}
           {plan.escalations.length > 0 && (
-            <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid rgba(248,81,73,0.25)', borderRadius: '12px', padding: '22px' }}>
+            <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '22px' }}>
               <SectionHeader 
                 icon={Zap} 
                 title="Pending Escalations" 
-                iconColor="#f85149" 
+                iconColor="#fafafa" 
                 count={plan.escalations.length} 
                 isCollapsible={true}
                 isCollapsed={sectionsCollapsed.escalations}
@@ -1737,16 +1737,16 @@ export default function DailyPlan() {
                 {plan.escalations.map(esc => (
                   <div key={esc.id} style={{
                     padding: '14px 16px', borderRadius: '10px',
-                    backgroundColor: 'rgba(248,81,73,0.07)',
-                    border: '1px solid rgba(248,81,73,0.2)',
-                    borderLeft: '4px solid #f85149',
+                    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                    border: '1px solid var(--border)',
+                    borderLeft: '4px solid #71717a',
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '10px' }}>
                       <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{esc.title}</span>
                       <span style={{
                         fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '5px',
-                        backgroundColor: 'rgba(248,81,73,0.12)', color: '#f85149',
-                        border: '1px solid rgba(248,81,73,0.3)', flexShrink: 0, fontFamily: 'var(--font-mono)'
+                        backgroundColor: '#27272a', color: '#fafafa',
+                        border: '1px solid #3f3f46', flexShrink: 0, fontFamily: 'var(--font-mono)'
                       }}>
                         {esc.priority?.toUpperCase()}
                       </span>
@@ -1772,9 +1772,9 @@ export default function DailyPlan() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '18px' }}>
               <div style={{
                 width: '48px', height: '48px', borderRadius: '12px',
-                backgroundColor: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.3)',
+                backgroundColor: '#27272a', border: '1px solid #3f3f46',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '16px', fontWeight: 800, color: '#818cf8', fontFamily: 'var(--font-mono)',
+                fontSize: '16px', fontWeight: 800, color: '#fafafa', fontFamily: 'var(--font-mono)',
                 flexShrink: 0,
               }}>
                 {currentUser.avatar}
@@ -1789,7 +1789,7 @@ export default function DailyPlan() {
             <div style={{ marginBottom: '18px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', alignItems: 'center' }}>
                 <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Workload Capacity</span>
-                <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', fontWeight: 800, color: currentUser.workload > 80 ? '#f85149' : '#38c172' }}>
+                <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#fafafa' }}>
                   {currentUser.workload}%
                 </span>
               </div>
@@ -1797,7 +1797,7 @@ export default function DailyPlan() {
                 <div style={{
                   height: '100%', borderRadius: '4px',
                   width: `${currentUser.workload}%`,
-                  backgroundColor: currentUser.workload > 80 ? '#f85149' : currentUser.workload > 60 ? '#f6c23e' : '#38c172',
+                  backgroundColor: currentUser.workload > 80 ? '#fafafa' : currentUser.workload > 60 ? '#a1a1aa' : '#71717a',
                   transition: 'width 0.6s ease',
                 }} />
               </div>
@@ -1806,10 +1806,10 @@ export default function DailyPlan() {
             {/* Stat grid */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
               {[
-                { label: 'Project Tasks', value: myTasks.length, color: '#818cf8' },
-                { label: 'Completed', value: completedToday, color: '#38c172' },
-                { label: 'Pending', value: pendingTasks.length + pendingCustom.length, color: '#f6c23e' },
-                { label: 'Custom Items', value: dailyPlanItems.length, color: '#38c172' },
+                { label: 'Project Tasks', value: myTasks.length, color: '#fafafa' },
+                { label: 'Completed', value: completedToday, color: '#fafafa' },
+                { label: 'Pending', value: pendingTasks.length + pendingCustom.length, color: '#a1a1aa' },
+                { label: 'Custom Items', value: dailyPlanItems.length, color: '#fafafa' },
               ].map((s, i) => (
                 <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>{s.label}</span>
@@ -1824,7 +1824,7 @@ export default function DailyPlan() {
             <SectionHeader 
               icon={Calendar} 
               title="Synced Calendar" 
-              iconColor="#818cf8" 
+              iconColor="#fafafa" 
               isCollapsible={true}
               isCollapsed={sectionsCollapsed.calendar}
               onToggle={() => setSectionsCollapsed(prev => ({ ...prev, calendar: !prev.calendar }))}
@@ -1865,12 +1865,12 @@ export default function DailyPlan() {
                       return (
                         <div key={m.id} style={{
                           borderRadius: '10px', overflow: 'hidden',
-                          border: `1px solid ${isTeams ? 'rgba(98,100,167,0.35)' : 'rgba(0,120,212,0.35)'}`,
+                          border: '1px solid var(--border)',
                           backgroundColor: 'var(--bg-elevated)',
                         }}>
                           <div style={{
                             padding: '12px 14px',
-                            borderLeft: `4px solid ${isTeams ? '#6264a7' : '#0078d4'}`,
+                            borderLeft: '4px solid #71717a',
                           }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
                               <div style={{ flex: 1, minWidth: 0 }}>
@@ -1885,9 +1885,9 @@ export default function DailyPlan() {
                               <span style={{
                                 fontSize: '10px', fontWeight: 700, flexShrink: 0,
                                 padding: '3px 8px', borderRadius: '5px', fontFamily: 'var(--font-mono)',
-                                backgroundColor: isTeams ? 'rgba(98,100,167,0.18)' : 'rgba(0,120,212,0.18)',
-                                color: isTeams ? '#9b9be8' : '#8fb2ff',
-                                border: `1px solid ${isTeams ? 'rgba(98,100,167,0.3)' : 'rgba(0,120,212,0.3)'}`,
+                                backgroundColor: '#27272a',
+                                color: '#fafafa',
+                                border: '1px solid #3f3f46',
                               }}>
                                 {m.platform.toUpperCase()}
                               </span>
@@ -1897,7 +1897,7 @@ export default function DailyPlan() {
                               {isTeams && m.link && (
                                 <a href={m.link} target="_blank" rel="noreferrer" style={{
                                   padding: '5px 12px', borderRadius: '6px', textDecoration: 'none',
-                                  backgroundColor: '#6264a7', color: 'white', fontSize: '12px',
+                                  backgroundColor: '#fafafa', color: '#09090b', fontSize: '12px',
                                   fontWeight: 600, display: 'flex', alignItems: 'center', gap: '5px',
                                 }}>
                                   <Video size={13} /> Join Call
@@ -1935,7 +1935,7 @@ export default function DailyPlan() {
                                         <span style={{ fontSize: '12px', color: 'var(--text-primary)', lineHeight: 1.4 }}>{item.title}</span>
                                         <button onClick={() => handleImportActionItem(m, item)} style={{
                                           padding: '4px 10px', borderRadius: '5px', border: 'none', flexShrink: 0,
-                                          backgroundColor: '#818cf8', color: 'white', fontSize: '11px',
+                                          backgroundColor: '#fafafa', color: '#09090b', fontSize: '11px',
                                           fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontFamily: 'inherit',
                                         }}>
                                           <Plus size={11} /> Add

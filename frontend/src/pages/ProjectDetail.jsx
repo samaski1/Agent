@@ -143,10 +143,10 @@ export default function ProjectDetail() {
 
           {/* AI Forecast & Planning Audit Panel */}
           <div style={{
-            border: '1px solid rgba(139, 92, 246, 0.22)',
+            border: '1px solid #27272a',
             borderRadius: '12px',
             padding: '16px',
-            backgroundColor: 'rgba(139, 92, 246, 0.04)',
+            background: '#121215',
             display: 'flex',
             flexDirection: 'column',
             gap: '12px'

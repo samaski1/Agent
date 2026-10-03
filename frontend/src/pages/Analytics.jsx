@@ -367,7 +367,7 @@ export default function Analytics() {
       </div>
 
       {/* AI Process Bottlenecks & Optimization Panel */}
-      <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px', border: '1px solid rgba(139, 92, 246, 0.22)', backgroundColor: 'rgba(139, 92, 246, 0.03)' }}>
+      <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px', border: '1px solid var(--border)', background: 'var(--bg-card)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Sparkles size={16} style={{ color: 'var(--accent)' }} />
           <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>AI Process Optimization & Bottleneck Scan</h2>
@@ -380,29 +380,29 @@ export default function Analytics() {
           {bottlenecks.map((b, idx) => (
             <div key={idx} style={{
               padding: '12px 16px', borderRadius: '10px',
-              backgroundColor: 'rgba(255, 255, 255, 0.02)',
-              border: '1px solid rgba(255, 255, 255, 0.04)',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
               display: 'flex', flexDirection: 'column', gap: '8px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{b.process}</span>
                 <span style={{
                   fontSize: '9px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px',
-                  backgroundColor: b.severity === 'Critical' ? 'rgba(239, 68, 68, 0.12)' : b.severity === 'High' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(245, 158, 11, 0.12)',
-                  color: b.severity === 'Critical' || b.severity === 'High' ? 'var(--danger)' : 'var(--warning)',
-                  border: b.severity === 'Critical' || b.severity === 'High' ? '1px solid rgba(239, 68, 68, 0.2)' : '1px solid rgba(245, 158, 11, 0.2)'
+                  backgroundColor: '#27272a',
+                  color: '#ffffff',
+                  border: '1px solid #3f3f46'
                 }}>
                   {b.severity}
                 </span>
               </div>
               <div style={{ display: 'flex', gap: '6px', alignItems: 'baseline' }}>
-                <span style={{ fontSize: '18px', fontWeight: 700, color: 'var(--warning)', fontFamily: 'var(--font-mono)' }}>{b.avgWaitDays} days</span>
+                <span style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>{b.avgWaitDays} days</span>
                 <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>avg turnaround (impacts {b.impactedProjects} projects)</span>
               </div>
               <div style={{
                 fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4,
-                padding: '6px 10px', borderRadius: '6px', backgroundColor: 'rgba(255, 255, 255, 0.01)',
-                border: '1px solid rgba(255, 255, 255, 0.03)'
+                padding: '6px 10px', borderRadius: '6px', backgroundColor: 'var(--bg-card)',
+                border: '1px solid var(--border)'
               }}>
                 <strong>Mitigation Strategy:</strong> {b.recommendation}
               </div>

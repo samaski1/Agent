@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { 
@@ -67,9 +67,9 @@ export default function SetPassword() {
     if (/\d/.test(pass)) score += 1;
     if (/[!@#$%^&*(),.?":{}|<>]/.test(pass)) score += 1;
 
-    if (score <= 2) return { score, label: 'Weak', color: '#f87171' };
-    if (score <= 4) return { score, label: 'Good', color: '#fbbf24' };
-    return { score, label: 'Strong (Enterprise Compliant)', color: '#86BC25' };
+    if (score <= 2) return { score, label: 'Weak', color: '#71717a' };
+    if (score <= 4) return { score, label: 'Good', color: '#a1a1aa' };
+    return { score, label: 'Strong (Enterprise Compliant)', color: '#fafafa' };
   };
 
   const strength = calculatePasswordStrength(password);
@@ -151,17 +151,17 @@ export default function SetPassword() {
             width: '44px',
             height: '44px',
             borderRadius: '12px',
-            backgroundColor: 'rgba(134, 188, 37, 0.15)',
-            border: '1px solid rgba(134, 188, 37, 0.3)',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
           }}>
-            <Cpu size={24} style={{ color: '#86BC25' }} />
+            <Cpu size={24} style={{ color: 'var(--text-primary)' }} />
           </div>
 
           <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-            Deloitte<span style={{ color: '#86BC25' }}>.</span> PMO Platform
+            Deloitte. PMO Platform
           </h1>
           <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: 0 }}>
             Account Activation & Password Setup
@@ -179,10 +179,10 @@ export default function SetPassword() {
         {!isValidating && errorMessage && !tokenInfo && (
           <div style={{
             padding: '16px',
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.25)',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
             borderRadius: '10px',
-            color: '#f87171',
+            color: 'var(--text-primary)',
             fontSize: '13px',
             display: 'flex',
             flexDirection: 'column',
@@ -216,7 +216,7 @@ export default function SetPassword() {
               justifyContent: 'space-between'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <UserCheck size={18} style={{ color: '#86BC25' }} />
+                <UserCheck size={18} style={{ color: 'var(--text-primary)' }} />
                 <div>
                   <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
                     {tokenInfo.name}
@@ -231,9 +231,9 @@ export default function SetPassword() {
                 fontWeight: 700,
                 padding: '3px 8px',
                 borderRadius: '6px',
-                backgroundColor: 'rgba(134, 188, 37, 0.15)',
-                color: '#86BC25',
-                border: '1px solid rgba(134, 188, 37, 0.3)'
+                backgroundColor: 'var(--bg-card)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border)'
               }}>
                 {tokenInfo.assignedRole}
               </span>
@@ -242,10 +242,10 @@ export default function SetPassword() {
             {errorMessage && (
               <div style={{
                 padding: '10px 14px',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid rgba(239, 68, 68, 0.25)',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
                 borderRadius: '8px',
-                color: '#f87171',
+                color: 'var(--text-primary)',
                 fontSize: '12px',
                 display: 'flex',
                 alignItems: 'center',
@@ -259,10 +259,10 @@ export default function SetPassword() {
             {successMessage && (
               <div style={{
                 padding: '10px 14px',
-                backgroundColor: 'rgba(134, 188, 37, 0.15)',
-                border: '1px solid rgba(134, 188, 37, 0.3)',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
                 borderRadius: '8px',
-                color: '#86BC25',
+                color: 'var(--text-primary)',
                 fontSize: '12px',
                 display: 'flex',
                 alignItems: 'center',
@@ -355,7 +355,7 @@ export default function SetPassword() {
                 style={{
                   width: '100%',
                   padding: '12px',
-                  backgroundColor: '#86BC25',
+                  backgroundColor: '#ffffff',
                   color: '#000000',
                   fontWeight: 700,
                   fontSize: '13.5px',

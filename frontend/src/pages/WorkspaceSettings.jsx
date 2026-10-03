@@ -1,11 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
 import { api } from '../services/api';
 import { canManageWorkspace } from '../utils/workspacePermissions';
 import {
-  Building2,
   ArrowLeft,
   Settings,
   Shield,
@@ -16,8 +15,7 @@ import {
   Archive,
   AlertTriangle,
   ShieldAlert,
-  Info,
-  CheckCircle2
+  Info
 } from 'lucide-react';
 
 export default function WorkspaceSettings() {
@@ -32,6 +30,9 @@ export default function WorkspaceSettings() {
   const [error, setError] = useState(null);
   const [hasCopiedCode, setHasCopiedCode] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const [confirmRegenOpen, setConfirmRegenOpen] = useState(false);
+  const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
+  const [isArchiving, setIsArchiving] = useState(false);
   const [usersList, setUsersList] = useState([]);
   const [selectedNewOwnerId, setSelectedNewOwnerId] = useState('');
   const [isTransferring, setIsTransferring] = useState(false);
@@ -147,8 +148,8 @@ export default function WorkspaceSettings() {
         <div style={{
           width: '36px',
           height: '36px',
-          border: '3px solid rgba(134, 188, 37, 0.2)',
-          borderTop: '3px solid #86bc25',
+          border: '3px solid #27272a',
+          borderTop: '3px solid #fafafa',
           borderRadius: '50%',
           animation: 'spin 1s linear infinite',
           marginBottom: '16px'
@@ -186,8 +187,9 @@ export default function WorkspaceSettings() {
             width: '52px',
             height: '52px',
             borderRadius: '50%',
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            color: 'var(--danger)',
+            backgroundColor: '#18181b',
+            border: '1px solid #27272a',
+            color: '#fafafa',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
@@ -334,7 +336,7 @@ export default function WorkspaceSettings() {
           alignItems: 'center',
           justifyContent: 'space-between',
           backgroundColor: 'var(--bg-surface)',
-          border: '1px solid rgba(134, 188, 37, 0.3)',
+          border: '1px solid #27272a',
           borderRadius: '8px',
           padding: '12px 16px'
         }}>
@@ -446,7 +448,7 @@ export default function WorkspaceSettings() {
       {/* SECTION 3: DANGER ZONE / ARCHIVING */}
       <div className="card" style={{
         padding: '24px',
-        border: '1px solid rgba(239, 68, 68, 0.3)',
+        border: '1px solid #3f3f46',
         backgroundColor: 'var(--bg-card)',
         borderRadius: '12px',
         display: 'flex',
@@ -454,8 +456,8 @@ export default function WorkspaceSettings() {
         gap: '16px'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <AlertTriangle size={20} style={{ color: 'var(--danger)' }} />
-          <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--danger)' }}>
+          <AlertTriangle size={20} style={{ color: 'var(--text-primary)' }} />
+          <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>
             Danger Zone
           </h3>
         </div>
@@ -486,9 +488,9 @@ export default function WorkspaceSettings() {
               onClick={() => setConfirmArchiveOpen(true)}
               disabled={isArchiving}
               style={{
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid rgba(239, 68, 68, 0.4)',
-                color: 'var(--danger)',
+                backgroundColor: '#27272a',
+                border: '1px solid #3f3f46',
+                color: '#fafafa',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
@@ -573,7 +575,7 @@ export default function WorkspaceSettings() {
         }}>
           <div className="modal" style={{
             backgroundColor: 'var(--bg-card)',
-            border: '1px solid rgba(239, 68, 68, 0.4)',
+            border: '1px solid #3f3f46',
             borderRadius: '12px',
             maxWidth: '460px',
             width: '100%',

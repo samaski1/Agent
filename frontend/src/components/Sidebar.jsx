@@ -89,35 +89,40 @@ export default function Sidebar() {
 
   return (
     <div className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
-      <Link to="/" className="sidebar-header" style={{ textDecoration: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 8px', marginBottom: '24px' }}>
-        <Cpu size={26} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+      <Link to="/" className="sidebar-header" style={{ textDecoration: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', padding: '8px', marginBottom: '16px' }}>
+        <div style={{
+          width: '32px',
+          height: '32px',
+          borderRadius: '8px',
+          backgroundColor: 'var(--bg-elevated)',
+          border: '1px solid var(--border)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0
+        }}>
+          <Cpu size={18} style={{ color: 'var(--text-primary)' }} />
+        </div>
         {!sidebarCollapsed && (
-          <div style={{ display: 'flex', alignItems: 'center', lineHeight: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', lineHeight: 1 }}>
             <span style={{ 
-              fontWeight: 800, 
-              fontSize: '24px', 
-              letterSpacing: '-0.04em', 
+              fontWeight: 700, 
+              fontSize: '17px', 
+              letterSpacing: '-0.02em', 
               color: 'var(--text-primary)'
             }}>
               Deloitte
             </span>
             <span style={{ 
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              backgroundColor: 'var(--accent)',
-              display: 'inline-block',
-              marginLeft: '2px',
-              alignSelf: 'flex-end',
-              transform: 'translateY(-3px)'
-            }} />
-            <span style={{ 
               fontSize: '11px', 
               fontWeight: 600, 
               color: 'var(--text-muted)',
-              letterSpacing: '0.1em',
-              marginLeft: '8px',
-              fontFamily: 'var(--font-mono)'
+              letterSpacing: '0.05em',
+              fontFamily: 'var(--font-mono)',
+              padding: '2px 6px',
+              borderRadius: '4px',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)'
             }}>
               PMO
             </span>
@@ -128,7 +133,15 @@ export default function Sidebar() {
       <button 
         className="btn btn-ghost btn-icon" 
         onClick={() => dispatch({ type: 'TOGGLE_SIDEBAR' })}
-        style={{ alignSelf: sidebarCollapsed ? 'center' : 'flex-end', marginBottom: '16px' }}
+        style={{ 
+          alignSelf: sidebarCollapsed ? 'center' : 'flex-end', 
+          marginBottom: '16px',
+          width: '28px',
+          height: '28px',
+          borderRadius: '6px',
+          border: '1px solid var(--border)',
+          background: 'rgba(255, 255, 255, 0.03)'
+        }}
       >
         {sidebarCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
       </button>
@@ -175,7 +188,7 @@ export default function Sidebar() {
             <img 
               src={currentUser.avatar_url} 
               alt={currentUser.name} 
-              style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} 
+              style={{ width: '28px', height: '28px', borderRadius: '6px', objectFit: 'cover', flexShrink: 0, border: '1px solid #27272a' }} 
             />
           ) : (
             <div className="avatar">
@@ -184,12 +197,14 @@ export default function Sidebar() {
           )}
           {!sidebarCollapsed && (
             <div className="user-info" style={{ flex: 1, minWidth: 0 }}>
-              <div className="user-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{currentUser.name}</div>
-              <div className="user-role" style={{ 
-                fontSize: '10.5px', 
-                fontWeight: 600, 
-                color: currentUser.role === 'PMO' ? '#00d4ff' : currentUser.role === 'Manager' ? '#a78bfa' : currentUser.role === 'Leadership' ? '#f472b6' : '#86bc25' 
-              }}>{currentUser.role}</div>
+              <div className="user-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px', fontWeight: 600 }}>{currentUser.name}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '2px' }}>
+                <span className="user-role" style={{ 
+                  fontSize: '11px', 
+                  fontWeight: 500, 
+                  color: '#a1a1aa'
+                }}>{currentUser.role}</span>
+              </div>
             </div>
           )}
           {!sidebarCollapsed && (

@@ -110,24 +110,78 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
 
       <div className="grid-4">
         <div className="metric-card">
-          <span className="metric-label">My Assigned Projects</span>
-          <span className="metric-value">{projects.length}</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Assigned Projects</span>
+            <FolderKanban size={16} style={{ color: 'var(--accent)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value">{projects.length}</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>initiatives</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, projects.length * 25)}%`, background: '#fafafa' }} />
+          </div>
         </div>
+
         <div className="metric-card">
-          <span className="metric-label">My Pending Tasks</span>
-          <span className="metric-value" style={{ color: pendingTasks.length > 0 ? 'var(--warning)' : 'inherit' }}>
-            {pendingTasks.length}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">My Pending Tasks</span>
+            <Activity size={16} style={{ color: pendingTasks.length > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: pendingTasks.length > 0 ? 'var(--text-primary)' : 'inherit' }}>
+              {pendingTasks.length}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {pendingTasks.length > 0 ? 'in progress' : 'all caught up'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ 
+              width: `${myTasks.length > 0 ? Math.round((pendingTasks.length / myTasks.length) * 100) : 0}%`, 
+              background: '#d4d4d8' 
+            }} />
+          </div>
         </div>
+
         <div className="metric-card">
-          <span className="metric-label">My Blocked Tasks</span>
-          <span className="metric-value" style={{ color: blockedTasks.length > 0 ? 'var(--danger)' : 'inherit' }}>
-            {blockedTasks.length}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">My Blocked Tasks</span>
+            <AlertTriangle size={16} style={{ color: blockedTasks.length > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: blockedTasks.length > 0 ? 'var(--text-primary)' : 'inherit' }}>
+              {blockedTasks.length}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {blockedTasks.length > 0 ? 'attention required' : 'no blockers'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ 
+              width: `${myTasks.length > 0 ? Math.round((blockedTasks.length / myTasks.length) * 100) : 0}%`, 
+              background: '#fafafa' 
+            }} />
+          </div>
         </div>
+
         <div className="metric-card">
-          <span className="metric-label">Completed Tasks</span>
-          <span className="metric-value" style={{ color: 'var(--success)' }}>{completedTasks.length}</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Completed Tasks</span>
+            <CheckCircle2 size={16} style={{ color: 'var(--text-primary)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: 'var(--text-primary)' }}>{completedTasks.length}</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {myTasks.length > 0 ? `${Math.round((completedTasks.length / myTasks.length) * 100)}% done` : 'done'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ 
+              width: `${myTasks.length > 0 ? Math.round((completedTasks.length / myTasks.length) * 100) : 0}%`, 
+              background: '#fafafa' 
+            }} />
+          </div>
         </div>
       </div>
 
@@ -198,11 +252,12 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
                     {depText && (
                       <div style={{ 
                         fontSize: '11px', 
-                        color: 'var(--danger)', 
+                        color: 'var(--text-primary)', 
                         display: 'flex', 
                         alignItems: 'center', 
                         gap: '6px',
-                        backgroundColor: 'rgba(248, 81, 73, 0.08)',
+                        backgroundColor: '#18181b',
+                        border: '1px solid #27272a',
                         padding: '6px 10px',
                         borderRadius: '4px'
                       }}>
@@ -387,24 +442,73 @@ function ManagerDashboard({ state, dispatch, navigate }) {
 
       <div className="grid-4">
         <div className="metric-card">
-          <span className="metric-label">Managed Portfolios</span>
-          <span className="metric-value">{projects.length}</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Managed Portfolios</span>
+            <FolderKanban size={16} style={{ color: 'var(--accent)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value">{projects.length}</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>initiatives</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, projects.length * 20)}%`, background: '#fafafa' }} />
+          </div>
         </div>
+
         <div className="metric-card">
-          <span className="metric-label">Team Task Backlog</span>
-          <span className="metric-value">{tasks.length}</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Team Task Backlog</span>
+            <Activity size={16} style={{ color: 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value">{tasks.length}</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>tasks tracked</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, tasks.length * 10)}%`, background: '#d4d4d8' }} />
+          </div>
         </div>
+
         <div className="metric-card">
-          <span className="metric-label">Open Escalations</span>
-          <span className="metric-value" style={{ color: openEscalations.length > 0 ? 'var(--danger)' : 'inherit' }}>
-            {openEscalations.length}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Open Escalations</span>
+            <Zap size={16} style={{ color: openEscalations.length > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: openEscalations.length > 0 ? 'var(--text-primary)' : 'inherit' }}>
+              {openEscalations.length}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {openEscalations.length > 0 ? 'requires triage' : 'all clear'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ 
+              width: `${Math.min(100, openEscalations.length * 33)}%`, 
+              background: '#fafafa' 
+            }} />
+          </div>
         </div>
+
         <div className="metric-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/silent-monitor')}>
-          <span className="metric-label">Blocked Tasks</span>
-          <span className="metric-value" style={{ color: blockedTasks.length > 0 ? 'var(--warning)' : 'inherit' }}>
-            {blockedTasks.length}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Blocked Tasks</span>
+            <AlertTriangle size={16} style={{ color: blockedTasks.length > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: blockedTasks.length > 0 ? 'var(--text-primary)' : 'inherit' }}>
+              {blockedTasks.length}
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {blockedTasks.length > 0 ? 'SLA monitor' : 'none'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ 
+              width: `${tasks.length > 0 ? Math.round((blockedTasks.length / tasks.length) * 100) : 0}%`, 
+              background: '#71717a' 
+            }} />
+          </div>
         </div>
       </div>
 
@@ -414,15 +518,15 @@ function ManagerDashboard({ state, dispatch, navigate }) {
           onClick={() => navigate('/silent-monitor')}
           style={{
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '12px 16px', borderRadius: '10px', cursor: 'pointer',
-            backgroundColor: 'rgba(239,68,68,0.06)',
-            border: '1px solid rgba(239,68,68,0.3)',
+            padding: '12px 16px', borderRadius: '8px', cursor: 'pointer',
+            backgroundColor: '#18181b',
+            border: '1px solid #3f3f46',
             transition: 'background 0.2s'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <span style={{ fontSize: '14px' }}>👁️</span>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#ef4444' }}>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#fafafa' }}>
               AI Silent Monitor:
             </span>
             <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
@@ -717,47 +821,87 @@ function LeadershipDashboard({ state, navigate }) {
 
       <div className="grid-4">
         <div className="metric-card">
-          <span className="metric-label">Portfolio Health Index</span>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-value" style={{ color: 'var(--success)' }}>{metrics.avgHealth}%</span>
-            <Sparkles size={16} style={{ color: 'var(--success)' }} />
+            <span className="metric-label">Portfolio Health Index</span>
+            <Sparkles size={16} style={{ color: 'var(--text-primary)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: 'var(--text-primary)' }}>{metrics.avgHealth}%</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>target: 90%</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.avgHealth)}%`, background: '#fafafa' }} />
           </div>
         </div>
 
         <div className="metric-card">
-          <span className="metric-label">Active Initiatives</span>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Active Initiatives</span>
+            <FolderKanban size={16} style={{ color: 'var(--accent)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
             <span className="metric-value">{projects.length}</span>
-            <FolderKanban size={16} className="text-secondary" />
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>initiatives</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, projects.length * 25)}%`, background: '#fafafa' }} />
           </div>
         </div>
 
         <div className="metric-card">
-          <span className="metric-label">Strategic Risks Flags</span>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-value" style={{ color: metrics.highRisks > 0 ? 'var(--danger)' : 'inherit' }}>
+            <span className="metric-label">Strategic Risks Flags</span>
+            <ShieldAlert size={16} style={{ color: metrics.highRisks > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: metrics.highRisks > 0 ? 'var(--text-primary)' : 'inherit' }}>
               {metrics.highRisks}
             </span>
-            <ShieldAlert size={16} style={{ color: 'var(--danger)' }} />
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {metrics.highRisks > 0 ? 'immediate escalation' : 'risk mitigated'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ 
+              width: `${Math.min(100, metrics.highRisks * 33)}%`, 
+              background: '#fafafa' 
+            }} />
           </div>
         </div>
 
         {ENABLE_FINANCIAL_METRICS ? (
           <div className="metric-card">
-            <span className="metric-label">Financial Utilization</span>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span className="metric-value" style={{ color: 'var(--accent)' }}>{metrics.budgetPct}%</span>
+              <span className="metric-label">Financial Utilization</span>
               <DollarSign size={16} style={{ color: 'var(--accent)' }} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+              <span className="metric-value" style={{ color: 'var(--accent)' }}>{metrics.budgetPct}%</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>budget spent</span>
+            </div>
+            <div className="metric-progress-track">
+              <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.budgetPct)}%`, background: '#d4d4d8' }} />
             </div>
           </div>
         ) : (
           <div className="metric-card">
-            <span className="metric-label">Open Escalations</span>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span className="metric-value" style={{ color: metrics.openEsc > 0 ? 'var(--danger)' : 'inherit' }}>
+              <span className="metric-label">Open Escalations</span>
+              <Zap size={16} style={{ color: metrics.openEsc > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+              <span className="metric-value" style={{ color: metrics.openEsc > 0 ? 'var(--text-primary)' : 'inherit' }}>
                 {metrics.openEsc}
               </span>
-              <Zap size={16} style={{ color: 'var(--danger)' }} />
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                {metrics.openEsc > 0 ? 'pending sign-off' : 'none'}
+              </span>
+            </div>
+            <div className="metric-progress-track">
+              <div className="metric-progress-fill" style={{ 
+                width: `${Math.min(100, metrics.openEsc * 33)}%`, 
+                background: '#fafafa' 
+              }} />
             </div>
           </div>
         )}
@@ -766,8 +910,10 @@ function LeadershipDashboard({ state, navigate }) {
       {/* AI Performance Insights Row */}
       <div style={{
         display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px',
-        border: '1px solid rgba(139, 92, 246, 0.18)', borderRadius: '12px', padding: '12px 18px',
-        backgroundColor: 'rgba(139, 92, 246, 0.02)', alignItems: 'center'
+        border: '1px solid #27272a', borderRadius: '12px', padding: '14px 20px',
+        background: '#121215',
+        boxShadow: 'none',
+        alignItems: 'center'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <Sparkles size={16} style={{ color: 'var(--accent)' }} />
@@ -941,14 +1087,16 @@ function PmoDashboard({ state, navigate }) {
           onClick={() => navigate('/silent-monitor')}
           style={{
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '12px 16px', borderRadius: '10px', cursor: 'pointer',
-            backgroundColor: 'rgba(239,68,68,0.06)',
-            border: '1px solid rgba(239,68,68,0.3)'
+            padding: '12px 18px', borderRadius: '8px', cursor: 'pointer',
+            backgroundColor: '#18181b',
+            border: '1px solid #3f3f46',
+            backdropFilter: 'blur(8px)',
+            boxShadow: 'none'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <span style={{ fontSize: '14px' }}>👁️</span>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#ef4444' }}>AI Silent Monitor:</span>
+            <span style={{ fontSize: '13px', fontWeight: 700, color: '#fafafa' }}>AI Silent Monitor:</span>
             <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
               {state.silentMonitorAlerts.filter(a => a.classification === 'Critical Stall').length > 0 &&
                 `${state.silentMonitorAlerts.filter(a => a.classification === 'Critical Stall').length} Critical Stall${state.silentMonitorAlerts.filter(a => a.classification === 'Critical Stall').length !== 1 ? 's' : ''} · `
@@ -956,57 +1104,99 @@ function PmoDashboard({ state, navigate }) {
               {state.silentMonitorAlerts.length} task{state.silentMonitorAlerts.length !== 1 ? 's' : ''} flagged as silent or stalled
             </span>
           </div>
-          <span style={{ fontSize: '11px', color: 'var(--accent-cyan)', fontWeight: 600 }}>View Monitor →</span>
+          <span style={{ fontSize: '11px', color: 'var(--text-primary)', fontWeight: 600 }}>View Monitor →</span>
         </div>
       )}
 
       <div className="grid-5">
         <div className="metric-card">
-          <span className="metric-label">Active Projects</span>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="metric-label">Active Projects</span>
+            <FolderKanban size={16} style={{ color: 'var(--accent)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
             <span className="metric-value">{metrics.totalProjects}</span>
-            <FolderKanban size={16} className="text-secondary" />
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>initiatives</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.totalProjects * 20)}%`, background: '#fafafa' }} />
           </div>
         </div>
 
         <div className="metric-card">
-          <span className="metric-label">Projects At Risk</span>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-value" style={{ color: metrics.atRisk > 0 ? 'var(--warning)' : 'inherit' }}>
+            <span className="metric-label">Projects At Risk</span>
+            <AlertTriangle size={16} style={{ color: metrics.atRisk > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: metrics.atRisk > 0 ? 'var(--text-primary)' : 'inherit' }}>
               {metrics.atRisk}
             </span>
-            <AlertTriangle size={16} style={{ color: 'var(--warning)' }} />
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {metrics.atRisk > 0 ? 'requires review' : 'all healthy'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ 
+              width: `${metrics.totalProjects > 0 ? Math.round((metrics.atRisk / metrics.totalProjects) * 100) : 0}%`, 
+              background: '#71717a' 
+            }} />
           </div>
         </div>
 
         <div className="metric-card">
-          <span className="metric-label">Overdue Tasks</span>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-value" style={{ color: metrics.overdueTasks > 0 ? 'var(--danger)' : 'inherit' }}>
+            <span className="metric-label">Overdue Tasks</span>
+            <CheckSquare size={16} style={{ color: metrics.overdueTasks > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: metrics.overdueTasks > 0 ? 'var(--text-primary)' : 'inherit' }}>
               {metrics.overdueTasks}
             </span>
-            <CheckSquare size={16} style={{ color: 'var(--danger)' }} />
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {metrics.overdueTasks > 0 ? 'SLA breach' : 'on schedule'}
+            </span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ 
+              width: `${metrics.totalTasks > 0 ? Math.min(100, Math.round((metrics.overdueTasks / metrics.totalTasks) * 100)) : 0}%`, 
+              background: '#fafafa' 
+            }} />
           </div>
         </div>
 
         <div className="metric-card">
-          <span className="metric-label">Open Escalations</span>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-value" style={{ color: metrics.openEsc > 0 ? 'var(--danger)' : 'inherit' }}>
+            <span className="metric-label">Open Escalations</span>
+            <Zap size={16} style={{ color: metrics.openEsc > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: metrics.openEsc > 0 ? 'var(--text-primary)' : 'inherit' }}>
               {metrics.openEsc}
             </span>
-            <Zap size={16} style={{ color: 'var(--danger)' }} />
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {metrics.blockedTasks} blocked
+            </span>
           </div>
-          <span style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
-            {metrics.blockedTasks} blocked task{metrics.blockedTasks === 1 ? '' : 's'} tracked
-          </span>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ 
+              width: `${Math.min(100, metrics.openEsc * 33)}%`, 
+              background: '#fafafa' 
+            }} />
+          </div>
         </div>
 
         <div className="metric-card">
-          <span className="metric-label">Portfolio Health Index</span>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-value" style={{ color: 'var(--success)' }}>{metrics.avgHealth}%</span>
-            <Sparkles size={16} style={{ color: 'var(--success)' }} />
+            <span className="metric-label">Portfolio Health Index</span>
+            <Sparkles size={16} style={{ color: 'var(--text-primary)' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
+            <span className="metric-value" style={{ color: 'var(--text-primary)' }}>{metrics.avgHealth}%</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>target: 90%</span>
+          </div>
+          <div className="metric-progress-track">
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.avgHealth)}%`, background: '#fafafa' }} />
           </div>
         </div>
       </div>
@@ -1014,12 +1204,14 @@ function PmoDashboard({ state, navigate }) {
       {/* AI Performance Insights Row */}
       <div style={{
         display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px',
-        border: '1px solid rgba(139, 92, 246, 0.18)', borderRadius: '12px', padding: '12px 18px',
-        backgroundColor: 'rgba(139, 92, 246, 0.02)', alignItems: 'center'
+        border: '1px solid #27272a', borderRadius: '12px', padding: '14px 20px',
+        background: '#121215',
+        boxShadow: 'none',
+        alignItems: 'center'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <Sparkles size={16} style={{ color: 'var(--accent)' }} />
-          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>AI Learning Engine Insights:</span>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>AI Learning Engine Insights:</span>
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
           Estimation Accuracy: <strong style={{ color: 'var(--accent-cyan)' }}>{executiveInsights.avgEstimationAccuracy}%</strong>

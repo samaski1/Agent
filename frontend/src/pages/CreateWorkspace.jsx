@@ -128,11 +128,12 @@ export default function CreateWorkspace() {
             width: '56px',
             height: '56px',
             borderRadius: '50%',
-            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+            backgroundColor: '#18181b',
+            border: '1px solid #27272a',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: 'var(--success)'
+            color: '#fafafa'
           }}>
             <CheckCircle2 size={32} />
           </div>
@@ -150,7 +151,7 @@ export default function CreateWorkspace() {
           <div style={{
             width: '100%',
             backgroundColor: 'var(--bg-surface)',
-            border: '1px solid rgba(134, 188, 37, 0.3)',
+            border: '1px solid #27272a',
             borderRadius: '8px',
             padding: '20px',
             display: 'flex',
@@ -279,9 +280,9 @@ export default function CreateWorkspace() {
           <div style={{
             padding: '12px 16px',
             borderRadius: '6px',
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.2)',
-            color: 'var(--danger)',
+            backgroundColor: '#18181b',
+            border: '1px solid #3f3f46',
+            color: '#fafafa',
             fontSize: '12.5px',
             marginBottom: '20px'
           }}>
@@ -357,13 +358,13 @@ export default function CreateWorkspace() {
                     style={{
                       padding: '12px',
                       borderRadius: '8px',
-                      border: isSelected ? '1.5px solid var(--accent)' : '1px solid var(--border)',
-                      backgroundColor: isSelected ? 'rgba(134, 188, 37, 0.08)' : 'var(--bg-surface)',
+                      border: isSelected ? '1.5px solid #fafafa' : '1px solid var(--border)',
+                      backgroundColor: isSelected ? '#18181b' : 'var(--bg-surface)',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease'
                     }}
                   >
-                    <div style={{ fontSize: '12.5px', fontWeight: 600, color: isSelected ? 'var(--accent)' : 'var(--text-primary)', marginBottom: '4px' }}>
+                    <div style={{ fontSize: '12.5px', fontWeight: 600, color: isSelected ? '#fafafa' : 'var(--text-primary)', marginBottom: '4px' }}>
                       {t.title}
                     </div>
                     <div style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>

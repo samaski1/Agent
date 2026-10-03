@@ -101,10 +101,10 @@ export default function Reports() {
             <div style={{
               padding: '10px',
               borderRadius: '8px',
-              backgroundColor: 'rgba(99,102,241,0.12)',
-              border: '1px solid rgba(99,102,241,0.25)',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
               display: 'flex',
-              color: '#818cf8',
+              color: 'var(--text-primary)',
               flexShrink: 0
             }}>
               <FileText size={18} />
@@ -120,11 +120,11 @@ export default function Reports() {
             <button className="btn btn-primary" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }} onClick={() => handleExportProjects('csv')}>
               <Download size={12} /> CSV
             </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }} onClick={() => handleExportProjects('word')}>
-              <span style={{ color: '#0078d4', fontWeight: 'bold' }}>W</span> Word
+            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportProjects('word')}>
+              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>W</span> Word
             </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }} onClick={() => handleExportProjects('pdf')}>
-              <span style={{ color: '#f85149', fontWeight: 'bold' }}>PDF</span> PDF
+            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportProjects('pdf')}>
+              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>PDF</span> PDF
             </button>
           </div>
         </div>
@@ -136,10 +136,10 @@ export default function Reports() {
             <div style={{
               padding: '10px',
               borderRadius: '8px',
-              backgroundColor: 'rgba(99,102,241,0.12)',
-              border: '1px solid rgba(99,102,241,0.25)',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
               display: 'flex',
-              color: '#818cf8',
+              color: 'var(--text-primary)',
               flexShrink: 0
             }}>
               <FileText size={18} />
@@ -155,11 +155,11 @@ export default function Reports() {
             <button className="btn btn-primary" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }} onClick={() => handleExportResources('csv')}>
               <Download size={12} /> CSV
             </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }} onClick={() => handleExportResources('word')}>
-              <span style={{ color: '#0078d4', fontWeight: 'bold' }}>W</span> Word
+            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportResources('word')}>
+              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>W</span> Word
             </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }} onClick={() => handleExportResources('pdf')}>
-              <span style={{ color: '#f85149', fontWeight: 'bold' }}>PDF</span> PDF
+            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportResources('pdf')}>
+              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>PDF</span> PDF
             </button>
           </div>
         </div>
@@ -170,10 +170,10 @@ export default function Reports() {
             <div style={{
               padding: '10px',
               borderRadius: '8px',
-              backgroundColor: 'rgba(99,102,241,0.12)',
-              border: '1px solid rgba(99,102,241,0.25)',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
               display: 'flex',
-              color: '#818cf8',
+              color: 'var(--text-primary)',
               flexShrink: 0
             }}>
               <FileText size={18} />
@@ -189,11 +189,11 @@ export default function Reports() {
             <button className="btn btn-primary" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }} onClick={() => handleExportTasks('csv')}>
               <Download size={12} /> CSV
             </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }} onClick={() => handleExportTasks('word')}>
-              <span style={{ color: '#0078d4', fontWeight: 'bold' }}>W</span> Word
+            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportTasks('word')}>
+              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>W</span> Word
             </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }} onClick={() => handleExportTasks('pdf')}>
-              <span style={{ color: '#f85149', fontWeight: 'bold' }}>PDF</span> PDF
+            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportTasks('pdf')}>
+              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>PDF</span> PDF
             </button>
           </div>
         </div>
@@ -204,10 +204,10 @@ export default function Reports() {
             <div style={{
               padding: '10px',
               borderRadius: '8px',
-              backgroundColor: 'rgba(99,102,241,0.12)',
-              border: '1px solid rgba(99,102,241,0.25)',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
               display: 'flex',
-              color: '#818cf8',
+              color: 'var(--text-primary)',
               flexShrink: 0
             }}>
               <FileText size={18} />
@@ -223,11 +223,11 @@ export default function Reports() {
             <button className="btn btn-primary" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }} onClick={() => handleExportRisks('csv')}>
               <Download size={12} /> CSV
             </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }} onClick={() => handleExportRisks('word')}>
-              <span style={{ color: '#0078d4', fontWeight: 'bold' }}>W</span> Word
+            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportRisks('word')}>
+              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>W</span> Word
             </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }} onClick={() => handleExportRisks('pdf')}>
-              <span style={{ color: '#f85149', fontWeight: 'bold' }}>PDF</span> PDF
+            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportRisks('pdf')}>
+              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>PDF</span> PDF
             </button>
           </div>
         </div>

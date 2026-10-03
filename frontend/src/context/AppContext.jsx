@@ -67,6 +67,20 @@ const getInitialState = () => {
     if (storedWsId) {
       stateObj.activeWorkspaceId = storedWsId;
     }
+
+    if (typeof document !== 'undefined') {
+      if (stateObj.theme === 'light') {
+        document.body?.classList?.add('light-theme');
+        document.documentElement?.classList?.remove('dark');
+        document.documentElement?.classList?.add('light');
+        document.documentElement?.setAttribute('data-theme', 'light');
+      } else {
+        document.body?.classList?.remove('light-theme');
+        document.documentElement?.classList?.add('dark');
+        document.documentElement?.classList?.remove('light');
+        document.documentElement?.setAttribute('data-theme', 'dark');
+      }
+    }
   } catch (error) {
     console.error('Failed to parse localStorage UI/user settings:', error);
   }
@@ -919,11 +933,11 @@ function FullPageLoader({ theme = 'dark' }) {
     };
   }, []);
 
-  const bg = isLight ? '#f8fafc' : '#070913';
-  const textColor = isLight ? '#0f172a' : '#ffffff';
-  const subTextColor = isLight ? '#475569' : '#94a3b8';
-  const cardBg = isLight ? 'rgba(255, 255, 255, 0.9)' : 'rgba(15, 23, 42, 0.75)';
-  const borderColor = isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.12)';
+  const bg = isLight ? '#ffffff' : '#09090b';
+  const textColor = isLight ? '#09090b' : '#fafafa';
+  const subTextColor = isLight ? '#71717a' : '#a1a1aa';
+  const cardBg = isLight ? '#ffffff' : '#121215';
+  const borderColor = isLight ? '#e4e4e7' : '#27272a';
 
   return (
     <div style={{
@@ -934,9 +948,6 @@ function FullPageLoader({ theme = 'dark' }) {
       minHeight: '100vh',
       width: '100vw',
       backgroundColor: bg,
-      backgroundImage: isLight 
-        ? 'radial-gradient(circle at 50% 45%, rgba(134, 188, 37, 0.1) 0%, rgba(248, 250, 252, 1) 75%)'
-        : 'radial-gradient(circle at 50% 45%, rgba(134, 188, 37, 0.16) 0%, rgba(16, 185, 129, 0.06) 40%, rgba(7, 9, 19, 1) 80%)',
       color: textColor,
       fontFamily: 'system-ui, -apple-system, sans-serif',
       position: 'fixed',
@@ -948,14 +959,14 @@ function FullPageLoader({ theme = 'dark' }) {
       {/* Background Ambient Grid */}
       <div className={`loader-ambient-grid ${isLight ? 'light' : ''}`} />
 
-      {/* Central Deloitte Radar Orb */}
+      {/* Central Radar Orb */}
       <div style={{ position: 'relative', width: '130px', height: '130px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '32px', zIndex: 2 }}>
         {/* Radar Ring 1 */}
         <div style={{
           position: 'absolute',
           inset: '-12px',
           borderRadius: '50%',
-          border: '1px solid rgba(134, 188, 37, 0.25)',
+          border: '1px solid #27272a',
           animation: 'radarPulse 2.4s ease-in-out infinite'
         }} />
 
@@ -964,20 +975,20 @@ function FullPageLoader({ theme = 'dark' }) {
           position: 'absolute',
           inset: '-4px',
           borderRadius: '50%',
-          border: '2px dashed rgba(134, 188, 37, 0.45)',
+          border: '2px dashed #3f3f46',
           animation: 'radarSpinRev 10s linear infinite'
         }} />
 
-        {/* Radar Ring 3 - Glowing Green Arc */}
+        {/* Radar Ring 3 - Monochrome Arc */}
         <div style={{
           position: 'absolute',
           inset: '2px',
           borderRadius: '50%',
           border: '3px solid transparent',
-          borderTopColor: '#86bc25',
-          borderRightColor: '#10b981',
+          borderTopColor: '#fafafa',
+          borderRightColor: '#71717a',
           animation: 'radarSpinFor 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite',
-          boxShadow: '0 0 20px rgba(134, 188, 37, 0.4)'
+          boxShadow: 'none'
         }} />
 
         {/* Glass Core */}
@@ -985,38 +996,35 @@ function FullPageLoader({ theme = 'dark' }) {
           width: '78px',
           height: '78px',
           borderRadius: '50%',
-          backgroundColor: isLight ? 'rgba(255, 255, 255, 0.95)' : 'rgba(15, 23, 42, 0.9)',
-          backdropFilter: 'blur(12px)',
+          backgroundColor: isLight ? '#ffffff' : '#121215',
           border: `1px solid ${borderColor}`,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          boxShadow: isLight ? '0 10px 30px rgba(134, 188, 37, 0.2)' : 'inset 0 0 20px rgba(134, 188, 37, 0.25), 0 10px 30px rgba(0,0,0,0.6)',
+          boxShadow: '0 10px 30px rgba(0,0,0,0.6)',
           zIndex: 3
         }}>
-          <Cpu size={28} style={{ color: '#86bc25', filter: 'drop-shadow(0 0 10px rgba(134, 188, 37, 0.9))', animation: 'coreBeat 1.4s ease-in-out infinite alternate' }} />
+          <Cpu size={28} style={{ color: '#fafafa' }} />
           <span style={{ fontSize: '11px', fontWeight: 800, color: textColor, marginTop: '2px', fontFamily: 'monospace' }}>
             {progress}%
           </span>
         </div>
       </div>
 
-      {/* Deloitte Brand Header */}
+      {/* Brand Header */}
       <div style={{ textAlign: 'center', marginBottom: '20px', zIndex: 2 }}>
         <div style={{
-          fontSize: '30px',
-          fontWeight: 900,
+          fontSize: '26px',
+          fontWeight: 800,
           letterSpacing: '-0.02em',
           color: textColor,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '2px'
+          gap: '8px'
         }}>
-          <span>Deloitte</span>
-          <span style={{ color: '#86bc25', fontSize: '38px', lineHeight: '0.4', fontWeight: 900 }}>.</span>
-          <span style={{ fontWeight: 300, marginLeft: '8px', opacity: 0.9, fontSize: '24px', letterSpacing: '0.08em' }}>PMO</span>
+          <span>DELOITTE PMO WORKSPACE</span>
         </div>
       </div>
 
@@ -1038,8 +1046,8 @@ function FullPageLoader({ theme = 'dark' }) {
           bottom: 0,
           width: `${progress}%`,
           borderRadius: '999px',
-          background: 'linear-gradient(90deg, #86bc25 0%, #10b981 100%)',
-          boxShadow: '0 0 12px rgba(134, 188, 37, 0.8)',
+          background: isLight ? '#09090b' : '#fafafa',
+          boxShadow: 'none',
           transition: 'width 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
         }} />
       </div>
@@ -1061,7 +1069,7 @@ function FullPageLoader({ theme = 'dark' }) {
           fontSize: '11px',
           fontWeight: 600,
           fontFamily: 'SFMono-Regular, Consolas, monospace',
-          color: '#86bc25',
+          color: '#a1a1aa',
           letterSpacing: '0.02em',
           whiteSpace: 'nowrap',
           overflow: 'hidden',
@@ -1087,8 +1095,8 @@ function FullPageLoader({ theme = 'dark' }) {
         boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)',
         zIndex: 2
       }}>
-        <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#86bc25', boxShadow: '0 0 8px #86bc25', animation: 'coreBeat 1s infinite alternate' }} />
-        Deloitte Enterprise AI Gateway Active
+        <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: isLight ? '#09090b' : '#fafafa' }} />
+        Deloitte PMO Workspace Synchronized
       </div>
 
       <style>{`
@@ -1104,8 +1112,8 @@ function FullPageLoader({ theme = 'dark' }) {
           100% { transform: scale(0.92); opacity: 0.3; }
         }
         @keyframes coreBeat {
-          0% { transform: scale(0.92); filter: drop-shadow(0 0 6px rgba(134, 188, 37, 0.6)); }
-          100% { transform: scale(1.08); filter: drop-shadow(0 0 14px rgba(134, 188, 37, 1)); }
+          0% { transform: scale(0.95); opacity: 0.8; }
+          100% { transform: scale(1.05); opacity: 1; }
         }
         .loader-ambient-grid {
           position: absolute;
@@ -1304,8 +1312,14 @@ export function AppProvider({ children }) {
     // Synchronize document theme class
     if (state.theme === 'light') {
       document.body.classList.add('light-theme');
+      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.add('light');
+      document.documentElement.setAttribute('data-theme', 'light');
     } else {
       document.body.classList.remove('light-theme');
+      document.documentElement.classList.add('dark');
+      document.documentElement.classList.remove('light');
+      document.documentElement.setAttribute('data-theme', 'dark');
     }
   }, [state.theme, state.sidebarCollapsed, state.aiAdvisorOpen, state.activeProjectId]);
 

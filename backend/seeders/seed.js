@@ -538,18 +538,22 @@ async function seedDatabase({ force = false } = {}) {
 
     // 23. Seed Default Workspace and assign projects and users
     console.log('[Seeder] Ensuring default workspace and memberships...');
-    let legacyWs = await Workspace.findOne({ where: { name: 'Legacy PMO Workspace' } }) ||
+    let legacyWs = await Workspace.findOne({ where: { name: 'Deloitte PMO Workspace' } }) ||
+                   await Workspace.findOne({ where: { name: 'Legacy PMO Workspace' } }) ||
                    await Workspace.findOne({ where: { workspace_code: 'PMO1-LEG8' } });
     if (!legacyWs) {
       const creatorUser = (await User.findByPk('u1')) ? 'u1' : ((await User.findOne())?.id || 'u1');
       legacyWs = await Workspace.create({
-        name: 'Legacy PMO Workspace',
+        name: 'Deloitte PMO Workspace',
         description: 'Default workspace for pre-existing system projects.',
         workspace_code: 'PMO1-LEG8',
         created_by: creatorUser,
         status: 'active'
       });
-      console.log(`[Seeder] Created Legacy PMO Workspace (${legacyWs.id})`);
+      console.log(`[Seeder] Created Deloitte PMO Workspace (${legacyWs.id})`);
+    } else if (legacyWs.name === 'Legacy PMO Workspace') {
+      legacyWs.name = 'Deloitte PMO Workspace';
+      await legacyWs.save();
     }
 
     // Assign all projects without workspace_id

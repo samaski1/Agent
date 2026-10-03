@@ -67,20 +67,20 @@ export default function BoardDeck() {
   }
   body { 
     font-family: 'Segoe UI', Arial, sans-serif; 
-    color: #1f2937; 
+    color: #09090b; 
     line-height: 1.4; 
     padding: 0;
     margin: 0;
   }
   h1 { 
-    color: #4f46e5; 
+    color: #09090b; 
     font-size: 18pt; 
     font-weight: bold; 
     margin-bottom: 2pt;
     margin-top: 0;
   }
   .subtitle { 
-    color: #4b5563; 
+    color: #52525b; 
     font-size: 10pt; 
     margin-bottom: 12pt;
   }
@@ -102,15 +102,15 @@ export default function BoardDeck() {
   .column-title {
     font-size: 10pt;
     font-weight: bold;
-    color: #374151;
+    color: #09090b;
     text-transform: uppercase;
-    border-bottom: 2px solid #cbd5e0;
+    border-bottom: 2px solid #d4d4d8;
     padding-bottom: 4pt;
     margin-bottom: 8pt;
   }
   .item-card {
     background-color: #f9fafb;
-    border: 1px solid #cbd5e0;
+    border: 1px solid #d4d4d8;
     padding: 8pt;
     border-radius: 4pt;
     margin-bottom: 8pt;
@@ -121,34 +121,34 @@ export default function BoardDeck() {
     padding: 2pt 4pt;
     border-radius: 3pt;
   }
-  .badge-success { background-color: #d1fae5; color: #065f46; }
-  .badge-danger { background-color: #fee2e2; color: #991b1b; }
-  .badge-warning { background-color: #fef3c7; color: #92400e; }
+  .badge-success { background-color: #f4f4f5; color: #18181b; }
+  .badge-danger { background-color: #e4e4e7; color: #09090b; }
+  .badge-warning { background-color: #f4f4f5; color: #27272a; }
   .financial-box {
     background-color: #f9fafb;
-    border: 1px solid #cbd5e0;
+    border: 1px solid #d4d4d8;
     padding: 12pt;
     border-radius: 4pt;
   }
   .kpi-title {
     font-size: 8.5pt;
-    color: #6b7280;
+    color: #71717a;
     text-transform: uppercase;
   }
   .kpi-val {
     font-size: 16pt;
     font-weight: bold;
-    color: #111827;
+    color: #09090b;
     margin-top: 2pt;
     margin-bottom: 8pt;
     font-family: Consolas, monospace;
   }
   .footer {
     margin-top: 20pt;
-    border-top: 1px solid #cbd5e0;
+    border-top: 1px solid #d4d4d8;
     padding-top: 8pt;
     font-size: 8pt;
-    color: #9ca3af;
+    color: #71717a;
   }
 </style>
 </head>
@@ -160,7 +160,7 @@ export default function BoardDeck() {
           <h1>IndusBank Commercial Asset Delivery Summary</h1>
           <div class="subtitle">Portfolio Health Board Deck Summary</div>
         </td>
-        <td style="text-align: right; font-size: 8.5pt; color: #9ca3af; font-family: monospace;">
+        <td style="text-align: right; font-size: 8.5pt; color: #71717a; font-family: monospace;">
           DATE: ${new Date().toLocaleDateString('en-IN')}<br>
           SYSTEM: NEXUS AI AGARM
         </td>
@@ -184,8 +184,8 @@ export default function BoardDeck() {
                   </td>
                 </tr>
               </table>
-              <div style="font-size: 8.5pt; color: #4b5563; margin-bottom: 4pt;">${p.name}</div>
-              <div style="font-size: 8.5pt; color: #4b5563;">Progress: <strong>${p.progress}%</strong></div>
+              <div style="font-size: 8.5pt; color: #52525b; margin-bottom: 4pt;">${p.name}</div>
+              <div style="font-size: 8.5pt; color: #52525b;">Progress: <strong>${p.progress}%</strong></div>
             </div>
           `).join('')}
         </td>
@@ -199,14 +199,14 @@ export default function BoardDeck() {
               <div class="item-card">
                 <table style="width:100%; border:none; margin-bottom: 4pt;">
                   <tr>
-                    <td style="font-weight: bold; font-size: 9pt; padding:0; color: #111827;">${r.title}</td>
+                    <td style="font-weight: bold; font-size: 9pt; padding:0; color: #09090b;">${r.title}</td>
                     <td style="text-align: right; padding:0;">
                       <span class="badge ${r.score > 8 ? 'badge-danger' : 'badge-warning'}">SEV ${r.score}</span>
                     </td>
                   </tr>
                 </table>
-                <div style="font-size: 8pt; color: #4b5563; line-height: 1.3;">Mitigation: ${r.mitigation}</div>
-                ${p ? `<div style="font-size: 7.5pt; font-family: monospace; color:#6b7280; margin-top: 4pt;">Scope: ${p.code}</div>` : ''}
+                <div style="font-size: 8pt; color: #52525b; line-height: 1.3;">Mitigation: ${r.mitigation}</div>
+                ${p ? `<div style="font-size: 7.5pt; font-family: monospace; color:#71717a; margin-top: 4pt;">Scope: ${p.code}</div>` : ''}
               </div>
             `;
           }).join('')}
@@ -220,13 +220,13 @@ export default function BoardDeck() {
             <div class="kpi-val">₹5.20 Crores</div>
             
             <span class="kpi-title">Spent to Date</span>
-            <div class="kpi-val" style="color: #4f46e5;">₹3.25 Crores</div>
+            <div class="kpi-val" style="color: #09090b;">₹3.25 Crores</div>
             
-            <div style="font-size: 9pt; color: #374151; margin-top: 4pt;">
+            <div style="font-size: 9pt; color: #09090b; margin-top: 4pt;">
               Utilization Rate: <strong>62.5%</strong>
             </div>
             
-            <div style="margin-top: 15pt; padding: 6pt; border-radius: 4pt; background-color: #e0f2fe; border: 1px dashed #bae6fd; font-size: 8pt; color: #0369a1;">
+            <div style="margin-top: 15pt; padding: 6pt; border-radius: 4pt; background-color: #f4f4f5; border: 1px dashed #d4d4d8; font-size: 8pt; color: #27272a;">
               🛡️ Finances synchronized with banking ledger assets.
             </div>
           </div>
@@ -234,10 +234,10 @@ export default function BoardDeck() {
       </tr>
     </table>
 
-    <table class="footer" style="width:100%; border-top: 1px solid #cbd5e0; padding-top: 8pt; margin-top: 20pt;">
+    <table class="footer" style="width:100%; border-top: 1px solid #d4d4d8; padding-top: 8pt; margin-top: 20pt;">
       <tr>
-        <td style="font-size: 8pt; color: #9ca3af;">INDUSBANK PMO GOVERNANCE COUNCIL REPORT</td>
-        <td style="text-align: right; font-size: 8pt; color: #9ca3af;">CONFIDENTIAL - FOR BOARD USE ONLY</td>
+        <td style="font-size: 8pt; color: #71717a;">INDUSBANK PMO GOVERNANCE COUNCIL REPORT</td>
+        <td style="text-align: right; font-size: 8pt; color: #71717a;">CONFIDENTIAL - FOR BOARD USE ONLY</td>
       </tr>
     </table>
   </div>
@@ -282,7 +282,7 @@ export default function BoardDeck() {
   }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    color: #1f2937;
+    color: #09090b;
     background: #ffffff;
     line-height: 1.4;
     padding: 10px;
@@ -305,20 +305,20 @@ export default function BoardDeck() {
     align-items: flex-end;
   }
   h1 {
-    color: #4f46e5;
+    color: #09090b;
     font-size: 20px;
     font-weight: 800;
     margin: 0;
     letter-spacing: -0.02em;
   }
   .subtitle {
-    color: #4b5563;
+    color: #52525b;
     font-size: 11px;
     margin-top: 3px;
   }
   .meta {
     font-size: 9px;
-    color: #9ca3af;
+    color: #71717a;
     font-family: monospace;
     text-align: right;
   }
@@ -330,11 +330,11 @@ export default function BoardDeck() {
   .column-title {
     font-size: 11px;
     font-weight: 700;
-    color: #4b5563;
+    color: #09090b;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     margin-bottom: 10px;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid #d4d4d8;
     padding-bottom: 6px;
   }
   .col {
@@ -358,9 +358,9 @@ export default function BoardDeck() {
     border-radius: 4px;
     display: inline-block;
   }
-  .badge-success { background: #d1fae5; color: #065f46; }
-  .badge-danger { background: #fee2e2; color: #991b1b; }
-  .badge-warning { background: #fef3c7; color: #92400e; }
+  .badge-success { background: #f4f4f5; color: #18181b; }
+  .badge-danger { background: #e4e4e7; color: #09090b; }
+  .badge-warning { background: #f4f4f5; color: #27272a; }
   .progress-container {
     display: flex;
     align-items: center;
@@ -375,7 +375,7 @@ export default function BoardDeck() {
   }
   .progress-fill {
     height: 100%;
-    background: #4f46e5;
+    background: #09090b;
     border-radius: 3px;
   }
   .financial-card {
@@ -390,14 +390,14 @@ export default function BoardDeck() {
   }
   .kpi-title {
     font-size: 10px;
-    color: #6b7280;
+    color: #71717a;
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
   .kpi-value {
     font-size: 18px;
     font-weight: 800;
-    color: #111827;
+    color: #09090b;
     margin-top: 2px;
     font-family: monospace;
   }
@@ -405,10 +405,10 @@ export default function BoardDeck() {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-top: 1px solid #e5e7eb;
+    border-top: 1px solid #d4d4d8;
     padding-top: 12px;
     font-size: 9px;
-    color: #9ca3af;
+    color: #71717a;
   }
 </style>
 </head>
@@ -437,14 +437,14 @@ export default function BoardDeck() {
                 ${p.health.toUpperCase()}
               </span>
             </div>
-            <div style="font-size: 11px; color: #4b5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <div style="font-size: 11px; color: #52525b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
               ${p.name}
             </div>
             <div class="progress-container">
               <div class="progress-bar">
                 <div class="progress-fill" style="width: ${p.progress}%;"></div>
               </div>
-              <span style="font-size: 9px; font-family: monospace; color: #4b5563;">${p.progress}%</span>
+              <span style="font-size: 9px; font-family: monospace; color: #52525b;">${p.progress}%</span>
             </div>
           </div>
         `).join('')}
@@ -458,12 +458,12 @@ export default function BoardDeck() {
           return `
             <div class="item-card">
               <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-weight: 700; font-size: 12px; color: #111827;">${r.title}</span>
+                <span style="font-weight: 700; font-size: 12px; color: #09090b;">${r.title}</span>
                 <span class="badge ${r.score > 8 ? 'badge-danger' : 'badge-warning'}" style="font-family: monospace;">
                   SEV ${r.score}
                 </span>
               </div>
-              <div style="font-size: 10px; color: #4b5563; line-height: 1.4;">
+              <div style="font-size: 10px; color: #52525b; line-height: 1.4;">
                 Mitigation: ${r.mitigation}
               </div>
               ${p ? `<span style="font-size: 8.5px; font-family: monospace; background: #e5e7eb; padding: 1px 4px; border-radius: 3px; align-self: flex-start;">${p.code}</span>` : ''}
@@ -482,12 +482,12 @@ export default function BoardDeck() {
           </div>
           <div>
             <span class="kpi-title">Spent to Date</span>
-            <div class="kpi-value" style="color: #4f46e5;">₹3.25 Crores</div>
-            <div style="font-size: 10.5px; color: #4b5563; margin-top: 4px;">
+            <div class="kpi-value" style="color: #09090b;">₹3.25 Crores</div>
+            <div style="font-size: 10.5px; color: #52525b; margin-top: 4px;">
               Utilization Rate: <strong>62.5%</strong>
             </div>
           </div>
-          <div style="margin-top: auto; padding: 8px 10px; border-radius: 6px; background: #e0f2fe; border: 1px dashed #bae6fd; font-size: 9.5px; color: #0369a1; display: flex; align-items: center; gap: 6px;">
+          <div style="margin-top: auto; padding: 8px 10px; border-radius: 6px; background: #f4f4f5; border: 1px dashed #d4d4d8; font-size: 9.5px; color: #27272a; display: flex; align-items: center; gap: 6px;">
             <span>🛡️</span>
             <span>Finances synchronized with banking ledger assets.</span>
           </div>
@@ -536,19 +536,20 @@ export default function BoardDeck() {
         justifyContent: 'space-between',
         padding: '16px 20px',
         borderRadius: '12px',
-        backgroundColor: 'rgba(56,193,114,0.07)',
-        border: '1px solid rgba(56,193,114,0.22)',
+        backgroundColor: '#18181b',
+        border: '1px solid #3f3f46',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{
             width: '36px', height: '36px', borderRadius: '50%',
-            backgroundColor: 'rgba(56,193,114,0.15)',
+            backgroundColor: '#27272a',
+            border: '1px solid #3f3f46',
             display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
           }}>
-            <TrendingUp size={18} style={{ color: '#38c172' }} />
+            <TrendingUp size={18} style={{ color: '#fafafa' }} />
           </div>
           <div>
-            <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#38c172' }}>₹18,000 Estimated Cost Saved per Run</div>
+            <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#fafafa' }}>₹18,000 Estimated Cost Saved per Run</div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '1px' }}>
               Eliminates half a day of manual compilation by PMO consultants (rated at ₹36,000/day).
             </div>
@@ -556,7 +557,7 @@ export default function BoardDeck() {
         </div>
         <div style={{
           fontSize: '10px', fontWeight: 700, padding: '4px 10px', borderRadius: '20px',
-          backgroundColor: '#38c172', color: 'white', letterSpacing: '0.05em'
+          backgroundColor: '#27272a', color: '#fafafa', border: '1px solid #3f3f46', letterSpacing: '0.05em'
         }}>
           100% MARGINAL ROI
         </div>
@@ -565,7 +566,7 @@ export default function BoardDeck() {
       {/* Prompt / Control Console */}
       <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Presentation size={16} style={{ color: '#818cf8' }} />
+          <Presentation size={16} style={{ color: '#fafafa' }} />
           <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>Executive Prompt Console</span>
         </div>
 
@@ -606,7 +607,7 @@ export default function BoardDeck() {
           }}>
             {generationLogs.map((log, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Check size={11} style={{ color: '#38c172' }} />
+                <Check size={11} style={{ color: '#fafafa' }} />
                 <span>{log}</span>
               </div>
             ))}
@@ -623,10 +624,10 @@ export default function BoardDeck() {
             <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>Generated One-Page Portfolio Summary</span>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button className="btn" style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }} onClick={handleExportWord}>
-                <span style={{ color: '#0078d4', fontWeight: 'bold' }}>W</span> Word Doc
+                <span style={{ color: '#fafafa', fontWeight: 'bold' }}>W</span> Word Doc
               </button>
               <button className="btn" style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }} onClick={handleExportPDF}>
-                <span style={{ color: '#f85149', fontWeight: 'bold' }}>PDF</span> PDF Slide
+                <span style={{ color: '#fafafa', fontWeight: 'bold' }}>PDF</span> PDF Slide
               </button>
               <button className="btn btn-ghost" style={{ fontSize: '12px', padding: '8px 12px' }} onClick={startGeneration}>
                 <RefreshCw size={12} /> Regenerate
@@ -638,9 +639,9 @@ export default function BoardDeck() {
           <div className="card" style={{
             padding: '30px', 
             borderRadius: '12px', 
-            backgroundColor: '#0d1117', 
-            border: '2px solid #30363d',
-            color: '#c9d1d9',
+            backgroundColor: '#121215', 
+            border: '2px solid #27272a',
+            color: '#e4e4e7',
             boxShadow: '0 16px 40px rgba(0,0,0,0.5)',
             display: 'flex',
             flexDirection: 'column',
@@ -648,16 +649,16 @@ export default function BoardDeck() {
           }}>
             
             {/* Slide Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #30363d', paddingBottom: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #27272a', paddingBottom: '16px' }}>
               <div>
-                <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#f0f6fc', margin: 0, letterSpacing: '-0.02em' }}>
+                <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#fafafa', margin: 0, letterSpacing: '-0.02em' }}>
                   IndusBank Commercial Asset Delivery Summary
                 </h2>
-                <div style={{ fontSize: '12px', color: '#8b949e', marginTop: '4px' }}>
+                <div style={{ fontSize: '12px', color: '#a1a1aa', marginTop: '4px' }}>
                   Portfolio Health Board Deck Summary
                 </div>
               </div>
-              <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontSize: '10px', color: '#8b949e' }}>
+              <div style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontSize: '10px', color: '#a1a1aa' }}>
                 EXPORTED: {new Date().toLocaleDateString('en-IN')}<br/>
                 SYSTEM: NEXUS AI AGENT SWARM
               </div>
@@ -668,33 +669,34 @@ export default function BoardDeck() {
               
               {/* Column 1: Projects Health List */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 700, color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Active Project Health
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {projects.map(p => (
                     <div key={p.id} style={{
-                      padding: '12px', borderRadius: '8px', backgroundColor: '#161b22', border: '1px solid #30363d',
+                      padding: '12px', borderRadius: '8px', backgroundColor: '#18181b', border: '1px solid #27272a',
                       display: 'flex', flexDirection: 'column', gap: '6px'
                     }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '13px', fontWeight: 700, color: '#f0f6fc' }}>{p.code}</span>
+                        <span style={{ fontSize: '13px', fontWeight: 700, color: '#fafafa' }}>{p.code}</span>
                         <span style={{
                           fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px',
-                          backgroundColor: p.health === 'On Track' ? 'rgba(56,193,114,0.12)' : 'rgba(248,81,73,0.12)',
-                          color: p.health === 'On Track' ? '#38c172' : '#f85149'
+                          backgroundColor: '#27272a',
+                          border: '1px solid #3f3f46',
+                          color: '#fafafa'
                         }}>
                           {p.health.toUpperCase()}
                         </span>
                       </div>
-                      <div style={{ fontSize: '11px', color: '#8b949e', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: '11px', color: '#a1a1aa', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {p.name}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '2px' }}>
-                        <div style={{ flex: 1, height: '4px', backgroundColor: '#30363d', borderRadius: '2px' }}>
-                          <div style={{ height: '100%', width: `${p.progress}%`, backgroundColor: '#818cf8', borderRadius: '2px' }} />
+                        <div style={{ flex: 1, height: '4px', backgroundColor: '#27272a', borderRadius: '2px' }}>
+                          <div style={{ height: '100%', width: `${p.progress}%`, backgroundColor: '#fafafa', borderRadius: '2px' }} />
                         </div>
-                        <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#8b949e' }}>{p.progress}%</span>
+                        <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: '#a1a1aa' }}>{p.progress}%</span>
                       </div>
                     </div>
                   ))}
@@ -703,7 +705,7 @@ export default function BoardDeck() {
 
               {/* Column 2: Threat & Risk Register */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 700, color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Critical Risk Register
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -711,25 +713,26 @@ export default function BoardDeck() {
                     const p = projects.find(proj => proj.id === r.projectId);
                     return (
                       <div key={r.id} style={{
-                        padding: '12px', borderRadius: '8px', backgroundColor: '#161b22', border: '1px solid #30363d',
+                        padding: '12px', borderRadius: '8px', backgroundColor: '#18181b', border: '1px solid #27272a',
                         display: 'flex', flexDirection: 'column', gap: '6px'
                       }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#f0f6fc' }}>{r.title}</span>
+                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#fafafa' }}>{r.title}</span>
                           <span style={{
                             fontSize: '9px', fontWeight: 700, padding: '1px 5px', borderRadius: '3px',
-                            backgroundColor: r.score > 8 ? 'rgba(248,81,73,0.15)' : 'rgba(246,194,62,0.15)',
-                            color: r.score > 8 ? '#f85149' : '#f6c23e',
+                            backgroundColor: '#27272a',
+                            border: '1px solid #3f3f46',
+                            color: '#fafafa',
                             fontFamily: 'var(--font-mono)'
                           }}>
                             SEV {r.score}
                           </span>
                         </div>
-                        <div style={{ fontSize: '10px', color: '#8b949e', lineHeight: 1.4 }}>
+                        <div style={{ fontSize: '10px', color: '#a1a1aa', lineHeight: 1.4 }}>
                           Mitigation: {r.mitigation}
                         </div>
                         {p && (
-                          <div style={{ fontSize: '9px', fontFamily: 'var(--font-mono)', color: '#8b949e', alignSelf: 'flex-start', padding: '1px 5px', backgroundColor: '#21262d', borderRadius: '3px' }}>
+                          <div style={{ fontSize: '9px', fontFamily: 'var(--font-mono)', color: '#a1a1aa', alignSelf: 'flex-start', padding: '1px 5px', backgroundColor: '#27272a', borderRadius: '3px' }}>
                             {p.code}
                           </div>
                         )}
@@ -741,37 +744,37 @@ export default function BoardDeck() {
 
               {/* Column 3: Portfolio Budget & Spent */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 700, color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Portfolio Financials
                 </div>
                 <div style={{
-                  padding: '16px', borderRadius: '8px', backgroundColor: '#161b22', border: '1px solid #30363d',
+                  padding: '16px', borderRadius: '8px', backgroundColor: '#18181b', border: '1px solid #27272a',
                   display: 'flex', flexDirection: 'column', gap: '16px', height: '100%', boxSizing: 'border-box'
                 }}>
                   {/* Budget Spent KPI */}
                   <div>
-                    <span style={{ fontSize: '10px', color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Allocations</span>
-                    <div style={{ fontSize: '20px', fontWeight: 800, color: '#f0f6fc', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
+                    <span style={{ fontSize: '10px', color: '#a1a1aa', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Allocations</span>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: '#fafafa', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
                       ₹5.20 Crores
                     </div>
                   </div>
                   <div>
-                    <span style={{ fontSize: '10px', color: '#8b949e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Spent to Date</span>
-                    <div style={{ fontSize: '20px', fontWeight: 800, color: '#818cf8', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
+                    <span style={{ fontSize: '10px', color: '#a1a1aa', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Spent to Date</span>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: '#fafafa', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
                       ₹3.25 Crores
                     </div>
-                    <div style={{ fontSize: '11px', color: '#8b949e', marginTop: '4px' }}>
+                    <div style={{ fontSize: '11px', color: '#a1a1aa', marginTop: '4px' }}>
                       Utilization Rate: <strong>62.5%</strong>
                     </div>
                   </div>
 
                   <div style={{
                     marginTop: 'auto', padding: '10px', borderRadius: '6px',
-                    backgroundColor: 'rgba(129,140,248,0.06)', border: '1px dashed #30363d',
+                    backgroundColor: '#121215', border: '1px dashed #3f3f46',
                     display: 'flex', alignItems: 'center', gap: '8px'
                   }}>
-                    <ShieldCheck size={14} style={{ color: '#38c172' }} />
-                    <span style={{ fontSize: '10px', color: '#8b949e', lineHeight: 1.4 }}>
+                    <ShieldCheck size={14} style={{ color: '#fafafa' }} />
+                    <span style={{ fontSize: '10px', color: '#a1a1aa', lineHeight: 1.4 }}>
                       Finances synchronized with banking ledger assets.
                     </span>
                   </div>
@@ -783,7 +786,7 @@ export default function BoardDeck() {
             {/* Slide Footer */}
             <div style={{
               display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              borderTop: '1px solid #30363d', paddingTop: '16px', fontSize: '10px', color: '#8b949e'
+              borderTop: '1px solid #27272a', paddingTop: '16px', fontSize: '10px', color: '#a1a1aa'
             }}>
               <span>INDUSBANK PMO GOVERNANCE COUNCIL REPORT</span>
               <span>CONFIDENTIAL - FOR BOARD USE ONLY</span>

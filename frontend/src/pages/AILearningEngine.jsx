@@ -105,16 +105,16 @@ function PulsingBadge({ text, color = 'var(--success)' }) {
 // ─── Severity/Impact Badge ────────────────────────────────────────
 function SeverityBadge({ level }) {
   const colors = {
-    High: 'var(--danger)', Critical: 'var(--danger)',
-    Medium: 'var(--warning)',
-    Low: 'var(--success)',
-    Excellent: '#10b981', Good: '#86BC25', Developing: '#6b7280'
+    High: '#fafafa', Critical: '#fafafa',
+    Medium: '#e4e4e7',
+    Low: '#a1a1aa',
+    Excellent: '#fafafa', Good: '#e4e4e7', Developing: '#a1a1aa'
   };
   const c = colors[level] || 'var(--text-muted)';
   return (
     <span style={{
       display: 'inline-block', padding: '2px 10px', borderRadius: 12, fontSize: 11,
-      fontWeight: 600, backgroundColor: `${c}18`, color: c, border: `1px solid ${c}30`,
+      fontWeight: 600, backgroundColor: '#18181b', color: c, border: '1px solid #3f3f46',
     }}>
       {level}
     </span>
@@ -160,11 +160,11 @@ function TabButton({ active, icon: Icon, label, onClick }) {
         borderRadius: 10, border: 'none', cursor: 'pointer',
         fontSize: 13, fontWeight: active ? 600 : 500,
         fontFamily: 'inherit', letterSpacing: '-0.01em',
-        color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
-        background: active
-          ? 'linear-gradient(135deg, rgba(139,92,246,0.15), rgba(59,130,246,0.1))'
+        color: active ? '#fafafa' : '#a1a1aa',
+        backgroundColor: active
+          ? '#27272a'
           : 'transparent',
-        borderBottom: active ? '2px solid var(--accent)' : '2px solid transparent',
+        borderBottom: active ? '2px solid #fafafa' : '2px solid transparent',
         transition: 'all 0.25s ease',
       }}
     >
@@ -308,42 +308,40 @@ export default function AILearningEngine() {
       {/* ─── Header Banner ──────────────────────────────────────── */}
       <div style={{
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        background: 'linear-gradient(135deg, rgba(139,92,246,0.08) 0%, rgba(134,188,36,0.06) 50%, rgba(16,185,129,0.04) 100%)',
+        backgroundColor: '#121215',
         borderRadius: 16, padding: '20px 28px',
-        border: '1px solid rgba(139,92,246,0.12)',
+        border: '1px solid #27272a',
         backdropFilter: 'blur(20px)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <div style={{
             width: 52, height: 52, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'linear-gradient(135deg, #8b5cf6, #86BC25)',
-            boxShadow: '0 8px 24px rgba(139,92,246,0.3)',
+            backgroundColor: '#27272a',
+            border: '1px solid #3f3f46',
           }}>
-            <Brain size={26} style={{ color: '#fff' }} />
+            <Brain size={26} style={{ color: '#fafafa' }} />
           </div>
           <div>
             <h1 style={{
               fontSize: 22, fontWeight: 700, letterSpacing: '-0.03em',
-              color: 'var(--text-primary)', margin: 0,
-              background: 'linear-gradient(135deg, #c4b5fd, #93c5fd)',
-              WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
+              color: '#fafafa', margin: 0,
             }}>
               AI Estimation & Learning Engine
             </h1>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0', letterSpacing: '-0.01em' }}>
+            <p style={{ fontSize: 13, color: '#a1a1aa', margin: '4px 0 0', letterSpacing: '-0.01em' }}>
               Self-improving prediction models powered by historical delivery patterns
             </p>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <PulsingBadge text="LEARNING ACTIVE" color="var(--success)" />
+          <PulsingBadge text="LEARNING ACTIVE" color="#fafafa" />
           <div style={{
             display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px',
             borderRadius: 20, background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.06)',
+            border: '1px solid #27272a',
           }}>
-            <Cpu size={14} style={{ color: 'var(--accent-cyan)' }} />
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
+            <Cpu size={14} style={{ color: '#fafafa' }} />
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#fafafa', fontFamily: 'var(--font-mono)' }}>
               {modelAccuracy?.totalDataPoints || taskCompletionHistory.length} data points
             </span>
           </div>
@@ -354,7 +352,7 @@ export default function AILearningEngine() {
       <div style={{
         display: 'flex', gap: 4, padding: 4, borderRadius: 12,
         background: 'rgba(255,255,255,0.02)',
-        border: '1px solid rgba(255,255,255,0.04)',
+        border: '1px solid #27272a',
         overflowX: 'auto',
       }}>
         {tabs.map(tab => (
@@ -419,7 +417,7 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
   }, [executiveInsights, modelAccuracy]);
 
   const trendConfig = {
-    accuracy: { label: 'Planning Accuracy', color: 'var(--accent)' }
+    accuracy: { label: 'Planning Accuracy', color: '#fafafa' }
   };
 
   // Delay by department chart data
@@ -429,7 +427,7 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
   }, [executiveInsights]);
 
   const delayDeptConfig = {
-    avgDelay: { label: 'Avg Delay (days)', color: 'var(--warning)' }
+    avgDelay: { label: 'Avg Delay (days)', color: '#d4d4d8' }
   };
 
   // Learning curve data
@@ -439,17 +437,17 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
   }, [modelAccuracy]);
 
   const learningConfig = {
-    accuracy: { label: 'Model Accuracy', color: '#8b5cf6' }
+    accuracy: { label: 'Model Accuracy', color: '#fafafa' }
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       {/* 4 KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 16 }}>
-        <KPICard icon={Gauge} label="Model Accuracy" value={accuracy} color="#8b5cf6" gauge />
-        <KPICard icon={Target} label="Estimation Accuracy" value={estimationAcc} color="var(--accent-cyan)" subtext="Predicted vs actual hours" />
-        <KPICard icon={Award} label="Project Success Rate" value={successRate} color="var(--success)" subtext="On-time delivery rate" />
-        <KPICard icon={Activity} label="Forecast Accuracy" value={forecastAcc} color="var(--info)" subtext="Completion date predictions" />
+        <KPICard icon={Gauge} label="Model Accuracy" value={accuracy} color="#fafafa" gauge />
+        <KPICard icon={Target} label="Estimation Accuracy" value={estimationAcc} color="#fafafa" subtext="Predicted vs actual hours" />
+        <KPICard icon={Award} label="Project Success Rate" value={successRate} color="#e4e4e7" subtext="On-time delivery rate" />
+        <KPICard icon={Activity} label="Forecast Accuracy" value={forecastAcc} color="#d4d4d8" subtext="Completion date predictions" />
       </div>
 
       {/* Executive Insights Grid */}
@@ -556,10 +554,10 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{
               width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'linear-gradient(135deg, #8b5cf620, #86BC2510)',
-              border: '1px solid rgba(139,92,246,0.2)',
+              backgroundColor: '#18181b',
+              border: '1px solid #3f3f46',
             }}>
-              <Brain size={18} style={{ color: '#8b5cf6' }} />
+              <Brain size={18} style={{ color: '#fafafa' }} />
             </div>
             <div>
               <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)' }}>Model Learning Curve</div>
@@ -577,14 +575,14 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
             <AreaChart data={learningCurveData} margin={{ top: 8, right: 16, bottom: 8, left: 16 }}>
               <defs>
                 <linearGradient id="learningGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.25} />
-                  <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.02} />
+                  <stop offset="0%" stopColor="#fafafa" stopOpacity={0.25} />
+                  <stop offset="100%" stopColor="#fafafa" stopOpacity={0.02} />
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="rgba(255,255,255,0.04)" strokeDasharray="3 3" />
               <XAxis dataKey="period" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} domain={[0, 100]} />
-              <Area type="monotone" dataKey="accuracy" stroke="#8b5cf6" fill="url(#learningGrad)" strokeWidth={2.5} dot={{ fill: '#8b5cf6', r: 3, strokeWidth: 0 }} activeDot={{ r: 5, fill: '#8b5cf6', stroke: '#fff', strokeWidth: 2 }} />
+              <Area type="monotone" dataKey="accuracy" stroke="#fafafa" fill="url(#learningGrad)" strokeWidth={2.5} dot={{ fill: '#fafafa', r: 3, strokeWidth: 0 }} activeDot={{ r: 5, fill: '#fafafa', stroke: '#09090b', strokeWidth: 2 }} />
               <ChartTooltip content={<ChartTooltipContent />} />
             </AreaChart>
           </ChartContainer>
@@ -620,16 +618,16 @@ function ETAPredictorTab({ etaForm, setEtaForm, etaPrediction, effortAnalytics, 
   }, [effortAnalytics]);
 
   const effortConfig = {
-    estimated: { label: 'Avg Estimated', color: 'var(--accent)' },
-    actual: { label: 'Avg Actual', color: 'var(--accent-cyan)' },
+    estimated: { label: 'Avg Estimated', color: '#fafafa' },
+    actual: { label: 'Avg Actual', color: '#d4d4d8' },
   };
 
   const formComplete = etaForm.taskType && etaForm.complexity;
 
   const selectStyle = {
     width: '100%', padding: '10px 14px', borderRadius: 10,
-    border: '1px solid rgba(255,255,255,0.08)',
-    background: 'rgba(255,255,255,0.04)', color: 'var(--text-primary)',
+    border: '1px solid #27272a',
+    backgroundColor: '#18181b', color: 'var(--text-primary)',
     fontSize: 13, fontFamily: 'inherit', outline: 'none',
     transition: 'border-color 0.2s',
   };
@@ -638,9 +636,9 @@ function ETAPredictorTab({ etaForm, setEtaForm, etaPrediction, effortAnalytics, 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24 }}>
         {/* Form */}
-        <GlassCard gradient="linear-gradient(135deg, rgba(139,92,246,0.05), rgba(59,130,246,0.03))">
+        <GlassCard>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
-            <Zap size={20} style={{ color: 'var(--accent)' }} />
+            <Zap size={20} style={{ color: '#fafafa' }} />
             <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-primary)' }}>Predict Task Duration</span>
           </div>
 
@@ -695,12 +693,9 @@ function ETAPredictorTab({ etaForm, setEtaForm, etaPrediction, effortAnalytics, 
         </GlassCard>
 
         {/* Prediction Result */}
-        <GlassCard gradient={formComplete
-          ? 'linear-gradient(135deg, rgba(16,185,129,0.06), rgba(59,130,246,0.04))'
-          : undefined
-        }>
+        <GlassCard>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
-            <Target size={20} style={{ color: 'var(--accent-cyan)' }} />
+            <Target size={20} style={{ color: '#fafafa' }} />
             <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-primary)' }}>AI Prediction</span>
           </div>
 
@@ -710,8 +705,7 @@ function ETAPredictorTab({ etaForm, setEtaForm, etaPrediction, effortAnalytics, 
               <div style={{ textAlign: 'center' }}>
                 <div style={{
                   fontSize: 56, fontWeight: 800, fontFamily: 'var(--font-mono)',
-                  background: 'linear-gradient(135deg, #8b5cf6, #06b6d4)',
-                  WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
+                  color: '#fafafa',
                   lineHeight: 1,
                 }}>
                   {etaPrediction.predictedHours}
@@ -851,17 +845,17 @@ function ResourceIntelligenceTab({ resourceProfiles }) {
                   let borderCol = 'rgba(255,255,255,0.06)';
 
                   if (strength === 'Excellent') {
-                    badgeBg = 'rgba(16,185,129,0.12)';
-                    badgeText = '#10b981';
-                    borderCol = 'rgba(16,185,129,0.2)';
+                    badgeBg = '#18181b';
+                    badgeText = '#fafafa';
+                    borderCol = '#3f3f46';
                   } else if (strength === 'Good') {
-                    badgeBg = 'rgba(134,188,36,0.12)';
-                    badgeText = '#86BC25';
-                    borderCol = 'rgba(134,188,36,0.2)';
+                    badgeBg = '#18181b';
+                    badgeText = '#e4e4e7';
+                    borderCol = '#27272a';
                   } else if (strength === 'Medium') {
-                    badgeBg = 'rgba(245,158,11,0.12)';
-                    badgeText = '#f59e0b';
-                    borderCol = 'rgba(245,158,11,0.2)';
+                    badgeBg = '#18181b';
+                    badgeText = '#a1a1aa';
+                    borderCol = '#27272a';
                   }
 
                   return (
@@ -1104,9 +1098,9 @@ function SelfHealingTab({ selfHealingData }) {
                     }}>
                       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 1, minWidth: 0 }}>
                         <span style={{
-                          width: 18, height: 18, borderRadius: '50%', backgroundColor: 'rgba(139,92,246,0.15)',
+                          width: 18, height: 18, borderRadius: '50%', backgroundColor: 'rgba(255,255,255,0.08)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10,
-                          fontWeight: 700, color: 'var(--accent)', flexShrink: 0
+                          fontWeight: 700, color: '#fafafa', flexShrink: 0
                         }}>
                           {actIdx + 1}
                         </span>

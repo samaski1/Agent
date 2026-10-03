@@ -62,8 +62,9 @@ const RouteGuard = ({ children, allowedRoles }) => {
         maxWidth: '500px'
       }}>
         <div style={{
-          backgroundColor: 'rgba(248, 81, 73, 0.1)',
-          color: 'var(--danger)',
+          backgroundColor: 'var(--bg-elevated)',
+          border: '1px solid var(--border)',
+          color: 'var(--text-primary)',
           width: '48px',
           height: '48px',
           borderRadius: '50%',
@@ -143,20 +144,20 @@ export default function App() {
           alignItems: 'center',
           justifyContent: 'center',
           height: '100vh',
-          backgroundColor: '#0a0d14',
+          backgroundColor: '#09090b',
           color: '#ffffff',
           fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
         }}>
           <div style={{
             width: '36px',
             height: '36px',
-            border: '3px solid rgba(134, 188, 37, 0.2)',
-            borderTop: '3px solid #86bc25',
+            border: '3px solid #27272a',
+            borderTop: '3px solid #fafafa',
             borderRadius: '50%',
             animation: 'spin 1s linear infinite',
             marginBottom: '16px'
           }} />
-          <div style={{ fontSize: '14px', fontWeight: 600, color: '#c9d1d9' }}>Loading PMO Workspace...</div>
+          <div style={{ fontSize: '14px', fontWeight: 600, color: '#a1a1aa' }}>Loading PMO Workspace...</div>
           <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
         </div>
       );

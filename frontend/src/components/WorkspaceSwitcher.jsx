@@ -94,10 +94,10 @@ export default function WorkspaceSwitcher() {
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          padding: '4px 12px',
-          borderRadius: '6px',
+          padding: '5px 12px',
+          borderRadius: '8px',
           border: '1px solid var(--border)',
-          backgroundColor: isOpen ? 'var(--bg-card)' : 'var(--bg-elevated)',
+          backgroundColor: isOpen ? 'var(--bg-subtle)' : 'var(--bg-elevated)',
           color: 'var(--text-primary)',
           fontSize: '12px',
           fontWeight: 600,
@@ -105,17 +105,24 @@ export default function WorkspaceSwitcher() {
           transition: 'all 0.15s ease',
           outline: 'none'
         }}
-        onMouseEnter={(e) => e.currentTarget.style.borderColor = 'var(--accent)'}
-        onMouseLeave={(e) => e.currentTarget.style.borderColor = isOpen ? 'var(--accent)' : 'var(--border)'}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.borderColor = 'var(--border-hover)';
+          e.currentTarget.style.backgroundColor = 'var(--bg-subtle)';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.borderColor = isOpen ? 'var(--border-hover)' : 'var(--border)';
+          e.currentTarget.style.backgroundColor = isOpen ? 'var(--bg-subtle)' : 'var(--bg-elevated)';
+        }}
       >
-        <Building2 size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+        <Building2 size={14} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
         
         <span style={{ 
           maxWidth: '160px', 
           overflow: 'hidden', 
           textOverflow: 'ellipsis', 
           whiteSpace: 'nowrap',
-          fontSize: '12px'
+          fontSize: '12px',
+          fontWeight: 600
         }}>
           {currentWsName}
         </span>
@@ -137,11 +144,11 @@ export default function WorkspaceSwitcher() {
             position: 'absolute',
             top: 'calc(100% + 6px)',
             left: 0,
-            width: '260px',
-            backgroundColor: 'var(--bg-card)',
+            width: '280px',
+            backgroundColor: 'var(--bg-surface)',
             border: '1px solid var(--border)',
             borderRadius: '8px',
-            boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
+            boxShadow: '0 12px 32px rgba(0,0,0,0.25)',
             zIndex: 1000,
             padding: '6px',
             display: 'flex',
@@ -155,7 +162,7 @@ export default function WorkspaceSwitcher() {
             fontWeight: 700,
             color: 'var(--text-muted)',
             textTransform: 'uppercase',
-            letterSpacing: '0.05em'
+            letterSpacing: '0.07em'
           }}>
             My Workspaces ({workspaces.length})
           </div>
@@ -172,28 +179,34 @@ export default function WorkspaceSwitcher() {
                 justifyContent: 'space-between',
                 width: '100%',
                 padding: '8px 10px',
-                borderRadius: '5px',
-                border: 'none',
-                backgroundColor: !activeWorkspaceId ? 'rgba(134, 188, 37, 0.12)' : 'transparent',
-                color: !activeWorkspaceId ? 'var(--accent)' : 'var(--text-primary)',
+                borderRadius: '6px',
+                border: !activeWorkspaceId ? '1px solid var(--border-hover)' : '1px solid transparent',
+                backgroundColor: !activeWorkspaceId ? 'var(--bg-subtle)' : 'transparent',
+                color: !activeWorkspaceId ? 'var(--text-primary)' : 'var(--text-secondary)',
                 fontSize: '12.5px',
-                fontWeight: !activeWorkspaceId ? 600 : 400,
+                fontWeight: !activeWorkspaceId ? 600 : 500,
                 cursor: 'pointer',
                 textAlign: 'left',
-                transition: 'background-color 0.12s'
+                transition: 'all 0.15s ease'
               }}
               onMouseEnter={(e) => {
-                if (activeWorkspaceId) e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+                if (activeWorkspaceId) {
+                  e.currentTarget.style.backgroundColor = 'var(--bg-subtle)';
+                  e.currentTarget.style.color = 'var(--text-primary)';
+                }
               }}
               onMouseLeave={(e) => {
-                if (activeWorkspaceId) e.currentTarget.style.backgroundColor = 'transparent';
+                if (activeWorkspaceId) {
+                  e.currentTarget.style.backgroundColor = 'transparent';
+                  e.currentTarget.style.color = 'var(--text-secondary)';
+                }
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Layers size={13} style={{ flexShrink: 0, color: !activeWorkspaceId ? 'var(--accent)' : 'var(--text-muted)' }} />
+                <Layers size={13} style={{ flexShrink: 0, color: !activeWorkspaceId ? 'var(--text-primary)' : 'var(--text-muted)' }} />
                 <span>All Workspaces (Unfiltered)</span>
               </div>
-              {!activeWorkspaceId && <Check size={14} style={{ color: 'var(--accent)', flexShrink: 0, marginLeft: '6px' }} />}
+              {!activeWorkspaceId && <Check size={14} style={{ color: 'var(--text-primary)', flexShrink: 0, marginLeft: '6px' }} />}
             </button>
 
             {workspaces.length === 0 ? (
@@ -220,21 +233,27 @@ export default function WorkspaceSwitcher() {
                       justifyContent: 'space-between',
                       width: '100%',
                       padding: '8px 10px',
-                      borderRadius: '5px',
-                      border: 'none',
-                      backgroundColor: isActive ? 'rgba(134, 188, 37, 0.12)' : 'transparent',
-                      color: isActive ? 'var(--accent)' : 'var(--text-primary)',
+                      borderRadius: '6px',
+                      border: isActive ? '1px solid var(--border-hover)' : '1px solid transparent',
+                      backgroundColor: isActive ? 'var(--bg-subtle)' : 'transparent',
+                      color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
                       fontSize: '12.5px',
-                      fontWeight: isActive ? 600 : 400,
+                      fontWeight: isActive ? 600 : 500,
                       cursor: 'pointer',
                       textAlign: 'left',
-                      transition: 'background-color 0.12s'
+                      transition: 'all 0.15s ease'
                     }}
                     onMouseEnter={(e) => {
-                      if (!isActive) e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+                      if (!isActive) {
+                        e.currentTarget.style.backgroundColor = 'var(--bg-subtle)';
+                        e.currentTarget.style.color = 'var(--text-primary)';
+                      }
                     }}
                     onMouseLeave={(e) => {
-                      if (!isActive) e.currentTarget.style.backgroundColor = 'transparent';
+                      if (!isActive) {
+                        e.currentTarget.style.backgroundColor = 'transparent';
+                        e.currentTarget.style.color = 'var(--text-secondary)';
+                      }
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden' }}>
@@ -263,17 +282,18 @@ export default function WorkspaceSwitcher() {
               gap: '8px',
               width: '100%',
               padding: '7px 10px',
-              borderRadius: '5px',
+              borderRadius: '6px',
               border: 'none',
               backgroundColor: 'transparent',
               color: 'var(--text-secondary)',
               fontSize: '12px',
+              fontWeight: 500,
               cursor: 'pointer',
               textAlign: 'left',
-              transition: 'all 0.12s'
+              transition: 'all 0.15s ease'
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+              e.currentTarget.style.backgroundColor = 'var(--accent-dim)';
               e.currentTarget.style.color = 'var(--text-primary)';
             }}
             onMouseLeave={(e) => {
@@ -295,17 +315,18 @@ export default function WorkspaceSwitcher() {
                 gap: '8px',
                 width: '100%',
                 padding: '7px 10px',
-                borderRadius: '5px',
+                borderRadius: '6px',
                 border: 'none',
                 backgroundColor: 'transparent',
                 color: 'var(--text-secondary)',
                 fontSize: '12px',
+                fontWeight: 500,
                 cursor: 'pointer',
                 textAlign: 'left',
-                transition: 'all 0.12s'
+                transition: 'all 0.15s ease'
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+                e.currentTarget.style.backgroundColor = 'var(--accent-dim)';
                 e.currentTarget.style.color = 'var(--text-primary)';
               }}
               onMouseLeave={(e) => {
@@ -327,17 +348,18 @@ export default function WorkspaceSwitcher() {
               gap: '8px',
               width: '100%',
               padding: '7px 10px',
-              borderRadius: '5px',
+              borderRadius: '6px',
               border: 'none',
               backgroundColor: 'transparent',
               color: 'var(--text-secondary)',
               fontSize: '12px',
+              fontWeight: 500,
               cursor: 'pointer',
               textAlign: 'left',
-              transition: 'all 0.12s'
+              transition: 'all 0.15s ease'
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'var(--bg-surface)';
+              e.currentTarget.style.backgroundColor = 'var(--accent-dim)';
               e.currentTarget.style.color = 'var(--text-primary)';
             }}
             onMouseLeave={(e) => {

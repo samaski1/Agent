@@ -69,29 +69,29 @@ export function downloadWord(filename, title, headers, rows, subtitle = '') {
   }
   body { 
     font-family: 'Segoe UI', Arial, sans-serif; 
-    color: #1a202c; 
+    color: #18181b; 
     line-height: 1.4; 
     padding: 0;
     margin: 0;
     width: 100%;
   }
   h1 { 
-    color: #4f46e5; 
+    color: #000000; 
     font-size: 22pt; 
     font-weight: bold; 
-    border-bottom: 2px solid #e2e8f0; 
+    border-bottom: 2px solid #e4e4e7; 
     padding-bottom: 6px; 
     margin-bottom: 4px; 
     margin-top: 0;
   }
   .subtitle { 
-    color: #4a5568; 
+    color: #52525b; 
     font-size: 11pt; 
     margin-bottom: 12px; 
     font-style: italic; 
   }
   .date { 
-    color: #718096; 
+    color: #71717a; 
     font-size: 9pt; 
     margin-bottom: 20px; 
     font-family: Consolas, monospace; 
@@ -103,10 +103,10 @@ export function downloadWord(filename, title, headers, rows, subtitle = '') {
     margin-bottom: 15px; 
   }
   th { 
-    background-color: #f7fafc; 
-    color: #4a5568; 
+    background-color: #f4f4f5; 
+    color: #18181b; 
     padding: 6px 8px; 
-    border: 1px solid #cbd5e0; 
+    border: 1px solid #e4e4e7; 
     text-align: left; 
     font-weight: bold; 
     font-size: 9.5pt; 
@@ -114,13 +114,13 @@ export function downloadWord(filename, title, headers, rows, subtitle = '') {
   }
   td { 
     padding: 6px 8px; 
-    border: 1px solid #cbd5e0; 
+    border: 1px solid #e4e4e7; 
     font-size: 9pt; 
-    color: #2d3748; 
+    color: #27272a; 
     word-wrap: break-word;
   }
   tr:nth-child(even) { 
-    background-color: #f8fafc; 
+    background-color: #fafafa; 
   }
 </style>
 </head>
@@ -197,16 +197,16 @@ export function downloadPDF(title, headers, rows, subtitle = '') {
     margin: 0.4in;
   }
   @media print {
-    body { background: white; color: #111827; margin: 0; padding: 0; }
+    body { background: white; color: #000000; margin: 0; padding: 0; }
   }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    color: #1f2937;
+    color: #18181b;
     line-height: 1.4;
     padding: ${padding};
   }
   .header {
-    border-bottom: 2px solid #e5e7eb;
+    border-bottom: 2px solid #e4e4e7;
     padding-bottom: 12px;
     margin-bottom: 18px;
     display: flex;
@@ -214,20 +214,20 @@ export function downloadPDF(title, headers, rows, subtitle = '') {
     align-items: flex-end;
   }
   h1 {
-    color: #4f46e5;
+    color: #000000;
     font-size: 22px;
     font-weight: 800;
     margin: 0;
     letter-spacing: -0.02em;
   }
   .subtitle {
-    color: #4b5563;
+    color: #52525b;
     font-size: 12px;
     margin-top: 3px;
   }
   .meta {
     font-size: 9px;
-    color: #9ca3af;
+    color: #71717a;
     font-family: monospace;
     text-align: right;
   }
@@ -238,10 +238,10 @@ export function downloadPDF(title, headers, rows, subtitle = '') {
     margin-bottom: 18px;
   }
   th {
-    background-color: #f3f4f6;
-    color: #374151;
+    background-color: #f4f4f5;
+    color: #18181b;
     padding: 8px 10px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid #e4e4e7;
     text-align: left;
     font-weight: 700;
     font-size: 10px;
@@ -251,21 +251,21 @@ export function downloadPDF(title, headers, rows, subtitle = '') {
   }
   td {
     padding: 8px 10px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid #e4e4e7;
     font-size: 11px;
-    color: #4b5563;
+    color: #27272a;
     word-wrap: break-word;
   }
   tr:nth-child(even) {
-    background-color: #f9fafb;
+    background-color: #fafafa;
   }
   .footer {
-    border-top: 1px solid #e5e7eb;
+    border-top: 1px solid #e4e4e7;
     padding-top: 12px;
     margin-top: 25px;
     text-align: center;
     font-size: 9px;
-    color: #9ca3af;
+    color: #71717a;
   }
 </style>
 </head>

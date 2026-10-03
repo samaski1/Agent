@@ -156,11 +156,11 @@ export default function Settings() {
             <span style={{ 
               fontSize: '10px', 
               fontWeight: 800, 
-              color: '#86bc25', 
-              backgroundColor: 'rgba(134, 188, 37, 0.12)', 
+              color: 'var(--text-primary)', 
+              backgroundColor: 'var(--bg-elevated)', 
               padding: '2px 8px', 
               borderRadius: '999px',
-              border: '1px solid rgba(134, 188, 37, 0.3)' 
+              border: '1px solid var(--border)' 
             }}>
               Deloitte. PMO Enterprise
             </span>
@@ -182,7 +182,7 @@ export default function Settings() {
             border: '1px solid var(--border)',
             color: 'var(--text-secondary)'
           }}>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#86bc25', boxShadow: '0 0 8px #86bc25' }} />
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#fafafa', display: 'inline-block' }} />
             PostgreSQL Cluster Connected
           </span>
         </div>
@@ -201,7 +201,7 @@ export default function Settings() {
                 onClick={() => setActiveTab(t.id)}
                 style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
               >
-                <Icon size={14} style={{ color: isActive ? '#86bc25' : 'var(--text-secondary)' }} />
+                <Icon size={14} style={{ color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)' }} />
                 <span>{t.label}</span>
               </div>
             );
@@ -221,13 +221,13 @@ export default function Settings() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', backgroundColor: 'var(--bg-elevated)', borderRadius: '8px', border: '1px solid var(--border)' }}>
-              <div className="avatar" style={{ width: '54px', height: '54px', fontSize: '20px', backgroundColor: '#86bc25', color: '#ffffff', fontWeight: 800 }}>
+              <div className="avatar" style={{ width: '54px', height: '54px', fontSize: '20px', backgroundColor: '#27272a', color: '#ffffff', border: '1px solid #3f3f46', fontWeight: 800 }}>
                 {profileName.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) || currentUser.avatar}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                 <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>{profileName || currentUser.name}</span>
                 <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{currentUser.role} · {profileDepartment || currentUser.department}</span>
-                <span style={{ fontSize: '10px', color: '#86bc25', fontWeight: 600 }}>Role Authority Level Active</span>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>Role Authority Level Active</span>
               </div>
             </div>
 
@@ -282,7 +282,7 @@ export default function Settings() {
               type="submit" 
               className="btn btn-primary" 
               disabled={isSavingProfile}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginTop: '8px', backgroundColor: '#86bc25', borderColor: '#86bc25', color: '#ffffff' }}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginTop: '8px' }}
             >
               {isSavingProfile ? <RefreshCw size={14} className="spin" /> : <Save size={14} />}
               <span>Save Profile Changes</span>
@@ -300,13 +300,13 @@ export default function Settings() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Change Request Limit:</span>
-                <span style={{ fontWeight: 700, color: '#86bc25' }}>
+                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                   {currentUser.role === 'Leadership' ? 'Unlimited (> ₹25L)' : currentUser.role === 'PMO' ? 'Up to ₹25,00,000' : 'Up to ₹5,00,000'}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Multi-Tab Isolation:</span>
-                <span style={{ fontWeight: 600, color: 'var(--success)' }}>Active (sessionStorage)</span>
+                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Active (sessionStorage)</span>
               </div>
             </div>
 
@@ -333,23 +333,22 @@ export default function Settings() {
                   style={{
                     padding: '14px',
                     borderRadius: '8px',
-                    border: `2px solid ${theme === 'dark' ? '#86bc25' : 'var(--border)'}`,
-                    backgroundColor: '#070913',
+                    border: `2px solid ${theme === 'dark' ? '#ffffff' : 'var(--border)'}`,
+                    backgroundColor: 'var(--bg-card)',
                     color: '#ffffff',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '8px',
-                    transition: 'all 0.2s ease',
-                    boxShadow: theme === 'dark' ? '0 0 15px rgba(134, 188, 37, 0.2)' : 'none'
+                    transition: 'all 0.2s ease'
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Moon size={18} style={{ color: '#86bc25' }} />
-                    {theme === 'dark' && <Check size={16} style={{ color: '#86bc25' }} />}
+                    <Moon size={18} style={{ color: 'var(--text-primary)' }} />
+                    {theme === 'dark' && <Check size={16} style={{ color: '#ffffff' }} />}
                   </div>
                   <span style={{ fontSize: '13px', fontWeight: 700 }}>Dark Mode (Zinc)</span>
-                  <span style={{ fontSize: '10px', color: '#94a3b8' }}>High contrast dark enterprise styling</span>
+                  <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>High contrast dark enterprise styling</span>
                 </div>
 
                 {/* Light Option */}
@@ -358,23 +357,22 @@ export default function Settings() {
                   style={{
                     padding: '14px',
                     borderRadius: '8px',
-                    border: `2px solid ${theme === 'light' ? '#86bc25' : 'var(--border)'}`,
-                    backgroundColor: '#f8fafc',
-                    color: '#0f172a',
+                    border: `2px solid ${theme === 'light' ? '#ffffff' : 'var(--border)'}`,
+                    backgroundColor: 'var(--bg-elevated)',
+                    color: 'var(--text-primary)',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '8px',
-                    transition: 'all 0.2s ease',
-                    boxShadow: theme === 'light' ? '0 0 15px rgba(134, 188, 37, 0.2)' : 'none'
+                    transition: 'all 0.2s ease'
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Sun size={18} style={{ color: '#86bc25' }} />
-                    {theme === 'light' && <Check size={16} style={{ color: '#86bc25' }} />}
+                    <Sun size={18} style={{ color: 'var(--text-primary)' }} />
+                    {theme === 'light' && <Check size={16} style={{ color: '#ffffff' }} />}
                   </div>
                   <span style={{ fontSize: '13px', fontWeight: 700 }}>Light Mode (Clean)</span>
-                  <span style={{ fontSize: '10px', color: '#64748b' }}>Clean white executive interface</span>
+                  <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Clean white executive interface</span>
                 </div>
               </div>
             </div>
@@ -400,7 +398,7 @@ export default function Settings() {
                   onClick={() => dispatch({ type: 'TOGGLE_AI_ADVISOR' })}
                   style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}
                 >
-                  <Sparkles size={12} style={{ color: '#86bc25' }} /> Toggle Drawer
+                  <Sparkles size={12} style={{ color: 'var(--text-primary)' }} /> Toggle Drawer
                 </button>
               </div>
             </div>
@@ -423,7 +421,7 @@ export default function Settings() {
                     setNotifEscalations(e.target.checked);
                     showToast(`Escalation alerts ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
                   }} 
-                  style={{ marginTop: '3px', accentColor: '#86bc25' }}
+                  style={{ marginTop: '3px' }}
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Critical Escalation Alarms</span>
@@ -439,7 +437,7 @@ export default function Settings() {
                     setNotifDailyPlan(e.target.checked);
                     showToast(`Daily Plan automated trigger ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
                   }} 
-                  style={{ marginTop: '3px', accentColor: '#86bc25' }}
+                  style={{ marginTop: '3px' }}
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Daily Plan Generation</span>
@@ -455,7 +453,7 @@ export default function Settings() {
                     setNotifOverdue(e.target.checked);
                     showToast(`Overdue task notifications ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
                   }} 
-                  style={{ marginTop: '3px', accentColor: '#86bc25' }}
+                  style={{ marginTop: '3px' }}
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Overdue Milestone Warnings</span>
@@ -471,7 +469,7 @@ export default function Settings() {
                     setNotifCCB(e.target.checked);
                     showToast(`CCB approval notifications ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
                   }} 
-                  style={{ marginTop: '3px', accentColor: '#86bc25' }}
+                  style={{ marginTop: '3px' }}
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Change Request Authority Dispatches</span>
@@ -492,7 +490,7 @@ export default function Settings() {
               <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Connect third-party enterprise tools to sync calendar, mail, and meetings.</span>
             </div>
             {(integrations.outlookConnected || integrations.teamsConnected) && (
-              <button className="btn btn-ghost" onClick={handleSyncNow} style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#86bc25' }}>
+              <button className="btn btn-ghost" onClick={handleSyncNow} style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-primary)' }}>
                 <RefreshCw size={12} /> Sync Calendars
               </button>
             )}
@@ -502,7 +500,7 @@ export default function Settings() {
             {/* Outlook Card */}
             <div className="card" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '20px' }}>
               <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
-                <div style={{ backgroundColor: '#0078d4', color: '#ffffff', padding: '10px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)', padding: '10px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Calendar size={24} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -528,7 +526,7 @@ export default function Settings() {
                 {integrations.outlookConnected ? (
                   <button className="btn btn-danger" onClick={() => handleDisconnectClick('outlook')}>Disconnect</button>
                 ) : (
-                  <button className="btn btn-primary" onClick={() => handleConnectClick('outlook')} style={{ backgroundColor: '#86bc25', borderColor: '#86bc25' }}>Connect</button>
+                  <button className="btn btn-primary" onClick={() => handleConnectClick('outlook')}>Connect</button>
                 )}
               </div>
             </div>
@@ -536,7 +534,7 @@ export default function Settings() {
             {/* Teams Card */}
             <div className="card" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '20px' }}>
               <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
-                <div style={{ backgroundColor: '#462446', color: '#ffffff', padding: '10px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)', padding: '10px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Video size={24} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -557,7 +555,7 @@ export default function Settings() {
                 {integrations.teamsConnected ? (
                   <button className="btn btn-danger" onClick={() => handleDisconnectClick('teams')}>Disconnect</button>
                 ) : (
-                  <button className="btn btn-primary" onClick={() => handleConnectClick('teams')} style={{ backgroundColor: '#86bc25', borderColor: '#86bc25' }}>Connect</button>
+                  <button className="btn btn-primary" onClick={() => handleConnectClick('teams')}>Connect</button>
                 )}
               </div>
             </div>
@@ -597,7 +595,7 @@ export default function Settings() {
               </div>
             </div>
 
-            <div style={{ fontSize: '11px', fontFamily: 'monospace', color: '#86bc25', backgroundColor: 'var(--bg-elevated)', padding: '10px', borderRadius: '6px', border: '1px solid var(--border)' }}>
+            <div style={{ fontSize: '11px', fontFamily: 'monospace', color: 'var(--text-primary)', backgroundColor: 'var(--bg-elevated)', padding: '10px', borderRadius: '6px', border: '1px solid var(--border)' }}>
               &gt; [AUTH_GATE] Express middleware active on port 5000.<br/>
               &gt; [SESSION_GUARD] 0 cross-tab collisions detected.
             </div>

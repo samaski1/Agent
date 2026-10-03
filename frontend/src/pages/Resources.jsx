@@ -147,17 +147,17 @@ export default function Resources() {
               {profile.totalCompleted > 0 && (
                 <div style={{
                   marginTop: '8px', padding: '10px 12px', borderRadius: '8px',
-                  backgroundColor: 'rgba(139, 92, 246, 0.04)',
-                  border: '1px solid rgba(139, 92, 246, 0.12)',
+                  backgroundColor: '#18181b',
+                  border: '1px solid #27272a',
                   display: 'flex', flexDirection: 'column', gap: '6px'
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 600, color: 'var(--accent)' }}>
-                    <Sparkles size={11} style={{ color: 'var(--accent)' }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    <Sparkles size={11} style={{ color: 'var(--text-primary)' }} />
                     <span>AI PERFORMANCE METRICS</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: 'var(--text-secondary)' }}>
-                    <span>Accuracy: <strong style={{ color: 'var(--accent-cyan)' }}>{profile.avgAccuracy}%</strong></span>
-                    <span>Velocity: <strong style={{ color: 'var(--success)' }}>{profile.avgVelocity}x</strong></span>
+                    <span>Accuracy: <strong style={{ color: '#fafafa' }}>{profile.avgAccuracy}%</strong></span>
+                    <span>Velocity: <strong style={{ color: '#fafafa' }}>{profile.avgVelocity}x</strong></span>
                     <span>Completed: <strong style={{ color: 'var(--text-primary)' }}>{profile.totalCompleted}</strong></span>
                   </div>
                 </div>

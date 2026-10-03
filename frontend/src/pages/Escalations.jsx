@@ -168,7 +168,7 @@ export default function Escalations() {
           <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Open Blockers
           </span>
-          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: openCount > 0 ? '#f85149' : 'var(--text-primary)' }}>
+          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
             {openCount}
           </span>
         </div>
@@ -176,7 +176,7 @@ export default function Escalations() {
           <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Acknowledged Issues
           </span>
-          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#f6c23e' }}>
+          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
             {acknowledgedCount}
           </span>
         </div>
@@ -184,7 +184,7 @@ export default function Escalations() {
           <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Resolved Items
           </span>
-          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#38c172' }}>
+          <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
             {resolvedCount}
           </span>
         </div>
@@ -196,7 +196,7 @@ export default function Escalations() {
         {/* Left Side: Escalation Table */}
         <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <AlertOctagon size={16} style={{ color: '#818cf8' }} />
+            <AlertOctagon size={16} style={{ color: 'var(--text-primary)' }} />
             <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Active Escalations</h2>
           </div>
 
@@ -258,9 +258,9 @@ export default function Escalations() {
         </div>
 
         {/* Right Side: Silent Failure Monitor */}
-        <div className="card" style={{ padding: '22px', border: '1px dashed rgba(248,81,73,0.4)', backgroundColor: 'rgba(248,81,73,0.01)' }}>
+        <div className="card" style={{ padding: '22px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-card)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-            <Cpu size={16} style={{ color: '#f85149' }} />
+            <Cpu size={16} style={{ color: 'var(--text-primary)' }} />
             <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>AI Silent Task Failure Monitor</h2>
           </div>
 
@@ -271,21 +271,21 @@ export default function Escalations() {
               </p>
               
               <div style={{
-                backgroundColor: 'rgba(248,81,73,0.06)',
-                border: '1px solid rgba(248,81,73,0.15)',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
                 borderRadius: '8px',
                 padding: '12px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '4px'
               }}>
-                <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#f85149' }}>⚠️ Silent Failure Alert Triggered</div>
+                <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-primary)' }}>⚠️ Silent Failure Alert Triggered</div>
                 <div style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
                   Task <strong>"Implement UPK JWT token resets"</strong> (Sachin Maski) has been In Progress for <strong>9 days</strong> (deadline was <strong>4 days ago</strong>). 3 downstream tasks blocked. Reminders ignored.
                 </div>
               </div>
 
-              <button className="btn btn-danger" onClick={startSimulation} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px' }}>
+              <button className="btn btn-secondary" onClick={startSimulation} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px' }}>
                 <Play size={13} fill="currentColor" /> Run Silent Failure Analysis
               </button>
             </div>
@@ -294,9 +294,9 @@ export default function Escalations() {
           {simStep === 'running' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Loader2 size={16} className="spinner" style={{ animation: 'spin 1s linear infinite', color: '#f85149' }} />
+                <Loader2 size={16} className="spinner" style={{ animation: 'spin 1s linear infinite', color: 'var(--text-primary)' }} />
                 <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                  Escalation Swarm tracing audit logs: <span style={{ color: '#f85149' }}>{activeAgent}</span>
+                  Escalation Swarm tracing audit logs: <span style={{ color: 'var(--text-primary)' }}>{activeAgent}</span>
                 </span>
               </div>
 
@@ -316,7 +316,7 @@ export default function Escalations() {
               }}>
                 {simulationLogs.map((log, idx) => (
                   <div key={idx} style={{ color: 'var(--text-secondary)', lineHeight: '1.4' }}>
-                    <strong style={{ color: '#f85149' }}>[{log?.agent || 'Agent'}]</strong> {log?.text || ''}
+                    <strong style={{ color: 'var(--text-primary)' }}>[{log?.agent || 'Agent'}]</strong> {log?.text || ''}
                   </div>
                 ))}
               </div>
@@ -331,11 +331,11 @@ export default function Escalations() {
                 gap: '8px',
                 padding: '8px 12px',
                 borderRadius: '6px',
-                backgroundColor: 'rgba(248,81,73,0.08)',
-                border: '1px solid rgba(248,81,73,0.2)'
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)'
               }}>
-                <Zap size={14} style={{ color: '#f85149' }} />
-                <span style={{ fontSize: '12px', fontWeight: 600, color: '#f85149' }}>AI Handover Escalation Pack Ready</span>
+                <Zap size={14} style={{ color: 'var(--text-primary)' }} />
+                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>AI Handover Escalation Pack Ready</span>
               </div>
 
               {/* Inquest Package Card */}
@@ -356,13 +356,13 @@ export default function Escalations() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
                   <div>
                     <span style={{ color: 'var(--text-muted)' }}>Overdue Blockage:</span>
-                    <div style={{ fontWeight: 600, color: '#f85149', marginTop: '2px' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginTop: '2px' }}>
                       ⚠️ "Implement UPK JWT token resets" (overdue by 4 days, silent for 9 days).
                     </div>
                   </div>
                   <div>
                     <span style={{ color: 'var(--text-muted)' }}>Milestone Threat:</span>
-                    <div style={{ fontWeight: 600, color: '#f6c23e', marginTop: '2px' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-secondary)', marginTop: '2px' }}>
                       🔗 3 blocked downstream tasks: t2 (heap leak), t8 (tax layout), t11 (frontend forms).
                     </div>
                   </div>
@@ -378,7 +378,7 @@ export default function Escalations() {
               {/* Action Buttons */}
               <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                 <button className="btn" onClick={() => setSimStep('idle')} style={{ fontSize: '12px' }}>Discard</button>
-                <button className="btn btn-danger" onClick={approveReassignment} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+                <button className="btn btn-secondary" onClick={approveReassignment} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
                   <Check size={12} /> One-Click Reassign & Stabilize
                 </button>
               </div>
@@ -387,7 +387,7 @@ export default function Escalations() {
 
           {simStep === 'executing' && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', gap: '12px' }}>
-              <Loader2 size={24} className="spinner" style={{ color: '#f85149' }} />
+              <Loader2 size={24} className="spinner" style={{ color: 'var(--text-primary)' }} />
               <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
                 Reassigning tasks, extending timelines, clearing downstream blocks...
               </span>
@@ -400,14 +400,14 @@ export default function Escalations() {
                 width: '48px',
                 height: '48px',
                 borderRadius: '50%',
-                backgroundColor: 'rgba(56,193,114,0.12)',
-                border: '1px solid rgba(56,193,114,0.3)',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 margin: '0 auto'
               }}>
-                <ShieldCheck size={22} style={{ color: '#38c172' }} />
+                <ShieldCheck size={22} style={{ color: 'var(--text-primary)' }} />
               </div>
 
               <div>

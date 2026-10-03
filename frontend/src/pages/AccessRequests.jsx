@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { 
   UserCheck, 
@@ -150,9 +150,9 @@ export default function AccessRequests() {
               fontWeight: 700,
               padding: '2px 8px',
               borderRadius: '6px',
-              backgroundColor: 'rgba(134, 188, 37, 0.15)',
-              color: '#86BC25',
-              border: '1px solid rgba(134, 188, 37, 0.3)'
+              backgroundColor: 'var(--bg-elevated)',
+              color: 'var(--text-primary)',
+              border: '1px solid var(--border)'
             }}>
               Admin Security
             </span>
@@ -177,30 +177,30 @@ export default function AccessRequests() {
         <div className="metric-card">
           <span className="metric-label">Pending Review</span>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-value" style={{ color: stats.pending > 0 ? '#eab308' : 'var(--text-primary)' }}>
+            <span className="metric-value" style={{ color: 'var(--text-primary)' }}>
               {stats.pending}
             </span>
-            <Clock size={20} style={{ color: '#eab308' }} />
+            <Clock size={20} style={{ color: 'var(--text-primary)' }} />
           </div>
         </div>
 
         <div className="metric-card">
           <span className="metric-label">Approved & Active</span>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-value" style={{ color: '#86BC25' }}>
+            <span className="metric-value" style={{ color: 'var(--text-primary)' }}>
               {stats.approved}
             </span>
-            <CheckCircle2 size={20} style={{ color: '#86BC25' }} />
+            <CheckCircle2 size={20} style={{ color: 'var(--text-primary)' }} />
           </div>
         </div>
 
         <div className="metric-card">
           <span className="metric-label">Declined Requests</span>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-value" style={{ color: stats.rejected > 0 ? '#ef4444' : 'var(--text-muted)' }}>
+            <span className="metric-value" style={{ color: stats.rejected > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }}>
               {stats.rejected}
             </span>
-            <XCircle size={20} style={{ color: '#ef4444' }} />
+            <XCircle size={20} style={{ color: 'var(--text-primary)' }} />
           </div>
         </div>
 
@@ -355,9 +355,9 @@ export default function AccessRequests() {
                           fontWeight: 600,
                           padding: '2px 8px',
                           borderRadius: '999px',
-                          backgroundColor: 'rgba(234, 179, 8, 0.12)',
-                          color: '#eab308',
-                          border: '1px solid rgba(234, 179, 8, 0.25)'
+                          backgroundColor: 'var(--bg-elevated)',
+                          color: 'var(--text-primary)',
+                          border: '1px solid var(--border)'
                         }}>
                           <Clock size={11} /> Pending Review
                         </span>
@@ -372,9 +372,9 @@ export default function AccessRequests() {
                           fontWeight: 600,
                           padding: '2px 8px',
                           borderRadius: '999px',
-                          backgroundColor: 'rgba(134, 188, 37, 0.12)',
-                          color: '#86BC25',
-                          border: '1px solid rgba(134, 188, 37, 0.25)'
+                          backgroundColor: 'var(--bg-elevated)',
+                          color: 'var(--text-primary)',
+                          border: '1px solid var(--border)'
                         }}>
                           <CheckCircle2 size={11} /> {req.activatedAt ? 'Active User' : 'Approved (Pending Setup)'}
                         </span>
@@ -389,9 +389,9 @@ export default function AccessRequests() {
                           fontWeight: 600,
                           padding: '2px 8px',
                           borderRadius: '999px',
-                          backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                          color: '#ef4444',
-                          border: '1px solid rgba(239, 68, 68, 0.25)'
+                          backgroundColor: 'var(--bg-elevated)',
+                          color: 'var(--text-muted)',
+                          border: '1px solid var(--border)'
                         }}>
                           <XCircle size={11} /> Declined
                         </span>
@@ -408,7 +408,7 @@ export default function AccessRequests() {
                               padding: '4px 10px',
                               borderRadius: '5px',
                               border: 'none',
-                              backgroundColor: '#86BC25',
+                              backgroundColor: '#ffffff',
                               color: '#000000',
                               fontSize: '11.5px',
                               fontWeight: 600,
@@ -425,9 +425,9 @@ export default function AccessRequests() {
                             style={{
                               padding: '4px 10px',
                               borderRadius: '5px',
-                              border: '1px solid rgba(239, 68, 68, 0.3)',
+                              border: '1px solid var(--border)',
                               backgroundColor: 'transparent',
-                              color: '#ef4444',
+                              color: 'var(--text-primary)',
                               fontSize: '11.5px',
                               fontWeight: 600,
                               cursor: 'pointer',
@@ -482,7 +482,7 @@ export default function AccessRequests() {
             boxShadow: '0 20px 60px rgba(0,0,0,0.4)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <CheckCircle2 size={20} style={{ color: '#86BC25' }} />
+              <CheckCircle2 size={20} style={{ color: 'var(--text-primary)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
                 Approve Access Request
               </h3>
@@ -539,7 +539,7 @@ export default function AccessRequests() {
                 onClick={handleApprove}
                 style={{
                   padding: '8px 16px',
-                  backgroundColor: '#86BC25',
+                  backgroundColor: '#ffffff',
                   color: '#000000',
                   fontWeight: 700,
                   fontSize: '12.5px',
@@ -579,7 +579,7 @@ export default function AccessRequests() {
             gap: '16px'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <XCircle size={20} style={{ color: '#ef4444' }} />
+              <XCircle size={20} style={{ color: 'var(--text-primary)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
                 Decline Access Request
               </h3>
@@ -627,12 +627,12 @@ export default function AccessRequests() {
                 onClick={handleReject}
                 style={{
                   padding: '8px 16px',
-                  backgroundColor: '#ef4444',
+                  backgroundColor: '#27272a',
                   color: '#ffffff',
+                  border: '1px solid #3f3f46',
                   fontWeight: 600,
                   fontSize: '12.5px',
                   borderRadius: '6px',
-                  border: 'none',
                   cursor: isProcessing ? 'not-allowed' : 'pointer'
                 }}
               >
@@ -668,7 +668,7 @@ export default function AccessRequests() {
             boxShadow: '0 20px 60px rgba(0,0,0,0.5)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <CheckCircle2 size={22} style={{ color: '#86BC25' }} />
+              <CheckCircle2 size={22} style={{ color: 'var(--text-primary)' }} />
               <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
                 Access Approved & Invitation Generated!
               </h3>
@@ -694,7 +694,7 @@ export default function AccessRequests() {
                       border: '1px solid var(--border)',
                       borderRadius: '6px',
                       fontSize: '12px',
-                      color: '#38bdf8',
+                      color: 'var(--text-primary)',
                       fontFamily: 'monospace'
                     }}
                   />
@@ -706,7 +706,7 @@ export default function AccessRequests() {
                       border: '1px solid var(--border)',
                       borderRadius: '6px',
                       cursor: 'pointer',
-                      color: copiedLink ? '#86BC25' : 'var(--text-primary)',
+                      color: 'var(--text-primary)',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '4px',
@@ -724,20 +724,20 @@ export default function AccessRequests() {
               <div style={{
                 padding: '10px 12px',
                 borderRadius: '8px',
-                backgroundColor: 'rgba(56, 189, 248, 0.1)',
-                border: '1px solid rgba(56, 189, 248, 0.25)',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between'
               }}>
-                <span style={{ fontSize: '12px', color: '#38bdf8' }}>
+                <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                   Open Mailbox Sandbox Preview:
                 </span>
                 <a
                   href={actionResult.previewUrl}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ fontSize: '12px', color: '#38bdf8', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', textDecoration: 'none' }}
+                  style={{ fontSize: '12px', color: 'var(--text-primary)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', textDecoration: 'none' }}
                 >
                   <span>View Test Email</span>
                   <ExternalLink size={13} />
