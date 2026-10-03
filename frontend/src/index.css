@@ -771,14 +771,15 @@ body.light-theme .btn-primary:hover {
 }
 
 .btn-ghost:hover {
-  background-color: rgba(255, 255, 255, 0.07);
+  background-color: rgba(255, 255, 255, 0.08);
   border-color: transparent;
   color: var(--text-primary);
-  transform: translateY(-1px);
+  transform: none;
 }
 
 body.light-theme .btn-ghost:hover {
   background-color: rgba(0, 0, 0, 0.05);
+  transform: none;
 }
 
 /* Badges */
@@ -1118,44 +1119,124 @@ body.light-theme .form-textarea {
   min-height: 80px;
 }
 
-/* Tabs */
+/* Tabs & Toggle Navigation */
 .tabs-container {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  margin-bottom: 18px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  padding-bottom: 0;
+}
+
+body.light-theme .tabs-container {
+  border-bottom: 1px solid var(--border);
 }
 
 .tabs {
   display: flex;
-  gap: 20px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -1px;
 }
 
 .tab {
-  padding: 10px 4px;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  color: var(--text-muted);
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background-color: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  cursor: pointer;
+  transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  outline: none;
+  user-select: none;
+  white-space: nowrap;
+  line-height: 1.4;
+  box-shadow: none !important;
 }
 
+/* Tab Hover: smooth, soft translucent highlight — NO harsh glowing box */
 .tab:hover {
   color: var(--text-primary);
+  background-color: rgba(255, 255, 255, 0.05);
+  border-bottom-color: rgba(255, 255, 255, 0.2);
 }
 
+body.light-theme .tab:hover {
+  color: #09090b;
+  background-color: rgba(0, 0, 0, 0.04);
+  border-bottom-color: rgba(0, 0, 0, 0.15);
+}
+
+/* Tab Active: crisp white text, clean Deloitte Green baseline, NO glowing box */
 .tab.active {
   color: #ffffff;
   font-weight: 600;
-  border-bottom-color: var(--brand-primary);
-  box-shadow: 0 2px 10px rgba(134, 188, 37, 0.3);
+  background-color: rgba(134, 188, 37, 0.07);
+  border-bottom: 2px solid var(--brand-primary, #86bc25);
+  box-shadow: none !important;
 }
 
 body.light-theme .tab.active {
   color: #09090b;
-  border-bottom-color: var(--brand-primary);
+  background-color: rgba(134, 188, 37, 0.08);
+  border-bottom: 2px solid var(--brand-primary, #86bc25);
+  box-shadow: none !important;
+}
+
+/* Segmented Capsule Track for pill-based toggles & filter bars */
+.segmented-control,
+.tabs-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  background-color: rgba(22, 27, 38, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+body.light-theme .segmented-control,
+body.light-theme .tabs-pills {
+  background-color: #f1f5f9;
+  border-color: #e2e8f0;
+}
+
+.segmented-control .tab,
+.tabs-pills .tab {
+  border-bottom: none;
+  border-radius: 7px;
+  padding: 6px 13px;
+  font-size: 12.5px;
+}
+
+.segmented-control .tab:hover,
+.tabs-pills .tab:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.segmented-control .tab.active,
+.tabs-pills .tab.active {
+  background-color: rgba(134, 188, 37, 0.16);
+  border: 1px solid rgba(134, 188, 37, 0.35);
+  color: #ffffff;
+}
+
+body.light-theme .segmented-control .tab.active,
+body.light-theme .tabs-pills .tab.active {
+  background-color: #ffffff;
+  border-color: rgba(134, 188, 37, 0.45);
+  color: #2e4d04;
 }
 
 /* Tables */
@@ -1844,20 +1925,33 @@ body.light-theme .ai-drawer {
 .pill-btn {
   font-size: var(--fs-2xs);
   font-family: var(--font-sans);
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: 9999px;
-  border: 1px solid #27272a;
-  background-color: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.04);
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  outline: none;
 }
 
 .pill-btn:hover {
-  border-color: #3f3f46;
-  color: #fafafa;
-  background-color: #27272a;
+  border-color: rgba(134, 188, 37, 0.4);
+  color: #ffffff;
+  background-color: rgba(134, 188, 37, 0.12);
   transform: none;
+}
+
+.pill-btn.active {
+  border-color: rgba(134, 188, 37, 0.5);
+  color: #ffffff;
+  background-color: rgba(134, 188, 37, 0.2);
+  font-weight: 600;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--brand-primary, #86bc25);
+  cursor: pointer;
 }
 
 /* Tool Actions inside Chat */
