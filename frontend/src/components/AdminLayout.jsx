@@ -24,7 +24,7 @@ export default function AdminLayout({ children }) {
     <div style={{
       minHeight: '100vh',
       width: '100vw',
-      backgroundColor: '#07090e',
+      backgroundColor: '#09090b',
       color: '#fafafa',
       fontFamily: 'var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif)',
       display: 'flex',
@@ -33,7 +33,9 @@ export default function AdminLayout({ children }) {
       {/* Admin Top Navigation Header */}
       <header style={{
         height: '56px',
-        backgroundColor: '#09090b',
+        backgroundColor: 'rgba(9, 9, 11, 0.85)',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)',
         borderBottom: '1px solid #27272a',
         display: 'flex',
         alignItems: 'center',

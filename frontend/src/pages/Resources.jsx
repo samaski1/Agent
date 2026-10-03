@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
 import { Mail, Bell, Sparkles } from 'lucide-react';
 import { getResourceProfiles } from '../utils/learningEngine';
+import { SpotlightCard } from '../components/ui/spotlight';
 
 export default function Resources() {
   const { state, dispatch } = useApp();
@@ -70,22 +71,22 @@ export default function Resources() {
 
       {/* Stats Cards */}
       <div className="grid-3">
-        <div className="metric-card">
+        <SpotlightCard className="metric-card">
           <span className="metric-label">Active Developers</span>
           <span className="metric-value">{activeEngineeringCount}</span>
-        </div>
-        <div className="metric-card">
+        </SpotlightCard>
+        <SpotlightCard className="metric-card">
           <span className="metric-label">Overloaded Team Members</span>
           <span className="metric-value" style={{ color: overloadedCount > 0 ? 'var(--danger)' : 'inherit' }}>
             {overloadedCount}
           </span>
-        </div>
-        <div className="metric-card">
+        </SpotlightCard>
+        <SpotlightCard className="metric-card">
           <span className="metric-label">Available Capacity</span>
           <span className="metric-value" style={{ color: 'var(--success)' }}>
             {availableCount} / {users.length}
           </span>
-        </div>
+        </SpotlightCard>
       </div>
 
       {/* Resources list */}
@@ -147,8 +148,8 @@ export default function Resources() {
               {profile.totalCompleted > 0 && (
                 <div style={{
                   marginTop: '8px', padding: '10px 12px', borderRadius: '8px',
-                  backgroundColor: '#18181b',
-                  border: '1px solid #27272a',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
                   display: 'flex', flexDirection: 'column', gap: '6px'
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 600, color: 'var(--text-primary)' }}>
@@ -156,8 +157,8 @@ export default function Resources() {
                     <span>AI PERFORMANCE METRICS</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: 'var(--text-secondary)' }}>
-                    <span>Accuracy: <strong style={{ color: '#fafafa' }}>{profile.avgAccuracy}%</strong></span>
-                    <span>Velocity: <strong style={{ color: '#fafafa' }}>{profile.avgVelocity}x</strong></span>
+                    <span>Accuracy: <strong style={{ color: 'var(--text-primary)' }}>{profile.avgAccuracy}%</strong></span>
+                    <span>Velocity: <strong style={{ color: 'var(--text-primary)' }}>{profile.avgVelocity}x</strong></span>
                     <span>Completed: <strong style={{ color: 'var(--text-primary)' }}>{profile.totalCompleted}</strong></span>
                   </div>
                 </div>

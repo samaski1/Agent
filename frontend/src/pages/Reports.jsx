@@ -1,8 +1,9 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { downloadCSV, downloadWord, downloadPDF } from '../utils/exportUtils';
-import { FileText, Download, Presentation } from 'lucide-react';
+import { FileText, Download, Presentation, FileSpreadsheet } from 'lucide-react';
 import { useToast } from '../components/Toast';
+import { SpotlightCard } from '../components/ui/spotlight';
 
 export default function Reports() {
   const { state } = useApp();
@@ -85,7 +86,7 @@ export default function Reports() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div>
         <h1 style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.02em' }}>Export Reports</h1>
         <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
@@ -96,7 +97,7 @@ export default function Reports() {
       <div className="grid-2" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
         
         {/* Project Health Report Card */}
-        <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
+        <SpotlightCard className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
             <div style={{
               padding: '10px',
@@ -127,11 +128,10 @@ export default function Reports() {
               <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>PDF</span> PDF
             </button>
           </div>
-        </div>
-
+        </SpotlightCard>
 
         {/* Resource Capacity Report Card */}
-        <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
+        <SpotlightCard className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
             <div style={{
               padding: '10px',
@@ -162,10 +162,10 @@ export default function Reports() {
               <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>PDF</span> PDF
             </button>
           </div>
-        </div>
+        </SpotlightCard>
 
         {/* Task Audit Report Card */}
-        <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
+        <SpotlightCard className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
             <div style={{
               padding: '10px',
@@ -196,10 +196,10 @@ export default function Reports() {
               <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>PDF</span> PDF
             </button>
           </div>
-        </div>
+        </SpotlightCard>
 
         {/* Risk Register Report Card */}
-        <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
+        <SpotlightCard className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
             <div style={{
               padding: '10px',
@@ -230,7 +230,7 @@ export default function Reports() {
               <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>PDF</span> PDF
             </button>
           </div>
-        </div>
+        </SpotlightCard>
 
       </div>
     </div>

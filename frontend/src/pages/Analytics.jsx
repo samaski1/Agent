@@ -13,6 +13,8 @@ import {
   DollarSign, Users, Award, 
   Activity, Sparkles
 } from 'lucide-react';
+import { SpotlightCard } from '../components/ui/spotlight';
+
 
 export default function Analytics() {
   const { state } = useApp();
@@ -142,7 +144,7 @@ export default function Analytics() {
       {/* Top Level KPIs */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
         {/* KPI 1: Budget */}
-        <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px' }}>
+        <SpotlightCard className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px' }}>
           <div style={{ backgroundColor: 'var(--accent-dim)', color: 'var(--accent)', padding: '10px', borderRadius: '8px' }}>
             <DollarSign size={20} />
           </div>
@@ -155,10 +157,10 @@ export default function Analytics() {
               Across {projects.length} commercial programs
             </div>
           </div>
-        </div>
+        </SpotlightCard>
 
         {/* KPI 2: Spent */}
-        <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px' }}>
+        <SpotlightCard className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px' }}>
           <div style={{ backgroundColor: 'var(--info-dim)', color: 'var(--info)', padding: '10px', borderRadius: '8px' }}>
             <Activity size={20} />
           </div>
@@ -171,10 +173,10 @@ export default function Analytics() {
               {metrics.budgetPct}% total budget utilization
             </div>
           </div>
-        </div>
+        </SpotlightCard>
 
         {/* KPI 3: Overloaded */}
-        <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px' }}>
+        <SpotlightCard className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px' }}>
           <div style={{ backgroundColor: 'var(--danger-dim)', color: 'var(--danger)', padding: '10px', borderRadius: '8px' }}>
             <Users size={20} />
           </div>
@@ -187,10 +189,10 @@ export default function Analytics() {
               Exceeding 85% safe utilization limit
             </div>
           </div>
-        </div>
+        </SpotlightCard>
 
         {/* KPI 4: Health */}
-        <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px' }}>
+        <SpotlightCard className="card" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px' }}>
           <div style={{ backgroundColor: 'var(--success-dim)', color: 'var(--success)', padding: '10px', borderRadius: '8px' }}>
             <Award size={20} />
           </div>
@@ -203,7 +205,7 @@ export default function Analytics() {
               Weighted delivery execution score
             </div>
           </div>
-        </div>
+        </SpotlightCard>
       </div>
 
       {/* Main Charts Dashboard */}
@@ -388,9 +390,9 @@ export default function Analytics() {
                 <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{b.process}</span>
                 <span style={{
                   fontSize: '9px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px',
-                  backgroundColor: '#27272a',
-                  color: '#ffffff',
-                  border: '1px solid #3f3f46'
+                  backgroundColor: 'var(--bg-card)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border)'
                 }}>
                   {b.severity}
                 </span>

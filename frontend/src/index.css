@@ -682,11 +682,11 @@ body.light-theme .btn:hover {
 }
 
 .btn-primary:hover {
-  background-color: #e4e4e7;
+  background-color: #ffffff;
   color: #09090b !important;
-  border-color: #e4e4e7;
-  transform: none;
-  box-shadow: none;
+  border-color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(255, 255, 255, 0.15);
 }
 
 .btn-primary:active {
@@ -698,6 +698,13 @@ body.light-theme .btn-primary {
   background-color: #09090b;
   color: #fafafa !important;
   border-color: #09090b;
+}
+body.light-theme .btn-primary:hover {
+  background-color: #18181b;
+  color: #ffffff !important;
+  border-color: #18181b;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .btn-danger {
@@ -870,9 +877,9 @@ body.light-theme .badge-info {
 }
 
 .card:hover {
-  border-color: #3f3f46;
-  transform: none;
-  box-shadow: none;
+  border-color: #52525b;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 body.light-theme .card {
@@ -881,8 +888,9 @@ body.light-theme .card {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 body.light-theme .card:hover {
-  border-color: #d4d4d8;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  border-color: #a1a1aa;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
 
 .card-header {
@@ -911,37 +919,49 @@ body.light-theme .card:hover {
 
 /* Metric Card */
 .metric-card {
-  padding: 16px 18px;
+  padding: 18px 20px;
   background: #121215;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   position: relative;
   overflow: hidden;
-  box-shadow: none;
-  transition: border-color 0.15s ease;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.3);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  backdrop-filter: blur(8px);
 }
 
 .metric-card::before {
-  display: none;
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+  pointer-events: none;
 }
 
 .metric-card:hover {
-  border-color: #3f3f46;
-  transform: none;
-  box-shadow: none;
+  border-color: #52525b;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px -4px rgba(0, 0, 0, 0.5);
 }
 
 body.light-theme .metric-card {
   background: #ffffff;
   border-color: var(--border);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+body.light-theme .metric-card::before {
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.08), transparent);
 }
 body.light-theme .metric-card:hover {
-  border-color: #d4d4d8;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  border-color: #a1a1aa;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
 
 .metric-value {
@@ -1237,10 +1257,10 @@ body.light-theme .kanban-column-header {
 }
 
 .kanban-card:hover {
-  border-color: #3f3f46;
+  border-color: #52525b;
   background: #1c1c20;
-  transform: none;
-  box-shadow: none;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px -2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 body.light-theme .kanban-card {
@@ -1248,8 +1268,10 @@ body.light-theme .kanban-card {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 body.light-theme .kanban-card:hover {
-  border-color: #d4d4d8;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  background: #ffffff;
+  border-color: #a1a1aa;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 
 .kanban-card-title {
@@ -2028,3 +2050,32 @@ strong, b {
 .pulse-glow {
   animation: pulseGlow 2s infinite ease-in-out;
 }
+
+@keyframes spotlight {
+  0% {
+    opacity: 0;
+    transform: translate(-72%, -62%) scale(0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -40%) scale(1);
+  }
+}
+
+.animate-spotlight {
+  animation: spotlight 2s ease 0.75s 1 forwards;
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animate-shimmer {
+  animation: shimmer 2.5s infinite linear;
+}
+

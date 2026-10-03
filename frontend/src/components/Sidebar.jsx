@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, useNavigate, Link } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { 
   Cpu, LayoutDashboard, FolderKanban, CheckSquare, Users, 
@@ -13,6 +14,8 @@ export default function Sidebar() {
   const { state, dispatch } = useApp();
   const navigate = useNavigate();
   const { currentUser, sidebarCollapsed, notifications, escalations } = state;
+  const [hoveredLink, setHoveredLink] = useState(null);
+  const [tooltipTop, setTooltipTop] = useState(0);
 
   if (!currentUser) return null;
 
@@ -88,8 +91,22 @@ export default function Sidebar() {
   })).filter(section => section.links.length > 0);
 
   return (
-    <div className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
-      <Link to="/" className="sidebar-header" style={{ textDecoration: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', padding: '8px', marginBottom: '16px' }}>
+    <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''} transition-all duration-300 relative select-none`}>
+      <Link 
+        to="/" 
+        className="sidebar-header group" 
+        style={{ 
+          textDecoration: 'none', 
+          cursor: 'pointer', 
+          display: 'flex', 
+          alignItems: 'center', 
+          gap: '10px', 
+          padding: '8px', 
+          marginBottom: '16px',
+          borderRadius: '8px',
+          transition: 'all 0.2s ease'
+        }}
+      >
         <div style={{
           width: '32px',
           height: '32px',
@@ -99,9 +116,10 @@ export default function Sidebar() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          flexShrink: 0
+          flexShrink: 0,
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)'
         }}>
-          <Cpu size={18} style={{ color: 'var(--text-primary)' }} />
+          <Cpu size={18} style={{ color: 'var(--text-primary)' }} className="transition-transform duration-300 group-hover:rotate-12" />
         </div>
         {!sidebarCollapsed && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', lineHeight: 1 }}>
@@ -131,8 +149,9 @@ export default function Sidebar() {
       </Link>
 
       <button 
-        className="btn btn-ghost btn-icon" 
+        className="btn btn-ghost btn-icon group" 
         onClick={() => dispatch({ type: 'TOGGLE_SIDEBAR' })}
+        title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         style={{ 
           alignSelf: sidebarCollapsed ? 'center' : 'flex-end', 
           marginBottom: '16px',
@@ -140,42 +159,96 @@ export default function Sidebar() {
           height: '28px',
           borderRadius: '6px',
           border: '1px solid var(--border)',
-          background: 'rgba(255, 255, 255, 0.03)'
+          background: 'rgba(255, 255, 255, 0.03)',
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          transition: 'all 0.2s ease'
         }}
       >
-        {sidebarCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+        {sidebarCollapsed ? (
+          <ChevronRight size={14} className="transition-transform group-hover:translate-x-0.5" />
+        ) : (
+          <ChevronLeft size={14} className="transition-transform group-hover:-translate-x-0.5" />
+        )}
       </button>
 
       <div className="sidebar-nav-container">
         {filteredNavSections.map((section, idx) => (
           <div key={idx} className="sidebar-section">
-            {!sidebarCollapsed && <div className="sidebar-section-title">{section.title}</div>}
+            {!sidebarCollapsed && (
+              <div className="sidebar-section-title flex items-center justify-between">
+                <span>{section.title}</span>
+              </div>
+            )}
             {section.links.map((link, linkIdx) => {
               const Icon = link.icon;
               return (
-                <NavLink 
+                <div 
                   key={linkIdx} 
-                  to={link.path}
-                  end={link.path === '/'}
-                  className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
-                  title={sidebarCollapsed ? link.label : ''}
+                  className="relative"
+                  onMouseEnter={(e) => {
+                    setHoveredLink(link.path);
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setTooltipTop(r.top + r.height / 2);
+                  }}
+                  onMouseLeave={() => setHoveredLink(null)}
                 >
-                  <div className="sidebar-link-content">
-                    <Icon size={16} />
-                    {!sidebarCollapsed && <span>{link.label}</span>}
-                  </div>
-                  {!sidebarCollapsed && (
-                    <>
-                      {link.badge > 0 ? (
-                        <span className={`sidebar-badge ${link.highlight ? 'highlight' : ''}`}>
-                          {link.badge}
-                        </span>
-                      ) : link.shortcut ? (
-                        <span className="shortcut-badge">{link.shortcut}</span>
-                      ) : null}
-                    </>
-                  )}
-                </NavLink>
+                  <NavLink 
+                    to={link.path}
+                    end={link.path === '/'}
+                    className={({ isActive }) => `sidebar-link group ${isActive ? 'active' : ''}`}
+                  >
+                    {({ isActive }) => (
+                      <>
+                        {isActive && (
+                          <motion.div 
+                            layoutId="activeSidebarIndicator"
+                            className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r bg-[var(--text-primary)]"
+                            transition={{ type: "spring", stiffness: 350, damping: 30 }}
+                          />
+                        )}
+                        <div className="sidebar-link-content">
+                          <Icon size={16} className="transition-transform duration-200 group-hover:scale-110 flex-shrink-0" />
+                          {!sidebarCollapsed && <span>{link.label}</span>}
+                        </div>
+                        {!sidebarCollapsed && (
+                          <>
+                            {link.badge > 0 ? (
+                              <span className={`sidebar-badge ${link.highlight ? 'highlight' : ''}`}>
+                                {link.badge}
+                              </span>
+                            ) : link.shortcut ? (
+                              <span className="shortcut-badge font-mono text-[10px]">{link.shortcut}</span>
+                            ) : null}
+                          </>
+                        )}
+                      </>
+                    )}
+                  </NavLink>
+
+                  {/* Tooltip for collapsed mode */}
+                  <AnimatePresence>
+                    {sidebarCollapsed && hoveredLink === link.path && (
+                      <motion.div
+                        initial={{ opacity: 0, x: -6 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -6 }}
+                        transition={{ duration: 0.15 }}
+                        className="fixed left-[72px] z-50 flex items-center gap-2 rounded-md bg-[var(--bg-card)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] border border-[var(--border)] shadow-xl pointer-events-none whitespace-nowrap -translate-y-1/2"
+                        style={{ top: `${tooltipTop}px` }}
+                      >
+                        <span>{link.label}</span>
+                        {link.badge > 0 && (
+                          <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[var(--text-primary)]">
+                            {link.badge}
+                          </span>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               );
             })}
           </div>
@@ -183,15 +256,19 @@ export default function Sidebar() {
       </div>
 
       <div className="sidebar-footer">
-        <div className="user-profile" style={{ cursor: 'pointer' }} onClick={() => navigate('/settings')}>
+        <div 
+          className="user-profile transition-all duration-200 hover:border-[var(--border-hover)]" 
+          style={{ cursor: 'pointer' }} 
+          onClick={() => navigate('/settings')}
+        >
           {currentUser.avatar_url ? (
             <img 
               src={currentUser.avatar_url} 
               alt={currentUser.name} 
-              style={{ width: '28px', height: '28px', borderRadius: '6px', objectFit: 'cover', flexShrink: 0, border: '1px solid #27272a' }} 
+              style={{ width: '28px', height: '28px', borderRadius: '6px', objectFit: 'cover', flexShrink: 0, border: '1px solid var(--border)' }} 
             />
           ) : (
-            <div className="avatar">
+            <div className="avatar ring-1 ring-[var(--border)]">
               {currentUser.avatar || currentUser.name.charAt(0)}
             </div>
           )}
@@ -202,18 +279,22 @@ export default function Sidebar() {
                 <span className="user-role" style={{ 
                   fontSize: '11px', 
                   fontWeight: 500, 
-                  color: '#a1a1aa'
+                  color: 'var(--text-muted)'
                 }}>{currentUser.role}</span>
               </div>
             </div>
           )}
           {!sidebarCollapsed && (
-            <button className="btn btn-ghost btn-icon" onClick={(e) => { e.stopPropagation(); handleLogout(); }} title="Sign Out">
+            <button 
+              className="btn btn-ghost btn-icon hover:bg-[var(--bg-subtle)] transition-colors" 
+              onClick={(e) => { e.stopPropagation(); handleLogout(); }} 
+              title="Sign Out"
+            >
               <LogOut size={14} />
             </button>
           )}
         </div>
       </div>
-    </div>
+    </aside>
   );
 }

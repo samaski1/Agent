@@ -5,6 +5,7 @@ import {
   Cpu, Loader2, ArrowRight, User, AlertTriangle, Check
 } from 'lucide-react';
 import { useToast } from '../components/Toast';
+import { SpotlightCard } from '../components/ui/spotlight';
 
 export default function Escalations() {
   const { state, dispatch } = useApp();
@@ -164,30 +165,30 @@ export default function Escalations() {
 
       {/* KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
-        <div className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <SpotlightCard className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Open Blockers
           </span>
           <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
             {openCount}
           </span>
-        </div>
-        <div className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        </SpotlightCard>
+        <SpotlightCard className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Acknowledged Issues
           </span>
           <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
             {acknowledgedCount}
           </span>
-        </div>
-        <div className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        </SpotlightCard>
+        <SpotlightCard className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Resolved Items
           </span>
           <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
             {resolvedCount}
           </span>
-        </div>
+        </SpotlightCard>
       </div>
 
       {/* Main Grid split */}

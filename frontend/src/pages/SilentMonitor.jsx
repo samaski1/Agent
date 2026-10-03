@@ -29,17 +29,17 @@ const CLASSIFICATION_CONFIG = {
   },
   'Silent Failure': {
     emoji: '⚪',
-    border: '#27272a',
-    text: '#e4e4e7',
-    bg: '#18181b',
-    scoreColor: '#e4e4e7'
+    border: 'var(--border)',
+    text: 'var(--text-primary)',
+    bg: 'var(--bg-elevated)',
+    scoreColor: 'var(--text-primary)'
   },
   'At Risk': {
     emoji: '🔘',
-    border: '#27272a',
-    text: '#a1a1aa',
-    bg: '#18181b',
-    scoreColor: '#a1a1aa'
+    border: 'var(--border)',
+    text: 'var(--text-secondary)',
+    bg: 'var(--bg-elevated)',
+    scoreColor: 'var(--text-secondary)'
   }
 };
 
@@ -170,10 +170,10 @@ export default function SilentMonitor() {
           style={{
             display: 'flex', alignItems: 'center', gap: '8px',
             padding: '10px 20px', borderRadius: '8px',
-            border: '1px solid #3f3f46',
+            border: '1px solid var(--border)',
             cursor: isScanning ? 'not-allowed' : 'pointer',
-            backgroundColor: isScanning ? '#27272a' : '#fafafa',
-            color: isScanning ? '#a1a1aa' : '#09090b',
+            backgroundColor: isScanning ? 'var(--bg-elevated)' : 'var(--text-primary)',
+            color: isScanning ? 'var(--text-muted)' : 'var(--bg-page)',
             fontSize: '13px', fontWeight: 600, flexShrink: 0,
             opacity: isScanning ? 0.8 : 1,
             transition: 'all 0.2s'

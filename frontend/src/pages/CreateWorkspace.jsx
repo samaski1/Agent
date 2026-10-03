@@ -128,12 +128,12 @@ export default function CreateWorkspace() {
             width: '56px',
             height: '56px',
             borderRadius: '50%',
-            backgroundColor: '#18181b',
-            border: '1px solid #27272a',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#fafafa'
+            color: 'var(--text-primary)'
           }}>
             <CheckCircle2 size={32} />
           </div>
@@ -151,7 +151,7 @@ export default function CreateWorkspace() {
           <div style={{
             width: '100%',
             backgroundColor: 'var(--bg-surface)',
-            border: '1px solid #27272a',
+            border: '1px solid var(--border)',
             borderRadius: '8px',
             padding: '20px',
             display: 'flex',

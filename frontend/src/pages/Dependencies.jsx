@@ -6,6 +6,7 @@ import {
   FileText, CheckCircle2, ChevronRight, Zap, BellRing, Send, User, AlertCircle
 } from 'lucide-react';
 import { useToast } from '../components/Toast';
+import { SpotlightCard } from '../components/ui/spotlight';
 
 export default function Dependencies() {
   const { state, dispatch } = useApp();
@@ -190,30 +191,30 @@ export default function Dependencies() {
 
       {/* Metrics Row */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
-        <div className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <SpotlightCard className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Total Dependencies
           </span>
           <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
             {dependencies.length}
           </span>
-        </div>
-        <div className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        </SpotlightCard>
+        <SpotlightCard className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Active Blockers
           </span>
           <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
             {activeCount}
           </span>
-        </div>
-        <div className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        </SpotlightCard>
+        <SpotlightCard className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Critical Path Risks
           </span>
           <span style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
             {criticalCount}
           </span>
-        </div>
+        </SpotlightCard>
       </div>
 
       {/* Main Grid: Live Matrix + Autonomous AI Recovery Simulator */}

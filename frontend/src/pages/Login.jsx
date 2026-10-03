@@ -22,6 +22,8 @@ import {
   UserPlus
 } from 'lucide-react';
 import { api } from '../services/api';
+import { Spotlight } from '../components/ui/spotlight';
+import { SparklesCore } from '../components/ui/sparkles';
 
 export default function Login({ mode }) {
   const { state, dispatch } = useApp();
@@ -298,21 +300,36 @@ export default function Login({ mode }) {
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: 'var(--bg-page)',
-      padding: '24px'
+      padding: '24px',
+      position: 'relative',
+      overflow: 'hidden'
     }}>
+      {/* Background Sparkles & Ambient Spotlight */}
+      <SparklesCore
+        id="login-sparkles"
+        background="transparent"
+        minSize={0.5}
+        maxSize={1.4}
+        particleDensity={35}
+        className="w-full h-full absolute inset-0 z-0 pointer-events-none"
+      />
+      <Spotlight className="-top-40 left-0 md:left-60 md:-top-20 pointer-events-none" fill="var(--text-primary)" />
+
       <div style={{
         width: '100%',
         maxWidth: '540px',
-        background: '#121215',
-        border: '1px solid #27272a',
+        background: 'var(--bg-card)',
+        border: '1px solid var(--border)',
         borderRadius: '16px',
         padding: '34px 32px',
-        boxShadow: '0 24px 64px -8px rgba(0, 0, 0, 0.85)',
+        boxShadow: '0 24px 64px -8px rgba(0, 0, 0, 0.4)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
         display: 'flex',
         flexDirection: 'column',
-        gap: '20px'
+        gap: '20px',
+        position: 'relative',
+        zIndex: 10
       }}>
         {/* Brand Header */}
         <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>

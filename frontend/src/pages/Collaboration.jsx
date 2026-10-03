@@ -5,6 +5,8 @@ import {
   Loader2, AlertTriangle, AlertOctagon, ShieldCheck, Zap, RefreshCw
 } from 'lucide-react';
 import { useToast } from '../components/Toast';
+import { SpotlightCard } from '../components/ui/spotlight';
+
 
 export default function Collaboration() {
   const { state, dispatch } = useApp();
@@ -274,7 +276,7 @@ export default function Collaboration() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           
           {/* Scenario 9 Ingestion Simulator */}
-          <div className="card" style={{ padding: '22px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-card)' }}>
+          <SpotlightCard className="card" style={{ padding: '22px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-card)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Cpu size={16} style={{ color: 'var(--text-primary)' }} />
@@ -432,7 +434,7 @@ export default function Collaboration() {
                 </div>
               </div>
             )}
-          </div>
+          </SpotlightCard>
 
           {/* Standard Announcement Input */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

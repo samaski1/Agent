@@ -160,11 +160,11 @@ function TabButton({ active, icon: Icon, label, onClick }) {
         borderRadius: 10, border: 'none', cursor: 'pointer',
         fontSize: 13, fontWeight: active ? 600 : 500,
         fontFamily: 'inherit', letterSpacing: '-0.01em',
-        color: active ? '#fafafa' : '#a1a1aa',
+        color: active ? 'var(--text-primary)' : 'var(--text-muted)',
         backgroundColor: active
-          ? '#27272a'
+          ? 'var(--bg-elevated)'
           : 'transparent',
-        borderBottom: active ? '2px solid #fafafa' : '2px solid transparent',
+        borderBottom: active ? '2px solid var(--text-primary)' : '2px solid transparent',
         transition: 'all 0.25s ease',
       }}
     >
@@ -308,40 +308,40 @@ export default function AILearningEngine() {
       {/* ─── Header Banner ──────────────────────────────────────── */}
       <div style={{
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        backgroundColor: '#121215',
+        backgroundColor: 'var(--bg-card)',
         borderRadius: 16, padding: '20px 28px',
-        border: '1px solid #27272a',
+        border: '1px solid var(--border)',
         backdropFilter: 'blur(20px)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <div style={{
             width: 52, height: 52, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            backgroundColor: '#27272a',
-            border: '1px solid #3f3f46',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
           }}>
-            <Brain size={26} style={{ color: '#fafafa' }} />
+            <Brain size={26} style={{ color: 'var(--text-primary)' }} />
           </div>
           <div>
             <h1 style={{
               fontSize: 22, fontWeight: 700, letterSpacing: '-0.03em',
-              color: '#fafafa', margin: 0,
+              color: 'var(--text-primary)', margin: 0,
             }}>
               AI Estimation & Learning Engine
             </h1>
-            <p style={{ fontSize: 13, color: '#a1a1aa', margin: '4px 0 0', letterSpacing: '-0.01em' }}>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0', letterSpacing: '-0.01em' }}>
               Self-improving prediction models powered by historical delivery patterns
             </p>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <PulsingBadge text="LEARNING ACTIVE" color="#fafafa" />
+          <PulsingBadge text="LEARNING ACTIVE" color="var(--text-primary)" />
           <div style={{
             display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px',
-            borderRadius: 20, background: 'rgba(255,255,255,0.04)',
-            border: '1px solid #27272a',
+            borderRadius: 20, background: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
           }}>
-            <Cpu size={14} style={{ color: '#fafafa' }} />
-            <span style={{ fontSize: 12, fontWeight: 600, color: '#fafafa', fontFamily: 'var(--font-mono)' }}>
+            <Cpu size={14} style={{ color: 'var(--text-primary)' }} />
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
               {modelAccuracy?.totalDataPoints || taskCompletionHistory.length} data points
             </span>
           </div>
@@ -351,8 +351,8 @@ export default function AILearningEngine() {
       {/* ─── Tab Navigation ─────────────────────────────────────── */}
       <div style={{
         display: 'flex', gap: 4, padding: 4, borderRadius: 12,
-        background: 'rgba(255,255,255,0.02)',
-        border: '1px solid #27272a',
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border)',
         overflowX: 'auto',
       }}>
         {tabs.map(tab => (
@@ -626,8 +626,8 @@ function ETAPredictorTab({ etaForm, setEtaForm, etaPrediction, effortAnalytics, 
 
   const selectStyle = {
     width: '100%', padding: '10px 14px', borderRadius: 10,
-    border: '1px solid #27272a',
-    backgroundColor: '#18181b', color: 'var(--text-primary)',
+    border: '1px solid var(--border)',
+    backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)',
     fontSize: 13, fontFamily: 'inherit', outline: 'none',
     transition: 'border-color 0.2s',
   };
@@ -849,13 +849,13 @@ function ResourceIntelligenceTab({ resourceProfiles }) {
                     badgeText = '#fafafa';
                     borderCol = '#3f3f46';
                   } else if (strength === 'Good') {
-                    badgeBg = '#18181b';
-                    badgeText = '#e4e4e7';
-                    borderCol = '#27272a';
+                    badgeBg = 'var(--bg-elevated)';
+                    badgeText = 'var(--text-primary)';
+                    borderCol = 'var(--border)';
                   } else if (strength === 'Medium') {
-                    badgeBg = '#18181b';
-                    badgeText = '#a1a1aa';
-                    borderCol = '#27272a';
+                    badgeBg = 'var(--bg-elevated)';
+                    badgeText = 'var(--text-secondary)';
+                    borderCol = 'var(--border)';
                   }
 
                   return (

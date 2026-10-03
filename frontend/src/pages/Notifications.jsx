@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import SendReminderModal from '../components/SendReminderModal';
 import { useToast } from '../components/Toast';
+import { SpotlightCard } from '../components/ui/spotlight';
 
 export default function Notifications() {
   const { state, rawState, dispatch } = useApp();
@@ -74,13 +75,13 @@ export default function Notifications() {
   const getPriorityConfig = (priority) => {
     switch (priority) {
       case 'Critical': 
-        return { color: '#ffffff', bg: '#27272a', border: '#52525b' };
+        return { color: 'var(--text-primary)', bg: 'var(--bg-elevated)', border: 'var(--border)' };
       case 'High': 
-        return { color: '#ffffff', bg: '#27272a', border: '#3f3f46' };
+        return { color: 'var(--text-primary)', bg: 'var(--bg-elevated)', border: 'var(--border)' };
       case 'Medium': 
-        return { color: '#d4d4d8', bg: '#18181b', border: '#27272a' };
+        return { color: 'var(--text-secondary)', bg: 'var(--bg-surface)', border: 'var(--border)' };
       case 'Low': 
-        return { color: '#a1a1aa', bg: '#18181b', border: '#27272a' };
+        return { color: 'var(--text-muted)', bg: 'var(--bg-surface)', border: 'var(--border)' };
       default: 
         return { color: 'var(--text-muted)', bg: 'var(--bg-page)', border: 'var(--border)' };
     }
@@ -236,11 +237,9 @@ export default function Notifications() {
         gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
         gap: '12px'
       }}>
-        <div style={{
+        <SpotlightCard style={{
           padding: '16px',
           borderRadius: '10px',
-          border: '1px solid var(--border)',
-          backgroundColor: 'var(--bg-surface)',
           display: 'flex',
           alignItems: 'center',
           gap: '14px'
@@ -262,13 +261,11 @@ export default function Notifications() {
             <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>{notifications.length}</div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Total System Alerts</div>
           </div>
-        </div>
+        </SpotlightCard>
 
-        <div style={{
+        <SpotlightCard style={{
           padding: '16px',
           borderRadius: '10px',
-          border: '1px solid var(--border)',
-          backgroundColor: 'var(--bg-surface)',
           display: 'flex',
           alignItems: 'center',
           gap: '14px'
@@ -290,13 +287,11 @@ export default function Notifications() {
             <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>{unreadCount}</div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Unread Alerts</div>
           </div>
-        </div>
+        </SpotlightCard>
 
-        <div style={{
+        <SpotlightCard style={{
           padding: '16px',
           borderRadius: '10px',
-          border: '1px solid var(--border)',
-          backgroundColor: 'var(--bg-surface)',
           display: 'flex',
           alignItems: 'center',
           gap: '14px'
@@ -318,7 +313,7 @@ export default function Notifications() {
             <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>{criticalCount + highCount}</div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>High Priority Blockers</div>
           </div>
-        </div>
+        </SpotlightCard>
       </div>
 
       {/* Tabs Filter */}
@@ -344,9 +339,9 @@ export default function Notifications() {
             {t}
             {t === 'Unread' && unreadCount > 0 && (
               <span style={{
-                backgroundColor: '#27272a',
-                color: '#ffffff',
-                border: '1px solid #3f3f46',
+                backgroundColor: 'var(--bg-elevated)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border)',
                 fontSize: '10px',
                 fontWeight: 700,
                 padding: '0 6px',
@@ -542,7 +537,7 @@ export default function Notifications() {
                           transition: 'all 0.15s ease'
                         }}
                         onMouseEnter={e => {
-                          e.currentTarget.style.backgroundColor = '#27272a';
+                          e.currentTarget.style.backgroundColor = 'var(--bg-subtle)';
                         }}
                         onMouseLeave={e => {
                           e.currentTarget.style.backgroundColor = 'var(--bg-elevated)';

@@ -6,6 +6,7 @@ import {
   Moon, Sun, Database, Key, Check, Save, Sparkles, Sliders, Cpu, Terminal, AlertCircle
 } from 'lucide-react';
 import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
+import { SpotlightCard } from '../components/ui/spotlight';
 
 export default function Settings() {
   const { state, dispatch } = useApp();
@@ -290,7 +291,7 @@ export default function Settings() {
           </form>
 
           {/* Role Summary Card */}
-          <div className="card" style={{ gap: '14px' }}>
+          <SpotlightCard className="card" style={{ gap: '14px' }}>
             <span className="card-title" style={{ fontSize: '13px', fontWeight: 700 }}>Role Authority & Rights</span>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
@@ -313,7 +314,7 @@ export default function Settings() {
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: '1.4', backgroundColor: 'var(--bg-elevated)', padding: '10px', borderRadius: '6px' }}>
               ℹ️ Your role authority governs which Change Control Board (CCB) proposals, RAID log items, and project budget updates you can approve.
             </div>
-          </div>
+          </SpotlightCard>
         </div>
       )}
 

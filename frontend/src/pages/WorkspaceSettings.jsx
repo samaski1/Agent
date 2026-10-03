@@ -148,8 +148,8 @@ export default function WorkspaceSettings() {
         <div style={{
           width: '36px',
           height: '36px',
-          border: '3px solid #27272a',
-          borderTop: '3px solid #fafafa',
+          border: '3px solid var(--border)',
+          borderTop: '3px solid var(--text-primary)',
           borderRadius: '50%',
           animation: 'spin 1s linear infinite',
           marginBottom: '16px'
@@ -187,9 +187,9 @@ export default function WorkspaceSettings() {
             width: '52px',
             height: '52px',
             borderRadius: '50%',
-            backgroundColor: '#18181b',
-            border: '1px solid #27272a',
-            color: '#fafafa',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+            color: 'var(--text-primary)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
@@ -336,7 +336,7 @@ export default function WorkspaceSettings() {
           alignItems: 'center',
           justifyContent: 'space-between',
           backgroundColor: 'var(--bg-surface)',
-          border: '1px solid #27272a',
+          border: '1px solid var(--border)',
           borderRadius: '8px',
           padding: '12px 16px'
         }}>
@@ -488,9 +488,9 @@ export default function WorkspaceSettings() {
               onClick={() => setConfirmArchiveOpen(true)}
               disabled={isArchiving}
               style={{
-                backgroundColor: '#27272a',
-                border: '1px solid #3f3f46',
-                color: '#fafafa',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
+                color: 'var(--text-primary)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',

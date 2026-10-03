@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { ShieldAlert, Plus, X, AlertTriangle } from 'lucide-react';
+import { SpotlightCard } from '../components/ui/spotlight';
 
 export default function Risks() {
   const { state, dispatch } = useApp();
@@ -170,22 +171,22 @@ export default function Risks() {
 
       {/* Stats Cards */}
       <div className="grid-3">
-        <div className="metric-card">
+        <SpotlightCard className="metric-card">
           <span className="metric-label">Total Threats Logged</span>
           <span className="metric-value">{totalRisks}</span>
-        </div>
-        <div className="metric-card">
+        </SpotlightCard>
+        <SpotlightCard className="metric-card">
           <span className="metric-label">Critical Threat Levels</span>
           <span className="metric-value" style={{ color: criticalRisksCount > 0 ? 'var(--danger)' : 'inherit' }}>
             {criticalRisksCount}
           </span>
-        </div>
-        <div className="metric-card">
+        </SpotlightCard>
+        <SpotlightCard className="metric-card">
           <span className="metric-label">Active Warnings</span>
           <span className="metric-value" style={{ color: 'var(--warning)' }}>
             {openCount}
           </span>
-        </div>
+        </SpotlightCard>
       </div>
 
       {/* Table */}

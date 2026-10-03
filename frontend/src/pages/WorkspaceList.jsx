@@ -24,6 +24,8 @@ import {
   Settings,
   AlertCircle
 } from 'lucide-react';
+import { SpotlightCard } from '../components/ui/spotlight';
+
 
 export default function WorkspaceList() {
   const { state } = useApp();
@@ -137,9 +139,9 @@ export default function WorkspaceList() {
               fontWeight: 600,
               padding: '2px 8px',
               borderRadius: '12px',
-              backgroundColor: '#18181b',
-              color: '#fafafa',
-              border: '1px solid #27272a',
+              backgroundColor: 'var(--bg-elevated)',
+              color: 'var(--text-primary)',
+              border: '1px solid var(--border)',
               fontFamily: 'var(--font-mono)'
             }}>
               Multi-Tenant Governance
@@ -273,8 +275,8 @@ export default function WorkspaceList() {
           <div style={{
             width: '32px',
             height: '32px',
-            border: '3px solid #27272a',
-            borderTop: '3px solid #fafafa',
+            border: '3px solid var(--border)',
+            borderTop: '3px solid var(--text-primary)',
             borderRadius: '50%',
             animation: 'spin 1s linear infinite',
             marginBottom: '16px'
@@ -360,7 +362,7 @@ export default function WorkspaceList() {
                       </td>
                       <td style={{ padding: '12px 16px' }}>
                         {ws.pendingRequestsCount > 0 ? (
-                          <span style={{ backgroundColor: '#27272a', color: '#fafafa', border: '1px solid #3f3f46', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, fontSize: '11px' }}>
+                          <span style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border)', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, fontSize: '11px' }}>
                             {ws.pendingRequestsCount} Pending
                           </span>
                         ) : (
@@ -381,9 +383,9 @@ export default function WorkspaceList() {
                           fontWeight: 700,
                           padding: '3px 8px',
                           borderRadius: '4px',
-                          backgroundColor: '#27272a',
-                          color: '#fafafa',
-                          border: '1px solid #3f3f46'
+                          backgroundColor: 'var(--bg-elevated)',
+                          color: 'var(--text-primary)',
+                          border: '1px solid var(--border)'
                         }}>
                           {ws.overallHealth}
                         </span>
@@ -487,7 +489,7 @@ export default function WorkspaceList() {
             const isArchived = ws.status === 'archived';
 
             return (
-              <div
+              <SpotlightCard
                 key={ws.id}
                 className="card"
                 onClick={() => navigate(`/workspaces/${ws.id}`)}
@@ -497,11 +499,10 @@ export default function WorkspaceList() {
                   flexDirection: 'column',
                   gap: '14px',
                   position: 'relative',
-                  transition: 'transform 0.15s ease, border-color 0.15s ease',
                   border: '1px solid var(--border)',
                   backgroundColor: 'var(--bg-card)',
                   padding: '20px',
-                  borderRadius: '10px'
+                  borderRadius: '12px'
                 }}
               >
                 {/* Top Badge Row */}
@@ -513,9 +514,9 @@ export default function WorkspaceList() {
                         fontWeight: 700,
                         padding: '2px 8px',
                         borderRadius: '4px',
-                        backgroundColor: '#27272a',
-                        color: '#fafafa',
-                        border: '1px solid #3f3f46',
+                        backgroundColor: 'var(--bg-subtle)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-focus)',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '4px'
@@ -660,7 +661,7 @@ export default function WorkspaceList() {
                     <ArrowRight size={13} />
                   </div>
                 </div>
-              </div>
+              </SpotlightCard>
             );
           })}
         </div>

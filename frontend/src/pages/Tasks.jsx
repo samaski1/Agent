@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import CreateTaskModal from '../components/CreateTaskModal';
 import TaskDetailModal from '../components/TaskDetailModal';
-import { Plus, Filter, AlertCircle } from 'lucide-react';
+import { Plus, Filter, AlertCircle, GripVertical } from 'lucide-react';
+import { ShimmerButton } from '../components/ui/shimmer-button';
 
 export default function Tasks() {
   const { state, dispatch } = useApp();
@@ -12,6 +13,7 @@ export default function Tasks() {
   const [selectedProject, setSelectedProject] = useState('All');
   const [selectedPriority, setSelectedPriority] = useState('All');
   const [selectedAssignee, setSelectedAssignee] = useState('All');
+  const [dragOverCol, setDragOverCol] = useState(null);
   
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const location = useLocation();
@@ -27,12 +29,22 @@ export default function Tasks() {
     e.dataTransfer.setData('text/plain', taskId);
   };
 
-  const handleDragOver = (e) => {
+  const handleDragOver = (e, col) => {
     e.preventDefault();
+    if (dragOverCol !== col) {
+      setDragOverCol(col);
+    }
+  };
+
+  const handleDragLeave = (e, col) => {
+    if (dragOverCol === col) {
+      setDragOverCol(null);
+    }
   };
 
   const handleDrop = (e, targetStatus) => {
     e.preventDefault();
+    setDragOverCol(null);
     const taskId = e.dataTransfer.getData('text/plain');
     if (!taskId) return;
 
@@ -103,13 +115,89 @@ export default function Tasks() {
     navigate(`${location.pathname}?taskId=${taskId}`);
   };
 
-  const getPriorityColor = (priority) => {
-    switch (priority) {
-      case 'Critical': return 'var(--danger)';
-      case 'High': return 'var(--warning)';
-      case 'Medium': return 'var(--info)';
-      default: return 'var(--text-muted)';
+  const renderPriorityBadge = (priority) => {
+    if (priority === 'Critical') {
+      return (
+        <div style={{ 
+          display: 'inline-flex', 
+          alignItems: 'center', 
+          gap: '5px',
+          padding: '2px 7px',
+          borderRadius: '9999px',
+          backgroundColor: 'var(--bg-subtle)',
+          border: '1px solid var(--border-focus)'
+        }}>
+          <span style={{ 
+            width: '5px', 
+            height: '5px', 
+            borderRadius: '50%',
+            backgroundColor: 'var(--text-primary)'
+          }} />
+          <span style={{ 
+            fontSize: '10px', 
+            fontFamily: 'var(--font-mono)', 
+            fontWeight: 700,
+            color: 'var(--text-primary)'
+          }}>
+            CRITICAL
+          </span>
+        </div>
+      );
     }
+    if (priority === 'High') {
+      return (
+        <div style={{ 
+          display: 'inline-flex', 
+          alignItems: 'center', 
+          gap: '5px',
+          padding: '2px 7px',
+          borderRadius: '9999px',
+          backgroundColor: 'var(--bg-elevated)',
+          border: '1px solid var(--border)'
+        }}>
+          <span style={{ 
+            width: '5px', 
+            height: '5px', 
+            borderRadius: '50%',
+            backgroundColor: 'var(--text-secondary)'
+          }} />
+          <span style={{ 
+            fontSize: '10px', 
+            fontFamily: 'var(--font-mono)', 
+            fontWeight: 600,
+            color: 'var(--text-secondary)'
+          }}>
+            HIGH
+          </span>
+        </div>
+      );
+    }
+    return (
+      <div style={{ 
+        display: 'inline-flex', 
+        alignItems: 'center', 
+        gap: '5px',
+        padding: '2px 7px',
+        borderRadius: '9999px',
+        backgroundColor: 'var(--bg-surface)',
+        border: '1px solid var(--border)'
+      }}>
+        <span style={{ 
+          width: '5px', 
+          height: '5px', 
+          borderRadius: '50%',
+          backgroundColor: 'var(--text-muted)'
+        }} />
+        <span style={{ 
+          fontSize: '10px', 
+          fontFamily: 'var(--font-mono)', 
+          fontWeight: 500,
+          color: 'var(--text-muted)'
+        }}>
+          {priority || 'MED'}
+        </span>
+      </div>
+    );
   };
 
   return (
@@ -120,9 +208,9 @@ export default function Tasks() {
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Track and progress deliverables. Drag and drop cards to update status.</p>
         </div>
         {currentUser?.role !== 'Team Member' && (
-          <button className="btn btn-primary" onClick={() => setCreateModalOpen(true)}>
+          <ShimmerButton onClick={() => setCreateModalOpen(true)} className="px-3.5 py-1.5 text-xs font-semibold">
             <Plus size={14} /> Add Task
-          </button>
+          </ShimmerButton>
         )}
       </div>
 
@@ -132,11 +220,11 @@ export default function Tasks() {
         flexWrap: 'wrap',
         gap: '12px',
         alignItems: 'center',
-        padding: '10px 16px',
+        padding: '12px 18px',
         border: '1px solid var(--border)',
-        borderRadius: '8px',
-        backgroundColor: '#18181b',
-        boxShadow: 'none'
+        borderRadius: '10px',
+        backgroundColor: 'var(--bg-elevated)',
+        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-primary)', fontWeight: 700, letterSpacing: '0.05em' }}>
           <Filter size={13} style={{ filter: 'none' }} />
@@ -194,17 +282,19 @@ export default function Tasks() {
       <div className="kanban-board">
         {columns.map(col => {
           const colTasks = filteredTasks.filter(t => t.status === col);
+          const isTarget = dragOverCol === col;
           return (
             <div 
               key={col} 
-              className="kanban-column"
-              onDragOver={handleDragOver}
+              className={`kanban-column transition-all duration-200 ${isTarget ? 'ring-1 ring-[var(--border-focus)] bg-[var(--bg-elevated)]' : ''}`}
+              onDragOver={(e) => handleDragOver(e, col)}
+              onDragLeave={(e) => handleDragLeave(e, col)}
               onDrop={(e) => handleDrop(e, col)}
             >
               <div 
                 className="kanban-column-header"
                 style={{
-                  background: '#121215',
+                  background: 'var(--bg-surface)',
                   borderBottom: '1px solid var(--border)'
                 }}
               >
@@ -213,7 +303,7 @@ export default function Tasks() {
                     width: '6px', 
                     height: '6px', 
                     borderRadius: '50%',
-                    backgroundColor: '#fafafa',
+                    backgroundColor: col === 'Blocked' ? 'var(--text-primary)' : 'var(--text-muted)',
                     boxShadow: 'none'
                   }} />
                   {col}
@@ -230,39 +320,19 @@ export default function Tasks() {
                   return (
                     <div 
                       key={task.id} 
-                      className="kanban-card"
+                      className="kanban-card group cursor-grab active:cursor-grabbing hover:border-[var(--border-hover)] transition-all duration-200"
                       draggable
                       onDragStart={(e) => handleDragStart(e, task.id)}
                       onClick={() => handleOpenDetail(task.id)}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                        <div style={{ 
-                          display: 'inline-flex', 
-                          alignItems: 'center', 
-                          gap: '5px',
-                          padding: '2px 7px',
-                          borderRadius: '9999px',
-                          backgroundColor: '#27272a',
-                          border: '1px solid #3f3f46'
-                        }}>
-                          <span style={{ 
-                            width: '5px', 
-                            height: '5px', 
-                            borderRadius: '50%',
-                            backgroundColor: '#fafafa'
-                          }} />
-                          <span style={{ 
-                            fontSize: '10px', 
-                            fontFamily: 'var(--font-mono)', 
-                            fontWeight: 600,
-                            color: '#fafafa'
-                          }}>
-                            {task.priority}
-                          </span>
-                        </div>
+                        {renderPriorityBadge(task.priority)}
+                        <span className="text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] transition-colors">
+                          <GripVertical size={12} />
+                        </span>
                       </div>
 
-                      <div className="kanban-card-title">{task.title}</div>
+                      <div className="kanban-card-title group-hover:text-[var(--text-primary)] transition-colors">{task.title}</div>
                       
                       <div className="kanban-card-project">
                         {proj ? proj.code : 'IND'}
@@ -272,7 +342,7 @@ export default function Tasks() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '6px', marginBottom: '4px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: 'var(--text-muted)' }}>
                           <span>Progress</span>
-                          <span style={{ fontFamily: 'var(--font-mono)' }}>{task.progress || 0}%</span>
+                          <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{task.progress || 0}%</span>
                         </div>
                         <div className="progress-bar" style={{ height: '3px' }}>
                           <div 
@@ -286,7 +356,7 @@ export default function Tasks() {
                       </div>
 
                       <div className="kanban-card-footer">
-                        <div className="avatar" style={{ width: '18px', height: '18px', fontSize: '8px' }}>
+                        <div className="avatar ring-1 ring-[var(--border)]" style={{ width: '20px', height: '20px', fontSize: '8.5px' }}>
                           {user ? user.avatar : '?'}
                         </div>
 
@@ -312,13 +382,13 @@ export default function Tasks() {
       </div>
 
       <CreateTaskModal 
-        isOpen={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
+        isOpen={createModalOpen} 
+        onClose={() => setCreateModalOpen(false)} 
         defaultProjectId={selectedProject !== 'All' ? selectedProject : ''}
       />
 
       <TaskDetailModal 
-        isOpen={detailModalOpen}
+        isOpen={detailModalOpen} 
         onClose={() => {
           navigate(location.pathname, { replace: true });
         }}

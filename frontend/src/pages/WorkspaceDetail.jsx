@@ -316,8 +316,8 @@ export default function WorkspaceDetail() {
         <div style={{
           width: '28px',
           height: '28px',
-          border: '2px solid #27272a',
-          borderTop: '2px solid #fafafa',
+          border: '2px solid var(--border)',
+          borderTop: '2px solid var(--text-primary)',
           borderRadius: '50%',
           animation: 'spin 1s linear infinite'
         }} />
@@ -335,12 +335,12 @@ export default function WorkspaceDetail() {
             width: '52px',
             height: '52px',
             borderRadius: '50%',
-            backgroundColor: '#18181b',
-            border: '1px solid #27272a',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#fafafa',
+            color: 'var(--text-primary)',
             margin: '0 auto 16px auto'
           }}>
             <ShieldAlert size={28} />
@@ -461,9 +461,9 @@ export default function WorkspaceDetail() {
                     fontWeight: 700,
                     padding: '2px 8px',
                     borderRadius: '4px',
-                    backgroundColor: '#27272a',
-                    color: '#fafafa',
-                    border: '1px solid #3f3f46'
+                    backgroundColor: 'var(--bg-elevated)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border)'
                   }}>
                     Administrator
                   </span>
@@ -890,22 +890,22 @@ export default function WorkspaceDetail() {
                   Portfolio Health Distribution
                 </h4>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
-                  <div style={{ padding: '12px', borderRadius: '6px', backgroundColor: '#18181b', border: '1px solid #27272a' }}>
-                    <span style={{ fontSize: '12px', color: '#fafafa', fontWeight: 600 }}>On Track</span>
+                  <div style={{ padding: '12px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--text-primary)', fontWeight: 600 }}>On Track</span>
                     <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>
                       {reports.healthBreakdown?.['On Track'] || 0}
                     </div>
                   </div>
 
-                  <div style={{ padding: '12px', borderRadius: '6px', backgroundColor: '#18181b', border: '1px solid #27272a' }}>
-                    <span style={{ fontSize: '12px', color: '#d4d4d8', fontWeight: 600 }}>At Risk</span>
+                  <div style={{ padding: '12px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>At Risk</span>
                     <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>
                       {reports.healthBreakdown?.['At Risk'] || 0}
                     </div>
                   </div>
 
-                  <div style={{ padding: '12px', borderRadius: '6px', backgroundColor: '#18181b', border: '1px solid #3f3f46' }}>
-                    <span style={{ fontSize: '12px', color: '#ffffff', fontWeight: 600 }}>Critical</span>
+                  <div style={{ padding: '12px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--text-primary)', fontWeight: 600 }}>Critical</span>
                     <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>
                       {reports.healthBreakdown?.['Critical'] || 0}
                     </div>
@@ -1006,9 +1006,9 @@ export default function WorkspaceDetail() {
                                     marginLeft: '6px',
                                     padding: '1px 5px',
                                     borderRadius: '3px',
-                                    backgroundColor: '#27272a',
-                                    color: '#fafafa',
-                                    border: '1px solid #3f3f46'
+                                    backgroundColor: 'var(--bg-elevated)',
+                                    color: 'var(--text-primary)',
+                                    border: '1px solid var(--border)'
                                   }}>
                                     Creator
                                   </span>
@@ -1339,9 +1339,9 @@ export default function WorkspaceDetail() {
                 <div style={{
                   padding: '12px',
                   borderRadius: '6px',
-                  backgroundColor: '#18181b',
-                  border: '1px solid #27272a',
-                  color: '#fafafa',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text-primary)',
                   fontSize: '12.5px'
                 }}>
                   Invitation created for <strong>{createdInvite.email}</strong>!

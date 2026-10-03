@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { useApp, selectProjects } from '../context/AppContext';
 import { ENABLE_FINANCIAL_METRICS } from '../config/features';
 import CreateProjectModal from '../components/CreateProjectModal';
-import { Plus, Calendar, DollarSign, ArrowRight, FolderKanban, Layers } from 'lucide-react';
+import { Plus, Calendar, DollarSign, ArrowRight, FolderKanban, Layers, CheckCircle2, Clock } from 'lucide-react';
+import { SpotlightCard } from '../components/ui/spotlight';
+import { ShimmerButton } from '../components/ui/shimmer-button';
 
 export default function Projects() {
   const { state } = useApp();
@@ -34,9 +36,24 @@ export default function Projects() {
 
   const getPriorityBadge = (priority) => {
     switch (priority) {
-      case 'Critical': return <span className="badge badge-danger" style={{ fontSize: '9px' }}>CRIT</span>;
-      case 'High': return <span className="badge badge-warning" style={{ fontSize: '9px' }}>HIGH</span>;
-      default: return <span className="badge badge-info" style={{ fontSize: '9px' }}>MED</span>;
+      case 'Critical': return (
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-focus)]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-primary)]" />
+          CRIT
+        </span>
+      );
+      case 'High': return (
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] text-[var(--text-secondary)] border border-[var(--border)]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-secondary)]" />
+          HIGH
+        </span>
+      );
+      default: return (
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border)]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-muted)]" />
+          MED
+        </span>
+      );
     }
   };
 
@@ -48,9 +65,9 @@ export default function Projects() {
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Directory of active banking operations and service engagements</p>
         </div>
         {canCreate && (
-          <button className="btn btn-primary" onClick={() => setCreateModalOpen(true)}>
+          <ShimmerButton onClick={() => setCreateModalOpen(true)} className="px-3.5 py-1.5 text-xs font-semibold">
             <Plus size={14} /> Create Project
-          </button>
+          </ShimmerButton>
         )}
       </div>
 
@@ -59,12 +76,12 @@ export default function Projects() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '10px 16px',
-        borderRadius: '8px',
-        background: '#18181b',
-        border: '1px solid #27272a',
+        padding: '12px 18px',
+        borderRadius: '10px',
+        background: 'var(--bg-elevated)',
+        border: '1px solid var(--border)',
         fontSize: '12px',
-        boxShadow: 'none'
+        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Layers size={14} style={{ color: 'var(--text-primary)', filter: 'none' }} />
@@ -98,16 +115,15 @@ export default function Projects() {
         </div>
       </div>
 
-      {/* Grid of Projects */}
+      {/* Grid of Projects with Aceternity SpotlightCard */}
       <div className="grid-2">
         {filteredProjects.map(p => {
           const spentPct = Math.round((p.spent / p.budget) * 100);
           return (
-            <div 
+            <SpotlightCard 
               key={p.id} 
-              className="card"
+              className="card group cursor-pointer transition-all duration-300 hover:border-[var(--border-hover)]"
               onClick={() => navigate(`/projects/${p.id}`)}
-              style={{ cursor: 'pointer' }}
             >
               <div className="card-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -130,7 +146,7 @@ export default function Projects() {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="card-title">{p.name}</span>
+                <span className="card-title group-hover:text-zinc-100 transition-colors">{p.name}</span>
                 <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 500 }}>Client: {p.clientName}</span>
               </div>
 
@@ -148,7 +164,7 @@ export default function Projects() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
                   <span style={{ color: 'var(--text-secondary)' }}>Deliverables Progress</span>
-                  <span style={{ fontFamily: 'var(--font-mono)' }}>{p.progress}%</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{p.progress}%</span>
                 </div>
                 <div className="progress-bar">
                   <div className="progress-fill" style={{ width: `${p.progress}%` }} />
@@ -178,7 +194,7 @@ export default function Projects() {
                   </span>
                 )}
               </div>
-            </div>
+            </SpotlightCard>
           );
         })}
       </div>

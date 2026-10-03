@@ -130,12 +130,12 @@ export default function RequestWorkspace() {
             width: '60px',
             height: '60px',
             borderRadius: '50%',
-            backgroundColor: '#18181b',
-            border: '1px solid #27272a',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#fafafa'
+            color: 'var(--text-primary)'
           }}>
             <CheckCircle2 size={36} />
           </div>
@@ -331,7 +331,7 @@ export default function RequestWorkspace() {
               {/* Verified Workspace Card */}
               <div style={{
                 backgroundColor: 'var(--bg-surface)',
-                border: '1px solid #27272a',
+                border: '1px solid var(--border)',
                 borderRadius: '8px',
                 padding: '16px',
                 display: 'flex',
@@ -350,9 +350,9 @@ export default function RequestWorkspace() {
                     fontWeight: 600,
                     padding: '2px 8px',
                     borderRadius: '4px',
-                    backgroundColor: '#27272a',
-                    color: '#fafafa',
-                    border: '1px solid #3f3f46',
+                    backgroundColor: 'var(--bg-elevated)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '4px'
