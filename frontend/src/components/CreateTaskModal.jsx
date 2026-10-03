@@ -406,9 +406,9 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                       <span>• {act.action}</span>
                       <span style={{
                         fontSize: '9px', fontWeight: 600, padding: '1px 6px', borderRadius: 4,
-                        backgroundColor: '#27272a',
-                        color: '#fafafa',
-                        border: '1px solid #3f3f46'
+                        backgroundColor: 'var(--bg-card)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border)'
                       }}>
                         {act.impact} Impact
                       </span>
@@ -465,8 +465,8 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
             {formData.title && resourceRecommendations?.recommended && (
               <div style={{
                 marginTop: '-8px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '8px',
-                padding: '10px 12px', borderRadius: '8px', border: '1px solid #27272a',
-                background: '#18181b'
+                padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border)',
+                background: 'var(--bg-elevated)'
               }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
                   <UserPlus size={12} style={{ color: 'var(--text-primary)' }} />
@@ -478,10 +478,10 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                   <button
                     type="button"
                     style={{
-                      border: formData.assigneeId === resourceRecommendations.recommended.userId ? '1.5px solid #fafafa' : '1px solid #27272a',
+                      border: formData.assigneeId === resourceRecommendations.recommended.userId ? '1.5px solid var(--accent)' : '1px solid var(--border)',
                       borderRadius: '6px', padding: '6px 8px',
-                      background: formData.assigneeId === resourceRecommendations.recommended.userId ? '#27272a' : 'transparent',
-                      color: '#fff', cursor: isAssigning ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
+                      background: formData.assigneeId === resourceRecommendations.recommended.userId ? 'var(--bg-elevated)' : 'transparent',
+                      color: 'var(--text-primary)', cursor: isAssigning ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
                       opacity: isAssigning ? 0.7 : 1
                     }}
                     onClick={() => {
@@ -496,7 +496,7 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                     <span style={{ fontSize: '10.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                       {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 ? '⭐' : '👤'} {resourceRecommendations.recommended.name}
                       {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 && (
-                        <span style={{ fontSize: '8.5px', padding: '0 4px', borderRadius: '3px', background: '#27272a', color: '#fafafa', border: '1px solid #3f3f46' }}>Suggested</span>
+                        <span style={{ fontSize: '8.5px', padding: '0 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)' }}>Suggested</span>
                       )}
                     </span>
                     <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore}%</span>
@@ -505,15 +505,15 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                         Estimate: {resourceRecommendations.recommended.predictedHours} hrs
                       </span>
                       {resourceRecommendations.recommended.isInsufficientData ? (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#a1a1aa', border: '1px solid #3f3f46', fontWeight: 600 }}>
+                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
                           ℹ️ Insufficient Data
                         </span>
                       ) : resourceRecommendations.recommended.isLowConfidence ? (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#e4e4e7', border: '1px solid #3f3f46', fontWeight: 600 }}>
+                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
                           ⚠️ Low Confidence (Team Avg)
                         </span>
                       ) : (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#fafafa', border: '1px solid #52525b', fontWeight: 600 }}>
+                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)', fontWeight: 600 }}>
                           ✓ Confident
                         </span>
                       )}
@@ -526,10 +526,10 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                       key={altIdx}
                       type="button"
                       style={{
-                        border: formData.assigneeId === alt.userId ? '1.5px solid #fafafa' : '1px solid #27272a',
+                        border: formData.assigneeId === alt.userId ? '1.5px solid var(--accent)' : '1px solid var(--border)',
                         borderRadius: '6px', padding: '6px 8px',
-                        background: formData.assigneeId === alt.userId ? '#27272a' : 'transparent',
-                        color: '#fff', cursor: isAssigning ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
+                        background: formData.assigneeId === alt.userId ? 'var(--bg-elevated)' : 'transparent',
+                        color: 'var(--text-primary)', cursor: isAssigning ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
                         opacity: isAssigning ? 0.7 : 1
                       }}
                       onClick={() => {
@@ -548,11 +548,11 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                           Estimate: {alt.predictedHours} hrs
                         </span>
                         {alt.isInsufficientData ? (
-                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#a1a1aa', border: '1px solid #3f3f46', fontWeight: 600 }}>
+                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
                             ℹ️ Insufficient Data
                           </span>
                         ) : alt.isLowConfidence ? (
-                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#e4e4e7', border: '1px solid #3f3f46', fontWeight: 600 }}>
+                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
                             ⚠️ Low Confidence
                           </span>
                         ) : null}
@@ -590,21 +590,21 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
             {formData.title && etaSuggestion && (
               <div style={{
                 marginTop: '-8px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '6px',
-                padding: '8px 12px', borderRadius: '8px', border: '1px solid #27272a',
-                background: '#18181b'
+                padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)',
+                background: 'var(--bg-elevated)'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Clock size={12} style={{ color: 'var(--text-muted)' }} />
                     <span>
-                      AI Predicted Effort ({selectedAssignee ? selectedAssignee.name : 'Unassigned'}): <strong style={{ color: '#fafafa' }}>{etaSuggestion.predictedHours} hours</strong> (Conf: {etaSuggestion.confidence}%)
+                      AI Predicted Effort ({selectedAssignee ? selectedAssignee.name : 'Unassigned'}): <strong style={{ color: 'var(--text-primary)' }}>{etaSuggestion.predictedHours} hours</strong> (Conf: {etaSuggestion.confidence}%)
                     </span>
                   </span>
                   {String(formData.estimatedHours) !== String(Math.round(etaSuggestion.predictedHours)) && (
                     <button
                       type="button"
                       style={{
-                        border: '1px solid #27272a', background: '#fafafa', color: '#09090b', fontSize: '10px',
+                        border: '1px solid var(--border)', background: 'var(--accent)', color: '#ffffff', fontSize: '10px',
                         fontWeight: 600, padding: '3px 8px', borderRadius: '4px', cursor: 'pointer'
                       }}
                       onClick={() => setFormData({ ...formData, estimatedHours: String(Math.round(etaSuggestion.predictedHours)) })}

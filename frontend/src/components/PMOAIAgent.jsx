@@ -231,8 +231,8 @@ function AIChatLoadingBubble() {
       gap: '12px',
       padding: '10px 14px',
       borderRadius: '8px',
-      backgroundColor: '#18181b',
-      border: '1px solid #27272a',
+      backgroundColor: 'var(--bg-elevated)',
+      border: '1px solid var(--border)',
       margin: '8px 0',
       maxWidth: '85%',
       boxSizing: 'border-box'
@@ -243,14 +243,14 @@ function AIChatLoadingBubble() {
         width: '28px',
         height: '28px',
         borderRadius: '6px',
-        backgroundColor: '#27272a',
-        border: '1px solid #3f3f46',
+        backgroundColor: 'var(--bg-card)',
+        border: '1px solid var(--border)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0
       }}>
-        <Sparkles size={14} style={{ color: '#fafafa' }} />
+        <Sparkles size={14} style={{ color: 'var(--text-primary)' }} />
         <span style={{
           position: 'absolute',
           top: '-2px',
@@ -258,24 +258,24 @@ function AIChatLoadingBubble() {
           width: '6px',
           height: '6px',
           borderRadius: '50%',
-          backgroundColor: '#fafafa'
+          backgroundColor: 'var(--text-primary)'
         }} />
       </div>
 
       {/* Middle Text Column */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ fontSize: '12px', fontWeight: 600, color: '#fafafa', letterSpacing: '0.01em' }}>
+          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)', letterSpacing: '0.01em' }}>
             PMO AI Engine
           </span>
           <span style={{ 
             fontSize: '9px', 
             fontWeight: 600, 
-            color: '#a1a1aa', 
-            backgroundColor: '#27272a', 
+            color: 'var(--text-secondary)', 
+            backgroundColor: 'var(--bg-card)', 
             padding: '1px 5px', 
             borderRadius: '4px',
-            border: '1px solid #3f3f46',
+            border: '1px solid var(--border)',
             letterSpacing: '0.05em'
           }}>
             PROCESSING
@@ -902,22 +902,22 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
             fontFamily: 'var(--font-mono)',
             padding: '3px 10px',
             borderRadius: '12px',
-            border: '1px solid #27272a',
+            border: '1px solid var(--border)',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
-            backgroundColor: '#18181b',
-            color: '#fafafa',
+            backgroundColor: 'var(--bg-elevated)',
+            color: 'var(--text-primary)',
             fontWeight: 500
           }}>
             {aiEngineMode === 'live' ? (
               <>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#fafafa' }} />
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--accent)' }} />
                 AI Gateway Connected
               </>
             ) : (
               <>
-                <ShieldCheck size={12} style={{ color: '#fafafa' }} />
+                <ShieldCheck size={12} style={{ color: 'var(--accent)' }} />
                 Operating in Enterprise Offline / Smart Heuristic Mode
               </>
             )}
@@ -934,12 +934,12 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
                   gap: '5px',
                   fontSize: '10px',
                   fontFamily: 'var(--font-mono)',
-                  color: '#fafafa',
+                  color: 'var(--text-secondary)',
                   marginBottom: '8px',
                   padding: '2px 8px',
                   borderRadius: '4px',
-                  backgroundColor: '#18181b',
-                  border: '1px solid #27272a'
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)'
                 }}>
                   <ShieldCheck size={11} />
                   <span>Smart PMO Heuristic Engine</span>

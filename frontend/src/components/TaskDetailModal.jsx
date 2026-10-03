@@ -259,10 +259,10 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
               color: 'var(--text-muted)', 
               fontFamily: 'var(--font-mono)',
               fontWeight: 500,
-              backgroundColor: '#18181b',
+              backgroundColor: 'var(--bg-elevated)',
               padding: '2px 6px',
               borderRadius: '4px',
-              border: '1px solid #27272a'
+              border: '1px solid var(--border)'
             }}>
               {project ? `${project.code} / ${task.id}` : task.id}
             </span>
@@ -283,16 +283,16 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
             {/* AI Self-Healing Corrective Suggestions Widget */}
             {healingActions?.actions && healingActions.actions.length > 0 && healingActions.actions[0].action !== 'No corrective action required at this stage.' && (
               <div style={{
-                border: '1px solid #27272a',
+                border: '1px solid var(--border)',
                 borderRadius: '8px',
                 padding: '12px 14px',
-                backgroundColor: '#18181b',
+                backgroundColor: 'var(--bg-elevated)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '8px'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: '#fafafa', letterSpacing: '0.04em' }}>
-                  <HeartPulse size={14} style={{ color: '#fafafa' }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: 'var(--text-primary)', letterSpacing: '0.04em' }}>
+                  <HeartPulse size={14} style={{ color: 'var(--accent)' }} />
                   <span>AI CORRECTIVE OPTIONS</span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '2px' }}>
@@ -304,9 +304,9 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                       <span>• {act.action}</span>
                       <span style={{
                         fontSize: '9px', fontWeight: 600, padding: '1px 6px', borderRadius: 4,
-                        backgroundColor: '#27272a',
-                        color: '#fafafa',
-                        border: '1px solid #3f3f46'
+                        backgroundColor: 'var(--bg-card)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border)'
                       }}>
                         {act.impact} Impact
                       </span>
@@ -319,16 +319,16 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
             {/* Blockers alert */}
             {blockerTasks.length > 0 && (
               <div style={{
-                border: '1px solid #3f3f46',
+                border: '1px solid var(--border)',
                 borderRadius: '6px',
                 padding: '10px 12px',
-                backgroundColor: '#18181b',
+                backgroundColor: 'var(--bg-elevated)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '6px'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 600, color: '#fafafa' }}>
-                  <AlertTriangle size={13} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  <AlertTriangle size={13} style={{ color: 'var(--danger)' }} />
                   <span>DEPENDENCY FLAGS</span>
                 </div>
                 {blockerTasks.map((blocker, bIdx) => (
@@ -446,8 +446,8 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
             {resourceRecommendations?.recommended && (
               <div style={{
                 marginTop: '-8px', marginBottom: '8px', display: 'flex', flexDirection: 'column', gap: '8px',
-                padding: '10px 12px', borderRadius: '8px', border: '1px solid #27272a',
-                background: '#18181b',
+                padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border)',
+                background: 'var(--bg-elevated)',
                 opacity: currentUser?.role === 'Team Member' ? 0.6 : 1
               }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
@@ -460,10 +460,10 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                   <button
                     type="button"
                     style={{
-                      border: formData.assigneeId === resourceRecommendations.recommended.userId ? '1.5px solid #fafafa' : '1px solid #27272a',
+                      border: formData.assigneeId === resourceRecommendations.recommended.userId ? '1.5px solid var(--accent)' : '1px solid var(--border)',
                       borderRadius: '6px', padding: '6px 8px',
-                      background: formData.assigneeId === resourceRecommendations.recommended.userId ? '#27272a' : 'transparent',
-                      color: '#fff', cursor: (currentUser?.role === 'Team Member' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
+                      background: formData.assigneeId === resourceRecommendations.recommended.userId ? 'var(--bg-elevated)' : 'transparent',
+                      color: 'var(--text-primary)', cursor: (currentUser?.role === 'Team Member' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
                       opacity: isAssigning ? 0.7 : 1
                     }}
                     onClick={() => {
@@ -478,7 +478,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                     <span style={{ fontSize: '10.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                       {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 ? '⭐' : '👤'} {resourceRecommendations.recommended.name}
                       {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 && (
-                        <span style={{ fontSize: '8.5px', padding: '0 4px', borderRadius: '3px', background: '#27272a', color: '#fafafa', border: '1px solid #3f3f46' }}>Suggested</span>
+                        <span style={{ fontSize: '8.5px', padding: '0 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)' }}>Suggested</span>
                       )}
                     </span>
                     <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore}%</span>
@@ -487,15 +487,15 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                         Estimate: {resourceRecommendations.recommended.predictedHours} hrs
                       </span>
                       {resourceRecommendations.recommended.isInsufficientData ? (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#a1a1aa', border: '1px solid #3f3f46', fontWeight: 600 }}>
+                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
                           ℹ️ Insufficient Data
                         </span>
                       ) : resourceRecommendations.recommended.isLowConfidence ? (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#e4e4e7', border: '1px solid #3f3f46', fontWeight: 600 }}>
+                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
                           ⚠️ Low Confidence (Team Avg)
                         </span>
                       ) : (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#fafafa', border: '1px solid #52525b', fontWeight: 600 }}>
+                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)', fontWeight: 600 }}>
                           ✓ Confident
                         </span>
                       )}
@@ -508,10 +508,10 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                       key={altIdx}
                       type="button"
                       style={{
-                        border: formData.assigneeId === alt.userId ? '1.5px solid #fafafa' : '1px solid #27272a',
+                        border: formData.assigneeId === alt.userId ? '1.5px solid var(--accent)' : '1px solid var(--border)',
                         borderRadius: '6px', padding: '6px 8px',
-                        background: formData.assigneeId === alt.userId ? '#27272a' : 'transparent',
-                        color: '#fff', cursor: (currentUser?.role === 'Team Member' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
+                        background: formData.assigneeId === alt.userId ? 'var(--bg-elevated)' : 'transparent',
+                        color: 'var(--text-primary)', cursor: (currentUser?.role === 'Team Member' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
                         opacity: isAssigning ? 0.7 : 1
                       }}
                       onClick={() => {
@@ -530,11 +530,11 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                           Estimate: {alt.predictedHours} hrs
                         </span>
                         {alt.isInsufficientData ? (
-                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#a1a1aa', border: '1px solid #3f3f46', fontWeight: 600 }}>
+                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
                             ℹ️ Insufficient Data
                           </span>
                         ) : alt.isLowConfidence ? (
-                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: '#27272a', color: '#e4e4e7', border: '1px solid #3f3f46', fontWeight: 600 }}>
+                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
                             ⚠️ Low Confidence
                           </span>
                         ) : null}

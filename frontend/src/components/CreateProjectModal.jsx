@@ -116,12 +116,12 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              backgroundColor: '#18181b',
-              border: '1px solid #27272a',
+              backgroundColor: 'var(--bg-card)',
+              border: '1px solid var(--border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#fafafa'
+              color: 'var(--text-primary)'
             }}>
               <FolderKanban size={16} />
             </div>
@@ -134,7 +134,7 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             {errorMsg && (
-              <div style={{ padding: '10px 14px', marginBottom: '14px', borderRadius: '6px', backgroundColor: '#18181b', border: '1px solid #3f3f46', color: '#fafafa', fontSize: '13px' }}>
+              <div style={{ padding: '10px 14px', marginBottom: '14px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--danger)', fontSize: '13px' }}>
                 {errorMsg}
               </div>
             )}

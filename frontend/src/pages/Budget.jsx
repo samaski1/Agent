@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { getPortfolioMetrics } from '../utils/aiEngine';
 import { DollarSign, TrendingUp, AlertTriangle, Edit2, X } from 'lucide-react';
+import { SpotlightCard } from '../components/ui/spotlight';
 import {
   Dialog,
   DialogContent,
@@ -106,24 +107,24 @@ export default function Budget() {
 
       {/* Top metrics summary cards */}
       <div className="grid-4">
-        <div className="metric-card">
+        <SpotlightCard className="metric-card">
           <span className="metric-label">Total Allocated (INR)</span>
           <span className="metric-value">{(totalAllocated / 10000000).toFixed(2)} Cr</span>
-        </div>
-        <div className="metric-card">
+        </SpotlightCard>
+        <SpotlightCard className="metric-card">
           <span className="metric-label">Total Spent (INR)</span>
           <span className="metric-value">{(totalSpent / 10000000).toFixed(2)} Cr</span>
-        </div>
-        <div className="metric-card">
+        </SpotlightCard>
+        <SpotlightCard className="metric-card">
           <span className="metric-label">Spent Utilization</span>
           <span className="metric-value" style={{ color: 'var(--warning)' }}>{metrics.budgetPct}%</span>
-        </div>
-        <div className="metric-card">
+        </SpotlightCard>
+        <SpotlightCard className="metric-card">
           <span className="metric-label">Monthly Burn (INR)</span>
           <span className="metric-value" style={{ color: 'var(--danger)' }}>
             {(totalMonthlyBurn / 100000).toFixed(1)} L/mo
           </span>
-        </div>
+        </SpotlightCard>
       </div>
 
       {/* Project Budgets Grid */}

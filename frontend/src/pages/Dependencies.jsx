@@ -260,9 +260,9 @@ export default function Dependencies() {
                       fontWeight: 700,
                       padding: '2px 8px',
                       borderRadius: '4px',
-                      backgroundColor: '#27272a',
-                      color: '#ffffff',
-                      border: '1px solid #3f3f46'
+                      backgroundColor: 'var(--bg-elevated)',
+                      color: 'var(--text-primary)',
+                      border: '1px solid var(--border)'
                     }}>
                       {dep.impact.toUpperCase()}
                     </span>
@@ -300,8 +300,8 @@ export default function Dependencies() {
                   {/* Delay Breakdown Clarification Alert */}
                   {isDelayed ? (
                     <div style={{
-                      backgroundColor: '#18181b',
-                      border: '1px solid #3f3f46',
+                      backgroundColor: 'var(--bg-card)',
+                      border: '1px solid var(--border)',
                       borderRadius: '6px',
                       padding: '10px 12px',
                       display: 'flex',
@@ -309,8 +309,8 @@ export default function Dependencies() {
                       gap: '6px'
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <AlertCircle size={14} style={{ color: '#fafafa', flexShrink: 0 }} />
-                        <span style={{ fontSize: '12px', fontWeight: 600, color: '#fafafa' }}>
+                        <AlertCircle size={14} style={{ color: 'var(--danger)', flexShrink: 0 }} />
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
                           Delay Impact: Delayed by {delayDays} days
                         </span>
                       </div>
@@ -320,7 +320,7 @@ export default function Dependencies() {
 
                       {/* PM/Manager Action: Nudge Blocker */}
                       {isManagerOrPMO && (
-                        <div style={{ marginTop: '4px', borderTop: '1px solid #27272a', paddingTop: '8px' }}>
+                        <div style={{ marginTop: '4px', borderTop: '1px solid var(--border)', paddingTop: '8px' }}>
                           {notifyingDepId === dep.id ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                               <textarea
@@ -452,11 +452,11 @@ export default function Dependencies() {
                 gap: '8px',
                 padding: '8px 12px',
                 borderRadius: '6px',
-                backgroundColor: '#18181b',
-                border: '1px solid #3f3f46'
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)'
               }}>
-                <Sparkles size={14} style={{ color: '#fafafa' }} />
-                <span style={{ fontSize: '12px', fontWeight: 600, color: '#fafafa' }}>AI Structured Mitigation Brief Ready</span>
+                <Sparkles size={14} style={{ color: 'var(--accent)' }} />
+                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>AI Structured Mitigation Brief Ready</span>
               </div>
 
               {/* Mitigation Brief Card */}
@@ -477,13 +477,13 @@ export default function Dependencies() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
                   <div>
                     <span style={{ color: 'var(--text-muted)' }}>Event Impact:</span>
-                    <div style={{ fontWeight: 600, color: '#fafafa', marginTop: '2px' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginTop: '2px' }}>
                       ⚠️ 7 downstream tasks blocked. Project milestone slips 8 days.
                     </div>
                   </div>
                   <div>
                     <span style={{ color: 'var(--text-muted)' }}>Resource Roster Scan:</span>
-                    <div style={{ fontWeight: 600, color: '#e4e4e7', marginTop: '2px' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginTop: '2px' }}>
                       🔍 Divya Nair finished sprint early (has 6 days free capacity).
                     </div>
                   </div>
@@ -496,11 +496,11 @@ export default function Dependencies() {
                   <div style={{
                     padding: '8px',
                     borderRadius: '6px',
-                    backgroundColor: '#18181b',
-                    border: '1px dashed #3f3f46',
+                    backgroundColor: 'var(--bg-card)',
+                    border: '1px dashed var(--border)',
                     fontWeight: 700,
                     textAlign: 'center',
-                    color: '#fafafa',
+                    color: 'var(--accent)',
                     marginTop: '4px'
                   }}>
                     Calculated Delay Mitigation: 8 Days ➔ 2 Days
@@ -520,7 +520,7 @@ export default function Dependencies() {
 
           {simStep === 'executing' && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', gap: '12px' }}>
-              <Loader2 size={24} className="spinner" style={{ animation: 'spin 1s linear infinite', color: '#fafafa' }} />
+              <Loader2 size={24} className="spinner" style={{ animation: 'spin 1s linear infinite', color: 'var(--text-primary)' }} />
               <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
                 Updating 7 affected tasks, reassigning backends, notifying team...
               </span>
@@ -533,14 +533,14 @@ export default function Dependencies() {
                 width: '48px',
                 height: '48px',
                 borderRadius: '50%',
-                backgroundColor: '#18181b',
-                border: '1px solid #3f3f46',
+                backgroundColor: 'var(--bg-card)',
+                border: '1px solid var(--border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 margin: '0 auto'
               }}>
-                <CheckCircle2 size={22} style={{ color: '#fafafa' }} />
+                <CheckCircle2 size={22} style={{ color: 'var(--accent)' }} />
               </div>
 
               <div>

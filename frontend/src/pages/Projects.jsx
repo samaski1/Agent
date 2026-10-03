@@ -131,9 +131,9 @@ export default function Projects() {
                     fontFamily: 'var(--font-mono)', 
                     fontSize: '11px', 
                     fontWeight: 700, 
-                    color: '#fafafa',
-                    backgroundColor: '#18181b',
-                    border: '1px solid #27272a',
+                    color: 'var(--text-primary)',
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1px solid var(--border)',
                     padding: '2px 8px',
                     borderRadius: '6px',
                     boxShadow: 'none'

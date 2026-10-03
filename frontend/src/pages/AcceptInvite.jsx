@@ -76,12 +76,12 @@ export default function AcceptInvite() {
             width: '56px',
             height: '56px',
             borderRadius: '50%',
-            backgroundColor: '#18181b',
-            border: '1px solid #27272a',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#fafafa'
+            color: 'var(--text-primary)'
           }}>
             <Building2 size={28} />
           </div>
@@ -134,12 +134,12 @@ export default function AcceptInvite() {
               width: '56px',
               height: '56px',
               borderRadius: '50%',
-              backgroundColor: '#18181b',
-              border: '1px solid #27272a',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#fafafa'
+              color: 'var(--accent)'
             }}>
               <CheckCircle2 size={32} />
             </div>
@@ -191,9 +191,9 @@ export default function AcceptInvite() {
                 width: '100%',
                 padding: '12px',
                 borderRadius: '6px',
-                backgroundColor: '#18181b',
-                border: '1px solid #3f3f46',
-                color: '#fafafa',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
+                color: 'var(--danger)',
                 fontSize: '12.5px',
                 display: 'flex',
                 alignItems: 'center',

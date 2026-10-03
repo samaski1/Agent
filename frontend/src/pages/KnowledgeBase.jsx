@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { BookOpen, Search, Plus, X } from 'lucide-react';
+import { SpotlightCard } from '../components/ui/spotlight';
+import { ShimmerButton } from '../components/ui/shimmer-button';
 
 export default function KnowledgeBase() {
   const { state, dispatch } = useApp();
@@ -82,9 +84,9 @@ export default function KnowledgeBase() {
           <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Knowledge Base</h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Reference guides, standard operating procedures, and sprint retrospectives.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setCreateOpen(!createOpen)}>
+        <ShimmerButton onClick={() => setCreateOpen(!createOpen)} className="text-xs">
           {createOpen ? <X size={14} /> : <Plus size={14} />} Write Article
-        </button>
+        </ShimmerButton>
       </div>
 
       {createOpen && (
@@ -207,7 +209,7 @@ export default function KnowledgeBase() {
       {/* Grid of Articles */}
       <div className="grid-3">
         {filtered.map(article => (
-          <div key={article.id} className="card" style={{ padding: '16px', gap: '10px' }}>
+          <SpotlightCard key={article.id} className="card" style={{ padding: '16px', gap: '10px' }}>
             <div style={{ display: 'flex', justifySelf: 'flex-start', alignItems: 'center', gap: '6px' }}>
               <span className="badge" style={{ fontSize: '9px' }}>{article.category}</span>
               <span className="badge" style={{ fontSize: '9px', fontFamily: 'var(--font-mono)' }}>{article.type}</span>
@@ -232,7 +234,7 @@ export default function KnowledgeBase() {
               <span>By {article.author}</span>
               <span>{article.views} views · {article.createdDate}</span>
             </div>
-          </div>
+          </SpotlightCard>
         ))}
       </div>
     </div>

@@ -261,12 +261,12 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
                         display: 'flex', 
                         alignItems: 'center', 
                         gap: '6px',
-                        backgroundColor: '#18181b',
-                        border: '1px solid #27272a',
+                        backgroundColor: 'var(--bg-card)',
+                        border: '1px solid var(--border)',
                         padding: '6px 10px',
                         borderRadius: '4px'
                       }}>
-                        <AlertTriangle size={12} />
+                        <AlertTriangle size={12} style={{ color: 'var(--danger)' }} />
                         <span><strong>Blocked:</strong> Waiting on {depText}</span>
                       </div>
                     )}
