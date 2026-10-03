@@ -6,6 +6,8 @@ import {
   RefreshCw, Loader2, DollarSign, TrendingUp, AlertTriangle, ShieldCheck
 } from 'lucide-react';
 import { useToast } from '../components/Toast';
+import { SpotlightCard } from '../components/ui/spotlight';
+import { ShimmerButton } from '../components/ui/shimmer-button';
 
 export default function BoardDeck() {
   const { state } = useApp();
@@ -563,10 +565,10 @@ export default function BoardDeck() {
         </div>
       </div>
 
-      {/* Prompt / Control Console */}
-      <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {/* Prompt / Control Console with Aceternity SpotlightCard */}
+      <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Presentation size={16} style={{ color: '#fafafa' }} />
+          <Presentation size={16} style={{ color: 'var(--brand-primary, #86bc25)' }} />
           <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>Executive Prompt Console</span>
         </div>
 
@@ -582,11 +584,10 @@ export default function BoardDeck() {
               color: 'var(--text-primary)', outline: 'none', fontFamily: 'inherit'
             }}
           />
-          <button 
-            className="btn btn-primary"
+          <ShimmerButton 
             onClick={startGeneration}
             disabled={isGenerating || !prompt.trim()}
-            style={{ padding: '10px 20px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}
+            className="px-4 py-2 text-xs font-semibold"
           >
             {isGenerating ? (
               <Loader2 size={13} className="spinner" style={{ animation: 'spin 1s linear infinite' }} />
@@ -594,7 +595,7 @@ export default function BoardDeck() {
               <Sparkles size={13} />
             )}
             Build Summary
-          </button>
+          </ShimmerButton>
         </div>
 
         {/* Status logs */}
@@ -607,13 +608,13 @@ export default function BoardDeck() {
           }}>
             {generationLogs.map((log, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Check size={11} style={{ color: '#fafafa' }} />
+                <Check size={11} style={{ color: 'var(--brand-primary, #86bc25)' }} />
                 <span>{log}</span>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </SpotlightCard>
 
       {/* Generated Board Slide Deck Output */}
       {deckGenerated && (
