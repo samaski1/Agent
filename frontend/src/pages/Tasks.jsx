@@ -333,8 +333,13 @@ export default function Tasks() {
                     width: '6px', 
                     height: '6px', 
                     borderRadius: '50%',
-                    backgroundColor: col === 'Blocked' ? 'var(--text-primary)' : 'var(--text-muted)',
-                    boxShadow: 'none'
+                    backgroundColor: col === 'In Progress' ? '#86bc25' :
+                                     col === 'Completed' ? '#10b981' :
+                                     col === 'Blocked' ? '#ef4444' :
+                                     col === 'Review' ? '#f59e0b' : 'var(--text-muted)',
+                    boxShadow: col === 'In Progress' ? '0 0 8px #86bc25' :
+                               col === 'Completed' ? '0 0 8px #10b981' :
+                               col === 'Blocked' ? '0 0 8px #ef4444' : 'none'
                   }} />
                   {col}
                 </span>

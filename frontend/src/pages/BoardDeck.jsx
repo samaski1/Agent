@@ -537,18 +537,21 @@ export default function BoardDeck() {
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '16px 20px',
-        borderRadius: '12px',
-        backgroundColor: '#18181b',
-        border: '1px solid #3f3f46',
+        borderRadius: '16px',
+        backgroundColor: 'rgba(16, 21, 30, 0.75)',
+        border: '1px solid rgba(255, 255, 255, 0.08)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        boxShadow: '0 6px 24px -2px rgba(0, 0, 0, 0.45)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{
             width: '36px', height: '36px', borderRadius: '50%',
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border)',
+            backgroundColor: 'rgba(134, 188, 37, 0.14)',
+            border: '1px solid rgba(134, 188, 37, 0.3)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
           }}>
-            <TrendingUp size={18} style={{ color: 'var(--text-primary)' }} />
+            <TrendingUp size={18} style={{ color: 'var(--brand-primary, #86bc25)' }} />
           </div>
           <div>
             <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)' }}>₹18,000 Estimated Cost Saved per Run</div>
@@ -559,7 +562,7 @@ export default function BoardDeck() {
         </div>
         <div style={{
           fontSize: '10px', fontWeight: 700, padding: '4px 10px', borderRadius: '20px',
-          backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border)', letterSpacing: '0.05em'
+          backgroundColor: 'rgba(134, 188, 37, 0.14)', color: 'var(--brand-primary, #86bc25)', border: '1px solid rgba(134, 188, 37, 0.3)', letterSpacing: '0.05em'
         }}>
           100% MARGINAL ROI
         </div>

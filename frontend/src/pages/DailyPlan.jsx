@@ -699,26 +699,28 @@ export default function DailyPlan() {
         {/* Completion Ring */}
         <div style={{
           flexShrink: 0, display: 'flex', alignItems: 'center', gap: '16px',
-          padding: '16px 22px', borderRadius: '12px',
-          backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)',
+          padding: '16px 22px', borderRadius: '16px',
+          backgroundColor: 'rgba(16, 21, 30, 0.75)', border: '1px solid rgba(255, 255, 255, 0.08)',
+          backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
+          boxShadow: '0 6px 20px rgba(0,0,0,0.35)'
         }}>
           <div style={{ position: 'relative', width: '64px', height: '64px' }}>
             <svg width="64" height="64" viewBox="0 0 64 64">
-              <circle cx="32" cy="32" r="26" fill="none" stroke="var(--border)" strokeWidth="6" />
+              <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255, 255, 255, 0.08)" strokeWidth="6" />
               <circle cx="32" cy="32" r="26" fill="none"
-                stroke="var(--text-primary)"
+                stroke="var(--brand-primary)"
                 strokeWidth="6"
                 strokeDasharray={`${2 * Math.PI * 26}`}
                 strokeDashoffset={`${2 * Math.PI * 26 * (1 - completionPct / 100)}`}
                 strokeLinecap="round"
                 transform="rotate(-90 32 32)"
-                style={{ transition: 'stroke-dashoffset 0.6s ease' }}
+                style={{ transition: 'stroke-dashoffset 0.6s ease', filter: 'drop-shadow(0 0 6px rgba(134, 188, 37, 0.4))' }}
               />
             </svg>
             <span style={{
               position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: '13px', fontWeight: 800, fontFamily: 'var(--font-mono)',
-              color: 'var(--text-primary)'
+              color: 'var(--brand-primary)'
             }}>
               {completionPct}%
             </span>

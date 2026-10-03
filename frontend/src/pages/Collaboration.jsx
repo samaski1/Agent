@@ -295,13 +295,16 @@ export default function Collaboration() {
               padding: '8px 12px',
               backgroundColor: 'var(--bg-elevated)',
               border: '1px solid var(--border)',
-              borderRadius: '6px',
+              borderRadius: '8px',
               fontSize: '11px',
               color: 'var(--text-secondary)',
               marginBottom: '14px'
             }}>
               <span>Automated background telemetry listener. Last sync: <strong style={{ color: 'var(--text-primary)' }}>{lastSyncTime}</strong></span>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>Auto-sync ON</span>
+              <span style={{ color: 'var(--brand-primary, #86bc25)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#86bc25', boxShadow: '0 0 8px #86bc25' }} />
+                Auto-sync ON
+              </span>
             </div>
 
             {simStep === 'idle' && (
@@ -386,7 +389,7 @@ export default function Collaboration() {
                   justifyContent: 'center',
                   margin: '0 auto'
                 }}>
-                  <ShieldCheck size={22} style={{ color: 'var(--text-primary)' }} />
+                  <ShieldCheck size={22} style={{ color: 'var(--brand-primary, #86bc25)' }} />
                 </div>
 
                 <div>

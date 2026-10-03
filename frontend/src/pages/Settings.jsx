@@ -183,7 +183,7 @@ export default function Settings() {
             border: '1px solid var(--border)',
             color: 'var(--text-secondary)'
           }}>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#fafafa', display: 'inline-block' }} />
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#86bc25', boxShadow: '0 0 8px #86bc25', display: 'inline-block' }} />
             PostgreSQL Cluster Connected
           </span>
         </div>
@@ -333,23 +333,24 @@ export default function Settings() {
                   onClick={() => handleThemeChange('dark')}
                   style={{
                     padding: '14px',
-                    borderRadius: '8px',
-                    border: `2px solid ${theme === 'dark' ? '#ffffff' : 'var(--border)'}`,
+                    borderRadius: '12px',
+                    border: `2px solid ${theme === 'dark' ? '#86bc25' : 'var(--border)'}`,
                     backgroundColor: 'var(--bg-card)',
                     color: '#ffffff',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '8px',
+                    boxShadow: theme === 'dark' ? '0 0 16px rgba(134, 188, 37, 0.15)' : 'none',
                     transition: 'all 0.2s ease'
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Moon size={18} style={{ color: 'var(--text-primary)' }} />
-                    {theme === 'dark' && <Check size={16} style={{ color: '#ffffff' }} />}
+                    <Moon size={18} style={{ color: theme === 'dark' ? '#86bc25' : 'var(--text-primary)' }} />
+                    {theme === 'dark' && <Check size={16} style={{ color: '#86bc25' }} />}
                   </div>
-                  <span style={{ fontSize: '13px', fontWeight: 700 }}>Dark Mode (Zinc)</span>
-                  <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>High contrast dark enterprise styling</span>
+                  <span style={{ fontSize: '13px', fontWeight: 700 }}>Dark Mode (Obsidian)</span>
+                  <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>High-contrast Canvas UI dark glass styling</span>
                 </div>
 
                 {/* Light Option */}
@@ -357,20 +358,21 @@ export default function Settings() {
                   onClick={() => handleThemeChange('light')}
                   style={{
                     padding: '14px',
-                    borderRadius: '8px',
-                    border: `2px solid ${theme === 'light' ? '#ffffff' : 'var(--border)'}`,
+                    borderRadius: '12px',
+                    border: `2px solid ${theme === 'light' ? '#86bc25' : 'var(--border)'}`,
                     backgroundColor: 'var(--bg-elevated)',
                     color: 'var(--text-primary)',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '8px',
+                    boxShadow: theme === 'light' ? '0 0 16px rgba(134, 188, 37, 0.15)' : 'none',
                     transition: 'all 0.2s ease'
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Sun size={18} style={{ color: 'var(--text-primary)' }} />
-                    {theme === 'light' && <Check size={16} style={{ color: '#ffffff' }} />}
+                    <Sun size={18} style={{ color: theme === 'light' ? '#86bc25' : 'var(--text-primary)' }} />
+                    {theme === 'light' && <Check size={16} style={{ color: '#86bc25' }} />}
                   </div>
                   <span style={{ fontSize: '13px', fontWeight: 700 }}>Light Mode (Clean)</span>
                   <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Clean white executive interface</span>
@@ -384,7 +386,7 @@ export default function Settings() {
                   <span style={{ fontSize: '12px', fontWeight: 600, display: 'block' }}>Keyboard Command Palette</span>
                   <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Shortcut to trigger global search and actions</span>
                 </div>
-                <kbd style={{ padding: '4px 8px', borderRadius: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', fontFamily: 'monospace', fontSize: '11px' }}>
+                <kbd style={{ padding: '4px 8px', borderRadius: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--brand-primary)' }}>
                   Ctrl+K / ⌘K
                 </kbd>
               </div>
@@ -397,9 +399,9 @@ export default function Settings() {
                 <button 
                   className="btn btn-ghost"
                   onClick={() => dispatch({ type: 'TOGGLE_AI_ADVISOR' })}
-                  style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                  style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--brand-primary)' }}
                 >
-                  <Sparkles size={12} style={{ color: 'var(--text-primary)' }} /> Toggle Drawer
+                  <Sparkles size={12} style={{ color: 'var(--brand-primary)' }} /> Toggle Drawer
                 </button>
               </div>
             </div>
