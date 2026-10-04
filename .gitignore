@@ -14,7 +14,7 @@ dist-ssr
 
 # Environment variables & secrets
 frontend/.env
-backend/.env
+# backend/.env (tracked as requested for multi-PC synchronization)
 backend/db_fallback.json
 
 # Local Databases
