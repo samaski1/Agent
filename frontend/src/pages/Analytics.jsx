@@ -237,14 +237,14 @@ export default function Analytics() {
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Allocated funds vs actual spend in INR Lakhs</p>
           </div>
           <div style={{ height: '240px', width: '100%' }}>
-            <ChartContainer id="budget-chart" config={budgetConfig}>
+            <ChartContainer id="budget-chart" config={budgetConfig} style={{ width: '100%', height: '100%' }} className="aspect-auto h-full w-full">
               <BarChart data={budgetSpendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="name" />
                 <YAxis unit="L" />
                 <ChartTooltip content={<ChartTooltipContent />} />
-                <Bar dataKey="budget" fill="var(--brand-primary)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="spent" fill="#a3e635" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="budget" fill="var(--brand-primary)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="spent" fill="#a3e635" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ChartContainer>
           </div>
@@ -257,13 +257,13 @@ export default function Analytics() {
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Current allocation metrics against safety thresholds</p>
           </div>
           <div style={{ height: '240px', width: '100%' }}>
-            <ChartContainer id="workload-chart" config={workloadConfig}>
+            <ChartContainer id="workload-chart" config={workloadConfig} style={{ width: '100%', height: '100%' }} className="aspect-auto h-full w-full">
               <BarChart data={resourceLoadData} layout="vertical" margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} />
                 <XAxis type="number" domain={[0, 100]} unit="%" />
                 <YAxis dataKey="name" type="category" width={90} tick={{ fontSize: 11 }} />
                 <ChartTooltip content={<ChartTooltipContent hideIndicator={true} />} />
-                <Bar dataKey="workload" radius={[0, 4, 4, 0]}>
+                <Bar dataKey="workload" radius={[0, 4, 4, 0]} isAnimationActive={false}>
                   {resourceLoadData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={getWorkloadColor(entry.workload)} />
                   ))}
@@ -295,7 +295,7 @@ export default function Analytics() {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', height: '240px' }}>
             <div style={{ height: '100%', width: '60%' }}>
-              <ChartContainer id="health-chart" config={healthConfig}>
+              <ChartContainer id="health-chart" config={healthConfig} style={{ width: '100%', height: '100%' }} className="aspect-auto h-full w-full">
                 <PieChart>
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <Pie
@@ -306,6 +306,7 @@ export default function Analytics() {
                     outerRadius={85}
                     paddingAngle={3}
                     dataKey="value"
+                    isAnimationActive={false}
                   >
                     {healthData.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />
@@ -368,7 +369,7 @@ export default function Analytics() {
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Aggregated capital burn projections over the last 6 months</p>
           </div>
           <div style={{ height: '240px', width: '100%' }}>
-            <ChartContainer id="burn-chart" config={burnConfig}>
+            <ChartContainer id="burn-chart" config={burnConfig} style={{ width: '100%', height: '100%' }} className="aspect-auto h-full w-full">
               <AreaChart data={burnVelocityData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorBurn" x1="0" y1="0" x2="0" y2="1">
@@ -380,7 +381,7 @@ export default function Analytics() {
                 <XAxis dataKey="month" />
                 <YAxis unit="L" />
                 <ChartTooltip content={<ChartTooltipContent />} />
-                <Area type="monotone" dataKey="burn" stroke="var(--brand-primary)" strokeWidth={2} fillOpacity={1} fill="url(#colorBurn)" />
+                <Area type="monotone" dataKey="burn" stroke="var(--brand-primary)" strokeWidth={2} fillOpacity={1} fill="url(#colorBurn)" isAnimationActive={false} />
               </AreaChart>
             </ChartContainer>
           </div>

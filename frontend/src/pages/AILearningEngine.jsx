@@ -535,11 +535,11 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
             <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>Delay by Department (Days)</span>
           </div>
           {delayDeptData.length > 0 ? (
-            <ChartContainer config={delayDeptConfig} style={{ width: '100%', height: 150 }}>
+            <ChartContainer config={delayDeptConfig} style={{ width: '100%', height: 150 }} className="aspect-auto">
               <BarChart data={delayDeptData} layout="vertical" margin={{ top: 0, right: 10, bottom: 0, left: 10 }}>
                 <XAxis type="number" hide />
                 <YAxis type="category" dataKey="department" width={90} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} />
-                <Bar dataKey="avgDelay" fill="var(--warning)" radius={[0, 4, 4, 0]} barSize={14} />
+                <Bar dataKey="avgDelay" fill="var(--warning)" radius={[0, 4, 4, 0]} barSize={14} isAnimationActive={false} />
                 <ChartTooltip content={<ChartTooltipContent />} />
               </BarChart>
             </ChartContainer>
@@ -574,7 +574,7 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
           )}
         </div>
         {learningCurveData.length > 1 ? (
-          <ChartContainer config={learningConfig} style={{ width: '100%', height: 200 }}>
+          <ChartContainer config={learningConfig} style={{ width: '100%', height: 200 }} className="aspect-auto">
             <AreaChart data={learningCurveData} margin={{ top: 8, right: 16, bottom: 8, left: 16 }}>
               <defs>
                 <linearGradient id="learningGrad" x1="0" y1="0" x2="0" y2="1">
@@ -585,7 +585,7 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
               <CartesianGrid stroke="rgba(255,255,255,0.04)" strokeDasharray="3 3" />
               <XAxis dataKey="period" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} domain={[0, 100]} />
-              <Area type="monotone" dataKey="accuracy" stroke="#86bc25" fill="url(#learningGrad)" strokeWidth={2.5} dot={{ fill: '#86bc25', r: 3, strokeWidth: 0 }} activeDot={{ r: 5, fill: '#86bc25', stroke: '#080a0d', strokeWidth: 2 }} />
+              <Area type="monotone" dataKey="accuracy" stroke="#86bc25" fill="url(#learningGrad)" strokeWidth={2.5} dot={{ fill: '#86bc25', r: 3, strokeWidth: 0 }} activeDot={{ r: 5, fill: '#86bc25', stroke: '#080a0d', strokeWidth: 2 }} isAnimationActive={false} />
               <ChartTooltip content={<ChartTooltipContent />} />
             </AreaChart>
           </ChartContainer>
@@ -766,13 +766,13 @@ function ETAPredictorTab({ etaForm, setEtaForm, etaPrediction, effortAnalytics, 
           <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)' }}>Avg Effort By Task Type (Hours)</span>
         </div>
         {effortByTypeData.length > 0 ? (
-          <ChartContainer config={effortConfig} style={{ width: '100%', height: 220 }}>
+          <ChartContainer config={effortConfig} style={{ width: '100%', height: 220 }} className="aspect-auto">
             <BarChart data={effortByTypeData} margin={{ top: 8, right: 16, bottom: 8, left: 16 }}>
               <CartesianGrid stroke="rgba(255,255,255,0.04)" strokeDasharray="3 3" />
               <XAxis dataKey="type" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
-              <Bar dataKey="estimated" fill="var(--accent)" radius={[4, 4, 0, 0]} barSize={16} />
-              <Bar dataKey="actual" fill="var(--accent-cyan)" radius={[4, 4, 0, 0]} barSize={16} />
+              <Bar dataKey="estimated" fill="var(--accent)" radius={[4, 4, 0, 0]} barSize={16} isAnimationActive={false} />
+              <Bar dataKey="actual" fill="var(--accent-cyan)" radius={[4, 4, 0, 0]} barSize={16} isAnimationActive={false} />
               <ChartTooltip content={<ChartTooltipContent />} />
             </BarChart>
           </ChartContainer>
@@ -1039,11 +1039,11 @@ function ProcessOptimizationTab({ bottlenecks }) {
           </div>
           {chartData.length > 0 ? (
             <div style={{ flex: 1, minHeight: 250, display: 'flex', alignItems: 'center' }}>
-              <ChartContainer config={chartConfig} style={{ width: '100%', height: 260 }}>
+              <ChartContainer config={chartConfig} style={{ width: '100%', height: 260 }} className="aspect-auto">
                 <BarChart data={chartData} layout="vertical" margin={{ top: 8, right: 10, bottom: 8, left: 10 }}>
                   <XAxis type="number" hide />
                   <YAxis type="category" dataKey="process" width={110} tick={{ fill: 'var(--text-secondary)', fontSize: 10 }} axisLine={false} tickLine={false} />
-                  <Bar dataKey="waitDays" fill="var(--warning)" radius={[0, 4, 4, 0]} barSize={16} />
+                  <Bar dataKey="waitDays" fill="var(--warning)" radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false} />
                   <ChartTooltip content={<ChartTooltipContent />} />
                 </BarChart>
               </ChartContainer>
