@@ -217,9 +217,13 @@ function sendUpstreamAI(targetUrl, apiKey, payload, extraHeaders = {}, timeoutMs
 }
 
 app.get('/api/ai/status', (req, res) => {
-  const deloitteUrl = process.env.DELOITTE_AI_GATEWAY_URL || 'https://chat.inuatintgenw.deloitte.com/api/chat/completions';
-  const deloitteKey = process.env.DELOITTE_AI_API_KEY || 'sk-58ff3cb5176742f99d4f09421fbb570b';
-  const openRouterKey = process.env.OPENROUTER_AI_API_KEY || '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';
+  // Deloitte Organization Gateway credentials (null if commented out in .env)
+  const deloitteUrl = process.env.DELOITTE_AI_GATEWAY_URL || null;
+  const deloitteKey = process.env.DELOITTE_AI_API_KEY || null;
+
+  // OpenRouter Gateway credentials (active primary)
+  const openRouterKey = process.env.OPENROUTER_AI_API_KEY || process.env.AI_API_KEY || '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';
+  const openRouterModel = process.env.OPENROUTER_MODEL || process.env.AI_MODEL || 'google/gemini-2.5-flash';
   
   const isConfigured = Boolean((deloitteUrl && deloitteKey) || openRouterKey);
   const mode = gatewayHealth.isLive === false ? 'heuristic' : (isConfigured ? 'live' : 'heuristic');
@@ -228,26 +232,31 @@ app.get('/api/ai/status', (req, res) => {
     status: 'online',
     deloitteGatewayConfigured: Boolean(deloitteUrl && deloitteKey),
     openRouterConfigured: Boolean(openRouterKey),
+    model: openRouterModel,
     mode,
-    activeGateway: gatewayHealth.activeGateway || (deloitteUrl ? 'Deloitte AI Gateway' : 'OpenRouter Gateway'),
+    activeGateway: gatewayHealth.activeGateway || (deloitteUrl && deloitteKey ? 'Deloitte AI Gateway' : 'OpenRouter AI Gateway'),
     engine: 'Enterprise PMO Knowledge Engine'
   });
 });
 
 app.post('/api/ai/chat', async (req, res) => {
   // Read config dynamically from environment
-  const deloitteUrl = process.env.DELOITTE_AI_GATEWAY_URL || 'https://chat.inuatintgenw.deloitte.com/api/chat/completions';
-  const deloitteKey = process.env.DELOITTE_AI_API_KEY || 'sk-58ff3cb5176742f99d4f09421fbb570b';
+  // 1. Deloitte Organization Gateway (bypassed if commented out in .env)
+  const deloitteUrl = process.env.DELOITTE_AI_GATEWAY_URL || null;
+  const deloitteKey = process.env.DELOITTE_AI_API_KEY || null;
 
-  const openRouterUrl = process.env.OPENROUTER_AI_GATEWAY_URL || 'https://openrouter.ai/api/v1/chat/completions';
-  const openRouterKey = process.env.OPENROUTER_AI_API_KEY || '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';
+  // 2. OpenRouter Gateway (Primary active provider)
+  const openRouterUrl = process.env.OPENROUTER_AI_GATEWAY_URL || process.env.AI_GATEWAY_URL || 'https://openrouter.ai/api/v1/chat/completions';
+  const openRouterKey = process.env.OPENROUTER_AI_API_KEY || process.env.AI_API_KEY || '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';
+  const defaultModel = process.env.OPENROUTER_MODEL || process.env.AI_MODEL || 'google/gemini-2.5-flash';
 
   const payload = {
     ...req.body,
-    max_tokens: req.body.max_tokens || 2048
+    // Cap max_tokens safely to prevent OpenRouter 402 credit cap errors
+    max_tokens: Math.min(req.body.max_tokens || 2048, 4096)
   };
 
-  // 1. Try Deloitte Organization Gateway if configured (Fast fail for corporate network dropouts)
+  // 1. Try Deloitte Organization Gateway ONLY if explicitly configured in .env
   if (deloitteUrl && deloitteKey) {
     try {
       const deloittePayload = {
@@ -263,19 +272,23 @@ app.post('/api/ai/chat', async (req, res) => {
     }
   }
 
-  // 2. OpenRouter Gateway (Local Dev & Fallback)
+  // 2. OpenRouter Gateway (Primary Active Provider)
   if (openRouterUrl && openRouterKey) {
     try {
       let openRouterModel = payload.model;
-      if (!openRouterModel || openRouterModel.includes('gemini-2.0-flash-001')) {
-        openRouterModel = 'google/gemini-2.5-flash';
+      if (!openRouterModel || openRouterModel.includes('gemini-2.0-flash-001') || openRouterModel.includes('gptoss-120b')) {
+        openRouterModel = defaultModel;
       }
-      const openRouterPayload = { ...payload, model: openRouterModel };
+      const openRouterPayload = { 
+        ...payload, 
+        model: openRouterModel,
+        max_tokens: Math.min(payload.max_tokens || 2048, 4096)
+      };
       const result = await sendUpstreamAI(openRouterUrl, openRouterKey, openRouterPayload, {
         'HTTP-Referer': 'http://localhost:5173',
         'X-Title': 'Deloitte PMO Platform'
-      }, 5500);
-      console.log(`[AI Smart Proxy] Successfully processed by OpenRouter AI Gateway (200 OK)`);
+      }, 7500);
+      console.log(`[AI Smart Proxy] Successfully processed by OpenRouter AI Gateway (200 OK, Model: ${openRouterModel})`);
       gatewayHealth = { lastChecked: Date.now(), isLive: true, activeGateway: 'OpenRouter AI Gateway' };
       return res.status(result.status).type('application/json').send(result.data);
     } catch (openRouterErr) {
