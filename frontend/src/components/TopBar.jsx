@@ -1,22 +1,29 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
-import { Search, Bell, Bot, HelpCircle, Sun, Moon, Sparkles, Video, X, FileText, User, FolderKanban, CheckSquare, BookOpen, UserCheck } from 'lucide-react';
+import { Search, Bell, Bot, HelpCircle, Sun, Moon, Sparkles, Video, X, FileText, User, FolderKanban, CheckSquare, BookOpen, UserCheck, ArrowRight, CornerDownLeft, Layers } from 'lucide-react';
 import { useToast } from './Toast';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 import { Spotlight } from './ui/spotlight';
 
 export default function TopBar() {
   const { showToast } = useToast();
-  const { state, dispatch } = useApp();
+  const { state, rawState, dispatch } = useApp();
   const navigate = useNavigate();
-  const { notifications, currentUser, meetings = [], integrations = { teamsConnected: false, outlookConnected: false }, projects = [], tasks = [], users = [], knowledgeBase = [] } = state;
+  const { notifications, currentUser, meetings = [], integrations = { teamsConnected: false, outlookConnected: false }, projects = [], tasks = [], users = [], knowledgeBase = [], activeWorkspaceId } = state;
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState({ projects: [], tasks: [], users: [], articles: [] });
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const searchInputRef = useRef(null);
+
+  const activeWorkspace = useMemo(() => {
+    const list = rawState?.workspaces || state?.workspaces || [];
+    return list.find(w => w.id === activeWorkspaceId) || null;
+  }, [rawState?.workspaces, state?.workspaces, activeWorkspaceId]);
 
   const hasUnread = notifications.some(n => !n.read);
 
@@ -27,58 +34,77 @@ export default function TopBar() {
         e.preventDefault();
         setSearchOpen(true);
       }
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && searchOpen) {
+        e.preventDefault();
         setSearchOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [searchOpen]);
 
   // Focus search input when modal opens
   useEffect(() => {
-    if (searchOpen && searchInputRef.current) {
-      setTimeout(() => {
-        searchInputRef.current.focus();
-      }, 50);
+    if (searchOpen) {
+      setSelectedIndex(0);
+      const timer = setTimeout(() => {
+        if (searchInputRef.current) {
+          searchInputRef.current.focus();
+        }
+      }, 60);
+      return () => clearTimeout(timer);
     } else {
       setSearchQuery('');
       setSearchResults({ projects: [], tasks: [], users: [], articles: [] });
+      setSelectedIndex(0);
     }
   }, [searchOpen]);
 
-  // Handle live search matching
+  // Handle live search matching with defensive null safety
   const handleSearchChange = (e) => {
-    const q = e.target.value.toLowerCase();
-    setSearchQuery(e.target.value);
+    const rawVal = e.target.value;
+    setSearchQuery(rawVal);
+    const q = rawVal.trim().toLowerCase();
+    setSelectedIndex(0);
 
-    if (!q.trim()) {
+    if (!q) {
       setSearchResults({ projects: [], tasks: [], users: [], articles: [] });
       return;
     }
 
-    const matchedProjects = projects.filter(p => 
-      p.name.toLowerCase().includes(q) || 
-      p.code.toLowerCase().includes(q) ||
-      (p.clientName && p.clientName.toLowerCase().includes(q))
-    );
+    const matchedProjects = (projects || []).filter(p => {
+      if (!p) return false;
+      const name = String(p.name || '').toLowerCase();
+      const code = String(p.code || '').toLowerCase();
+      const client = String(p.clientName || '').toLowerCase();
+      return name.includes(q) || code.includes(q) || client.includes(q);
+    });
 
-    const matchedTasks = tasks.filter(t => 
-      t.title.toLowerCase().includes(q) || 
-      (t.description && t.description.toLowerCase().includes(q))
-    );
+    const matchedTasks = (tasks || []).filter(t => {
+      if (!t) return false;
+      const title = String(t.title || '').toLowerCase();
+      const desc = String(t.description || '').toLowerCase();
+      const id = String(t.id || '').toLowerCase();
+      return title.includes(q) || desc.includes(q) || id.includes(q);
+    });
 
-    const matchedUsers = users.filter(u => 
-      u.name.toLowerCase().includes(q) || 
-      u.role.toLowerCase().includes(q) || 
-      u.department.toLowerCase().includes(q) ||
-      (u.skills && u.skills.some(s => s.toLowerCase().includes(q)))
-    );
+    const matchedUsers = (users || []).filter(u => {
+      if (!u) return false;
+      const name = String(u.name || '').toLowerCase();
+      const role = String(u.role || '').toLowerCase();
+      const dept = String(u.department || '').toLowerCase();
+      const email = String(u.email || '').toLowerCase();
+      const skillsMatch = Array.isArray(u.skills) && u.skills.some(s => String(s || '').toLowerCase().includes(q));
+      return name.includes(q) || role.includes(q) || dept.includes(q) || email.includes(q) || skillsMatch;
+    });
 
-    const matchedArticles = knowledgeBase.filter(kb => 
-      kb.title.toLowerCase().includes(q) || 
-      (kb.tags && kb.tags.some(tag => tag.toLowerCase().includes(q)))
-    );
+    const matchedArticles = (knowledgeBase || []).filter(kb => {
+      if (!kb) return false;
+      const title = String(kb.title || '').toLowerCase();
+      const cat = String(kb.category || '').toLowerCase();
+      const tagsMatch = Array.isArray(kb.tags) && kb.tags.some(tag => String(tag || '').toLowerCase().includes(q));
+      return title.includes(q) || cat.includes(q) || tagsMatch;
+    });
 
     setSearchResults({
       projects: matchedProjects,
@@ -88,9 +114,77 @@ export default function TopBar() {
     });
   };
 
+  // Flattened items for unified keyboard navigation
+  const flatResults = useMemo(() => {
+    const list = [];
+    (searchResults.projects || []).forEach(p => {
+      list.push({
+        type: 'project',
+        id: p.id,
+        category: 'Projects',
+        title: `${p.code} — ${p.name}`,
+        subtitle: `Client: ${p.clientName || 'Deloitte Enterprise'}`,
+        path: `/projects/${p.id}`,
+        icon: FolderKanban
+      });
+    });
+    (searchResults.tasks || []).forEach(t => {
+      list.push({
+        type: 'task',
+        id: t.id,
+        category: 'Tasks',
+        title: t.title,
+        subtitle: `${t.status} · Priority: ${t.priority || 'Normal'}`,
+        path: `/tasks?taskId=${t.id}`,
+        icon: CheckSquare
+      });
+    });
+    (searchResults.users || []).forEach(u => {
+      list.push({
+        type: 'user',
+        id: u.id,
+        category: 'Team Members',
+        title: u.name,
+        subtitle: `${u.role} · ${u.department || 'Delivery Team'}`,
+        path: `/resources`,
+        icon: User
+      });
+    });
+    (searchResults.articles || []).forEach(kb => {
+      list.push({
+        type: 'article',
+        id: kb.id,
+        category: 'Knowledge Base',
+        title: kb.title,
+        subtitle: `Category: ${(kb.category || 'General').toUpperCase()}`,
+        path: `/knowledge-base`,
+        icon: BookOpen
+      });
+    });
+    return list;
+  }, [searchResults]);
+
   const handleNavigateResult = (path) => {
     setSearchOpen(false);
     navigate(path);
+  };
+
+  const handleInputKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex(prev => (flatResults.length > 0 ? (prev + 1) % flatResults.length : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex(prev => (flatResults.length > 0 ? (prev - 1 + flatResults.length) % flatResults.length : 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (flatResults.length > 0 && flatResults[selectedIndex]) {
+        handleNavigateResult(flatResults[selectedIndex].path);
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setSearchOpen(false);
+    }
   };
 
   // Check if there is an active meeting reminder starting soon
@@ -104,7 +198,8 @@ export default function TopBar() {
   const totalResultsCount = searchResults.projects.length + searchResults.tasks.length + searchResults.users.length + searchResults.articles.length;
 
   return (
-    <header className="topbar backdrop-blur-md bg-zinc-950/70 border-b border-zinc-800/80 transition-all duration-200" style={{ height: '52px' }}>
+    <>
+      <header className="topbar backdrop-blur-md bg-zinc-950/70 border-b border-zinc-800/80 transition-all duration-200" style={{ height: '52px' }}>
       <div style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
         <div 
           className="topbar-search-wrapper group hover:border-zinc-700 transition-all duration-200" 
@@ -304,50 +399,55 @@ export default function TopBar() {
           </div>
         )}
       </div>
+    </header>
 
-      {/* Workspace Search Modal Overlay with Aceternity Spotlight HUD */}
+    {/* Workspace Search Modal Overlay with Aceternity Spotlight HUD rendered via Portal to escape header containing block */}
+    {typeof document !== 'undefined' && createPortal(
       <AnimatePresence>
         {searchOpen && (
           <motion.div 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.15 }}
             style={{
               position: 'fixed',
               inset: 0,
-              backgroundColor: 'rgba(0, 0, 0, 0.8)',
+              backgroundColor: 'rgba(4, 6, 9, 0.78)',
               backdropFilter: 'blur(16px)',
               WebkitBackdropFilter: 'blur(16px)',
-              zIndex: 9999,
+              zIndex: 999999,
               display: 'flex',
               justifyContent: 'center',
-              paddingTop: '80px'
+              alignItems: 'flex-start',
+              paddingTop: '80px',
+              paddingLeft: '16px',
+              paddingRight: '16px'
             }} 
             onClick={() => setSearchOpen(false)}
           >
             <motion.div 
-              initial={{ scale: 0.96, opacity: 0, y: -10 }}
+              initial={{ scale: 0.96, opacity: 0, y: -14 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.96, opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
+              exit={{ scale: 0.96, opacity: 0, y: -14 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
               style={{
                 width: '100%',
-                maxWidth: '640px',
+                maxWidth: '680px',
                 backgroundColor: 'var(--bg-surface)',
                 border: '1px solid var(--border)',
-                borderRadius: '12px',
-                boxShadow: '0 24px 60px rgba(0, 0, 0, 0.6)',
+                borderRadius: '14px',
+                boxShadow: '0 25px 70px -10px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0 35px rgba(134, 188, 37, 0.15)',
                 display: 'flex',
                 flexDirection: 'column',
-                maxHeight: '80vh',
+                maxHeight: '82vh',
                 overflow: 'hidden',
                 position: 'relative'
               }} 
               onClick={(e) => e.stopPropagation()}
             >
               {/* Aceternity Spotlight Effect */}
-              <Spotlight className="-top-40 left-0 md:left-20 md:-top-20" fill="var(--text-primary)" />
+              <Spotlight className="-top-40 left-0 md:left-20 md:-top-20" fill="var(--brand-primary)" />
               
               {/* Search Input Box */}
               <div style={{
@@ -360,12 +460,13 @@ export default function TopBar() {
                 position: 'relative',
                 zIndex: 10
               }}>
-                <Search size={18} style={{ color: 'var(--text-muted)' }} />
+                <Search size={18} style={{ color: 'var(--brand-primary)' }} />
                 <input
                   ref={searchInputRef}
                   type="text"
                   value={searchQuery}
                   onChange={handleSearchChange}
+                  onKeyDown={handleInputKeyDown}
                   placeholder="Search projects, tasks, team members, knowledge articles..."
                   style={{
                     flex: 1,
@@ -377,9 +478,28 @@ export default function TopBar() {
                     fontFamily: 'inherit'
                   }}
                 />
+                {activeWorkspace && (
+                  <span style={{
+                    fontSize: '10.5px',
+                    fontWeight: 600,
+                    padding: '2px 8px',
+                    borderRadius: '4px',
+                    backgroundColor: 'rgba(134, 188, 37, 0.12)',
+                    color: 'var(--brand-primary)',
+                    border: '1px solid var(--brand-border)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    whiteSpace: 'nowrap'
+                  }}>
+                    <Layers size={10} />
+                    {activeWorkspace.name}
+                  </span>
+                )}
                 <button 
                   onClick={() => setSearchOpen(false)}
-                  style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
+                  title="Close (Esc)"
+                  style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '4px' }}
                 >
                   <X size={18} />
                 </button>
@@ -388,139 +508,131 @@ export default function TopBar() {
               {/* Results Body */}
               <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px', position: 'relative', zIndex: 10 }}>
                 {!searchQuery.trim() ? (
-                  <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '40px 0', fontSize: '13px' }}>
-                    Type to search workspace data. Shortcut: press <span style={{ fontFamily: 'var(--font-mono)', padding: '2px 6px', border: '1px solid var(--border)', borderRadius: '4px', fontSize: '11px', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}>Esc</span> to close.
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '16px 8px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Quick Navigation
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
+                      {[
+                        { label: 'Projects', path: '/projects', icon: FolderKanban },
+                        { label: 'Task Board', path: '/tasks', icon: CheckSquare },
+                        { label: 'Daily Plan', path: '/daily-plan', icon: Sparkles },
+                        { label: 'Knowledge Base', path: '/knowledge-base', icon: BookOpen },
+                        { label: 'Team Roster', path: '/resources', icon: User },
+                      ].map((item, idx) => {
+                        const Icon = item.icon;
+                        return (
+                          <div
+                            key={idx}
+                            onClick={() => handleNavigateResult(item.path)}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              padding: '10px 12px',
+                              borderRadius: '8px',
+                              backgroundColor: 'var(--bg-elevated)',
+                              border: '1px solid var(--border)',
+                              cursor: 'pointer',
+                              transition: 'all 0.15s ease'
+                            }}
+                            onMouseEnter={e => {
+                              e.currentTarget.style.borderColor = 'var(--brand-border)';
+                              e.currentTarget.style.backgroundColor = 'var(--bg-subtle)';
+                            }}
+                            onMouseLeave={e => {
+                              e.currentTarget.style.borderColor = 'var(--border)';
+                              e.currentTarget.style.backgroundColor = 'var(--bg-elevated)';
+                            }}
+                          >
+                            <Icon size={14} style={{ color: 'var(--brand-primary)' }} />
+                            <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-primary)' }}>{item.label}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '11.5px', marginTop: '12px' }}>
+                      Tip: Type project names, tasks, or member skills. Use <span style={{ fontFamily: 'var(--font-mono)', padding: '2px 5px', border: '1px solid var(--border)', borderRadius: '4px', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}>↑</span> <span style={{ fontFamily: 'var(--font-mono)', padding: '2px 5px', border: '1px solid var(--border)', borderRadius: '4px', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}>↓</span> to navigate and <span style={{ fontFamily: 'var(--font-mono)', padding: '2px 5px', border: '1px solid var(--border)', borderRadius: '4px', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}>Enter</span> to select.
+                    </div>
                   </div>
-                ) : totalResultsCount === 0 ? (
-                  <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '40px 0', fontSize: '13px' }}>
-                    No workspace items match "<strong>{searchQuery}</strong>"
+                ) : flatResults.length === 0 ? (
+                  <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '40px 16px', fontSize: '13px' }}>
+                    <Search size={24} style={{ margin: '0 auto 10px', opacity: 0.3 }} />
+                    <div>No workspace items match "<strong>{searchQuery}</strong>"</div>
+                    <div style={{ fontSize: '11px', marginTop: '6px', color: 'var(--text-subtle)' }}>Try searching for a project code (e.g. IND), a task keyword, or team member name.</div>
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    
-                    {/* Category: Projects */}
-                    {searchResults.projects.length > 0 && (
-                      <div>
-                        <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
-                          Projects ({searchResults.projects.length})
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                          {searchResults.projects.map(p => (
-                            <div 
-                              key={p.id}
-                              onClick={() => handleNavigateResult(`/projects/${p.id}`)}
-                              style={{
-                                padding: '10px 14px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
-                                display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', transition: 'all 0.15s'
-                              }}
-                              onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--border-hover)'}
-                              onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
-                            >
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                <FolderKanban size={14} style={{ color: 'var(--text-primary)' }} />
-                                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{p.code} — {p.name}</span>
-                              </div>
-                              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Client: {p.clientName || 'N/A'}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                    {/* Render by Category */}
+                    {['Projects', 'Tasks', 'Team Members', 'Knowledge Base'].map(category => {
+                      const items = flatResults.filter(r => r.category === category);
+                      if (items.length === 0) return null;
 
-                    {/* Category: Tasks */}
-                    {searchResults.tasks.length > 0 && (
-                      <div>
-                        <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
-                          Tasks ({searchResults.tasks.length})
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                          {searchResults.tasks.map(t => (
-                            <div 
-                              key={t.id}
-                              onClick={() => handleNavigateResult(`/tasks`)}
-                              style={{
-                                padding: '10px 14px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
-                                display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', transition: 'all 0.15s'
-                              }}
-                              onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--border-hover)'}
-                              onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
-                            >
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
-                                <CheckSquare size={14} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
-                                <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {t.title}
-                                </span>
-                              </div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
-                                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{t.status}</span>
-                                <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', padding: '1px 5px', backgroundColor: 'var(--bg-subtle)', borderRadius: '3px', color: 'var(--text-muted)' }}>
-                                  {t.priority}
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                      return (
+                        <div key={category}>
+                          <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
+                            {category} ({items.length})
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                            {items.map(item => {
+                              const globalIdx = flatResults.findIndex(r => r.id === item.id && r.type === item.type);
+                              const isSelected = globalIdx === selectedIndex;
+                              const IconComponent = item.icon;
 
-                    {/* Category: Resources */}
-                    {searchResults.users.length > 0 && (
-                      <div>
-                        <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
-                          Team Roster ({searchResults.users.length})
+                              return (
+                                <div 
+                                  key={`${item.type}-${item.id}`}
+                                  onClick={() => handleNavigateResult(item.path)}
+                                  onMouseEnter={() => setSelectedIndex(globalIdx)}
+                                  style={{
+                                    padding: '10px 14px',
+                                    borderRadius: '8px',
+                                    backgroundColor: isSelected ? 'rgba(134, 188, 37, 0.08)' : 'var(--bg-elevated)',
+                                    border: isSelected ? '1px solid var(--brand-border)' : '1px solid var(--border)',
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.12s ease'
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+                                    <IconComponent size={15} style={{ color: isSelected ? 'var(--brand-primary)' : 'var(--text-secondary)', flexShrink: 0 }} />
+                                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                                      <span style={{ fontSize: '13px', fontWeight: 600, color: isSelected ? 'var(--brand-primary)' : 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                        {item.title}
+                                      </span>
+                                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                                        {item.subtitle}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                                    {isSelected && (
+                                      <span style={{
+                                        fontSize: '10px',
+                                        fontWeight: 600,
+                                        fontFamily: 'var(--font-mono)',
+                                        color: 'var(--brand-primary)',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '3px',
+                                        backgroundColor: 'var(--bg-card)',
+                                        padding: '2px 6px',
+                                        borderRadius: '4px',
+                                        border: '1px solid var(--brand-border)'
+                                      }}>
+                                        Select <CornerDownLeft size={10} />
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                          {searchResults.users.map(u => (
-                            <div 
-                              key={u.id}
-                              onClick={() => handleNavigateResult(`/resources`)}
-                              style={{
-                                padding: '10px 14px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
-                                display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', transition: 'all 0.15s'
-                              }}
-                              onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--border-hover)'}
-                              onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
-                            >
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                <User size={14} style={{ color: 'var(--text-primary)' }} />
-                                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{u.name}</span>
-                              </div>
-                              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{u.role} · {u.department}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Category: Knowledge Articles */}
-                    {searchResults.articles.length > 0 && (
-                      <div>
-                        <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
-                          Knowledge Base ({searchResults.articles.length})
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                          {searchResults.articles.map(kb => (
-                            <div 
-                              key={kb.id}
-                              onClick={() => handleNavigateResult(`/knowledge-base`)}
-                              style={{
-                                padding: '10px 14px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
-                                display: 'flex', justifyContent: 'space-between', cursor: 'pointer', transition: 'all 0.15s'
-                              }}
-                              onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--border-hover)'}
-                              onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
-                            >
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                <BookOpen size={14} style={{ color: 'var(--text-primary)' }} />
-                                <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>{kb.title}</span>
-                              </div>
-                              <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontFamily: 'var(--font-mono)' }}>{kb.category}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -532,19 +644,26 @@ export default function TopBar() {
                 backgroundColor: 'var(--bg-elevated)',
                 display: 'flex',
                 justifyContent: 'space-between',
+                alignItems: 'center',
                 fontSize: '11px',
                 color: 'var(--text-muted)',
                 position: 'relative',
                 zIndex: 10
               }}>
-                <span>Press <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-primary)' }}>⏎</span> to select</span>
-                <span>Use <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-primary)' }}>⌘K</span> anywhere to search</span>
+                <div style={{ display: 'flex', gap: '14px', alignItems: 'center' }}>
+                  <span><span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-primary)' }}>↑↓</span> navigate</span>
+                  <span><span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-primary)' }}>⏎</span> open</span>
+                  <span><span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-primary)' }}>Esc</span> close</span>
+                </div>
+                <span>Workspace Command Palette</span>
               </div>
 
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
-    </header>
+      </AnimatePresence>,
+      document.body
+    )}
+    </>
   );
 }
