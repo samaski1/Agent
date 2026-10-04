@@ -376,7 +376,7 @@ export default function Notifications() {
                   cursor: 'pointer'
                 }}
                 onMouseEnter={e => {
-                  e.currentTarget.style.borderColor = 'var(--accent)';
+                  e.currentTarget.style.borderColor = 'var(--brand-border)';
                 }}
                 onMouseLeave={e => {
                   e.currentTarget.style.borderColor = 'var(--border)';
@@ -494,28 +494,30 @@ export default function Notifications() {
                       <button
                         onClick={(e) => { e.stopPropagation(); handleNavigate(resolvedPath, notif); }}
                         style={{
-                          fontSize: '10px',
+                          fontSize: '10.5px',
                           fontWeight: 600,
                           fontFamily: 'var(--font-mono)',
-                          padding: '2px 8px',
+                          padding: '3px 9px',
                           borderRadius: '4px',
-                          color: 'var(--text-primary)',
-                          backgroundColor: 'var(--bg-elevated)',
+                          color: 'var(--brand-primary)',
+                          backgroundColor: 'var(--bg-card)',
                           border: '1px solid var(--border)',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '4px',
+                          gap: '5px',
                           transition: 'all 0.15s ease'
                         }}
                         onMouseEnter={e => {
-                          e.currentTarget.style.backgroundColor = 'var(--bg-subtle)';
+                          e.currentTarget.style.backgroundColor = 'var(--bg-elevated)';
+                          e.currentTarget.style.borderColor = 'var(--brand-border)';
                         }}
                         onMouseLeave={e => {
-                          e.currentTarget.style.backgroundColor = 'var(--bg-elevated)';
+                          e.currentTarget.style.backgroundColor = 'var(--bg-card)';
+                          e.currentTarget.style.borderColor = 'var(--border)';
                         }}
                       >
-                        <ExternalLink size={9} />
+                        <ExternalLink size={10} style={{ color: 'var(--brand-primary)' }} />
                         {getRouteLabel(resolvedPath)}
                       </button>
                     )}
@@ -529,28 +531,39 @@ export default function Notifications() {
                     onClick={(e) => { e.stopPropagation(); handleNavigate(resolvedPath, notif); }}
                     title={`Open in ${getRouteLabel(resolvedPath)}`}
                     style={{
-                      padding: '6px 14px',
-                      borderRadius: '6px',
-                      border: '1px solid var(--accent)',
-                      backgroundColor: 'var(--accent)',
-                      color: 'white',
+                      padding: '7px 16px',
+                      borderRadius: '8px',
+                      border: '1px solid var(--brand-primary)',
+                      backgroundColor: 'var(--brand-primary)',
+                      color: '#081a05',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      transition: 'all 0.15s ease',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      letterSpacing: '0.01em',
+                      boxShadow: '0 1px 3px rgba(0, 0, 0, 0.3), 0 0 12px rgba(134, 188, 37, 0.22)',
+                      transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
                       whiteSpace: 'nowrap'
                     }}
                     onMouseEnter={e => {
-                      e.currentTarget.style.opacity = 0.9;
+                      e.currentTarget.style.backgroundColor = 'var(--brand-primary-hover)';
+                      e.currentTarget.style.borderColor = 'var(--brand-primary-hover)';
+                      e.currentTarget.style.color = '#000000';
+                      e.currentTarget.style.transform = 'translateY(-1px)';
+                      e.currentTarget.style.boxShadow = '0 4px 16px rgba(134, 188, 37, 0.4)';
                     }}
                     onMouseLeave={e => {
-                      e.currentTarget.style.opacity = 1;
+                      e.currentTarget.style.backgroundColor = 'var(--brand-primary)';
+                      e.currentTarget.style.borderColor = 'var(--brand-primary)';
+                      e.currentTarget.style.color = '#081a05';
+                      e.currentTarget.style.transform = 'none';
+                      e.currentTarget.style.boxShadow = '0 1px 3px rgba(0, 0, 0, 0.3), 0 0 12px rgba(134, 188, 37, 0.22)';
                     }}
                   >
-                    View <ArrowRight size={12} />
+                    <span>View</span>
+                    <ArrowRight size={13} style={{ strokeWidth: 2.5 }} />
                   </button>
                 </div>
               </div>

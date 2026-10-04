@@ -76,7 +76,7 @@ export default function Analytics() {
   const workloadConfig = {
     workload: {
       label: "Workload Capacity (%)",
-      color: "var(--accent)"
+      color: "var(--brand-primary)"
     }
   };
 
@@ -119,12 +119,12 @@ export default function Analytics() {
   const burnConfig = {
     burn: {
       label: "Burn Velocity (L/M)",
-      color: "var(--accent)"
+      color: "var(--brand-primary)"
     }
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', overflowY: 'auto', height: '100%', paddingBottom: '24px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', paddingBottom: '48px' }}>
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
@@ -389,7 +389,7 @@ export default function Analytics() {
       </div>
 
       {/* AI Process Bottlenecks & Optimization Panel */}
-      <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Sparkles size={16} style={{ color: 'var(--brand-primary)' }} />
           <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>AI Process Optimization & Bottleneck Scan</h2>
@@ -398,39 +398,62 @@ export default function Analytics() {
           Continuous analysis of workflow states to isolate operational delays and approval blocks.
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-          {bottlenecks.map((b, idx) => (
-            <div key={idx} style={{
-              padding: '12px 16px', borderRadius: '10px',
-              backgroundColor: 'var(--bg-elevated)',
-              border: '1px solid var(--border)',
-              display: 'flex', flexDirection: 'column', gap: '8px'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{b.process}</span>
-                <span style={{
-                  fontSize: '9px', fontWeight: 600, padding: '2px 8px', borderRadius: '10px',
-                  backgroundColor: 'var(--bg-card)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--border)'
+        {(!bottlenecks || bottlenecks.length === 0) ? (
+          <div style={{
+            padding: '24px',
+            textAlign: 'center',
+            color: 'var(--text-muted)',
+            fontSize: '13px',
+            borderRadius: '8px',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px dashed var(--border)'
+          }}>
+            No operational bottlenecks detected across current workflows. All processes within nominal turnaround time.
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+            {bottlenecks.map((b, idx) => {
+              const isCrit = b.severity === 'Critical';
+              const isHigh = b.severity === 'High';
+              const isMed = b.severity === 'Medium';
+              const badgeColor = isCrit ? 'var(--danger)' : isHigh ? 'var(--warning)' : isMed ? 'var(--info)' : 'var(--text-secondary)';
+              const badgeBg = isCrit ? 'var(--danger-dim)' : isHigh ? 'var(--warning-dim)' : 'var(--bg-card)';
+              const badgeBorder = isCrit ? 'var(--danger-border)' : isHigh ? 'var(--warning-border)' : 'var(--border)';
+
+              return (
+                <div key={idx} style={{
+                  padding: '14px 18px', borderRadius: '10px',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
+                  display: 'flex', flexDirection: 'column', gap: '10px'
                 }}>
-                  {b.severity}
-                </span>
-              </div>
-              <div style={{ display: 'flex', gap: '6px', alignItems: 'baseline' }}>
-                <span style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>{b.avgWaitDays} days</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>avg turnaround (impacts {b.impactedProjects} projects)</span>
-              </div>
-              <div style={{
-                fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4,
-                padding: '6px 10px', borderRadius: '6px', backgroundColor: 'var(--bg-card)',
-                border: '1px solid var(--border)'
-              }}>
-                <strong>Mitigation Strategy:</strong> {b.recommendation}
-              </div>
-            </div>
-          ))}
-        </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{b.process}</span>
+                    <span style={{
+                      fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '10px',
+                      backgroundColor: badgeBg,
+                      color: badgeColor,
+                      border: `1px solid ${badgeBorder}`
+                    }}>
+                      {b.severity}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'baseline' }}>
+                    <span style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>{b.avgWaitDays} days</span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>avg turnaround (impacts {b.impactedProjects} projects)</span>
+                  </div>
+                  <div style={{
+                    fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4,
+                    padding: '8px 12px', borderRadius: '6px', backgroundColor: 'var(--bg-card)',
+                    border: '1px solid var(--border)'
+                  }}>
+                    <strong style={{ color: 'var(--brand-primary)' }}>Mitigation Strategy:</strong> {b.recommendation}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </SpotlightCard>
     </div>
   );
