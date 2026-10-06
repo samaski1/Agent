@@ -18,16 +18,17 @@ npm ci --prefix backend
 npm ci --prefix frontend
 ```
 
-The repository includes `.env.example` templates. Live `backend/.env` and `frontend/.env` files are excluded from Git because the backend configuration contains database, API, email and session secrets. Transfer the existing files privately to the corresponding folders on another authorized computer, or obtain the configuration from the project owner. Do not put server credentials in frontend variables. Credentials committed in earlier history must be rotated; removing a file in a later commit does not remove it from Git history.
+The project owner has added `backend/.env` to this private repository. A fresh clone includes the backend configuration; keep that file in `backend/.env` and do not overwrite it with the example template. It contains credentials, so restrict repository access and keep server credentials out of frontend variables.
 
-Keep `DATABASE_URL` pointed at the organization's existing Supabase database and `USE_LOCAL_DB=false`. To configure a fresh checkout in PowerShell:
+Keep `DATABASE_URL` pointed at the organization's existing Supabase database and `USE_LOCAL_DB=false`. The frontend `.env` is not currently included in the repository. Create it only if it is missing, using PowerShell:
 
 ```powershell
-Copy-Item backend/.env.example backend/.env
-Copy-Item frontend/.env.example frontend/.env
+if (!(Test-Path frontend/.env)) {
+    Copy-Item frontend/.env.example frontend/.env
+}
 ```
 
-Fill the templates with the real configuration obtained privately from the project owner. Skip these copy commands if you have already transferred the existing environment files, so they are not overwritten.
+For local operation, keep `VITE_API_URL=/api` in `frontend/.env`. Organization Azure client and tenant IDs are only needed when configuring organization sign-in; obtain them from the project owner when that integration is ready. You can also transfer the existing frontend environment file privately. Do not recreate the existing Supabase database or run seed/reset scripts to set up another computer.
 
 Apply the application's versioned schema migration before starting:
 
