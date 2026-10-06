@@ -129,34 +129,21 @@ export default function Login({ mode }) {
     }
   }, [location.search, mode]);
 
-  const performLogin = async (userObj) => {
+  const performLogin = async (userObj, authenticated = false) => {
     try {
-      const res = await api.post('/auth/login', {
+      const res = authenticated ? { user: await api.get('/auth/me') } : await api.post('/auth/login', {
         email: userObj.email
       });
 
-      const finalUser = (res && res.user) ? res.user : userObj;
-      const STORAGE_KEY_USER = 'pmo_user_linear_v2';
-      sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(finalUser));
-      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(finalUser));
-
-      dispatch({
+      if (!res?.user || res.user.id !== userObj.id) throw new Error('Could not verify the selected account. Please sign in again.');
+      const result = await dispatch({
         type: 'SET_USER_DIRECT',
-        payload: finalUser
+        payload: res.user
       });
-
+      if (!result?.success) throw new Error(result?.error || 'Could not start your session.');
       navigate('/');
     } catch (err) {
-      console.warn('[Login performLogin fallback]:', err.message);
-      const STORAGE_KEY_USER = 'pmo_user_linear_v2';
-      sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(userObj));
-      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(userObj));
-
-      dispatch({
-        type: 'SET_USER_DIRECT',
-        payload: userObj
-      });
-      navigate('/');
+      setErrorMessage(err.message || 'Sign in failed. Please retry.');
     }
   };
 
@@ -191,7 +178,7 @@ export default function Login({ mode }) {
       });
 
       if (res && res.user) {
-        await performLogin(res.user);
+        await performLogin(res.user, true);
       } else {
         setErrorMessage('Authentication failed. Please check your email and password.');
       }

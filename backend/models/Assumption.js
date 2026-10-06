@@ -30,7 +30,8 @@ const Assumption = sequelize.define('Assumption', {
   targetValidationDate: {
     type: DataTypes.STRING,
     allowNull: true
-  }
+  },
+  validationEvidence: DataTypes.TEXT
 }, {
   tableName: 'assumptions',
   timestamps: true

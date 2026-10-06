@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import PMOAIAgent from '../components/PMOAIAgent';
@@ -15,27 +15,23 @@ import { ENABLE_FINANCIAL_METRICS } from '../config/features';
 import AIActionModal from '../components/AIActionModal';
 import { 
   FolderKanban, AlertTriangle, CheckSquare, Zap, Activity, 
-  ArrowRight, ShieldAlert, Sparkles, DollarSign, User,
-  TrendingUp, Play, CheckCircle2, ChevronRight, MessageSquare,
-  HelpCircle, ThumbsUp, AlertOctagon, Users, Bell, X
+  ArrowRight, ShieldAlert, Sparkles, DollarSign, CheckCircle2,
+  HelpCircle, ThumbsUp, Bell
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
-import { BentoGrid, BentoGridItem } from '../components/ui/bento-grid';
-import { SparklesCore } from '../components/ui/sparkles';
-import { motion } from 'motion/react';
 
 
 // ==========================================
 // 1. EMPLOYEE DASHBOARD
 // ==========================================
-function EmployeeDashboard({ state, dispatch, navigate }) {
+function EmployeeDashboard({ state, navigate }) {
   const { currentUser, projects, tasks, users } = state;
   const [questionText, setQuestionText] = useState('');
   const [askSubmitted, setAskSubmitted] = useState(false);
   const [aiAnswer, setAiAnswer] = useState('');
 
   // Interactive controls for progress updates & notes
-  const [taskControls, setTaskControls] = useState({});
+
 
   // Filter tasks to only show those assigned to the current employee
   const myTasks = tasks.filter(t => t.assigneeId === currentUser.id);
@@ -43,45 +39,15 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
   const blockedTasks = myTasks.filter(t => t.status === 'Blocked');
   const completedTasks = myTasks.filter(t => t.status === 'Completed');
 
-  const handleStartTask = (taskId) => {
-    dispatch({
-      type: 'START_TASK',
-      payload: { taskId, assigneeName: currentUser.name }
-    });
-  };
 
-  const handlePauseTask = (taskId) => {
-    dispatch({
-      type: 'PAUSE_TASK',
-      payload: { taskId, assigneeName: currentUser.name }
-    });
-  };
 
-  const handleResumeTask = (taskId) => {
-    dispatch({
-      type: 'RESUME_TASK',
-      payload: { taskId, assigneeName: currentUser.name }
-    });
-  };
 
-  const handleUpdateProgress = (taskId, progress, note) => {
-    dispatch({
-      type: 'UPDATE_TASK_PROGRESS_WITH_NOTE',
-      payload: { taskId, progress, note, assigneeName: currentUser.name }
-    });
-    // Clear note text after update
-    setTaskControls(prev => ({
-      ...prev,
-      [taskId]: { ...prev[taskId], note: '' }
-    }));
-  };
 
-  const handleCompleteTask = (taskId) => {
-    dispatch({
-      type: 'COMPLETE_TASK',
-      payload: { taskId, assigneeName: currentUser.name }
-    });
-  };
+
+
+
+
+
 
   const handleAskSystem = (e) => {
     e.preventDefault();
@@ -217,15 +183,9 @@ function EmployeeDashboard({ state, dispatch, navigate }) {
                 const depText = getDependencyText(t);
                 
                 // Set up default controls state values for each card
-                const currentControls = taskControls[t.id] || { progress: t.progress || 0, note: '' };
-                const setProgress = (val) => setTaskControls(prev => ({
-                  ...prev,
-                  [t.id]: { ...currentControls, progress: val }
-                }));
-                const setNote = (val) => setTaskControls(prev => ({
-                  ...prev,
-                  [t.id]: { ...currentControls, note: val }
-                }));
+
+
+
 
                 return (
                   <div key={t.id} style={{
@@ -805,7 +765,7 @@ function ManagerDashboard({ state, dispatch, navigate }) {
 // ==========================================
 // 3. LEADERSHIP DASHBOARD
 // ==========================================
-function LeadershipDashboard({ state, navigate }) {
+function LeadershipDashboard({ state, _navigate }) {
   const { currentUser, projects, tasks, risks, escalations, users, taskCompletionHistory = [] } = state;
   const [selectedInsight, setSelectedInsight] = useState(null);
 
@@ -928,10 +888,10 @@ function LeadershipDashboard({ state, navigate }) {
           Estimation Accuracy: <strong style={{ color: 'var(--brand-primary)' }}>{executiveInsights.avgEstimationAccuracy}%</strong>
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-          Optimal Delivery Team: <strong style={{ color: 'var(--success)' }}>{executiveInsights.mostEfficientTeam}</strong>
+          Highest Estimate Agreement: <strong style={{ color: 'var(--success)' }}>{executiveInsights.mostEfficientTeam}</strong>
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-          Forecast Reliability: <strong style={{ color: 'var(--brand-primary)' }}>{executiveInsights.forecastAccuracy}%</strong>
+          Forecast Reliability: <strong style={{ color: 'var(--brand-primary)' }}>{executiveInsights.forecastAccuracy == null ? 'Not measured' : executiveInsights.forecastAccuracy + '%'}</strong>
         </div>
       </div>
 
@@ -1222,10 +1182,10 @@ function PmoDashboard({ state, navigate }) {
           Estimation Accuracy: <strong style={{ color: 'var(--brand-primary)' }}>{executiveInsights.avgEstimationAccuracy}%</strong>
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-          Optimal Delivery Team: <strong style={{ color: 'var(--success)' }}>{executiveInsights.mostEfficientTeam}</strong>
+          Highest Estimate Agreement: <strong style={{ color: 'var(--success)' }}>{executiveInsights.mostEfficientTeam}</strong>
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-          Forecast Reliability: <strong style={{ color: 'var(--brand-primary)' }}>{executiveInsights.forecastAccuracy}%</strong>
+          Forecast Reliability: <strong style={{ color: 'var(--brand-primary)' }}>{executiveInsights.forecastAccuracy == null ? 'Not measured' : executiveInsights.forecastAccuracy + '%'}</strong>
         </div>
       </div>
 

@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { 
   Bell, AlertTriangle, CheckCircle, Zap, DollarSign, Check, 
-  Send, Clock, User, AlertOctagon, Info, Sparkles, Trash2, Eye,
-  ExternalLink, ArrowRight, X, FolderKanban, CheckSquare, Shield, Building2
+  Send, Clock, User, AlertOctagon,
+  ExternalLink, ArrowRight, X, Building2
 } from 'lucide-react';
 import SendReminderModal from '../components/SendReminderModal';
 import { useToast } from '../components/Toast';
@@ -14,35 +14,28 @@ export default function Notifications() {
   const { state, rawState, dispatch } = useApp();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const { notifications = [], projects = [], tasks = [], currentUser } = state;
+  const {
+  notifications = [],
+  tasks = [],
+  currentUser
+} = state;
   const [filter, setFilter] = useState('All');
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [selectedNotif, setSelectedNotif] = useState(null);
 
   const isManager = currentUser?.role === 'Manager';
 
-  const handleMarkRead = (id, title) => {
-    dispatch({ type: 'MARK_NOTIFICATION_READ', payload: id });
-    showToast(`Marked "${title}" as read`, 'info');
-  };
 
-  const handleDeleteNotif = (id, title) => {
-    dispatch({ type: 'DELETE_NOTIFICATION', payload: id });
-    showToast(`Deleted notification "${title}"`, 'info');
-    if (selectedNotif?.id === id) {
-      setSelectedNotif(null);
-    }
-  };
 
-  const handleMarkAllRead = () => {
-    dispatch({ type: 'MARK_ALL_NOTIFICATIONS_READ' });
+
+
+  const handleMarkAllRead = async () => {
+    if ((await dispatch({ type: 'MARK_ALL_NOTIFICATIONS_READ' }))?.success === false) return;
     showToast('All notifications marked as read', 'success');
   };
 
   // Reminders sent by this manager (for history tab)
-  const sentReminders = isManager
-    ? notifications.filter(n => n.type === 'reminder' && n.senderId === currentUser.id)
-    : [];
+  isManager ? notifications.filter(n => n.type === 'reminder' && n.senderId === currentUser.id) : [];
 
   const unreadCount = notifications.filter(n => !n.read).length;
   const criticalCount = notifications.filter(n => n.priority === 'Critical' && !n.read).length;

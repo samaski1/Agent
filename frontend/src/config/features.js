@@ -10,5 +10,5 @@
 
 export const ENABLE_FINANCIAL_METRICS = 
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ENABLE_FINANCIAL_METRICS === 'true') ||
-  (typeof process !== 'undefined' && process.env?.VITE_ENABLE_FINANCIAL_METRICS === 'true') ||
+  (globalThis.process?.env?.VITE_ENABLE_FINANCIAL_METRICS === 'true') ||
   false;

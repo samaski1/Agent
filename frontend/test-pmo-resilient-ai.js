@@ -99,7 +99,7 @@ const mockState = {
 // Mock tool handlers tracking actions
 let lastUpdatedTask = null;
 let lastCreatedTask = null;
-let lastResolvedEscalation = null;
+
 let lastReassignedTask = null;
 let lastScheduledMeeting = null;
 let lastNavigatedPath = null;
@@ -202,7 +202,6 @@ const mockToolHandlers = {
     return { success: true, task: { id: 't_mock_99', ...args } };
   },
   resolve_escalation: async ({ escalationId }) => {
-    lastResolvedEscalation = escalationId;
     return { success: true, message: `Escalation ${escalationId} resolved` };
   },
   reassign_task: async ({ taskId, assigneeId }) => {
@@ -217,7 +216,7 @@ const mockToolHandlers = {
     lastScheduledMeeting = args;
     return { success: true, meeting: { id: 'm_mock_1', ...args } };
   },
-  get_ai_estimation: async (args) => ({
+  get_ai_estimation: async (_args) => ({
     success: true,
     prediction: { estimatedHours: 24, confidence: '88%', basedOnSimilarTasks: 2, adjustmentReason: 'Calibrated based on past velocity' },
     suggestedResource: { name: 'Sachin Maski', userId: 'u3', accuracy: 94 }
@@ -244,17 +243,6 @@ const mockToolHandlers = {
 async function runAllTests() {
   let passed = 0;
   let total = 0;
-
-  function test(name, fn) {
-    total++;
-    try {
-      fn();
-      console.log(`✔ [Test ${total}] ${name}: PASSED`);
-      passed++;
-    } catch (e) {
-      console.error(`✘ [Test ${total}] ${name}: FAILED\n  Error: ${e.message}\n  Stack: ${e.stack}`);
-    }
-  }
 
   async function asyncTest(name, fn) {
     total++;
@@ -488,7 +476,7 @@ async function runAllTests() {
   await asyncTest('Heuristic Engine executes close task command', async () => {
     lastUpdatedTask = null;
     const history = [{ sender: 'user', text: 'Close task t3' }];
-    const res = await runEnterpriseHeuristicEngine(history, mockState, mockToolHandlers);
+    await runEnterpriseHeuristicEngine(history, mockState, mockToolHandlers);
     assert(lastUpdatedTask !== null, 'update_task_status must be invoked');
     assert(lastUpdatedTask.taskId === 't3', 'Must close task t3');
     assert(lastUpdatedTask.status === 'Completed', 'Must set status to Completed');

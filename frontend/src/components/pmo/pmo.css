@@ -1,0 +1,46 @@
+.pmo-page { display: flex; flex-direction: column; gap: 20px; color: var(--text-primary); }
+.pmo-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.pmo-heading h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.025em; }
+.pmo-heading p, .pmo-muted { color: var(--text-secondary); font-size: 13px; line-height: 1.6; }
+.pmo-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pmo-page input, .pmo-page select, .pmo-page textarea { background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; padding: 9px 10px; font: inherit; font-size: 13px; min-width: 0; }
+.pmo-page textarea { min-height: 76px; width: 100%; resize: vertical; }
+.pmo-page button { cursor: pointer; }
+.pmo-page button:disabled { opacity: .5; cursor: wait; }
+.pmo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; }
+.pmo-metric { padding: 18px; border: 1px solid var(--border); background: var(--bg-surface); border-radius: 9px; display: flex; flex-direction: column; gap: 10px; }
+.pmo-metric span { font-size: 12px; color: var(--text-secondary); }
+.pmo-metric strong { font-size: 26px; }
+.pmo-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 9px; padding: 20px; }
+.pmo-card h2 { font-size: 15px; margin: 0 0 12px; }
+.pmo-card h3 { font-size: 14px; margin: 0; }
+.pmo-card p { font-size: 13px; line-height: 1.6; }
+.pmo-list { display: flex; flex-direction: column; gap: 12px; }
+.pmo-empty { border: 1px dashed var(--border); padding: 32px; text-align: center; color: var(--text-secondary); font-size: 13px; border-radius: 8px; }
+.pmo-error { border: 1px solid #ef4444; color: #ef4444; padding: 12px; border-radius: 7px; font-size: 13px; }
+.pmo-badge { display: inline-flex; padding: 4px 8px; border-radius: 5px; font-size: 11px; background: var(--bg-elevated); border: 1px solid var(--border); white-space: nowrap; }
+.pmo-critical, .pmo-delayed, .pmo-rejected { color: #f87171; }
+.pmo-high, .pmo-at-risk { color: #eab308; }
+.pmo-resolved, .pmo-approved, .pmo-on-track { color: var(--brand-primary); }
+.pmo-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.pmo-fields label { display: flex; flex-direction: column; gap: 7px; font-size: 12px; color: var(--text-secondary); }
+.pmo-fields .pmo-wide { grid-column: 1 / -1; }
+.pmo-table-wrap { overflow-x: auto; }
+.pmo-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pmo-table th { color: var(--text-secondary); font-weight: 500; text-align: left; }
+.pmo-table th, .pmo-table td { padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.pmo-table td small { display: block; margin-top: 5px; color: var(--text-secondary); }
+.pmo-events { padding-left: 20px; font-size: 12px; }
+.pmo-events li { margin: 10px 0; line-height: 1.6; }
+.pmo-evidence { display: grid; grid-template-columns: minmax(100px, 1fr) 2fr; gap: 8px; font-size: 12px; }
+.pmo-evidence dt { color: var(--text-secondary); }
+.pmo-evidence dd { margin: 0; overflow-wrap: anywhere; }
+.pmo-save-error { position: fixed; bottom: 22px; right: 22px; z-index: 10000; background: var(--bg-surface); border: 1px solid #ef4444; color: #ef4444; padding: 16px; border-radius: 8px; max-width: 480px; font-size: 13px; box-shadow: 0 8px 30px #0005; }
+.pmo-save-error button { margin-left: 16px; }
+.pmo-report { display: flex; flex-direction: column; gap: 18px; }
+.pmo-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+.pmo-tabs .active { border-color: var(--brand-primary); color: var(--brand-primary); }
+.pmo-linked-tasks { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); padding: 14px; font-size: 13px; }
+.pmo-linked-tasks label { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 700px) { .pmo-card { padding: 14px; } .pmo-heading { flex-direction: column; } }
+@media print { .sidebar, .topbar, .top-bar, .pmo-no-print, .version-watermark, .ai-advisor-panel { display: none !important; } .app-layout, .main-container, .content-area { display: block !important; width: 100% !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; height: auto !important; } .pmo-page, .pmo-card, .pmo-table { color: #111 !important; background: white !important; } .pmo-card { break-inside: avoid; } .pmo-muted, .pmo-table th { color: #555 !important; } }

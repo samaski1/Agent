@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { 
@@ -9,7 +9,6 @@ import {
   AlertCircle, 
   Cpu, 
   KeyRound, 
-  UserCheck, 
   ExternalLink,
   Sparkles,
   Check

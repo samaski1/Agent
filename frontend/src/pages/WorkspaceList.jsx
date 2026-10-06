@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
@@ -20,7 +20,6 @@ import {
   Shield,
   Clock,
   Sparkles,
-  ExternalLink,
   Settings,
   AlertCircle
 } from 'lucide-react';
@@ -47,7 +46,7 @@ export default function WorkspaceList() {
   const canCreate = canCreateWorkspace(currentUser?.role);
   const canRequest = canRequestWorkspace(currentUser?.role);
 
-  const fetchWorkspaces = async () => {
+  const fetchWorkspaces = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -69,11 +68,11 @@ export default function WorkspaceList() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [isPMO, showToast]);
 
   useEffect(() => {
     fetchWorkspaces();
-  }, [currentUser]);
+  }, [fetchWorkspaces]);
 
   const formatLastActive = (dateStr) => {
     if (!dateStr) return 'Active today';

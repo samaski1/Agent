@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
 import { 
-  User, Shield, Bell, HelpCircle, Link2, Calendar, Video, RefreshCw, 
-  Moon, Sun, Database, Key, Check, Save, Sparkles, Sliders, Cpu, Terminal, AlertCircle
+  User, Shield, Bell, Link2, Calendar, Video, RefreshCw,
+  Moon, Sun, Database, Check, Save, Sparkles, Sliders
 } from 'lucide-react';
 import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
 import { SpotlightCard } from '../components/ui/spotlight';
@@ -27,10 +27,25 @@ export default function Settings() {
   const [notifDailyPlan, setNotifDailyPlan] = useState(true);
   const [notifOverdue, setNotifOverdue] = useState(true);
   const [notifCCB, setNotifCCB] = useState(true);
+  const [savingPreferences, setSavingPreferences] = useState(false);
+  useEffect(() => {
+    const prefs = currentUser?.notificationPreferences || {};
+    setNotifEscalations(prefs.escalations !== false);
+    setNotifDailyPlan(prefs.dailyPlan !== false);
+    setNotifOverdue(prefs.overdue !== false);
+    setNotifCCB(prefs.ccb !== false);
+  }, [currentUser?.notificationPreferences]);
+  const saveNotificationPreference = async (key, value) => {
+    setSavingPreferences(true);
+    try {
+      const result = await dispatch({ type: 'UPDATE_USER_PROFILE', payload: { notificationPreferences: { [key]: value } } });
+      showToast(result?.success ? 'Notification preference saved.' : result?.error || 'Preference could not be saved.', result?.success ? 'success' : 'error');
+    } finally { setSavingPreferences(false); }
+  };
 
   // Microsoft OAuth modal state
   const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const [authPlatform, setAuthPlatform] = useState('both');
+  const [authPlatform] = useState('both');
 
   useEffect(() => {
     if (currentUser) {
@@ -43,7 +58,7 @@ export default function Settings() {
 
   if (!currentUser) return null;
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     setIsSavingProfile(true);
 
@@ -54,13 +69,15 @@ export default function Settings() {
 
     const updatedData = {
       name: profileName,
-      email: profileEmail,
+
       department: profileDepartment,
       skills: skillsArray.length > 0 ? skillsArray : currentUser.skills,
       avatar: profileName.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2)
     };
 
-    dispatch({ type: 'UPDATE_USER_PROFILE', payload: updatedData });
+    const saved = await dispatch({ type: 'UPDATE_USER_PROFILE', payload: updatedData });
+    setIsSavingProfile(false);
+    if (saved?.success === false) return;
     dispatch({
       type: 'ADD_AUDIT_LOG',
       payload: {
@@ -84,9 +101,8 @@ export default function Settings() {
     }
   };
 
-  const handleConnectClick = (platform) => {
-    setAuthPlatform(platform);
-    setIsAuthOpen(true);
+  const handleConnectClick = () => {
+    showToast('Organization integrations will be configured when credentials are available. In-app workflows are ready to use.', 'info');
   };
 
   const handleDisconnectClick = (platform) => {
@@ -120,19 +136,19 @@ export default function Settings() {
         type: 'ai_insight',
         priority: 'Normal',
         title: `Microsoft ${platform === 'teams' ? 'Teams' : 'Outlook'} Connected`,
-        message: `Your account has been synced. Calendar events and meeting links are now active.`,
+        message: `Organization synchronization is awaiting credentials.`,
         timestamp: new Date().toISOString(),
         read: false,
         recipientId: currentUser.id,
         navigateTo: '/settings'
       }
     });
-    showToast(`Connected Microsoft ${platform === 'teams' ? 'Teams' : 'Outlook'} successfully!`, 'success');
+    showToast('Organization synchronization is awaiting credentials.', 'info');
   };
 
   const handleSyncNow = () => {
     dispatch({ type: 'SYNC_EXTERNAL_CALENDAR' });
-    showToast('Synced Microsoft calendar & Teams meetings!', 'success');
+    showToast('Microsoft calendar synchronization awaits organization credentials.', 'info');
   };
 
   const tabsConfig = [
@@ -249,7 +265,8 @@ export default function Settings() {
               <input 
                 type="email" 
                 className="form-input" 
-                value={profileEmail} 
+                value={profileEmail}
+                  disabled
                 onChange={(e) => setProfileEmail(e.target.value)}
                 placeholder="e.g. name@outlook.com or corporate email"
                 required
@@ -420,10 +437,8 @@ export default function Settings() {
                 <input 
                   type="checkbox" 
                   checked={notifEscalations} 
-                  onChange={(e) => {
-                    setNotifEscalations(e.target.checked);
-                    showToast(`Escalation alerts ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
-                  }} 
+                  disabled={savingPreferences}
+                  onChange={e => void saveNotificationPreference('escalations', e.target.checked)}
                   style={{ marginTop: '3px' }}
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -436,10 +451,8 @@ export default function Settings() {
                 <input 
                   type="checkbox" 
                   checked={notifDailyPlan} 
-                  onChange={(e) => {
-                    setNotifDailyPlan(e.target.checked);
-                    showToast(`Daily Plan automated trigger ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
-                  }} 
+                  disabled={savingPreferences}
+                  onChange={e => void saveNotificationPreference('dailyPlan', e.target.checked)}
                   style={{ marginTop: '3px' }}
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -452,10 +465,8 @@ export default function Settings() {
                 <input 
                   type="checkbox" 
                   checked={notifOverdue} 
-                  onChange={(e) => {
-                    setNotifOverdue(e.target.checked);
-                    showToast(`Overdue task notifications ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
-                  }} 
+                  disabled={savingPreferences}
+                  onChange={e => void saveNotificationPreference('overdue', e.target.checked)}
                   style={{ marginTop: '3px' }}
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -468,10 +479,8 @@ export default function Settings() {
                 <input 
                   type="checkbox" 
                   checked={notifCCB} 
-                  onChange={(e) => {
-                    setNotifCCB(e.target.checked);
-                    showToast(`CCB approval notifications ${e.target.checked ? 'enabled' : 'disabled'}`, 'info');
-                  }} 
+                  disabled={savingPreferences}
+                  onChange={e => void saveNotificationPreference('ccb', e.target.checked)}
                   style={{ marginTop: '3px' }}
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -576,15 +585,15 @@ export default function Settings() {
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', backgroundColor: 'var(--bg-elevated)', borderRadius: '6px', border: '1px solid var(--border)' }}>
                 <div>
                   <span style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>Primary Database Storage</span>
-                  <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>PostgreSQL Engine with SQLite Zero-Config Fallback</span>
+                  <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Supabase PostgreSQL · records and attachments saved in the database</span>
                 </div>
                 <span className="badge badge-success" style={{ height: 'fit-content' }}>ONLINE</span>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', backgroundColor: 'var(--bg-elevated)', borderRadius: '6px', border: '1px solid var(--border)' }}>
                 <div>
-                  <span style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>Multi-Tab Role Isolation Policy</span>
-                  <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Per-tab sessionStorage + X-User-Id Auth Header</span>
+                  <span style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>Session Verification</span>
+                  <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Server-verified session with HttpOnly cookies</span>
                 </div>
                 <span className="badge badge-success" style={{ height: 'fit-content' }}>ENABLED</span>
               </div>
@@ -614,7 +623,7 @@ export default function Settings() {
             <span>Platform Version: Deloitte PMO v2.5.0-Enterprise</span>
             <span>Design Language: Deloitte Clean & Zinc Paradigm</span>
             <span>AI Orchestrator: OpenRouter Engine (GPT-4o-mini & KNN Learning)</span>
-            <span>Database Backend: Express + PostgreSQL + SQLite Fallback</span>
+            <span>Database Backend: Express + Supabase PostgreSQL</span>
             <span>Governance Framework: RAID, CCB Gating, SOW Contracts, Benefits Realization</span>
           </div>
         </div>

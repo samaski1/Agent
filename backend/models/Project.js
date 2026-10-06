@@ -76,6 +76,9 @@ const Project = sequelize.define('Project', {
     type: DataTypes.STRING,
     allowNull: true
   },
+  baselineStartDate: DataTypes.STRING,
+  baselineEndDate: DataTypes.STRING,
+  baselineCapturedAt: DataTypes.DATE,
   workspace_id: {
     type: DataTypes.UUID,
     allowNull: true,

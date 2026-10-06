@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useToast } from './Toast';
@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 const SESSIONS_KEY = 'pmo_agent_sessions_linear';
-const API_KEY = import.meta.env.VITE_OPENROUTER_API_KEY || 'backend-proxy';
+const API_KEY = 'backend-proxy';
 
 // Helper to parse markdown tables, list items, headers, code blocks, and bold/italic/code inline text
 const parseMarkdown = (text) => {
@@ -222,7 +222,7 @@ function AIChatLoadingBubble() {
       setMsgIndex((prev) => (prev + 1) % telemetryLines.length);
     }, 1100);
     return () => clearInterval(timer);
-  }, []);
+  }, [telemetryLines.length]);
 
   return (
     <div style={{
@@ -324,6 +324,7 @@ function AIChatLoadingBubble() {
   );
 }
 
+const sessionFetch = (url, options = {}) => fetch(url, { ...options, credentials: 'include' });
 export default function PMOAIAgent({ embedded = false }) {
   const { state, dispatch } = useApp();
   const { currentUser } = state;
@@ -372,7 +373,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
       try {
         const controller = new AbortController();
         const tid = setTimeout(() => controller.abort(), 2500);
-        const res = await fetch(`${API_BASE}/ai/status`, { signal: controller.signal });
+        const res = await sessionFetch(`${API_BASE}/ai/status`, { signal: controller.signal });
         clearTimeout(tid);
         if (res.ok && isMounted) {
           const data = await res.json();
@@ -396,7 +397,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
   // Fetch session history from MongoDB
   const fetchMessagesForSession = async (sessionId) => {
     try {
-      const res = await fetch(`${API_BASE}/messages/${sessionId}`);
+      const res = await sessionFetch(`${API_BASE}/messages/${sessionId}`);
       if (res.ok) {
         const data = await res.json();
         // If server returns empty but it's the welcome/default session, populate welcome message
@@ -413,7 +414,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
 
   const saveMessageToDB = async (msgObj, sessionId) => {
     try {
-      await fetch(`${API_BASE}/messages`, {
+      await sessionFetch(`${API_BASE}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -432,13 +433,13 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
   };
 
   // Initialize chat sessions
-  useEffect(() => {
+  const initializeChat = useEffectEvent(() => {
     if (!currentUser) return;
 
     const loadSessionsFromDB = async () => {
       try {
         // 1. Fetch sessions list from MongoDB
-        const res = await fetch(`${API_BASE}/sessions/${currentUser.id}`);
+        const res = await sessionFetch(`${API_BASE}/sessions/${currentUser.id}`);
         if (res.ok) {
           const dbSessions = await res.json();
           
@@ -481,7 +482,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
             
             // Attempt to bulk sync local history to MongoDB backend
             try {
-              const syncRes = await fetch(`${API_BASE}/sessions/bulk-sync`, {
+              const syncRes = await sessionFetch(`${API_BASE}/sessions/bulk-sync`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId: currentUser.id, sessions: sanitizedLocal })
@@ -514,7 +515,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
       setActiveSessionId(defaultId);
 
       // Save default session to DB in the background
-      fetch(`${API_BASE}/sessions`, {
+      sessionFetch(`${API_BASE}/sessions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: defaultId, userId: currentUser.id, title: 'Orchestrator Control' })
@@ -530,10 +531,11 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
     };
 
     loadSessionsFromDB();
-  }, [currentUser?.id]);
+  });
+  useEffect(() => { initializeChat(); }, [currentUser?.id]);
 
   // Load messages on-demand when active session changes
-  useEffect(() => {
+  const loadActiveMessages = useEffectEvent(() => {
     if (!activeSessionId || sessions.length === 0) return;
     
     const active = sessions.find(s => s.id === activeSessionId);
@@ -544,7 +546,8 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
       };
       loadMessages();
     }
-  }, [activeSessionId, sessions.length]);
+  });
+  useEffect(() => { loadActiveMessages(); }, [activeSessionId, sessions.length]);
 
   // Persist sessions to local storage whenever they change (with local backup per user)
   useEffect(() => {
@@ -555,7 +558,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
     } catch (e) {
       console.error('Failed to save sessions to localStorage:', e);
     }
-  }, [sessions, currentUser?.id]);
+  }, [sessions, currentUser]);
 
   const activeSession = sessions.find(s => s.id === activeSessionId) || sessions[0];
 
@@ -582,7 +585,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
     setActiveSessionId(id);
     
     try {
-      await fetch(`${API_BASE}/sessions`, {
+      await sessionFetch(`${API_BASE}/sessions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, userId: currentUser.id, title: newSession.title })
@@ -613,8 +616,8 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
       setActiveSessionId(defaultId);
       
       try {
-        await fetch(`${API_BASE}/sessions/${id}`, { method: 'DELETE' });
-        await fetch(`${API_BASE}/sessions`, {
+        await sessionFetch(`${API_BASE}/sessions/${id}`, { method: 'DELETE' });
+        await sessionFetch(`${API_BASE}/sessions`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: defaultId, userId: currentUser.id, title: 'Orchestrator Control' })
@@ -636,7 +639,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
     }
     
     try {
-      await fetch(`${API_BASE}/sessions/${id}`, { method: 'DELETE' });
+      await sessionFetch(`${API_BASE}/sessions/${id}`, { method: 'DELETE' });
     } catch (err) {
       console.error('Failed to delete session in MongoDB:', err);
     }
@@ -668,7 +671,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
     formData.append('file', file);
 
     try {
-      const res = await fetch(`${API_BASE}/upload`, {
+      const res = await sessionFetch(`${API_BASE}/upload`, {
         method: 'POST',
         body: formData
       });
@@ -739,7 +742,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
     
     // Sync title update if needed in the background
     if (isDefaultTitle) {
-      fetch(`${API_BASE}/sessions`, {
+      sessionFetch(`${API_BASE}/sessions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: currentSession.id, userId: currentUser.id, title: newTitle })

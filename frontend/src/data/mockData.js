@@ -285,7 +285,7 @@ export const meetings = [
 ];
 
 export function generateDailyPlan(userId, tasksList = [], projectsList = [], escalationsList = [], usersList = []) {
-  const userListToUse = (usersList && usersList.length > 0) ? usersList : users;
+  const userListToUse = usersList || [];
   const user = userListToUse.find(u => u.id === userId);
   if (!user) return null;
 

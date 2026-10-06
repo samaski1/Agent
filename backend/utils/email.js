@@ -43,7 +43,7 @@ function getTransporter() {
             pass: SMTP_PASS
           },
           tls: {
-            rejectUnauthorized: false
+            rejectUnauthorized: true
           }
         });
       }

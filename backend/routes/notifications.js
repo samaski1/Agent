@@ -1,167 +1,67 @@
-const express = require('express');
-const router = express.Router();
-const { Notification, sequelize } = require('../models/index');
-const { verifyToken } = require('../middleware/auth');
+const router = require('express').Router();
 const { Op } = require('sequelize');
-
-// GET all notifications (filtered by user role and serialized with user-specific read status)
-router.get('/', verifyToken, async (req, res) => {
+const { randomUUID } = require('crypto');
+const { Notification, WorkspaceMember, Task } = require('../models/index');
+const { verifyToken, requireRole } = require('../middleware/auth');
+const { accessibleProjects, accessibleWorkspaceIds, requireProject, requireWorkspace } = require('../services/workspaceScope');
+const { transaction } = require('../services/transactions');
+const serialize = (record, userId) => ({ ...record.toJSON(), read: record.read || (record.readBy || []).includes(userId) });
+router.use(verifyToken, async (req, res, next) => {
   try {
-    let notifications;
-    if (req.user && req.user.role === 'Team Member') {
-      // Team members see general notifications + notifications directed to them
-      notifications = await Notification.findAll({
-        where: {
-          [Op.or]: [
-            { recipientId: null },
-            { recipientId: req.user.id }
-          ]
-        },
-        order: [['createdAt', 'DESC']]
+    const projectIds = (await accessibleProjects(req.user)).map(project => project.id);
+    const workspaceIds = await accessibleWorkspaceIds(req.user);
+    req.notificationWhere = { [Op.and]: [
+      { [Op.or]: [{ projectId: { [Op.in]: projectIds } }, { workspace_id: { [Op.in]: workspaceIds } }, { projectId: null, workspace_id: null, recipientId: req.user.id }] },
+      { [Op.or]: [{ recipientId: null }, { recipientId: req.user.id }, { senderId: req.user.id }] }
+    ] };
+    next();
+  } catch { res.status(503).json({ error: 'Unable to verify notification access.' }); }
+});
+router.get('/', async (req, res) => {
+  try {
+    const records = await Notification.findAll({ where: req.notificationWhere, order: [['createdAt','DESC']] });
+    const prefs = req.user.notificationPreferences || {};
+    const preferenceForType = { escalation: 'escalations', risk: 'escalations', daily_plan: 'dailyPlan', deadline: 'overdue', overdue: 'overdue', change_request: 'ccb', ccb: 'ccb' };
+    res.json(records.filter(record => !(record.dismissedBy || []).includes(req.user.id) && prefs[preferenceForType[record.type]] !== false).map(record => serialize(record, req.user.id)));
+  } catch { res.status(500).json({ error: 'Unable to load notifications.' }); }
+});
+router.post('/', requireRole('Manager','PMO'), async (req, res) => {
+  try {
+    const { title, message = '', recipientId, taskId, projectId } = req.body;
+    if (typeof title !== 'string' || !title.trim() || title.length > 200 || typeof message !== 'string' || message.length > 4000) return res.status(400).json({ error: 'Enter a title and message of at most 4000 characters.' });
+    let workspaceId = req.body.workspace_id || null;
+    if (projectId) workspaceId = (await requireProject(req.user, projectId)).workspace_id;
+    else if (workspaceId) await requireWorkspace(req.user, workspaceId);
+    else if (recipientId && recipientId !== req.user.id) return res.status(400).json({ error: 'Choose a workspace for this reminder.' });
+    if (recipientId && workspaceId && !await WorkspaceMember.findOne({ where: { workspace_id: workspaceId, user_id: recipientId, status: 'active' } })) return res.status(400).json({ error: 'The recipient must be an active workspace member.' });
+    if (taskId && !await Task.findOne({ where: { id: taskId, projectId } })) return res.status(400).json({ error: 'The task must belong to the selected project.' });
+    const priority = req.body.priority || 'Medium';
+    if (!['Low','Normal','Medium','High','Critical'].includes(priority)) return res.status(400).json({ error: 'Invalid priority.' });
+    const record = await Notification.create({ id: 'notif_' + randomUUID(), type: req.body.type || 'system', title: title.trim(), message, workspace_id: workspaceId, projectId: projectId || null, taskId: taskId || null, timestamp: new Date().toISOString(), priority, recipientId: recipientId || (workspaceId ? null : req.user.id), senderId: req.user.id, senderName: req.user.name, navigateTo: typeof req.body.navigateTo === 'string' && req.body.navigateTo.startsWith('/') && !req.body.navigateTo.startsWith('//') ? req.body.navigateTo : '/notifications' });
+    res.status(201).json(serialize(record, req.user.id));
+  } catch (error) { res.status(error.status || 500).json({ error: error.status ? error.message : 'Unable to create notification.' }); }
+});
+router.put('/read-all', async (req, res) => {
+  try {
+    await transaction(async tx => {
+      for (const record of await Notification.findAll({ where: req.notificationWhere, transaction: tx, lock: tx.LOCK.UPDATE })) await record.update({ readBy: [...new Set([...(record.readBy || []),req.user.id])] }, { transaction: tx });
+    });
+    res.json({ success: true });
+  } catch { res.status(500).json({ error: 'Unable to mark notifications read.' }); }
+});
+for (const operation of ['read','dismiss']) {
+  const method = operation === 'read' ? 'put' : 'delete';
+  router[method]('/:id' + (operation === 'read' ? '/read' : ''), async (req, res) => {
+    try {
+      const record = await transaction(async tx => {
+        const record = await Notification.findOne({ where: { [Op.and]: [req.notificationWhere,{ id: req.params.id }] }, transaction: tx, lock: tx.LOCK.UPDATE });
+        if (!record) return null;
+        const key = operation === 'read' ? 'readBy' : 'dismissedBy';
+        return record.update({ [key]: [...new Set([...(record[key] || []),req.user.id])] }, { transaction: tx });
       });
-    } else {
-      // PMO, Manager, Leadership see all notifications
-      notifications = await Notification.findAll({
-        order: [['createdAt', 'DESC']]
-      });
-    }
-
-    const currentUserId = req.user ? req.user.id : null;
-    const serialized = notifications.map(notif => {
-      const data = notif.toJSON ? notif.toJSON() : { ...notif };
-      const readBy = Array.isArray(data.readBy) ? data.readBy : [];
-      const isRead = data.read || (currentUserId && readBy.includes(currentUserId));
-      return {
-        ...data,
-        read: !!isRead
-      };
-    });
-
-    res.json(serialized);
-  } catch (err) {
-    console.error('[Supabase DB] Error fetching notifications:', err.message);
-    res.status(500).json({ error: 'Failed to fetch notifications.' });
-  }
-});
-
-// POST create new notification (saves to Supabase PostgreSQL)
-router.post('/', verifyToken, async (req, res) => {
-  try {
-    const { 
-      id, 
-      type, 
-      title, 
-      message, 
-      projectId, 
-      taskId, 
-      timestamp, 
-      priority, 
-      read, 
-      recipientId, 
-      navigateTo 
-    } = req.body;
-
-    const notifId = id || `notif_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
-
-    const notif = await Notification.create({
-      id: notifId,
-      type: type || 'system',
-      title: title || 'System Update',
-      message: message || '',
-      projectId: projectId || null,
-      taskId: taskId || null,
-      timestamp: timestamp || new Date().toISOString(),
-      priority: priority || 'Medium',
-      read: read || false,
-      readBy: read && req.user ? [req.user.id] : [],
-      recipientId: recipientId || null,
-      navigateTo: navigateTo || null
-    });
-
-    const data = notif.toJSON ? notif.toJSON() : { ...notif };
-    res.status(201).json({
-      ...data,
-      read: !!data.read
-    });
-  } catch (err) {
-    console.error('[Supabase DB] Error creating notification:', err.message);
-    res.status(500).json({ error: 'Failed to create notification.' });
-  }
-});
-
-// PUT mark notification as read
-router.put('/:id/read', verifyToken, async (req, res) => {
-  try {
-    const notif = await Notification.findByPk(req.params.id);
-    if (!notif) return res.status(404).json({ error: 'Notification not found.' });
-
-    const currentUserId = req.user ? req.user.id : null;
-    const currentReadBy = Array.isArray(notif.readBy) ? [...notif.readBy] : [];
-    if (currentUserId && !currentReadBy.includes(currentUserId)) {
-      currentReadBy.push(currentUserId);
-    }
-
-    const isDirectRecipient = currentUserId && notif.recipientId === currentUserId;
-    await notif.update({
-      read: isDirectRecipient ? true : notif.read,
-      readBy: currentReadBy
-    });
-
-    const data = notif.toJSON ? notif.toJSON() : { ...notif };
-    res.json({
-      ...data,
-      read: true
-    });
-  } catch (err) {
-    console.error('[Supabase DB] Error updating notification:', err.message);
-    res.status(500).json({ error: 'Failed to update notification.' });
-  }
-});
-
-// PUT mark all as read
-router.put('/read-all', verifyToken, async (req, res) => {
-  try {
-    const currentUserId = req.user ? req.user.id : null;
-    let whereClause = {};
-    if (req.user && req.user.role === 'Team Member') {
-      whereClause = {
-        [Op.or]: [
-          { recipientId: null },
-          { recipientId: req.user.id }
-        ]
-      };
-    }
-    
-    const visibleNotifs = await Notification.findAll({ where: whereClause });
-    for (const notif of visibleNotifs) {
-      const currentReadBy = Array.isArray(notif.readBy) ? [...notif.readBy] : [];
-      if (currentUserId && !currentReadBy.includes(currentUserId)) {
-        currentReadBy.push(currentUserId);
-      }
-      const isDirectRecipient = currentUserId && notif.recipientId === currentUserId;
-      await notif.update({
-        read: isDirectRecipient ? true : notif.read,
-        readBy: currentReadBy
-      });
-    }
-
-    res.json({ success: true, message: 'All notifications marked as read.' });
-  } catch (err) {
-    console.error('[Supabase DB] Error marking all notifications as read:', err.message);
-    res.status(500).json({ error: 'Failed to mark notifications read.' });
-  }
-});
-
-// DELETE single notification
-router.delete('/:id', verifyToken, async (req, res) => {
-  try {
-    const deleted = await Notification.destroy({ where: { id: req.params.id } });
-    if (!deleted) return res.status(404).json({ error: 'Notification not found.' });
-    res.json({ success: true, message: 'Notification deleted.' });
-  } catch (err) {
-    console.error('[Supabase DB] Error deleting notification:', err.message);
-    res.status(500).json({ error: 'Failed to delete notification.' });
-  }
-});
-
+      if (!record) return res.status(404).json({ error: 'Notification not found.' });
+      res.json(operation === 'read' ? serialize(record, req.user.id) : { success: true });
+    } catch { res.status(500).json({ error: 'Unable to update notification.' }); }
+  });
+}
 module.exports = router;

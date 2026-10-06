@@ -4,9 +4,11 @@ const { Program, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 
 // GET all programs
+const { workspaceEntityScope } = require('../services/workspaceScope');
+router.use(verifyToken, workspaceEntityScope('Program'));
 router.get('/', verifyToken, async (req, res) => {
   try {
-    const list = await Program.findAll({ order: [['createdAt', 'DESC']] });
+    const list = await Program.findAll({ where: req.workspaceWhere, order: [['createdAt', 'DESC']] });
     res.json(list);
   } catch (err) {
     console.error(err);
@@ -22,6 +24,7 @@ router.post('/', verifyToken, async (req, res) => {
 
   try {
     const item = await Program.create({
+      workspace_id: req.body.workspace_id,
       id,
       name,
       description,

@@ -2,11 +2,20 @@ const express = require('express');
 const router = express.Router();
 const { Assumption, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
+const { domainScope } = require('../services/workspaceScope');
+router.use(verifyToken, domainScope('Assumption'));
+router.use((req, res, next) => {
+  const { validDate } = require('../services/pmoDates');
+  if (req.body.targetValidationDate && !validDate(req.body.targetValidationDate)) return res.status(400).json({ error: 'Validation date must use YYYY-MM-DD.' });
+  if (req.body.status !== undefined && !['Draft', 'Validated', 'Rejected'].includes(req.body.status)) return res.status(400).json({ error: 'Invalid assumption status.' });
+  if (req.body.text !== undefined && (typeof req.body.text !== 'string' || !req.body.text.trim())) return res.status(400).json({ error: 'Enter the assumption to validate.' });
+  next();
+});
 
 // GET all assumptions
 router.get('/', verifyToken, async (req, res) => {
   try {
-    const list = await Assumption.findAll({ order: [['createdAt', 'DESC']] });
+    const list = await Assumption.findAll({ where: req.scopeWhere, order: [['createdAt', 'DESC']] });
     res.json(list);
   } catch (err) {
     console.error(err);
@@ -57,6 +66,7 @@ router.put('/:id', verifyToken, async (req, res) => {
     const item = await Assumption.findByPk(id);
     if (!item) return res.status(404).json({ error: 'Assumption not found.' });
 
+    if (['Validated', 'Rejected'].includes(req.body.status) && !(req.body.validationEvidence || item.validationEvidence)?.trim()) return res.status(400).json({ error: 'Record the evidence for validating or rejecting this assumption.' });
     await item.update(req.body);
 
     await AuditLog.create({

@@ -1,77 +1,51 @@
-const express = require('express');
-const router = express.Router();
-const { User } = require('../models/index');
-const { verifyToken, requireRole } = require('../middleware/auth');
-
-const defaultProfiles = [
-  { id: 'u1', name: 'Thrishin Anchan', role: 'PMO', avatar: 'TA', email: 'thrishin.anchan@gmail.com', department: 'PMO' },
-  { id: 'u2', name: 'Pratik Deshmukh', role: 'Manager', avatar: 'PD', email: 'pratik.deshmukh@gmail.com', department: 'Engineering' },
-  { id: 'u3', name: 'Sachin Maski', role: 'Team Member', avatar: 'SM', email: 'sachin.maski@gmail.com', department: 'Engineering' },
-  { id: 'u5', name: 'Pritish Naik', role: 'Leadership', avatar: 'PN', email: 'pritish.naik@gmail.com', department: 'C-Suite' }
-];
-
-// GET login profiles (unauthenticated, for login card)
-router.get('/login-profiles', async (req, res) => {
+const router = require('express').Router();
+const { Op } = require('sequelize');
+const { User, AuditLog } = require('../models/index');
+const { verifyToken } = require('../middleware/auth');
+const { visibleUserIds } = require('../services/userScope');
+const { transaction } = require('../services/transactions');
+const { randomUUID } = require('crypto');
+// Real account directories are available only after sign-in.
+router.get('/login-profiles', (req, res) => res.json([]));
+router.use(verifyToken);
+router.get('/', async (req, res) => {
   try {
-    const users = await User.findAll({
-      attributes: ['id', 'name', 'role', 'avatar', 'email']
-    });
-    if (users && users.length > 0) {
-      return res.json(users);
-    }
-    return res.json(defaultProfiles);
-  } catch (err) {
-    console.warn('[Users API] DB query fallback for login-profiles:', err.message);
-    return res.json(defaultProfiles);
-  }
+    const ids = await visibleUserIds(req.user);
+    res.json(await User.findAll({ where: ids ? { id: { [Op.in]: ids } } : {}, attributes: { exclude: ['password_hash'] } }));
+  } catch { res.status(503).json({ error: 'Unable to load the team directory.' }); }
 });
-
-// GET all users
-router.get('/', verifyToken, async (req, res) => {
+router.get('/:id', async (req, res) => {
   try {
-    const users = await User.findAll({
-      attributes: { exclude: ['password_hash'] }
-    });
-    if (users && users.length > 0) {
-      return res.json(users);
-    }
-    return res.json(defaultProfiles);
-  } catch (err) {
-    console.warn('[Users API] DB query fallback for all users:', err.message);
-    return res.json(defaultProfiles);
-  }
-});
-
-// GET user by ID
-router.get('/:id', verifyToken, async (req, res) => {
-  try {
-    const user = await User.findByPk(req.params.id, {
-      attributes: { exclude: ['password_hash'] }
-    });
+    const ids = await visibleUserIds(req.user);
+    if (ids && !ids.includes(req.params.id)) return res.status(404).json({ error: 'User not found.' });
+    const user = await User.findByPk(req.params.id, { attributes: { exclude: ['password_hash'] } });
     if (!user) return res.status(404).json({ error: 'User not found.' });
     res.json(user);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to fetch user.' });
-  }
+  } catch { res.status(503).json({ error: 'Unable to load the profile.' }); }
 });
-
-// PUT update user (only PMO, Managers, or self)
-router.put('/:id', verifyToken, async (req, res) => {
-  if (req.user.id !== req.params.id && !['PMO', 'Manager'].includes(req.user.role)) {
-    return res.status(403).json({ error: 'Forbidden: Cannot update other users profiles.' });
-  }
-
+router.put('/:id', async (req, res) => {
   try {
-    const user = await User.findByPk(req.params.id);
+    const ids = await visibleUserIds(req.user);
+    if ((ids && !ids.includes(req.params.id)) || (req.user.id !== req.params.id && !['PMO','Manager'].includes(req.user.role))) return res.status(403).json({ error: 'You cannot update this profile.' });
+    const allowed = ['name','avatar','avatar_url','department','skills','available','job_title','notificationPreferences'];
+    if (Object.keys(req.body).some(key => !allowed.includes(key))) return res.status(400).json({ error: 'Profile updates cannot change identity, credentials, roles or capacity. Use the appropriate workflow.' });
+    if (req.body.name !== undefined && (typeof req.body.name !== 'string' || !req.body.name.trim() || req.body.name.length > 200)) return res.status(400).json({ error: 'Enter a valid name.' });
+    if (req.body.skills !== undefined && (!Array.isArray(req.body.skills) || req.body.skills.length > 30 || req.body.skills.some(skill => typeof skill !== 'string' || skill.length > 100))) return res.status(400).json({ error: 'Enter valid skills.' });
+    if (req.body.notificationPreferences !== undefined) {
+      const prefs = req.body.notificationPreferences;
+      if (req.user.id !== req.params.id || !prefs || typeof prefs !== 'object' || Array.isArray(prefs) || Object.entries(prefs).some(([key, value]) => !['escalations','dailyPlan','overdue','ccb'].includes(key) || typeof value !== 'boolean')) return res.status(400).json({ error: 'Enter valid personal notification preferences.' });
+    }
+    const user = await transaction(async tx => {
+      const user = await User.findByPk(req.params.id, { transaction: tx, lock: tx.LOCK.UPDATE });
+      if (!user) return null;
+      const updates = { ...req.body };
+      if (updates.notificationPreferences) updates.notificationPreferences = { ...user.notificationPreferences, ...updates.notificationPreferences };
+      await user.update(updates, { transaction: tx });
+      await AuditLog.create({ id: 'audit_' + randomUUID(), userId: req.user.id, timestamp: new Date().toISOString(), actionType: 'UPDATE_PROFILE', entity: 'User (' + user.id + ')', detail: 'Updated fields: ' + Object.keys(req.body).join(', ') }, { transaction: tx });
+      return user;
+    });
     if (!user) return res.status(404).json({ error: 'User not found.' });
-
-    await user.update(req.body);
-    res.json(user);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to update user.' });
-  }
+    const result = user.toJSON(); delete result.password_hash; res.json(result);
+  } catch { res.status(500).json({ error: 'Unable to save the profile.' }); }
 });
-
 module.exports = router;

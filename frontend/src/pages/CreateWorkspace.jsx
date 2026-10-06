@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
@@ -11,7 +11,6 @@ import {
   Copy,
   Check,
   ShieldAlert,
-  Sparkles,
   ArrowRight,
   Info,
   CheckCircle2

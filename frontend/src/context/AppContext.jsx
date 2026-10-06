@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer, useEffect, useState } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useState, useCallback } from 'react';
 import { Cpu } from 'lucide-react';
 import { api } from '../services/api';
 
@@ -37,7 +37,7 @@ const defaultState = {
   benefits: [],
   documents: [],
   contracts: [],
-  integrations: { teamsConnected: true, outlookConnected: true },
+  integrations: { teamsConnected: false, outlookConnected: false },
   lastSyncTime: new Date().toISOString(),
   sidebarCollapsed: false,
   aiAdvisorOpen: false,
@@ -58,10 +58,7 @@ const getInitialState = () => {
       if (parsed.activeProjectId !== undefined) stateObj.activeProjectId = parsed.activeProjectId;
     }
 
-    const storedUser = sessionStorage.getItem(STORAGE_KEY_USER) || localStorage.getItem(STORAGE_KEY_USER);
-    if (storedUser) {
-      stateObj.currentUser = JSON.parse(storedUser);
-    }
+    // Restore identity only from the server's verified session below.
 
     const storedWsId = localStorage.getItem('pmo_active_workspace_id');
     if (storedWsId) {
@@ -100,6 +97,7 @@ function appReducer(state, action) {
 
     case 'SET_USER_DIRECT':
     case 'SET_USER':
+      if (state.currentUser?.id !== action.payload.id) newState = { ...defaultState, theme: state.theme, sidebarCollapsed: state.sidebarCollapsed };
       newState.currentUser = action.payload;
       sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(action.payload));
       break;
@@ -113,6 +111,7 @@ function appReducer(state, action) {
     }
 
     case 'LOGOUT':
+      newState = { ...defaultState, theme: state.theme, sidebarCollapsed: state.sidebarCollapsed };
       newState.currentUser = null;
       sessionStorage.removeItem(STORAGE_KEY_USER);
       localStorage.removeItem(STORAGE_KEY_USER);
@@ -682,11 +681,12 @@ function appReducer(state, action) {
       newState.escalations = state.escalations.map(esc => esc.id === action.payload.id ? { ...esc, ...action.payload } : esc);
       break;
 
-    case 'RESOLVE_ESCALATION':
+    case 'RESOLVE_ESCALATION': {
       // The payload may be an ID string directly, or an object. Let's support both
       const escId = typeof action.payload === 'string' ? action.payload : action.payload.id;
       newState.escalations = state.escalations.map(esc => esc.id === escId ? { ...esc, status: 'Resolved' } : esc);
       break;
+    }
 
     // Risks
     case 'ADD_RISK':
@@ -780,36 +780,10 @@ function appReducer(state, action) {
 
     // Microsoft Outlook & Teams Integrations
     case 'CONNECT_INTEGRATION':
-      newState.integrations = {
-        ...state.integrations,
-        [`${action.payload}Connected`]: true
-      };
-      if (action.payload === 'teams' || action.payload === 'outlook') {
-        const pType = action.payload === 'teams' ? 'Teams' : 'Outlook';
-        const defaultMeetings = (initialData.meetings || []).filter(m => m.platform === pType);
-        const currentMeetingIds = new Set((state.meetings || []).map(m => m.id));
-        const toAdd = defaultMeetings.filter(m => !currentMeetingIds.has(m.id));
-        newState.meetings = [...(state.meetings || []), ...toAdd];
-      }
-      break;
-
     case 'DISCONNECT_INTEGRATION':
-      newState.integrations = {
-        ...state.integrations,
-        [`${action.payload}Connected`]: false
-      };
-      const pTypeToDisconnect = action.payload === 'teams' ? 'Teams' : 'Outlook';
-      newState.meetings = (state.meetings || []).filter(m => m.platform !== pTypeToDisconnect);
-      break;
-
     case 'SYNC_EXTERNAL_CALENDAR':
-      newState.lastSyncTime = new Date().toISOString();
-      const allDefaults = initialData.meetings || [];
-      const currentIds = new Set((state.meetings || []).map(m => m.id));
-      const missing = allDefaults.filter(m => !currentIds.has(m.id));
-      if (missing.length > 0) {
-        newState.meetings = [...(state.meetings || []), ...missing];
-      }
+      // Provider credentials and synchronization will be configured by the organization.
+      newState.integrations = { teamsConnected: false, outlookConnected: false };
       break;
 
     case 'SCHEDULE_MEETING':
@@ -931,7 +905,7 @@ function FullPageLoader({ theme = 'dark' }) {
       clearInterval(interval);
       clearInterval(msgTimer);
     };
-  }, []);
+  }, [telemetryLines.length]);
 
   const bg = isLight ? '#ffffff' : '#09090b';
   const textColor = isLight ? '#09090b' : '#fafafa';
@@ -1138,9 +1112,26 @@ function FullPageLoader({ theme = 'dark' }) {
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, null, getInitialState);
   const [isLoading, setIsLoading] = useState(true);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [dataError, setDataError] = useState('');
+  const dataSequence = React.useRef(0);
+  useEffect(() => {
+    const expired = () => {
+      dataSequence.current++;
+      setDataError('');
+      dispatch({ type: 'LOGOUT' });
+    };
+    window.addEventListener('pmo-session-expired', expired);
+    return () => window.removeEventListener('pmo-session-expired', expired);
+  }, []);
 
   // Helper to load all PMO entities from database
-  const fetchAllData = async () => {
+  const fetchAllData = useCallback(async () => {
+    const request = ++dataSequence.current;
+    setDataError('');
+    const page = window.location.pathname;
+    const extra = endpoint => page.startsWith('/agent') || page.startsWith('/audit-log') || (endpoint === '/knowledge-base' && page.startsWith('/knowledge-base')) || (['/daily-plan','/activity-requests'].includes(page) && ['/activity-requests','/daily-plan','/meetings'].includes(endpoint)) || (page === '/calendar' && endpoint === '/meetings');
+    const workspaceQuery = state.activeWorkspaceId ? '?workspaceId=' + encodeURIComponent(state.activeWorkspaceId) : '';
     try {
       const [
         projects,
@@ -1168,30 +1159,30 @@ export function AppProvider({ children }) {
         contracts,
         workspaces
       ] = await Promise.all([
-        api.get('/projects').then(r => { console.log('[fetchAllData] /projects returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }).catch(err => { console.warn('Failed /projects:', err.message); return []; }),
-        api.get('/tasks').then(r => { console.log('[fetchAllData] /tasks returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }).catch(err => { console.warn('Failed /tasks:', err.message); return []; }),
-        api.get('/users').then(r => { console.log('[fetchAllData] /users returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }).catch(err => { console.warn('Failed /users:', err.message); return []; }),
-        api.get('/risks').catch(err => { console.warn('Failed /risks:', err); return []; }),
-        api.get('/escalations').catch(err => { console.warn('Failed /escalations:', err); return []; }),
-        api.get('/notifications').catch(err => { console.warn('Failed /notifications:', err); return []; }),
-        api.get('/dependencies').catch(err => { console.warn('Failed /dependencies:', err); return []; }),
-        api.get('/activity-feed').catch(err => { console.warn('Failed /activity-feed:', err); return []; }),
-        api.get('/audit-logs').catch(err => { console.warn('Failed /audit-logs:', err); return []; }),
-        api.get('/knowledge-base').catch(err => { console.warn('Failed /knowledge-base:', err); return []; }),
-        api.get('/budget').catch(err => { console.warn('Failed /budget:', err); return []; }),
-        api.get('/vendors').catch(err => { console.warn('Failed /vendors:', err); return []; }),
-        api.get('/change-requests').catch(err => { console.warn('Failed /change-requests:', err); return []; }),
-        api.get('/meetings').catch(err => { console.warn('Failed /meetings:', err); return []; }),
-        api.get('/daily-plan').catch(err => { console.warn('Failed /daily-plan:', err); return []; }),
-        api.get('/task-history').catch(err => { console.warn('Failed /task-history:', err); return []; }),
-        api.get('/activity-requests').catch(err => { console.warn('Failed /activity-requests:', err); return []; }),
-        api.get('/assumptions').catch(err => { console.warn('Failed /assumptions:', err); return []; }),
-        api.get('/issues').catch(err => { console.warn('Failed /issues:', err); return []; }),
-        api.get('/programs').catch(err => { console.warn('Failed /programs:', err); return []; }),
-        api.get('/benefits').catch(err => { console.warn('Failed /benefits:', err); return []; }),
-        api.get('/documents').catch(err => { console.warn('Failed /documents:', err); return []; }),
-        api.get('/contracts').catch(err => { console.warn('Failed /contracts:', err); return []; }),
-        api.get('/workspaces').catch(err => { console.warn('Failed /workspaces:', err); return []; })
+        api.get('/projects' + workspaceQuery).then(r => { console.log('[fetchAllData] /projects returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }),
+        api.get('/tasks' + workspaceQuery).then(r => { console.log('[fetchAllData] /tasks returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }),
+        api.get('/users').then(r => { console.log('[fetchAllData] /users returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }),
+        api.get('/risks' + workspaceQuery),
+        api.get('/escalations' + workspaceQuery),
+        api.get('/notifications'),
+        api.get('/dependencies' + workspaceQuery),
+        (extra('/activity-feed') ? api.get('/activity-feed' + workspaceQuery) : Promise.resolve([])),
+        (extra('/audit-logs') ? api.get('/audit-logs') : Promise.resolve([])),
+        (extra('/knowledge-base') ? api.get('/knowledge-base') : Promise.resolve([])),
+        api.get('/budget' + workspaceQuery),
+        (extra('/vendors') ? api.get('/vendors') : Promise.resolve([])),
+        api.get('/change-requests' + workspaceQuery),
+        (extra('/meetings') ? api.get('/meetings') : Promise.resolve([])),
+        (extra('/daily-plan') ? api.get('/daily-plan') : Promise.resolve([])),
+        api.get('/task-history' + workspaceQuery),
+        (extra('/activity-requests') ? api.get('/activity-requests') : Promise.resolve([])),
+        api.get('/assumptions' + workspaceQuery),
+        api.get('/issues' + workspaceQuery),
+        (extra('/programs') ? api.get('/programs') : Promise.resolve([])),
+        (extra('/benefits') ? api.get('/benefits' + workspaceQuery) : Promise.resolve([])),
+        (extra('/documents') ? api.get('/documents' + workspaceQuery) : Promise.resolve([])),
+        (extra('/contracts') ? api.get('/contracts' + workspaceQuery) : Promise.resolve([])),
+        api.get('/workspaces')
       ]);
 
       const ensureArray = (data) => Array.isArray(data) ? data : [];
@@ -1262,6 +1253,7 @@ export function AppProvider({ children }) {
         }
       }
 
+      if (request !== dataSequence.current) return { success: false, error: 'Session changed.' };
       dispatch({
         type: 'INITIALIZE_DATA',
         payload: {
@@ -1295,9 +1287,12 @@ export function AppProvider({ children }) {
         }
       });
     } catch (err) {
+      if (request !== dataSequence.current) return { success: false, error: 'Session changed.' };
       console.error('[AppContext] Failed to synchronize PMO data:', err);
+      setDataError('Workspace data could not be loaded: ' + err.message);
+      return { success: false, error: err.message };
     }
-  };
+  }, [state.activeWorkspace, state.activeWorkspaceId]);
 
   // Sync state modifications for UI-only variables to localStorage
   useEffect(() => {
@@ -1337,68 +1332,24 @@ export function AppProvider({ children }) {
         console.warn('[AppContext] Failed to refresh active workspace members:', err.message);
       });
     return () => { isMounted = false; };
-  }, [state?.activeWorkspaceId, state?.currentUser?.id]);
+  }, [state?.activeWorkspaceId, state?.currentUser]);
 
-  // Initial authentication check on load
+  // Browser storage is a UI cache; the server verifies every session.
   useEffect(() => {
-    const checkSession = async () => {
-      try {
-        // Fetch login profiles for selector cards
-        const profiles = await api.get('/users/login-profiles');
-        dispatch({ type: 'INITIALIZE_DATA', payload: { users: profiles } });
-
-        // Check per-tab sessionStorage FIRST for tab isolation
-        const tabUserRaw = sessionStorage.getItem(STORAGE_KEY_USER);
-        if (tabUserRaw) {
-          const tabUser = JSON.parse(tabUserRaw);
-          if (tabUser && tabUser.id) {
-            dispatch({ type: 'SET_USER_DIRECT', payload: tabUser });
-            setIsLoading(false);
-            return;
-          }
-        }
-
-        // Fallback to /auth/me or localStorage if no tab-specific user exists
-        try {
-          const user = await api.get('/auth/me');
-          if (user && user.id) {
-            dispatch({ type: 'SET_USER_DIRECT', payload: user });
-          }
-        } catch (authErr) {
-          const storedUserRaw = localStorage.getItem(STORAGE_KEY_USER);
-          if (storedUserRaw) {
-            try {
-              const storedUser = JSON.parse(storedUserRaw);
-              if (storedUser && storedUser.email) {
-                const res = await api.post('/auth/login', { email: storedUser.email });
-                if (res && res.user) {
-                  dispatch({ type: 'SET_USER_DIRECT', payload: res.user });
-                } else {
-                  localStorage.removeItem(STORAGE_KEY_USER);
-                  sessionStorage.removeItem(STORAGE_KEY_USER);
-                }
-              }
-            } catch (e) {
-              localStorage.removeItem(STORAGE_KEY_USER);
-              sessionStorage.removeItem(STORAGE_KEY_USER);
-            }
-          }
-        }
-      } catch (err) {
-        console.error('[Session Check Error]:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    checkSession();
+    let active = true;
+    api.get('/auth/me').then(user => { if (active && user?.id) dispatch({ type: 'SET_USER_DIRECT', payload: user }); })
+      .catch(() => { if (active) { sessionStorage.removeItem(STORAGE_KEY_USER); localStorage.removeItem(STORAGE_KEY_USER); dispatch({ type: 'LOGOUT' }); } })
+      .finally(() => { if (active) setSessionReady(true); });
+    return () => { active = false; };
   }, []);
 
   // Fetch all workspace data ONCE when user becomes authenticated
   const fetchedUserRef = React.useRef(null);
 
   useEffect(() => {
-    if (state.currentUser && state.currentUser.id !== fetchedUserRef.current) {
-      fetchedUserRef.current = state.currentUser.id;
+    if (!sessionReady) return;
+    if (state.currentUser && state.currentUser.id + ':' + state.activeWorkspaceId !== fetchedUserRef.current) {
+      fetchedUserRef.current = state.currentUser.id + ':' + state.activeWorkspaceId;
       setIsLoading(true);
       fetchAllData().finally(() => {
         setIsLoading(false);
@@ -1407,7 +1358,7 @@ export function AppProvider({ children }) {
       fetchedUserRef.current = null;
       setIsLoading(false);
     }
-  }, [state.currentUser?.id]);
+  }, [sessionReady, state.currentUser, state.activeWorkspaceId, fetchAllData]);
 
   // Background interval polling for real-time notification updates from backend
   useEffect(() => {
@@ -1426,37 +1377,44 @@ export function AppProvider({ children }) {
       }
     }, 30000); // refresh every 30 seconds quietly
     return () => clearInterval(intervalId);
-  }, [state?.currentUser?.id]);
+  }, [state?.currentUser]);
 
   // customDispatch interceptor implementing "wait for DB commit -> update state" flow
   const customDispatch = async (action) => {
     try {
       switch (action.type) {
+        case 'UPDATE_USER_PROFILE': {
+          const updated = await api.put('/users/' + state.currentUser.id, action.payload);
+          dispatch({ type: 'UPDATE_USER_PROFILE', payload: updated });
+          break;
+        }
         case 'SET_USER_DIRECT': {
-          dispatch({ type: 'SET_USER', payload: action.payload });
+          const user = await api.get('/auth/me');
+          if (user.id !== action.payload.id) throw new Error('The selected account does not match your session.');
+          dataSequence.current++;
+          fetchedUserRef.current = null;
+          setDataError('');
+          setIsLoading(true);
+          dispatch({ type: 'SET_USER', payload: user });
           break;
         }
         case 'SET_USER': {
           // Perform backend login first (sets HTTP-only cookie)
           const res = await api.post('/auth/login', { email: action.payload.email });
-          if (res.success) {
-            dispatch({ type: 'SET_USER', payload: res.user });
-          }
-          break;
+          if (!res?.success || !res.user) throw new Error('Sign in failed. Please retry.');
+          return await customDispatch({ type: 'SET_USER_DIRECT', payload: res.user });
         }
         case 'LOGOUT': {
-          try {
-            await api.post('/auth/logout');
-          } catch (err) {
-            console.warn('Backend logout warning:', err);
-          }
+          await api.post('/auth/logout');
+          dataSequence.current++;
+          setDataError('');
           dispatch(action);
           break;
         }
         case 'ADD_PROJECT': {
           const newProject = await api.post('/projects', action.payload);
           dispatch({ type: 'ADD_PROJECT', payload: newProject });
-          break;
+          return { success: true, data: newProject };
         }
         case 'UPDATE_PROJECT': {
           const updated = await api.put(`/projects/${action.payload.id}`, action.payload);
@@ -1479,7 +1437,11 @@ export function AppProvider({ children }) {
           break;
         }
         case 'UPDATE_TASK': {
-          const updated = await api.put(`/tasks/${action.payload.id}`, action.payload);
+          const { id } = action.payload;
+          const existing = state.tasks.find(task => task.id === id) || {};
+          const editable = ['title','description','status','priority','assigneeId','deadline','plannedStart','progress','estimatedHours','loggedHours','remainingHours','tags','complexity','taskType','delayReason','progressNotes','approvalStatus'];
+          const updates = Object.fromEntries(Object.entries(action.payload).filter(([key, value]) => editable.includes(key) && JSON.stringify(value) !== JSON.stringify(existing[key])));
+          const updated = await api.put(`/tasks/${id}`, updates);
           dispatch({ type: 'UPDATE_TASK', payload: updated });
           break;
         }
@@ -1567,7 +1529,7 @@ export function AppProvider({ children }) {
           break;
         }
         case 'MARK_NOTIFICATION_READ': {
-          const updated = await api.put(`/notifications/${action.payload}/read`);
+          await api.put(`/notifications/${action.payload}/read`);
           dispatch({ type: 'MARK_NOTIFICATION_READ', payload: action.payload });
           break;
         }
@@ -1593,7 +1555,7 @@ export function AppProvider({ children }) {
         }
         case 'RESOLVE_ESCALATION': {
           const escId = typeof action.payload === 'string' ? action.payload : action.payload.id;
-          const updated = await api.post(`/escalations/${escId}/resolve`);
+          const updated = await api.post(`/escalations/${escId}/resolve`, { note: action.payload.note });
           dispatch({ type: 'UPDATE_ESCALATION', payload: updated });
           break;
         }
@@ -1633,7 +1595,7 @@ export function AppProvider({ children }) {
           break;
         }
         case 'SCHEDULE_MEETING': {
-          const newMeeting = await api.post('/meetings', action.payload);
+          const newMeeting = await api.post('/meetings', { ...action.payload, workspace_id: state.activeWorkspaceId });
           dispatch({ type: 'SCHEDULE_MEETING', payload: newMeeting });
           break;
         }
@@ -1650,6 +1612,16 @@ export function AppProvider({ children }) {
         case 'ADD_ACTIVITY': {
           const newAct = await api.post('/activity-feed', action.payload);
           dispatch({ type: 'ADD_ACTIVITY', payload: newAct });
+          break;
+        }
+        case 'ADD_KNOWLEDGE': {
+          const created = await api.post('/knowledge-base', { ...action.payload, workspace_id: state.activeWorkspaceId });
+          dispatch({ type: 'ADD_KNOWLEDGE', payload: created });
+          break;
+        }
+        case 'ADD_VENDOR': {
+          const created = await api.post('/vendors', { ...action.payload, workspace_id: state.activeWorkspaceId });
+          dispatch({ type: 'ADD_VENDOR', payload: created });
           break;
         }
         case 'ADD_ASSUMPTION': {
@@ -1683,7 +1655,7 @@ export function AppProvider({ children }) {
           break;
         }
         case 'ADD_PROGRAM': {
-          const res = await api.post('/programs', action.payload);
+          const res = await api.post('/programs', { ...action.payload, workspace_id: state.activeWorkspaceId });
           dispatch({ type: 'ADD_PROGRAM', payload: res });
           break;
         }
@@ -1755,10 +1727,37 @@ export function AppProvider({ children }) {
           }
           break;
         }
+        case 'ADD_CHANGE_REQUEST': {
+          const created = await api.post('/change-requests', action.payload);
+          dispatch({ type: 'ADD_CHANGE_REQUEST', payload: created });
+          break;
+        }
+        case 'UPDATE_CHANGE_REQUEST': {
+          const updated = await api.put('/change-requests/' + action.payload.id, action.payload);
+          dispatch({ type: 'UPDATE_CHANGE_REQUEST', payload: updated });
+          break;
+        }
+        case 'APPROVE_CHANGE_REQUEST': {
+          const updated = await api.post('/change-requests/' + action.payload.id + '/approve', action.payload);
+          dispatch({ type: 'UPDATE_CHANGE_REQUEST', payload: updated });
+          break;
+        }
         case 'REMOVE_WORKSPACE_MEMBER': {
           const { workspaceId, userId } = action.payload;
           await api.delete(`/workspaces/${workspaceId}/members/${userId}`);
           dispatch({ type: 'REMOVE_WORKSPACE_MEMBER', payload: { workspaceId, userId } });
+          break;
+        }
+        case 'ADD_AUDIT_LOG': {
+          const logs = await api.get('/audit-logs');
+          dispatch({ type: 'INITIALIZE_DATA', payload: { auditLog: logs } });
+          break;
+        }
+        case 'LOAD_PAGE_DATA': {
+          return (await fetchAllData()) || { success: true };
+        }
+        case 'REFRESH_PMO_DATA': {
+          await fetchAllData();
           break;
         }
         default: {
@@ -1768,15 +1767,19 @@ export function AppProvider({ children }) {
       }
     } catch (err) {
       console.error(`[AppContext Action Failed] ${action.type}:`, err.message);
+      window.dispatchEvent(new CustomEvent('pmo-action-error', { detail: err.message }));
+      return { success: false, error: err.message };
     }
+    return { success: true };
   };
 
-  if (isLoading) {
+  if (!sessionReady || isLoading) {
     return <FullPageLoader theme={state?.theme || 'dark'} />;
   }
 
   return (
     <AppContext.Provider value={{ state, dispatch: customDispatch }}>
+      {dataError && <div role="alert" style={{ padding: 16, background: 'var(--bg-card)', color: 'var(--danger)' }}>{dataError} <button onClick={() => void fetchAllData()}>Retry loading</button></div>}
       {children}
     </AppContext.Provider>
   );
@@ -2161,7 +2164,7 @@ export function selectMeetings(state) {
   const wsProjectIds = new Set(
     (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
   );
-  return safeMeetings.filter(m => !m.projectId || wsProjectIds.has(m.projectId));
+  return safeMeetings.filter(m => m.workspace_id ? m.workspace_id === activeWorkspaceId : m.projectId && wsProjectIds.has(m.projectId));
 }
 
 export function selectChangeRequests(state) {

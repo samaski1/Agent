@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import workspacePermissions, {
-  AUTHENTICATED_ROLES,
   canCreateWorkspace,
   canGenerateWorkspaceCode,
   canManageWorkspace,

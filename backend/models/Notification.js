@@ -47,6 +47,10 @@ const Notification = sequelize.define('Notification', {
     type: DataTypes.STRING,
     allowNull: true
   },
+  workspace_id: { type: DataTypes.UUID, allowNull: true },
+  dismissedBy: { type: DataTypes.JSON, defaultValue: [] },
+  senderId: { type: DataTypes.STRING, allowNull: true },
+  senderName: { type: DataTypes.STRING, allowNull: true },
   navigateTo: {
     type: DataTypes.STRING,
     allowNull: true

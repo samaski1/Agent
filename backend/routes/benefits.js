@@ -2,11 +2,13 @@ const express = require('express');
 const router = express.Router();
 const { Benefit, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
+const { domainScope } = require('../services/workspaceScope');
+router.use(verifyToken, domainScope('Benefit'));
 
 // GET all benefits
 router.get('/', verifyToken, async (req, res) => {
   try {
-    const list = await Benefit.findAll({ order: [['createdAt', 'DESC']] });
+    const list = await Benefit.findAll({ where: req.scopeWhere, order: [['createdAt', 'DESC']] });
     res.json(list);
   } catch (err) {
     console.error(err);

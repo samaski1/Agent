@@ -2,6 +2,8 @@ const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 
 const DailyPlanItem = sequelize.define('DailyPlanItem', {
+  plannedDate: DataTypes.STRING,
+  completedAt: DataTypes.DATE,
   id: {
     type: DataTypes.STRING,
     primaryKey: true,

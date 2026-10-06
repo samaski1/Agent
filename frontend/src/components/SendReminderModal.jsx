@@ -1,8 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import {
-  X, Send, Bell, Users, User, AlertTriangle, Calendar,
-  ChevronDown, CheckSquare, Zap, Info
+  X, Send, Bell, Info
 } from 'lucide-react';
 
 const PRIORITY_OPTIONS = ['Low', 'Medium', 'High', 'Critical'];
@@ -28,25 +27,29 @@ const QUICK_TEMPLATES = [
 
 export default function SendReminderModal({ onClose }) {
   const { state, dispatch } = useApp();
-  const { currentUser, users, tasks, projects } = state;
+  const {
+  currentUser,
+  users,
+  tasks
+} = state;
 
   // Only managers can use this
-  if (!currentUser || currentUser.role !== 'Manager') return null;
+
 
   // Determine the manager's team members from their projects
   const managerProjects = useMemo(() => {
-    return (state.projects || []).filter(p => p.managerId === currentUser.id);
-  }, [state.projects, currentUser.id]);
+    return (state.projects || []).filter(p => p.managerId === currentUser?.id);
+  }, [state.projects, currentUser?.id]);
 
   const teamMemberIds = useMemo(() => {
     const ids = new Set();
     managerProjects.forEach(p => {
       (p.teamIds || []).forEach(id => {
-        if (id !== currentUser.id) ids.add(id);
+        if (id !== currentUser?.id) ids.add(id);
       });
     });
     return ids;
-  }, [managerProjects, currentUser.id]);
+  }, [managerProjects, currentUser?.id]);
 
   const teamMembers = useMemo(() => {
     return users.filter(u => teamMemberIds.has(u.id));
@@ -59,6 +62,7 @@ export default function SendReminderModal({ onClose }) {
   const [includeDueDate, setIncludeDueDate] = useState(false);
   const [dueDate, setDueDate] = useState('');
   const [sent, setSent] = useState(false);
+  if (!currentUser || currentUser.role !== 'Manager') return null;
 
   const toggleMember = (id) => {
     setSelectedMembers(prev => {
@@ -82,7 +86,7 @@ export default function SendReminderModal({ onClose }) {
     ).length;
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!message.trim() || selectedMembers.size === 0) return;
 
     const recipients = [...selectedMembers];
@@ -94,25 +98,27 @@ export default function SendReminderModal({ onClose }) {
     }
 
     // Dispatch one notification per selected recipient
-    recipients.forEach(recipientId => {
-      const recipient = users.find(u => u.id === recipientId);
-      dispatch({
+    for (const recipientId of recipients) {
+      users.find(u => u.id === recipientId);
+      const result = await dispatch({
         type: 'ADD_NOTIFICATION',
         payload: {
           id: `reminder_${Date.now()}_${recipientId}`,
           type: 'reminder',
+          workspace_id: state.activeWorkspaceId,
           title: `📌 Reminder from ${currentUser.name}`,
           message: finalMessage,
           priority,
           read: false,
           timestamp,
           recipientId,
-          senderId: currentUser.id,
+          senderId: currentUser?.id,
           senderName: currentUser.name,
           navigateTo: '/daily-plan',
         }
       });
-    });
+      if (result?.success === false) return;
+    }
 
     // Audit log entry
     dispatch({
@@ -121,19 +127,6 @@ export default function SendReminderModal({ onClose }) {
         action: 'SEND_REMINDER',
         details: `Manager ${currentUser.name} sent a reminder to ${recipients.length} team member(s): "${message.trim().substring(0, 80)}${message.length > 80 ? '...' : ''}"`,
         targetEntity: 'Notification',
-      }
-    });
-
-    // Activity feed
-    dispatch({
-      type: 'ADD_ACTIVITY',
-      payload: {
-        id: `act_reminder_${Date.now()}`,
-        type: 'reminder',
-        user: currentUser.name,
-        action: `sent a reminder to ${recipients.length} team member(s)`,
-        timestamp,
-        priority,
       }
     });
 
@@ -148,7 +141,7 @@ export default function SendReminderModal({ onClose }) {
     Critical: { bg: 'var(--bg-elevated)', color: 'var(--danger)', border: 'var(--border)' },
   };
 
-  const pColor = priorityColors[priority];
+
   const canSend = message.trim().length > 0 && selectedMembers.size > 0;
 
   return (

@@ -1,4 +1,3 @@
-import React from 'react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
 import { Mail, Bell, Sparkles, Users, AlertTriangle, CheckCircle2 } from 'lucide-react';
@@ -12,14 +11,14 @@ export default function Resources() {
 
   const isManager = currentUser && (currentUser.role === 'Manager' || currentUser.role === 'PMO');
 
-  const handleNotifyPendingWork = (member) => {
+  const handleNotifyPendingWork = async (member) => {
     const memberPendingTasks = tasks.filter(t => t.assigneeId === member.id && t.status !== 'Completed');
     if (memberPendingTasks.length === 0) {
       showToast(`${member.name} has no pending tasks!`, 'info');
       return;
     }
 
-    dispatch({
+    const result = await dispatch({
       type: 'ADD_NOTIFICATION',
       payload: {
         type: 'deadline',
@@ -34,16 +33,7 @@ export default function Resources() {
       }
     });
 
-    dispatch({
-      type: 'ADD_AUDIT_LOG',
-      payload: {
-        action: 'SEND_REMINDER',
-        entity: 'USER',
-        entityId: member.id,
-        detail: `Manager ${currentUser.name} notified ${member.name} about pending tasks.`
-      }
-    });
-
+    if (!result?.success) { showToast(result?.error || 'Reminder could not be sent.', 'error'); return; }
     showToast(`Notification sent to ${member.name}!`, 'success');
   };
 
@@ -124,6 +114,8 @@ export default function Resources() {
       <div className="grid-3">
         {users.map(user => {
           const wColor = getWorkloadColor(user.workload);
+          const skills = Array.isArray(user.skills) ? user.skills : [];
+          const workload = user.workload != null && Number.isFinite(Number(user.workload)) ? Math.max(0, Math.min(100, Number(user.workload))) : null;
           const profile = profiles.find(p => p.userId === user.id) || { totalCompleted: 0, avgAccuracy: 80, avgVelocity: 1.0, strengths: {} };
 
           return (
@@ -151,24 +143,25 @@ export default function Resources() {
 
               {/* Skills */}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', margin: '4px 0' }}>
-                {user.skills.map((skill, sIdx) => (
+                {skills.map((skill, sIdx) => (
                   <span key={sIdx} className="badge" style={{ fontSize: '9px', padding: '1px 6px' }}>
-                    {skill}
+                    {String(skill)}
                   </span>
                 ))}
+                {skills.length === 0 && <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Skills not recorded</span>}
               </div>
 
               {/* Workload Progress */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
                   <span style={{ color: 'var(--text-secondary)' }}>Allocation Capacity</span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: wColor }}>{user.workload}%</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: wColor }}>{workload === null ? 'Not recorded' : `${workload}%`}</span>
                 </div>
                 <div className="progress-bar">
                   <div 
                     className="progress-fill" 
                     style={{ 
-                      width: `${user.workload}%`,
+                      width: `${workload ?? 0}%`,
                       backgroundColor: wColor
                     }} 
                   />

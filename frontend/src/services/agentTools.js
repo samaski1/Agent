@@ -2,16 +2,20 @@ import {
   getProjectHealthScore, 
   predictProjectDelay, 
   recommendResource, 
-  generateAIInsights, 
-  generateStandupBriefing,
+  generateAIInsights,
   generateAsyncStatusSummary, 
   getPortfolioMetrics 
-} from '../utils/aiEngine';
-import { generateDailyPlan } from '../data/mockData';
-import { predictETA, getResourceProfiles, getExecutiveInsights } from '../utils/learningEngine';
+} from '../utils/aiEngine.js';
+import { generateDailyPlan } from '../data/mockData.js';
+import { predictETA, getResourceProfiles } from '../utils/learningEngine.js';
 
 // Factory to bind current context state, dispatch, and navigate to LLM tools
 export function buildToolHandlers(state, dispatch, navigate) {
+  const commit = async action => {
+    const result = await dispatch(action);
+    if (result?.error || result?.success === false) throw new Error(result.error || 'The change could not be saved.');
+    return result;
+  };
   const todayStr = new Date().toISOString().substring(0, 10);
 
   return {
@@ -267,7 +271,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
         updates.categories = newCategories;
       }
 
-      dispatch({
+      await commit({
         type: 'UPDATE_BUDGET',
         payload: {
           projectId: proj.id,
@@ -282,7 +286,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
         return `${k}=${updates[k]}`;
       }).join(', ');
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'UPDATE_BUDGET',
@@ -303,12 +307,12 @@ export function buildToolHandlers(state, dispatch, navigate) {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return { error: `Task not found: ${taskId}` };
 
-      dispatch({
+      await commit({
         type: 'UPDATE_TASK_STATUS',
         payload: { id: taskId, status }
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'UPDATE_TASK_STATUS',
@@ -351,14 +355,14 @@ export function buildToolHandlers(state, dispatch, navigate) {
         ...updates
       };
 
-      dispatch({
+      await commit({
         type: 'UPDATE_TASK',
-        payload: updatedTask
+        payload: { id: task.id, ...updates }
       });
 
       const changes = Object.keys(updates).map(k => `${k}="${updates[k]}"`).join(', ');
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'UPDATE_TASK',
@@ -368,25 +372,6 @@ export function buildToolHandlers(state, dispatch, navigate) {
         }
       });
 
-      if (assigneeId !== undefined && assigneeId !== task.assigneeId && assigneeId !== '') {
-        const newAssignee = state.users.find(u => u.id === assigneeId);
-        dispatch({
-          type: 'ADD_NOTIFICATION',
-          payload: {
-            id: `n_${Date.now()}`,
-            type: 'task_update',
-            title: 'Task Assigned',
-            message: `Task "${updatedTask.title}" has been assigned to you by AI Orchestrator.`,
-            projectId: task.projectId,
-            timestamp: new Date().toISOString(),
-            priority: 'Normal',
-            read: false,
-            recipientId: assigneeId,
-            navigateTo: '/tasks'
-          }
-        });
-      }
-
       return { success: true, message: `Task "${updatedTask.title}" (${taskId}) updated successfully.`, task: updatedTask };
     },
 
@@ -394,12 +379,12 @@ export function buildToolHandlers(state, dispatch, navigate) {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return { error: `Task not found: ${taskId}` };
 
-      dispatch({
+      await commit({
         type: 'DELETE_TASK',
         payload: taskId
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'DELETE_TASK',
@@ -429,12 +414,12 @@ export function buildToolHandlers(state, dispatch, navigate) {
         status: 'Active'
       };
 
-      dispatch({
+      await commit({
         type: 'ADD_DEPENDENCY',
         payload: dependencyObj
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'CREATE_DEPENDENCY',
@@ -451,12 +436,12 @@ export function buildToolHandlers(state, dispatch, navigate) {
       const dep = state.dependencies.find(d => d.id === dependencyId);
       if (!dep) return { error: `Dependency not found: ${dependencyId}` };
 
-      dispatch({
+      await commit({
         type: 'DELETE_DEPENDENCY',
         payload: dependencyId
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'DELETE_DEPENDENCY',
@@ -483,12 +468,12 @@ export function buildToolHandlers(state, dispatch, navigate) {
         navigateTo: '/notifications'
       };
 
-      dispatch({
+      await commit({
         type: 'ADD_NOTIFICATION',
         payload: notifObj
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'CREATE_NOTIFICATION',
@@ -528,58 +513,17 @@ export function buildToolHandlers(state, dispatch, navigate) {
         approvalStatus: isManagerOrPMO ? 'Approved' : 'Pending'
       };
 
-      dispatch({
+      if (!isManagerOrPMO) {
+        const request = { id: 'ar_' + Date.now(), title, description: description || '', projectId: proj.id, estimatedHours: Number(estimatedHours ?? 20), category: 'Small Enhancement' };
+        await commit({ type: 'ADD_ACTIVITY_REQUEST', payload: request });
+        return { success: true, requestPending: true, message: 'Submitted "' + title + '" for manager approval.', activityRequest: request };
+      }
+      await commit({
         type: 'ADD_TASK',
         payload: taskObj
       });
 
-      if (!isManagerOrPMO) {
-        // Also create an Activity Request so it appears in the manager's Activity Requests page
-        const activityRequestId = `ar_${Date.now()}`;
-        dispatch({
-          type: 'ADD_ACTIVITY_REQUEST',
-          payload: {
-            id: activityRequestId,
-            title: title,
-            description: description || `Sub-task requested via AI Orchestrator under project "${proj.name}"`,
-            category: 'Small Enhancement',
-            relatedTaskId: null,
-            relatedTaskTitle: null,
-            projectId: proj.id,
-            estimatedHours: parseInt(estimatedHours) || 20,
-            requestedBy: state.currentUser?.id || finalAssigneeId,
-            requestedByName: state.currentUser?.name || 'Team Member',
-            requestedAt: new Date().toISOString(),
-            status: 'Pending',
-            reviewedBy: null,
-            reviewedByName: null,
-            reviewedAt: null,
-            rejectReason: null,
-            convertedTaskId: newTaskId
-          }
-        });
-
-        const managers = (state.users || []).filter(u => u.role === 'Manager' || u.role === 'PMO');
-        managers.forEach(mgr => {
-          dispatch({
-            type: 'ADD_NOTIFICATION',
-            payload: {
-              id: `n_${Date.now()}_${mgr.id}`,
-              type: 'task_update',
-              priority: 'Normal',
-              title: 'Focus Task Approval Required',
-              message: `${state.currentUser?.name || 'A team member'} requested focus task: "${title}"`,
-              timestamp: new Date().toISOString(),
-              read: false,
-              recipientId: mgr.id,
-              projectId: proj.id,
-              navigateTo: '/activity-requests'
-            }
-          });
-        });
-      }
-
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'CREATE_TASK',
@@ -588,24 +532,6 @@ export function buildToolHandlers(state, dispatch, navigate) {
           ipAddress: '127.0.0.1 (Agentic AI)'
         }
       });
-
-      if (finalAssigneeId) {
-        dispatch({
-          type: 'ADD_NOTIFICATION',
-          payload: {
-            id: `n_${Date.now()}`,
-            type: 'task_update',
-            title: 'New Task Assigned',
-            message: `You have been assigned to task: "${title}".`,
-            projectId: proj.id,
-            timestamp: new Date().toISOString(),
-            priority: 'Normal',
-            read: false,
-            recipientId: finalAssigneeId,
-            navigateTo: '/daily-plan'
-          }
-        });
-      }
 
       return { success: true, message: `Task "${title}" created successfully with ID ${newTaskId}.`, task: taskObj };
     },
@@ -616,6 +542,8 @@ export function buildToolHandlers(state, dispatch, navigate) {
       }
 
       if (!name) return { error: 'Project name is required.' };
+      if (!state.activeWorkspaceId) return { error: 'Choose a workspace before creating a project.' };
+      if (!endDate) return { error: 'Provide the agreed project end date.' };
       
       const newId = `p_${Date.now()}`;
       
@@ -633,26 +561,24 @@ export function buildToolHandlers(state, dispatch, navigate) {
         health: 'On Track',
         priority: priority || 'Medium',
         progress: 0,
-        budget: parseFloat(budget) || 1000000,
+        budget: Number(budget ?? 0),
         spent: 0,
         startDate: startDate || todayStr,
-        endDate: endDate || '2026-12-31',
-        managerId: 'u2', // Default assignee manager
-        pmoId: 'u1',
-        clientName: clientName || 'IndusBank Portfolio Group',
+        endDate,
+        managerId: state.currentUser?.role === 'Manager' ? state.currentUser.id : null,
+        pmoId: state.currentUser?.role === 'PMO' ? state.currentUser.id : null,
+        workspace_id: state.activeWorkspaceId,
+        clientName: clientName || '',
         tags: ['New Project', 'AI Created'],
-        milestones: [
-          { id: `m_${newId}_1`, title: 'Kickoff and Scoping', dueDate: startDate || todayStr, status: 'In Progress' }
-        ],
-        teamIds: ['u2', 'u3']
+        teamIds: [state.currentUser.id]
       };
 
-      dispatch({
+      await commit({
         type: 'ADD_PROJECT',
         payload: projectObj
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'CREATE_PROJECT',
@@ -662,7 +588,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
         }
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_NOTIFICATION',
         payload: {
           id: `n_proj_${Date.now()}`,
@@ -704,12 +630,12 @@ export function buildToolHandlers(state, dispatch, navigate) {
         ...(clientName && { clientName })
       };
 
-      dispatch({
+      await commit({
         type: 'UPDATE_PROJECT',
         payload: updatedProject
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'UPDATE_PROJECT',
@@ -730,12 +656,12 @@ export function buildToolHandlers(state, dispatch, navigate) {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return { error: `Task not found: ${taskId}` };
 
-      dispatch({
+      await commit({
         type: 'CLOSE_TASK',
         payload: taskId
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'CLOSE_TASK',
@@ -755,12 +681,12 @@ export function buildToolHandlers(state, dispatch, navigate) {
       const newAssignee = state.users.find(u => u.id === assigneeId);
       if (!newAssignee) return { error: `Assignee not found: ${assigneeId}` };
 
-      dispatch({
+      await commit({
         type: 'REASSIGN_TASK',
         payload: { id: taskId, newAssigneeId: assigneeId }
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'REASSIGN_TASK',
@@ -770,7 +696,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
         }
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_NOTIFICATION',
         payload: {
           id: `n_${Date.now()}`,
@@ -811,12 +737,12 @@ export function buildToolHandlers(state, dispatch, navigate) {
         ownerId: ownerId || state.currentUser?.id || 'u1'
       };
 
-      dispatch({
+      await commit({
         type: 'ADD_RISK',
         payload: riskObj
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'CREATE_RISK',
@@ -829,16 +755,17 @@ export function buildToolHandlers(state, dispatch, navigate) {
       return { success: true, message: `Risk "${title}" successfully logged under project "${proj.name}".`, risk: riskObj };
     },
 
-    async resolve_escalation({ escalationId }) {
+    async resolve_escalation({ escalationId, resolutionNote }) {
       const esc = state.escalations.find(e => e.id === escalationId);
       if (!esc) return { error: `Escalation not found: ${escalationId}` };
+      if (!resolutionNote?.trim()) return { error: 'Record resolution evidence before closing the escalation.' };
 
-      dispatch({
+      await commit({
         type: 'RESOLVE_ESCALATION',
-        payload: escalationId
+        payload: { id: escalationId, note: resolutionNote }
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'RESOLVE_ESCALATION',
@@ -852,7 +779,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
     },
 
     async get_daily_plan({ userId }) {
-      const plan = generateDailyPlan(userId, state.tasks, state.projects, state.escalations);
+      const plan = generateDailyPlan(userId, state.tasks, state.projects, state.escalations, state.users);
       if (!plan) return { error: `User not found: ${userId}` };
       
       const customItems = (state.dailyPlanItems || []).filter(item => item.userId === userId);
@@ -874,12 +801,12 @@ export function buildToolHandlers(state, dispatch, navigate) {
         status: 'To Do'
       };
 
-      dispatch({
+      await commit({
         type: 'ADD_PLAN_ITEM',
         payload: itemObj
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'ADD_PLAN_ITEM',
@@ -901,12 +828,12 @@ export function buildToolHandlers(state, dispatch, navigate) {
       if (status !== undefined) updates.status = status;
       if (priority !== undefined) updates.priority = priority;
 
-      dispatch({
+      await commit({
         type: 'UPDATE_PLAN_ITEM',
         payload: { id: itemId, ...updates }
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'UPDATE_PLAN_ITEM',
@@ -923,12 +850,12 @@ export function buildToolHandlers(state, dispatch, navigate) {
       const item = (state.dailyPlanItems || []).find(i => i.id === itemId);
       if (!item) return { error: `Daily plan item not found: ${itemId}` };
 
-      dispatch({
+      await commit({
         type: 'DELETE_PLAN_ITEM',
         payload: itemId
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'DELETE_PLAN_ITEM',
@@ -989,18 +916,13 @@ export function buildToolHandlers(state, dispatch, navigate) {
       };
     },
 
-    async schedule_meeting({ subject, date, startTime, endTime, platform = 'Teams', description = '', attendees = [] }) {
+    async schedule_meeting({ subject, date, startTime, endTime, platform = 'In-app', description = '', attendees = [] }) {
       if (!state.currentUser) return { error: 'No active user session found.' };
       
-      const isTeams = platform === 'Teams';
-      const connectionFlag = isTeams ? state.integrations?.teamsConnected : state.integrations?.outlookConnected;
-      
-      if (!connectionFlag) {
-        return { error: `Microsoft ${platform} integration is not connected. Please enable it in Settings or on your Daily Plan.` };
-      }
+      if (!state.activeWorkspaceId) return { error: 'Choose a workspace before recording a meeting.' };
 
       const meetId = `m_${Date.now()}`;
-      const joinLink = isTeams ? `https://teams.microsoft.com/l/meetup-join/meet_${Math.random().toString(36).substr(2, 9)}` : '';
+      const joinLink = ''; // This is an in-app record; provider booking is deferred.
       
       const meetingObj = {
         id: meetId,
@@ -1013,16 +935,16 @@ export function buildToolHandlers(state, dispatch, navigate) {
         attendees: [state.currentUser.name, ...attendees],
         description,
         link: joinLink,
-        synced: true,
+        synced: false,
         actionItems: []
       };
 
-      dispatch({
+      await commit({
         type: 'SCHEDULE_MEETING',
         payload: meetingObj
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'SCHEDULE_MEETING',
@@ -1032,35 +954,25 @@ export function buildToolHandlers(state, dispatch, navigate) {
         }
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_NOTIFICATION',
         payload: {
           id: `notif_${Date.now()}`,
           type: 'ai_insight',
           priority: 'Normal',
           title: `Scheduled: ${subject}`,
-          message: `Your ${platform} meeting has been booked on ${date} at ${startTime}.`,
+          message: `Your meeting has been recorded in the application on ${date} at ${startTime}.`,
           timestamp: new Date().toISOString(),
           read: false,
           navigateTo: '/daily-plan'
         }
       });
 
-      return { success: true, message: `Successfully scheduled ${platform} meeting "${subject}".`, meeting: meetingObj };
+      return { success: true, message: `Recorded an in-app meeting "${subject}".`, meeting: meetingObj };
     },
 
     async sync_external_calendar() {
-      dispatch({ type: 'SYNC_EXTERNAL_CALENDAR' });
-      dispatch({
-        type: 'ADD_AUDIT_LOG',
-        payload: {
-          actionType: 'SYNC_INTEGRATION',
-          entity: 'Calendar',
-          detail: 'AI triggered manual Microsoft Graph API calendar synchronization.',
-          ipAddress: '127.0.0.1 (Agentic AI)'
-        }
-      });
-      return { success: true, message: 'Microsoft Outlook and Teams calendars synchronized successfully.' };
+      return { success: false, error: 'External calendars are not connected. Meetings can be recorded in the application.' };
     },
 
     async get_meeting_action_items({ meetingId }) {
@@ -1080,7 +992,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
       const actionItem = (meet.actionItems || []).find(ai => ai.id === actionItemId);
       if (!actionItem) return { error: `Action item not found in meeting: ${actionItemId}` };
 
-      dispatch({
+      await commit({
         type: 'ADD_PLAN_ITEM',
         payload: {
           id: `pi_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
@@ -1091,7 +1003,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
         }
       });
 
-      dispatch({
+      await commit({
         type: 'ADD_AUDIT_LOG',
         payload: {
           actionType: 'IMPORT_MEETING_ACTION',

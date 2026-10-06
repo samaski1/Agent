@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { getProjectHealthScore, predictProjectDelay } from '../utils/aiEngine';
@@ -6,8 +6,8 @@ import { getProjectPlanningInsights, predictProjectRisks } from '../utils/learni
 import TaskDetailModal from '../components/TaskDetailModal';
 import EditProjectModal from '../components/EditProjectModal';
 import { 
-  ArrowLeft, Calendar, DollarSign, Users, AlertTriangle, 
-  CheckCircle2, Clock, PlayCircle, Plus, Settings, Sparkles 
+  ArrowLeft, Calendar,
+  CheckCircle2, PlayCircle, Settings, Sparkles
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import { ShimmerButton } from '../components/ui/shimmer-button';
@@ -282,7 +282,7 @@ export default function ProjectDetail() {
 
       {activeTab === 'Milestones' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {milestones.map((ms, msIdx) => (
+          {milestones.map((ms, _msIdx) => (
             <SpotlightCard key={ms.id} style={{
               display: 'flex',
               alignItems: 'center',

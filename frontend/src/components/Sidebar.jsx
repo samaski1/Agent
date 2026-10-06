@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { NavLink, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
@@ -32,7 +32,7 @@ export default function Sidebar() {
       return true; // Workspaces is accessible for all authenticated roles
     }
     if (role === 'Team Member') {
-      const blocked = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck'];
+      const blocked = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck', '/planning', '/raid', '/governance'];
       return !blocked.includes(path);
     }
     if (role === 'Manager') {
@@ -51,6 +51,7 @@ export default function Sidebar() {
       title: 'Core',
       links: [
         { path: '/', label: 'Overview', icon: LayoutDashboard },
+        { path: '/pmo-actions', label: 'PMO Actions', icon: CheckSquare, dot: '#86bc25' },
         { path: '/workspaces', label: 'Workspaces', icon: Building2, dot: '#86bc25' },
         { path: '/projects', label: 'Projects', icon: FolderKanban },
         { path: '/tasks', label: 'Tasks & Sprints', icon: CheckSquare },
@@ -62,6 +63,9 @@ export default function Sidebar() {
     {
       title: 'Delivery & Governance',
       links: [
+        { path: '/planning', label: 'Schedule & Capacity', icon: Calendar },
+        { path: '/raid', label: 'RAID Register', icon: ShieldAlert },
+        { path: '/governance', label: 'Change Control', icon: CheckSquare },
         { path: '/resources', label: 'Resources', icon: Users },
         { path: '/dependencies', label: 'Dependencies', icon: GitMerge },
         { path: '/risks', label: 'Risks', icon: ShieldAlert },
@@ -222,13 +226,13 @@ export default function Sidebar() {
               className="w-7 h-7 rounded-md object-cover flex-shrink-0 border border-white/10"
             />
           ) : (
-            <div className="w-7 h-7 rounded-md bg-white/10 text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0 border border-white/10">
+            <div className="w-7 h-7 rounded-md bg-[var(--bg-subtle)] text-[var(--text-primary)] flex items-center justify-center text-[11px] font-bold flex-shrink-0 border border-[var(--border)]">
               {currentUser.avatar || currentUser.name.charAt(0)}
             </div>
           )}
           {!sidebarCollapsed && (
             <div className="flex flex-col min-w-0">
-              <span className="text-[12px] font-medium text-white truncate leading-tight">
+              <span className="text-[12px] font-medium text-[var(--text-primary)] truncate leading-tight">
                 {currentUser.name}
               </span>
               <span className="text-[10px] text-slate-400 font-mono truncate leading-tight">

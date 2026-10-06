@@ -2,10 +2,12 @@ const express = require('express');
 const router = express.Router();
 const { Escalation, AuditLog, Notification } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
+const { domainScope } = require('../services/workspaceScope');
+router.use(verifyToken, domainScope('Escalation'));
 
 router.get('/', verifyToken, async (req, res) => {
   try {
-    const escalations = await Escalation.findAll({ order: [['createdAt', 'DESC']] });
+    const escalations = await Escalation.findAll({ where: req.scopeWhere, order: [['createdAt', 'DESC']] });
     res.json(escalations);
   } catch (err) {
     console.error(err);
@@ -75,6 +77,7 @@ router.put('/:id', verifyToken, async (req, res) => {
     const escalation = await Escalation.findByPk(escId);
     if (!escalation) return res.status(404).json({ error: 'Escalation not found.' });
 
+    if (req.body.status === 'Resolved') return res.status(400).json({ error: 'Use the resolution workflow and record evidence.' });
     await escalation.update(req.body);
 
     await AuditLog.create({
@@ -103,7 +106,8 @@ router.post('/:id/resolve', verifyToken, async (req, res) => {
     const escalation = await Escalation.findByPk(escId);
     if (!escalation) return res.status(404).json({ error: 'Escalation not found.' });
 
-    await escalation.update({ status: 'Resolved' });
+    if (typeof req.body.note !== 'string' || !req.body.note.trim()) return res.status(400).json({ error: 'Record resolution evidence before closing this escalation.' });
+    await escalation.update({ status: 'Resolved', resolutionNote: req.body.note.trim(), resolvedAt: new Date() });
 
     await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,

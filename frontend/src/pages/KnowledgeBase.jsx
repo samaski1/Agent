@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { BookOpen, Search, Plus, X } from 'lucide-react';
+import { Search, Plus, X } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import { ShimmerButton } from '../components/ui/shimmer-button';
 
@@ -22,7 +22,7 @@ export default function KnowledgeBase() {
 
   const categories = ['All', 'Technical', 'PMO', 'QA', 'Retrospective'];
 
-  const handleCreateArticle = (e) => {
+  const handleCreateArticle = async (e) => {
     e.preventDefault();
     if (!formData.title || !formData.content) return;
 
@@ -42,10 +42,11 @@ export default function KnowledgeBase() {
       createdDate: new Date().toISOString().substring(0, 10)
     };
 
-    dispatch({
+    const saved = await dispatch({
       type: 'ADD_KNOWLEDGE',
       payload: articleObj
     });
+    if (saved?.success === false) return;
 
     dispatch({
       type: 'ADD_AUDIT_LOG',
@@ -84,9 +85,9 @@ export default function KnowledgeBase() {
           <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Knowledge Base</h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Reference guides, standard operating procedures, and sprint retrospectives.</p>
         </div>
-        <ShimmerButton onClick={() => setCreateOpen(!createOpen)} className="text-xs">
+        {['Manager', 'PMO'].includes(state.currentUser?.role) && <ShimmerButton onClick={() => setCreateOpen(!createOpen)} className="text-xs">
           {createOpen ? <X size={14} /> : <Plus size={14} />} Write Article
-        </ShimmerButton>
+        </ShimmerButton>}
       </div>
 
       {createOpen && (

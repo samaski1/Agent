@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import {
   HandMetal, Plus, X, Check, Clock, XCircle, Send,
-  Loader2, Filter, ChevronDown, AlertTriangle, Sparkles,
+  Loader2, Filter, AlertTriangle, Sparkles,
   FileText, User, Zap, PauseCircle, CheckCircle2, Info
 } from 'lucide-react';
 
@@ -29,7 +29,7 @@ export default function ActivityRequests() {
 
   const isTeamMember = currentUser.role === 'Team Member';
   const isApprover = ['Manager', 'PMO'].includes(currentUser.role);
-  const isLeadership = currentUser.role === 'Leadership';
+  currentUser.role === 'Leadership';
 
   // Get tasks assigned to the current team member
   const myTasks = tasks.filter(t => t.assigneeId === currentUser.id && t.status !== 'Completed');
@@ -446,8 +446,8 @@ export default function ActivityRequests() {
         ) : (
           filteredRequests.map(req => {
             const statusStyle = getStatusColor(req.status);
-            const requester = users.find(u => u.id === req.requestedBy);
-            const reviewer = users.find(u => u.id === req.reviewedBy);
+            users.find(u => u.id === req.requestedBy);
+            users.find(u => u.id === req.reviewedBy);
             const project = projects.find(p => p.id === req.projectId);
 
             return (

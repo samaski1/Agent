@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
@@ -7,11 +7,9 @@ import {
   Building2, 
   ChevronDown, 
   Check, 
-  Plus, 
   UserPlus, 
   Layers, 
-  FolderPlus,
-  ShieldAlert
+  FolderPlus
 } from 'lucide-react';
 
 export default function WorkspaceSwitcher() {
@@ -19,7 +17,7 @@ export default function WorkspaceSwitcher() {
   const { currentUser, workspaces = [], activeWorkspaceId, activeWorkspace } = state;
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   const dropdownRef = useRef(null);
 
   // Close dropdown on outside click

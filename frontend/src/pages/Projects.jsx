@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp, selectProjects } from '../context/AppContext';
 import { ENABLE_FINANCIAL_METRICS } from '../config/features';
 import CreateProjectModal from '../components/CreateProjectModal';
-import { Plus, Calendar, DollarSign, ArrowRight, FolderKanban, Layers, CheckCircle2, Clock, Search, X } from 'lucide-react';
+import { Plus, Calendar, DollarSign, FolderKanban, Layers, Search, X } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import { ShimmerButton } from '../components/ui/shimmer-button';
 import { VgpuMesh } from '../components/ui/vgpu-mesh';

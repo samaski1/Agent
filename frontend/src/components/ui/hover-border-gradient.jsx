@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 
@@ -14,15 +14,6 @@ export function HoverBorderGradient({
   const [hovered, setHovered] = useState(false);
   const [direction, setDirection] = useState("TOP");
 
-  const rotateDirection = (currentDirection) => {
-    const directions = ["TOP", "LEFT", "BOTTOM", "RIGHT"];
-    const index = directions.indexOf(currentDirection);
-    const nextIndex = clockwise
-      ? (index - 1 + directions.length) % directions.length
-      : (index + 1) % directions.length;
-    return directions[nextIndex];
-  };
-
   const movingMap = {
     TOP: "radial-gradient(20.7% 50% at 50% 0%, var(--brand-primary, #86bc25) 0%, rgba(134, 188, 37, 0) 100%)",
     LEFT: "radial-gradient(16.6% 43.1% at 0% 50%, var(--brand-primary, #86bc25) 0%, rgba(134, 188, 37, 0) 100%)",
@@ -36,6 +27,15 @@ export function HoverBorderGradient({
     "radial-gradient(75% 181.15942028985506% at 50% 50%, var(--brand-primary, #86bc25) 0%, rgba(134, 188, 37, 0) 100%)";
 
   useEffect(() => {
+  const rotateDirection = (currentDirection) => {
+    const directions = ["TOP", "LEFT", "BOTTOM", "RIGHT"];
+    const index = directions.indexOf(currentDirection);
+    const nextIndex = clockwise
+      ? (index - 1 + directions.length) % directions.length
+      : (index + 1) % directions.length;
+    return directions[nextIndex];
+  };
+
     if (!hovered) {
       const interval = setInterval(() => {
         setDirection((prevState) => rotateDirection(prevState));

@@ -1,146 +1,77 @@
-const express = require('express');
-const router = express.Router();
-const { ChangeRequest, AuditLog } = require('../models/index');
+const { transaction: deliveryTransaction } = require('../services/transactions');
+const router = require('express').Router();
+const { randomUUID } = require('crypto');
+const { ChangeRequest, Project, BudgetAllocation, AuditLog, sequelize } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
+const { domainScope, httpError } = require('../services/workspaceScope');
+const { validDate, dateKey, addDays } = require('../services/pmoDates');
 
-router.get('/', verifyToken, async (req, res) => {
-  try {
-    const crs = await ChangeRequest.findAll({ order: [['createdAt', 'DESC']] });
-    res.json(crs);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to fetch change requests.' });
-  }
-});
-
-router.post('/', verifyToken, async (req, res) => {
-  const { projectId, title, description, impactAnalysis, approvalChain, costImpact } = req.body;
-  const crId = `cr_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
-  const ipAddress = req.ip || req.connection.remoteAddress;
-
-  // Determine authority level required based on cost (₹5L and ₹25L limits)
-  const costVal = parseInt(costImpact || 0, 10);
-  let authorityLevel = 'Manager';
-  if (costVal > 2500000) {
-    authorityLevel = 'Leadership';
-  } else if (costVal > 500000) {
-    authorityLevel = 'PMO';
-  }
-
-  try {
-    const cr = await ChangeRequest.create({
-      id: crId,
-      projectId,
-      title,
-      description,
-      impactAnalysis,
-      costImpact: costVal,
-      status: 'Pending Review',
-      raisedDate: new Date().toISOString().substring(0, 10),
-      authorityLevelRequired: authorityLevel,
-      approvalChain: approvalChain || [{ role: authorityLevel, approved: false, note: '' }]
-    });
-
-    await AuditLog.create({
-      id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      timestamp: new Date().toISOString(),
-      userId: req.user.id,
-      actionType: 'ADD_CHANGE_REQUEST',
-      entity: `ChangeRequest (${crId})`,
-      detail: `Raised change request: "${title}" (Cost: ₹${costVal.toLocaleString()}, Requires CCB Level: ${authorityLevel}).`,
-      ipAddress
-    });
-
-    res.status(201).json(cr);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to submit change request.' });
-  }
-});
-
-router.put('/:id', verifyToken, async (req, res) => {
-  const crId = req.params.id;
-  const ipAddress = req.ip || req.connection.remoteAddress;
-
-  try {
-    const cr = await ChangeRequest.findByPk(crId);
-    if (!cr) return res.status(404).json({ error: 'Change request not found.' });
-
-    await cr.update(req.body);
-
-    await AuditLog.create({
-      id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      timestamp: new Date().toISOString(),
-      userId: req.user.id,
-      actionType: 'UPDATE_CHANGE_REQUEST',
-      entity: `ChangeRequest (${crId})`,
-      detail: `Updated change request details: "${cr.title}".`,
-      ipAddress
-    });
-
-    res.json(cr);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to update change request.' });
-  }
-});
-
-// POST approve change request
-router.post('/:id/approve', verifyToken, async (req, res) => {
-  const crId = req.params.id;
-  const { role, note, approved, rationale } = req.body;
-  const ipAddress = req.ip || req.connection.remoteAddress;
-
-  try {
-    const cr = await ChangeRequest.findByPk(crId);
-    if (!cr) return res.status(404).json({ error: 'Change request not found.' });
-
-    // Enforce CCB Authority Level Roles check
-    const userRole = req.user.role;
-    const requiredLevel = cr.authorityLevelRequired || 'Manager';
-    const roleWeights = { 'Team Member': 0, 'Manager': 1, 'PMO': 2, 'Leadership': 3 };
-    const userWeight = roleWeights[userRole] || 0;
-    const requiredWeight = roleWeights[requiredLevel] || 1;
-
-    if (userWeight < requiredWeight) {
-      return res.status(403).json({ 
-        error: `Forbidden: Your role (${userRole}) has insufficient CCB authority. This change requires ${requiredLevel} approval (due to value threshold).` 
-      });
+router.use(verifyToken, domainScope('ChangeRequest'));
+const handle = fn => async (req, res) => {
+  try { await fn(req, res); }
+  catch (err) { console.error('[Change Control]', err.message); res.status(err.status || 500).json({ error: err.status ? err.message : 'Change control operation failed.' }); }
+};
+const authority = cost => Math.abs(cost) > 2500000 ? 'Leadership' : Math.abs(cost) > 500000 ? 'PMO' : 'Manager';
+function validate(body) {
+  if (typeof body.title !== 'string' || !body.title.trim() || body.title.length > 200) throw httpError(400, 'Enter a change title of 1 to 200 characters.');
+  const cost = Number(body.costImpact || 0);
+  if (!Number.isFinite(cost)) throw httpError(400, 'Cost impact must be a number.');
+  if (body.proposedEndDate && !validDate(body.proposedEndDate)) throw httpError(400, 'Proposed end date must use YYYY-MM-DD.');
+  if (body.reviewDueDate && !validDate(body.reviewDueDate)) throw httpError(400, 'Review date must use YYYY-MM-DD.');
+  return { title: body.title.trim(), description: body.description || '', impactAnalysis: body.impactAnalysis || '', costImpact: cost, proposedEndDate: body.proposedEndDate || null, reviewDueDate: body.reviewDueDate || addDays(dateKey(), 3), authorityLevelRequired: authority(cost) };
+}
+async function audit(req, id, type, detail, transaction) {
+  await AuditLog.create({ id: 'audit_' + randomUUID(), timestamp: new Date().toISOString(), userId: req.user.id, actionType: type, entity: 'ChangeRequest (' + id + ')', detail, ipAddress: req.ip }, { transaction });
+}
+router.get('/', handle(async (req, res) => res.json(await ChangeRequest.findAll({ where: req.scopeWhere, order: [['createdAt', 'DESC']] }))));
+router.post('/', handle(async (req, res) => {
+  if (!['Manager', 'PMO'].includes(req.user.role)) throw httpError(403, 'A Manager or PMO must raise a change request.');
+  const fields = validate(req.body);
+  const cr = await deliveryTransaction(async transaction => {
+    const record = await ChangeRequest.create({ ...fields, id: 'cr_' + randomUUID(), projectId: req.body.projectId, status: 'Pending Review', raisedDate: dateKey(), approvalChain: [{ role: fields.authorityLevelRequired, approved: false, note: '' }] }, { transaction });
+    await audit(req, record.id, 'ADD_CHANGE_REQUEST', record.title, transaction);
+    return record;
+  });
+  res.status(201).json(cr);
+}));
+router.put('/:id', handle(async (req, res) => {
+  if (!['Manager', 'PMO'].includes(req.user.role)) throw httpError(403, 'A Manager or PMO must edit a change request.');
+  if (['status', 'rationale', 'decisionDate', 'finalApproverId', 'approvalChain', 'authorityLevelRequired'].some(key => req.body[key] !== undefined)) throw httpError(400, 'Use the approval workflow to record a decision.');
+  const record = await deliveryTransaction(async transaction => {
+    const cr = await ChangeRequest.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!cr) throw httpError(404, 'Change request not found.');
+    if (cr.status !== 'Pending Review') throw httpError(409, 'Decided change requests are immutable.');
+    const fields = validate({ ...cr.toJSON(), ...req.body });
+    await cr.update({ ...fields, approvalChain: [{ role: fields.authorityLevelRequired, approved: false, note: '' }] }, { transaction });
+    await audit(req, cr.id, 'UPDATE_CHANGE_REQUEST', cr.title, transaction);
+    return cr;
+  });
+  res.json(record);
+}));
+router.post('/:id/approve', handle(async (req, res) => {
+  const rationale = req.body.rationale || req.body.note;
+  if (typeof rationale !== 'string' || !rationale.trim() || rationale.length > 4000) throw httpError(400, 'Record a reason for the decision.');
+  const record = await deliveryTransaction(async transaction => {
+    const cr = await ChangeRequest.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!cr) throw httpError(404, 'Change request not found.');
+    if (cr.status !== 'Pending Review') throw httpError(409, 'This change request has already been decided.');
+    const weights = { Manager: 1, PMO: 2, Leadership: 3 };
+    if ((weights[req.user.role] || 0) < (weights[cr.authorityLevelRequired] || 1)) throw httpError(403, 'This change requires ' + cr.authorityLevelRequired + ' authority.');
+    const approved = req.body.approved !== false;
+    const project = await Project.findByPk(cr.projectId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!project) throw httpError(404, 'Project no longer exists.');
+    const before = { endDate: project.endDate, budget: project.budget };
+    if (approved) {
+      const newBudget = Number(project.budget || 0) + Number(cr.costImpact || 0);
+      if (newBudget < 0) throw httpError(400, 'Approved budget cannot be negative.');
+      await project.update({ budget: newBudget, ...(cr.proposedEndDate ? { endDate: cr.proposedEndDate } : {}) }, { transaction });
+      const allocation = await BudgetAllocation.findOne({ where: { projectId: project.id }, transaction });
+      if (allocation) await allocation.update({ total: newBudget }, { transaction });
     }
-
-    const decision = approved !== false; // Default to true if not specified
-    const updatedChain = cr.approvalChain.map(ch => {
-      if (ch.role === requiredLevel || ch.role === role) {
-        return { ...ch, approved: decision, note: note || rationale || (decision ? 'Approved' : 'Rejected') };
-      }
-      return ch;
-    });
-
-    const newStatus = decision ? 'Approved' : 'Rejected';
-
-    await cr.update({
-      approvalChain: updatedChain,
-      status: newStatus,
-      decisionDate: new Date().toISOString().substring(0, 10),
-      rationale: rationale || note || (decision ? 'Approved' : 'Rejected'),
-      finalApproverId: req.user.id
-    });
-
-    await AuditLog.create({
-      id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      timestamp: new Date().toISOString(),
-      userId: req.user.id,
-      actionType: decision ? 'APPROVE_CHANGE_REQUEST' : 'REJECT_CHANGE_REQUEST',
-      entity: `ChangeRequest (${crId})`,
-      detail: `${decision ? 'Approved' : 'Rejected'} change request. CCB Level: ${requiredLevel}, Approver: ${req.user.name}.`,
-      ipAddress
-    });
-
-    res.json(cr);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to process change request decision.' });
-  }
-});
-
+    await cr.update({ status: approved ? 'Approved' : 'Rejected', decisionDate: dateKey(), rationale: rationale.trim(), finalApproverId: req.user.id, approvalChain: [{ role: cr.authorityLevelRequired, approved, note: rationale.trim(), userId: req.user.id, decidedAt: new Date().toISOString() }] }, { transaction });
+    await audit(req, cr.id, approved ? 'APPROVE_CHANGE_REQUEST' : 'REJECT_CHANGE_REQUEST', JSON.stringify({ rationale, before, after: { endDate: project.endDate, budget: project.budget }, approved }), transaction);
+    return cr;
+  });
+  res.json(record);
+}));
 module.exports = router;

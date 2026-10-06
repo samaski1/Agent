@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { ShieldAlert, Plus, X, AlertTriangle } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
@@ -30,7 +30,7 @@ export default function Risks() {
 
     const prob = parseFloat(formData.probability);
     const imp = parseFloat(formData.impact);
-    const score = Math.round(prob * imp * 20 * 10) / 10; // score (max 20)
+    const score = Math.round(prob * imp * 10 * 10) / 10; // score (max 10)
     const newId = `r_${Date.now()}`;
 
     const riskObj = {

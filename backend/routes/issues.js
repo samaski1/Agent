@@ -2,11 +2,18 @@ const express = require('express');
 const router = express.Router();
 const { Issue, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
+const { domainScope } = require('../services/workspaceScope');
+router.use(verifyToken, domainScope('Issue'));
+router.use((req, res, next) => {
+  if (req.body.status !== undefined && !['Open', 'Resolved'].includes(req.body.status)) return res.status(400).json({ error: 'Invalid issue status.' });
+  if (req.body.title !== undefined && (typeof req.body.title !== 'string' || !req.body.title.trim())) return res.status(400).json({ error: 'Enter an issue title.' });
+  next();
+});
 
 // GET all issues
 router.get('/', verifyToken, async (req, res) => {
   try {
-    const list = await Issue.findAll({ order: [['createdAt', 'DESC']] });
+    const list = await Issue.findAll({ where: req.scopeWhere, order: [['createdAt', 'DESC']] });
     res.json(list);
   } catch (err) {
     console.error(err);
@@ -61,7 +68,8 @@ router.put('/:id', verifyToken, async (req, res) => {
     if (!item) return res.status(404).json({ error: 'Issue not found.' });
 
     const originalStatus = item.status;
-    await item.update(req.body);
+    if (req.body.status === 'Resolved' && !(req.body.resolutionPlan || item.resolutionPlan)?.trim()) return res.status(400).json({ error: 'Record closure evidence in the resolution plan.' });
+    await item.update({ ...req.body, ...(req.body.status === 'Resolved' ? { dateResolved: new Date().toISOString().slice(0, 10) } : {}) });
 
     // If marked as resolved, set resolution date automatically
     if (originalStatus === 'Open' && req.body.status === 'Resolved') {

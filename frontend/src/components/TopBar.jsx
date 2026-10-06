@@ -1,18 +1,25 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
-import { Search, Bell, Bot, HelpCircle, Sun, Moon, Sparkles, Video, X, FileText, User, FolderKanban, CheckSquare, BookOpen, UserCheck, ArrowRight, CornerDownLeft, Layers } from 'lucide-react';
-import { useToast } from './Toast';
+import { Search, Bell, Bot, HelpCircle, Sun, Moon, Sparkles, X, User, FolderKanban, CheckSquare, BookOpen, CornerDownLeft, Layers } from 'lucide-react';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 import { Spotlight } from './ui/spotlight';
 
 export default function TopBar() {
-  const { showToast } = useToast();
+
   const { state, rawState, dispatch } = useApp();
   const navigate = useNavigate();
-  const { notifications, currentUser, meetings = [], integrations = { teamsConnected: false, outlookConnected: false }, projects = [], tasks = [], users = [], knowledgeBase = [], activeWorkspaceId } = state;
+  const {
+  notifications,
+  currentUser,
+  projects = [],
+  tasks = [],
+  users = [],
+  knowledgeBase = [],
+  activeWorkspaceId
+} = state;
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -195,7 +202,7 @@ export default function TopBar() {
   const criticalBlockers = blockedTasks.filter(t => t.priority === 'Critical' || t.severity === 'Critical');
   const inProgressCount = (tasks || []).filter(t => t.status === 'In Progress').length;
 
-  const totalResultsCount = searchResults.projects.length + searchResults.tasks.length + searchResults.users.length + searchResults.articles.length;
+  searchResults.projects.length + searchResults.tasks.length + searchResults.users.length + searchResults.articles.length;
 
   return (
     <>

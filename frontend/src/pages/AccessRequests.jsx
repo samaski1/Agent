@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
 import { 
   UserCheck, 
@@ -6,16 +6,10 @@ import {
   CheckCircle2, 
   XCircle, 
   Search, 
-  Filter, 
-  Send, 
-  Shield, 
   ExternalLink,
   Copy,
   Check,
-  AlertTriangle,
-  RefreshCw,
-  Sparkles,
-  ChevronDown
+  RefreshCw
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useToast } from '../components/Toast';
@@ -40,7 +34,7 @@ export default function AccessRequests() {
   const [actionResult, setActionResult] = useState(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const fetchRequests = async () => {
+  const fetchRequests = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get('/auth/access-requests');
@@ -54,11 +48,11 @@ export default function AccessRequests() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
 
   useEffect(() => {
     fetchRequests();
-  }, []);
+  }, [fetchRequests]);
 
   const openApproveModal = (req) => {
     setSelectedRequest(req);

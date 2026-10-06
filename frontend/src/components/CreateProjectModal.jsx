@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import { X, FolderKanban } from 'lucide-react';
@@ -7,6 +7,10 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
   const { state, dispatch } = useApp();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [members, setMembers] = useState([]);
+  const [loadingMembers, setLoadingMembers] = useState(false);
+  const currentUser = state.currentUser;
+  const targetWorkspaceId = workspaceId || state.activeWorkspaceId || state.activeWorkspace?.id;
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -14,8 +18,26 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
     startDate: '2026-06-20',
     endDate: '2026-12-31',
     budget: '5000000',
-    clientName: ''
+    clientName: '',
+    managerId: '',
+    pmoId: ''
   });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    setMembers([]); setLoadingMembers(true); setErrorMsg(null);
+    if (!targetWorkspaceId) { setErrorMsg('Select a workspace before creating a project.'); setLoadingMembers(false); return; }
+    api.get('/workspaces/' + targetWorkspaceId + '/members').then(records => {
+      if (!active) return;
+      const users = records.filter(member => member.status === 'active' && member.user).map(member => member.user);
+      setMembers(users);
+      const selfIsMember = users.some(user => user.id === currentUser?.id);
+      setFormData(form => ({ ...form, managerId: selfIsMember && currentUser?.role === 'Manager' ? currentUser.id : '', pmoId: selfIsMember && currentUser?.role === 'PMO' ? currentUser.id : '' }));
+    }).catch(error => { if (active) setErrorMsg(error.message); })
+      .finally(() => { if (active) setLoadingMembers(false); });
+    return () => { active = false; };
+  }, [isOpen, targetWorkspaceId, currentUser?.id, currentUser?.role]);
 
   if (!isOpen) return null;
 
@@ -31,12 +53,10 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
       const codePrefix = words.map(w => w[0] || '').join('').toUpperCase().substring(0, 3);
       const code = `IND-${codePrefix || 'PRJ'}-${Math.floor(100 + Math.random() * 900)}`;
 
-      const currentUser = state?.currentUser;
-      const managerId = currentUser?.role === 'Manager' ? currentUser.id : null;
-      const pmoId = currentUser?.role === 'PMO' ? currentUser.id : null;
-      const activeUserId = currentUser?.id;
-
-      const targetWorkspaceId = workspaceId || state?.activeWorkspaceId || state?.activeWorkspace?.id;
+      if (!targetWorkspaceId || loadingMembers) throw new Error('Select a workspace and wait for its members to load.');
+      const managerId = formData.managerId || null;
+      const pmoId = formData.pmoId || null;
+      const activeUserId = members.some(user => user.id === currentUser?.id) ? currentUser.id : null;
 
       const newId = `p_${Date.now()}`;
       const projectObj = {
@@ -48,13 +68,13 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
         health: 'On Track',
         priority: formData.priority,
         progress: 0,
-        budget: parseFloat(formData.budget) || 1000000,
+        budget: formData.budget === '' ? 0 : Number(formData.budget),
         spent: 0,
         startDate: formData.startDate,
         endDate: formData.endDate,
         managerId,
         pmoId,
-        clientName: formData.clientName.trim() || 'IndusBank Portfolio Group',
+        clientName: formData.clientName.trim(),
         tags: ['New Project'],
         milestones: [
           { id: `m_${newId}_1`, title: 'Kickoff and Scoping', dueDate: formData.startDate, status: 'In Progress' }
@@ -63,26 +83,9 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
         workspace_id: targetWorkspaceId || null
       };
 
-      let createdProject = projectObj;
-
-      if (targetWorkspaceId) {
-        // Direct workspace project creation endpoint
-        const response = await api.post(`/workspaces/${targetWorkspaceId}/projects`, projectObj);
-        createdProject = response?.data || response || projectObj;
-      } else {
-        const response = await api.post('/projects', projectObj);
-        createdProject = response?.data || response || projectObj;
-      }
-
-      // CRITICAL: Always dispatch ADD_PROJECT so React Context state updates immediately
-      dispatch({
-        type: 'ADD_PROJECT',
-        payload: {
-          ...projectObj,
-          ...createdProject,
-          workspace_id: targetWorkspaceId || createdProject.workspace_id || null
-        }
-      });
+      const result = await dispatch({ type: 'ADD_PROJECT', payload: projectObj });
+      if (result?.success === false) throw new Error(result.error || 'Project creation failed.');
+      const createdProject = result.data;
 
       if (onProjectCreated) {
         onProjectCreated(createdProject);
@@ -173,6 +176,24 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
 
             <div className="grid-2">
               <div className="form-group">
+                <label className="form-label" htmlFor="project-manager">Project Manager</label>
+                <select id="project-manager" className="form-select" disabled={loadingMembers} value={formData.managerId} onChange={e => setFormData({ ...formData, managerId: e.target.value })}>
+                  <option value="">Unassigned</option>
+                  {members.filter(user => user.role === 'Manager').map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="project-pmo">PMO Owner</label>
+                <select id="project-pmo" className="form-select" disabled={loadingMembers} value={formData.pmoId} onChange={e => setFormData({ ...formData, pmoId: e.target.value })}>
+                  <option value="">Unassigned</option>
+                  {members.filter(user => user.role === 'PMO').map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px' }}>{loadingMembers ? 'Loading workspace members…' : 'Project owners must be active members of this workspace. You can assign owners later.'}</p>
+
+            <div className="grid-2">
+              <div className="form-group">
                 <label className="form-label">Priority</label>
                 <select 
                   className="form-select"
@@ -222,7 +243,7 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
           </div>
           <div className="modal-footer">
             <button type="button" className="btn" onClick={onClose} disabled={isSubmitting}>Cancel</button>
-            <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+            <button type="submit" className="btn btn-primary" disabled={isSubmitting || loadingMembers || !targetWorkspaceId}>
               {isSubmitting ? 'Creating Project...' : 'Create Project'}
             </button>
           </div>

@@ -8,7 +8,7 @@ export function getProjectHealthScore(project, projectTasks = []) {
   if (totalTasks === 0) return 90; // Default startup health
   
   const blockedTasks = projectTasks.filter(t => t.status === 'Blocked').length;
-  const completedTasks = projectTasks.filter(t => t.status === 'Completed').length;
+
   const overdueTasks = projectTasks.filter(t => {
     return t.status !== 'Completed' && new Date(t.deadline) < new Date();
   }).length;
@@ -140,7 +140,7 @@ export function generateAIInsights(projects = [], tasks = [], risks = [], escala
   // Insight 2: High-impact risks from Risk Register
   const highImpactRisks = (risks || []).filter(r => (r.score >= 8.5 || r.priority === 'Critical' || r.severity === 'Critical') && r.status === 'Open');
   highImpactRisks.slice(0, 2).forEach(r => {
-    const proj = projects.find(p => p.id === r.projectId);
+    projects.find(p => p.id === r.projectId);
     insights.push({
       id: `ins_risk_${r.id}`,
       type: 'risk',

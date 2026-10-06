@@ -50,7 +50,7 @@ Create or update `backend/.env` with your organization's credentials:
 PORT=5000
 
 # PostgreSQL / Supabase Database Connection
-DATABASE_URL=postgresql://postgres.ccvtpdcpwchxxsscjjee:Nothing%40nothing0032@aws-1-ap-south-1.pooler.supabase.com:6543/postgres
+DATABASE_URL=postgresql://APP_USER:YOUR_PASSWORD@YOUR_DATABASE_HOST:5432/postgres
 
 # Session Secret Key
 JWT_SECRET=f95d3e0984ba038cc91b29a28e75e11d13db9b8918237ba51c6b8ee9e54d8b94f

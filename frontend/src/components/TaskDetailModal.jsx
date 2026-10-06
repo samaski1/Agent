@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { X, Calendar, Clock, AlertTriangle, HeartPulse, UserPlus, Play, Pause, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { recommendBestResource, getSelfHealingActions, predictETA } from '../utils/learningEngine';
 
 export default function TaskDetailModal({ isOpen, onClose, taskId }) {
   const { state, dispatch } = useApp();
-  const { tasks, projects, users, dependencies, currentUser, escalations = [], taskCompletionHistory = [] } = state;
+  const { tasks, projects, users, dependencies, currentUser, taskCompletionHistory = [] } = state;
 
   const task = tasks.find(t => t.id === taskId);
   const project = task ? projects.find(p => p.id === task.projectId) : null;
@@ -20,7 +20,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
 
   const [isAssigning, setIsAssigning] = useState(false);
   const [resourceRecommendations, setResourceRecommendations] = useState(null);
-  const [loadingPrediction, setLoadingPrediction] = useState(false);
+  const [, setLoadingPrediction] = useState(false);
 
   const handleQuickStart = () => {
     setFormData(prev => ({ ...prev, status: 'In Progress' }));
@@ -117,7 +117,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                   };
                 }
               }
-            } catch (e) {}
+            } catch (e) { /* Optional fallback handled by the surrounding workflow. */ }
             // Offline heuristic fallback: compute via built-in self-learning ETA prediction model
             const localPred = predictETA({ ...taskInput, assigneeId: uId }, taskCompletionHistory, users);
             return {
@@ -171,7 +171,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
     };
   }).filter(b => b.task);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     
     const newLoggedHours = task.loggedHours + (parseInt(formData.loggedHoursToAdd) || 0);
@@ -184,46 +184,13 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
       loggedHours: newLoggedHours
     };
 
-    dispatch({
+    const saved = await dispatch({
       type: 'UPDATE_TASK',
       payload: updatedTask
     });
 
-    // Auto-escalate if task was moved to Blocked
-    if (formData.status === 'Blocked' && task.status !== 'Blocked') {
-      const existingEsc = (escalations || []).find(e => (e.taskId === task.id || e.title?.includes(task.title)) && e.status !== 'Resolved');
-      if (!existingEsc) {
-        dispatch({
-          type: 'ADD_ESCALATION',
-          payload: {
-            id: `esc_auto_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-            projectId: task.projectId,
-            taskId: task.id,
-            title: `Blocked: ${task.title}`,
-            detail: `Task "${task.title}" was marked as Blocked in Task Details. Auto-escalated for immediate PMO clearance.`,
-            priority: task.priority === 'Critical' ? 'Critical' : 'High',
-            status: 'Open',
-            level: 'PMO',
-            raisedById: currentUser?.id || 'u1',
-            assignedToId: project?.managerId || 'u1',
-            raisedDate: new Date().toISOString().split('T')[0],
-            dueDate: task.deadline || new Date().toISOString().split('T')[0]
-          }
-        });
-      }
-    }
-
-    // Auto-resolve escalation if task was moved OUT of Blocked
-    if (task.status === 'Blocked' && formData.status !== 'Blocked') {
-      const matchingEsc = (escalations || []).find(e => (e.taskId === task.id || e.title?.includes(task.title)) && e.status !== 'Resolved');
-      if (matchingEsc) {
-        dispatch({
-          type: 'RESOLVE_ESCALATION',
-          payload: matchingEsc.id
-        });
-      }
-    }
-
+    if (saved?.success === false) return;
+    // Persisted PMO automation follows the actual blocked source condition.
     // Determine details for audit logging
     const changes = [];
     if (task.status !== formData.status) changes.push(`status to "${formData.status}"`);

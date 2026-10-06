@@ -8,7 +8,8 @@ const fs = require('fs');
 const getModels = () => require('./models/index');
 
 // Bypass corporate network SSL interceptors/proxies
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+const { verifyToken, requireRole } = require('./middleware/auth');
+const rateLimit = require('express-rate-limit');
 
 const app = express();
 
@@ -16,14 +17,12 @@ const app = express();
 app.use(helmet({ contentSecurityPolicy: false }));
 
 // Configure CORS to support credentialed cookie exchange across ports
-const allowedOrigins = ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:3001', 'http://127.0.0.1:3000', 'http://127.0.0.1:5173'];
+const allowedOrigins = [process.env.FRONTEND_URL, process.env.APP_URL, ...(process.env.NODE_ENV !== 'production' ? ['http://localhost:5173', 'http://127.0.0.1:5173'] : [])].filter(Boolean);
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
     if (allowedOrigins.indexOf(origin) === -1) {
-      if (origin.startsWith('http://localhost:')) {
-        return callback(null, true);
-      }
+
       return callback(null, false); // Block other domains in production
     }
     return callback(null, true);
@@ -38,40 +37,47 @@ app.use(cookieParser());
 const PORT = parseInt(process.env.PORT || '5000', 10);
 
 const multer = require('multer');
-const pdfParse = require('pdf-parse');
+const { PDFParse } = require('pdf-parse');
 const XLSX = require('xlsx');
 const mammoth = require('mammoth');
 
-// Ensure upload directory exists
-const UPLOADS_DIR = path.join(__dirname, 'uploads');
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-}
-
-// Serve static uploads
-app.use('/uploads', express.static(UPLOADS_DIR));
+// Attachment bytes and ownership are saved together in the configured database.
+app.use('/uploads', verifyToken, async (req, res) => {
+    try {
+      const { Upload } = getModels();
+      const file = await Upload.unscoped().findByPk(path.basename(req.path));
+      if (!file) return res.status(404).json({ error: 'File not found.' });
+      if (file.ownerId !== req.user.id) {
+        if (!file.projectId) return res.status(403).json({ error: 'This file is private.' });
+        await require('./services/workspaceScope').requireProject(req.user, file.projectId);
+      }
+      res.setHeader('Content-Disposition', 'attachment');
+      if (!file.content) return res.status(404).json({ error: 'File content is unavailable.' });
+      return res.type('application/octet-stream').send(file.content);
+    } catch (error) { res.status(error.status || 500).json({ error: 'Unable to verify file access.' }); }
+  });
 
 // Configure multer storage
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, UPLOADS_DIR);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    cb(null, uniqueSuffix + '-' + file.originalname);
-  }
-});
+const storage = multer.memoryStorage();
 
-const upload = multer({ storage });
+const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024, files: 1 }, fileFilter: (req, file, cb) => {
+    const allowed = new Set(['.pdf','.docx','.xlsx','.csv','.txt','.png','.jpg','.jpeg','.webp']);
+    cb(allowed.has(path.extname(file.originalname).toLowerCase()) ? null : Object.assign(new Error('Unsupported file type.'), { status: 400 }), allowed.has(path.extname(file.originalname).toLowerCase()));
+  } });
+const expensiveLimit = rateLimit({ windowMs: 60000, limit: 20, standardHeaders: true, legacyHeaders: false });
 
 // Upload and Parse Endpoint
-app.post('/api/upload', upload.single('file'), async (req, res) => {
+app.post('/api/upload', verifyToken, expensiveLimit, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No file uploaded.' });
     }
 
-    const { originalname, filename, mimetype, size, path: filePath } = req.file;
+    const { originalname, mimetype, size, buffer } = req.file;
+    const filename = require('crypto').randomUUID() + path.extname(originalname).toLowerCase();
+    const projectId = req.body.projectId || null;
+    if (projectId) await require('./services/workspaceScope').requireProject(req.user, projectId);
+    await getModels().Upload.create({ id: filename, originalName: originalname, ownerId: req.user.id, projectId, size, mimeType: mimetype, content: buffer });
     const fileUrl = `/uploads/${filename}`;
     const ext = path.extname(originalname).toLowerCase();
     
@@ -79,16 +85,15 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
     
     if (ext === '.pdf') {
       try {
-        const dataBuffer = fs.readFileSync(filePath);
-        const data = await pdfParse(dataBuffer);
-        parsedText = data.text || '';
+        const parser = new PDFParse({ data: buffer });
+        try { parsedText = (await parser.getText()).text || ''; } finally { await parser.destroy(); }
       } catch (parseErr) {
         console.error('[Upload API] PDF parsing error:', parseErr);
         parsedText = 'Error parsing PDF text.';
       }
     } else if (ext === '.docx') {
       try {
-        const result = await mammoth.extractRawText({ path: filePath });
+        const result = await mammoth.extractRawText({ buffer });
         parsedText = result.value || '';
       } catch (parseErr) {
         console.error('[Upload API] DOCX parsing error:', parseErr);
@@ -98,7 +103,7 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
       parsedText = 'Old Word formats (.doc) are not fully supported. Please save as .docx for complete analysis.';
     } else if (ext === '.xlsx' || ext === '.xls' || ext === '.csv') {
       try {
-        const workbook = XLSX.readFile(filePath);
+        const workbook = XLSX.read(buffer, { type: 'buffer' });
         let sheetTexts = [];
         workbook.SheetNames.forEach(sheetName => {
           const sheet = workbook.Sheets[sheetName];
@@ -118,7 +123,7 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
       }
     } else if (ext === '.txt') {
       try {
-        parsedText = fs.readFileSync(filePath, 'utf8');
+        parsedText = buffer.toString('utf8');
       } catch (parseErr) {
         console.error('[Upload API] Text file read error:', parseErr);
         parsedText = 'Error reading text file.';
@@ -189,7 +194,7 @@ function sendUpstreamAI(targetUrl, apiKey, payload, extraHeaders = {}, timeoutMs
         'Content-Length': Buffer.byteLength(bodyString),
         ...extraHeaders
       },
-      rejectUnauthorized: false, // Bypasses self-signed certificate/corporate proxy SSL decryption
+      rejectUnauthorized: true,
       timeout: timeoutMs
     };
 
@@ -222,7 +227,7 @@ app.get('/api/ai/status', (req, res) => {
   const deloitteKey = process.env.DELOITTE_AI_API_KEY || null;
 
   // OpenRouter Gateway credentials (active primary)
-  const openRouterKey = process.env.OPENROUTER_AI_API_KEY || process.env.AI_API_KEY || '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';
+  const openRouterKey = process.env.OPENROUTER_AI_API_KEY || process.env.AI_API_KEY || '';
   const openRouterModel = process.env.OPENROUTER_MODEL || process.env.AI_MODEL || 'google/gemini-2.5-flash';
   
   const isConfigured = Boolean((deloitteUrl && deloitteKey) || openRouterKey);
@@ -239,7 +244,7 @@ app.get('/api/ai/status', (req, res) => {
   });
 });
 
-app.post('/api/ai/chat', async (req, res) => {
+app.post('/api/ai/chat', verifyToken, expensiveLimit, async (req, res) => {
   // Read config dynamically from environment
   // 1. Deloitte Organization Gateway (bypassed if commented out in .env)
   const deloitteUrl = process.env.DELOITTE_AI_GATEWAY_URL || null;
@@ -247,7 +252,7 @@ app.post('/api/ai/chat', async (req, res) => {
 
   // 2. OpenRouter Gateway (Primary active provider)
   const openRouterUrl = process.env.OPENROUTER_AI_GATEWAY_URL || process.env.AI_GATEWAY_URL || 'https://openrouter.ai/api/v1/chat/completions';
-  const openRouterKey = process.env.OPENROUTER_AI_API_KEY || process.env.AI_API_KEY || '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';
+  const openRouterKey = process.env.OPENROUTER_AI_API_KEY || process.env.AI_API_KEY || '';
   const defaultModel = process.env.OPENROUTER_MODEL || process.env.AI_MODEL || 'google/gemini-2.5-flash';
 
   const payload = {
@@ -306,6 +311,22 @@ app.post('/api/ai/chat', async (req, res) => {
 // API ENDPOINTS: SESSIONS
 // ----------------------------------------------------
 
+app.use(['/api/sessions','/api/messages'], verifyToken, async (req, res, next) => {
+    try {
+      const { Session } = getModels();
+      const sessionId = req.baseUrl === '/api/messages' ? (req.params.sessionId || req.path.split('/').filter(Boolean)[0] || req.body.sessionId) : (req.method === 'DELETE' ? req.path.split('/').filter(Boolean)[0] : req.body.id);
+      if (req.method === 'GET' && req.baseUrl === '/api/sessions' && req.path.slice(1) !== req.user.id) return res.status(403).json({ error: 'You can only read your own chats.' });
+      if (req.body.userId && req.body.userId !== req.user.id) return res.status(403).json({ error: 'Chats belong to the signed-in user.' });
+      if (sessionId) {
+        const session = await Session.findByPk(sessionId);
+        if (session && session.userId !== req.user.id) return res.status(403).json({ error: 'This chat is private.' });
+        if (!session && req.baseUrl === '/api/messages') return res.status(404).json({ error: 'Chat not found.' });
+      }
+      if (req.path === '/bulk-sync') return res.status(410).json({ error: 'Bulk chat import is disabled. Save messages through the authenticated chat endpoints.' });
+      if (req.method === 'POST') req.body.userId = req.user.id;
+      next();
+    } catch { res.status(500).json({ error: 'Unable to verify chat access.' }); }
+  });
 // Get all chat sessions for a specific user
 app.get('/api/sessions/:userId', async (req, res) => {
   const { userId } = req.params;
@@ -449,7 +470,7 @@ app.post('/api/sessions/bulk-sync', async (req, res) => {
 });
 
 // Endpoint for receiving client-side diagnostic logs
-app.post('/api/logs', (req, res) => {
+app.post('/api/logs', verifyToken, expensiveLimit, (req, res) => {
   const { type, message, stack } = req.body;
   console.warn(`[Browser ${type || 'INFO'}] ${message}`);
   if (stack) {
@@ -614,7 +635,7 @@ function fallbackPredictor(task, history = [], users = []) {
 
 // API endpoint for Python-based ETA predictions
 const { spawn } = require('child_process');
-app.post('/api/predict-eta', (req, res) => {
+app.post('/api/predict-eta', verifyToken, expensiveLimit, (req, res) => {
   const { task, history, users } = req.body;
 
   let spawned = false;
@@ -734,6 +755,7 @@ function mountRoutes() {
   app.use('/api/documents', documentsRoutes);
   app.use('/api/contracts', contractsRoutes);
   app.use('/api/workspaces', workspacesRoutes);
+  app.use('/api/pmo', require('./routes/pmo'));
 }
 
 // Serve static frontend production build if it exists (Serverwise Single-Port Mode)
@@ -755,31 +777,11 @@ function setupStaticFrontend() {
 async function initDatabase() {
   let db = require('./config/database');
   let dialect = db.getDialect();
-
-  if (dialect === 'postgres') {
-    try {
-      await db.authenticate();
-      console.log(`[Database] Connected to POSTGRES database successfully!`);
-    } catch (pgErr) {
-      console.warn(`[Database] PostgreSQL connection failed (${pgErr.name}: ${pgErr.message}).`);
-      console.log(`[Database] Organizational network or firewall detected. Gracefully falling back to local SQLite database...`);
-      process.env.USE_LOCAL_DB = 'true';
-      const backendDir = path.resolve(__dirname);
-      Object.keys(require.cache).forEach(k => {
-        if (k.startsWith(backendDir) && !k.includes('node_modules')) {
-          delete require.cache[k];
-        }
-      });
-      db = require('./config/database');
-      dialect = db.getDialect();
-      await db.authenticate();
-      console.log(`[Database] Connected to SQLITE database successfully!`);
-    }
-  } else {
-    await db.authenticate();
-    console.log(`[Database] Connected to ${dialect.toUpperCase()} database successfully!`);
+  if (dialect !== 'postgres' && process.env.NODE_ENV !== 'test') {
+    throw new Error('The PMO app requires its Supabase PostgreSQL database. Local storage is allowed only in isolated tests.');
   }
 
+  await db.authenticate();
   const {
     sequelize,
     User,
@@ -788,105 +790,27 @@ async function initDatabase() {
     WorkspaceMember
   } = require('./models/index');
 
-  // Synchronize ALL registered Sequelize models
-  console.log('[Database] Synchronizing all database models...');
-  await sequelize.sync();
-  console.log('[Database] All database models synchronized successfully.');
-
-  // Ensure columns exist across all models if running against older schemas
-  const queryInterface = sequelize.getQueryInterface();
-  const allModels = require('./models/index');
-  for (const [modelName, model] of Object.entries(allModels)) {
-    if (modelName === 'sequelize' || !model.tableName || !model.rawAttributes) continue;
-    try {
-      const tableDescription = await queryInterface.describeTable(model.tableName);
-      for (const [attrName, attrDef] of Object.entries(model.rawAttributes)) {
-        const colName = attrDef.field || attrName;
-        if (!tableDescription[colName]) {
-          console.log(`[Database Migration] Adding missing column '${colName}' to table '${model.tableName}'...`);
-          const safeAttrDef = { ...attrDef };
-          if (dialect === 'sqlite') {
-            delete safeAttrDef.unique;
-            delete safeAttrDef.primaryKey;
-            if (safeAttrDef.allowNull === false && safeAttrDef.defaultValue === undefined) {
-              safeAttrDef.allowNull = true;
-            }
-          }
-          try {
-            await queryInterface.addColumn(model.tableName, colName, safeAttrDef);
-          } catch (addColErr) {
-            console.warn(`[Database Migration Note] Could not add column '${colName}' to '${model.tableName}':`, addColErr.message);
-          }
-        }
-      }
-    } catch (colErr) {
-      // Table may not exist yet or describeTable note
-    }
-  }
-
-  // Check if database is empty (e.g. fresh SQLite or clean database)
-  const userCount = await User.count();
-  if (userCount === 0) {
-    console.log('[Database] Fresh/empty database detected. Running automated initial seeding...');
-    const { seedDatabase } = require('./seeders/seed');
-    await seedDatabase({ force: false });
-    console.log('[Database] Initial automated seeding complete!');
+  if (dialect === 'sqlite') {
+    await sequelize.sync();
+    if (await User.count() === 0) await require('./seeders/seed').seedDatabase({ force: false });
   } else {
-    // Option A Migration: Auto-migrate any unassigned legacy projects into Legacy Workspace
-    try {
-      const orphanProjects = await Project.findAll({ where: { workspace_id: null } });
-      let legacyWs = await Workspace.findOne({ where: { name: 'Deloitte PMO Workspace' } }) ||
-                     await Workspace.findOne({ where: { name: 'Legacy PMO Workspace' } }) ||
-                     await Workspace.findOne({ where: { workspace_code: 'PMO1-LEG8' } });
-      if (!legacyWs) {
-        const creatorUser = (await User.findByPk('u1')) ? 'u1' : ((await User.findOne())?.id || 'u1');
-        legacyWs = await Workspace.create({
-          name: 'Deloitte PMO Workspace',
-          description: 'Default workspace for pre-existing system projects.',
-          workspace_code: 'PMO1-LEG8',
-          created_by: creatorUser,
-          status: 'active'
-        });
-      } else if (legacyWs.name === 'Legacy PMO Workspace') {
-        legacyWs.name = 'Deloitte PMO Workspace';
-        await legacyWs.save();
-      }
-
-      if (orphanProjects.length > 0) {
-        for (const proj of orphanProjects) {
-          proj.workspace_id = legacyWs.id;
-          await proj.save();
-        }
-        console.log(`[Database Migration] Successfully migrated ${orphanProjects.length} legacy projects to Legacy PMO Workspace (${legacyWs.id}).`);
-      }
-
-      // Enroll all active users in legacy workspace
-      const allUsers = await User.findAll();
-      for (const u of allUsers) {
-        await WorkspaceMember.findOrCreate({
-          where: { workspace_id: legacyWs.id, user_id: u.id },
-          defaults: { status: 'active', joined_at: new Date() }
-        });
-      }
-    } catch (migErr) {
-      console.warn('[Database Migration Note]:', migErr.message);
-    }
+    const drift = await require('./services/schema').schemaDrift();
+    if (drift.length) throw new Error('Database schema is out of date. Run npm run db:migrate. ' + drift.join('; '));
   }
-
   console.log('[Database] Core models, schemas, and workspaces initialized.');
   return true;
 }
 
 // Start listening with automatic port fallback if port is in use
 function startServer(portToTry) {
-  const server = app.listen(portToTry, '0.0.0.0', () => {
+  const server = app.listen(portToTry, process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1', () => {
     console.log(`[Server] Backend microservice running on port ${portToTry} (http://127.0.0.1:${portToTry})`);
   });
 
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
-      console.warn(`[Server] Port ${portToTry} is currently in use. Trying fallback port ${portToTry + 1}...`);
-      startServer(portToTry + 1);
+      console.warn(`[Server] Port ${portToTry} is already in use. Stop the old server before restarting.`);
+      process.exitCode = 1; // The frontend proxy must not silently target the wrong server.
     } else {
       console.error('[Server] Fatal server error:', err);
     }
@@ -899,12 +823,17 @@ async function bootstrap() {
     await initDatabase();
   } catch (dbErr) {
     console.error('[Server] Fatal database initialization error:', dbErr.message);
+    process.exitCode = 1;
+    return;
   }
   mountRoutes();
   setupStaticFrontend();
   startServer(PORT);
+  require('./services/pmoOperations').startAutomation();
 }
 
-bootstrap();
+if (require.main === module) bootstrap();
 
-module.exports = { app, initDatabase, bootstrap, startServer };
+app.use((error, req, res, next) => { if (res.headersSent) return next(error); res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : error.status || 500).json({ error: error.code === 'LIMIT_FILE_SIZE' ? 'Files must be 10 MB or smaller.' : error.status ? error.message : 'The request could not be completed.' }); });
+
+module.exports = { app, initDatabase, bootstrap, startServer, mountRoutes };

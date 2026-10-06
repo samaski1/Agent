@@ -2,8 +2,6 @@
 // Scans active tasks using 5 behavioral signals from within the PMO system itself.
 // No external tools (GitHub/Jira) required.
 
-// Reference scan date — matches the app's mock data timeline
-const SCAN_DATE = new Date('2026-07-14T00:00:00Z');
 
 const daysBetween = (dateA, dateB) => {
   const diff = dateB - dateA;
@@ -27,6 +25,8 @@ const getLastActivityDate = (task, activityFeed) => {
     return new Date(sorted[0].timestamp);
   }
 
+  if (task.lastUpdated) return new Date(task.lastUpdated);
+  if (task.updatedAt) return new Date(task.updatedAt);
   if (task.lastActivityAt) return new Date(task.lastActivityAt);
   if (task.startedAt) return new Date(task.startedAt);
   return null;
@@ -41,8 +41,8 @@ const getLastActivityDate = (task, activityFeed) => {
  * @param {Array} users - Users list from state
  * @returns {Array} Flagged task alerts with scores, classification, reasons, and actions
  */
-export function scanForSilentFailures(tasks = [], activityFeed = [], users = []) {
-  const now = SCAN_DATE;
+export function scanForSilentFailures(tasks = [], activityFeed = [], users = [], scanDate = new Date()) {
+  const now = new Date(scanDate);
   const flagged = [];
 
   const activeTasks = tasks.filter(t =>
@@ -58,7 +58,7 @@ export function scanForSilentFailures(tasks = [], activityFeed = [], users = [])
 
     // ─── Signal 1: Activity Feed Silence ─────────────────────────────────────
     const lastActivityDate = getLastActivityDate(task, activityFeed);
-    const daysSinceActivity = lastActivityDate ? daysBetween(lastActivityDate, now) : 999;
+    const daysSinceActivity = lastActivityDate ? Math.max(0, daysBetween(lastActivityDate, now)) : 0;
 
     if (daysSinceActivity >= 10) {
       score += 55;

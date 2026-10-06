@@ -1,12 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { useToast } from './Toast';
-import { X, CheckCircle2, AlertTriangle, ShieldAlert, UserCheck, ArrowRight, Zap, RefreshCw } from 'lucide-react';
+import { X, CheckCircle2, AlertTriangle, ShieldAlert, ArrowRight, RefreshCw } from 'lucide-react';
 
 export default function AIActionModal({ isOpen, onClose, insight }) {
   const { state, dispatch } = useApp();
   const { showToast } = useToast();
-  const { users = [], tasks = [], escalations = [], projects = [] } = state;
+  const {
+  users = [],
+  tasks = [],
+  escalations = []
+} = state;
 
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedTaskId, setSelectedTaskId] = useState('');

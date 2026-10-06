@@ -5,8 +5,9 @@
  * Captures task metrics to compute avg actual vs estimated hours, accuracy, and volume.
  */
 export function getEffortAnalytics(history = []) {
+  history = history.filter(h => Number(h.estimatedHours) > 0 && Number(h.loggedHours) > 0);
   if (!history.length) {
-    return { byTaskType: {}, byUser: {}, byComplexity: {}, overallAccuracy: 100 };
+    return { byTaskType: {}, byUser: {}, byComplexity: {}, overallAccuracy: null };
   }
 
   const byTaskType = {};
@@ -173,7 +174,7 @@ export function predictETA(task, history = [], users = []) {
       try {
         const ageInDays = (new Date() - new Date(completedAtStr)) / (1000 * 60 * 60 * 24);
         recencyWeight = Math.exp(-Math.max(0, ageInDays) / 60); // decay over 60 days
-      } catch (e) {}
+      } catch (e) { /* Optional fallback handled by the surrounding workflow. */ }
     }
 
     return {
@@ -351,7 +352,7 @@ export function getCandidateSuggestions(task, history = [], users = [], customWe
     workload: 0.10
   };
 
-  const taskType = task.taskType || task.task_type || 'Backend';
+  task.taskType || task.task_type || 'Backend';
   const requiredSkills = task.required_skills || task.requiredSkills || task.tags || [];
 
   // Edge Case 9: Skip deactivated users silently
@@ -366,7 +367,7 @@ export function getCandidateSuggestions(task, history = [], users = [], customWe
 
   const scored = validUsers.map(user => {
     // 1. Skill Score
-    let skillScore = 0.5; // neutral default
+    let skillScore; // neutral default
     if (!requiredSkills || requiredSkills.length === 0) {
       // Edge Case 4: Task has NO required_skills defined
       console.warn(`[LearningEngine] Legacy task detected: no required_skills defined. Defaulting skill_score to 0.5.`);
@@ -484,7 +485,7 @@ export function getCandidateSuggestions(task, history = [], users = [], customWe
  * 4. Predictive Resource Allocation
  * Suggests the best resource for a task based on skill, availability, and velocity.
  */
-export function recommendBestResource(task, history = [], users = [], project = null) {
+export function recommendBestResource(task, history = [], users = [], _project = null) {
   if (!task || !users.length) return { recommended: null, alternatives: [], reasoning: 'No task or resources specified.' };
   
   const suggestions = getCandidateSuggestions(task, history, users);
@@ -514,11 +515,11 @@ export function recommendBestResource(task, history = [], users = [], project = 
  * 5. Intelligent Planning Support
  * Predicts project risk level and completion probabilities.
  */
-export function getProjectPlanningInsights(project, tasks = [], users = [], history = []) {
+export function getProjectPlanningInsights(project, tasks = [], _users = [], _history = []) {
   if (!project) return { completionProbability: 50, riskLevel: 'Medium', estimatedCompletionDate: '', recommendations: [] };
 
   const totalTasks = tasks.length;
-  const completed = tasks.filter(t => t.status === 'Completed').length;
+
   const blocked = tasks.filter(t => t.status === 'Blocked').length;
   const overdue = tasks.filter(t => t.status !== 'Completed' && new Date(t.deadline) < new Date()).length;
 
@@ -585,7 +586,7 @@ export function getProjectPlanningInsights(project, tasks = [], users = [], hist
  * 6. Process Optimization Insights
  * Identifies bottlenecks in the approval workflow or testing stages.
  */
-export function getProcessBottlenecks(history = [], tasks = [], escalations = []) {
+export function getProcessBottlenecks(_history = [], tasks = [], escalations = []) {
   const bottlenecks = [
     { process: 'Finance Approval', avgWaitDays: 3.2, impactedProjects: 2, severity: 'High', recommendation: 'Configure parallel approvals or assign secondary approval authority for low budgets.' },
     { process: 'QA Testing Queue', avgWaitDays: 2.5, impactedProjects: 3, severity: 'Medium', recommendation: 'Integrate automated regression testing in CI/CD pipeline to accelerate verification.' },
@@ -672,7 +673,7 @@ export function predictProjectRisks(project, tasks = [], history = []) {
  * 8. Self-Healing Capability
  * Recommends corrective, self-healing actions when tasks are delayed or blocked.
  */
-export function getSelfHealingActions(task, project, tasks = [], history = [], users = []) {
+export function getSelfHealingActions(task, project, _tasks = [], history = [], users = []) {
   if (!task) return { detected: 'No task specified', actions: [] };
 
   let detected = 'Task progressing on schedule.';
@@ -711,121 +712,61 @@ export function getSelfHealingActions(task, project, tasks = [], history = [], u
 
 /**
  * 9. Continuous Model Learning Accuracy
- * Returns simulated historical retraining and model score logs.
+ * Measures estimate agreement from recorded completion effort.
  */
 export function getModelAccuracy(history = []) {
-  const total = history.length || 25;
-  
-  // Simulated accuracy trend showing improvement over time as database grows
-  const accuracyTrend = [78, 80, 81, 83, 85, 87];
-  
-  // Calculate current accuracy based on recent 10 completions
-  const recent = history.slice(0, 10);
-  let currentAccuracy = 87; // default fallback
-  
-  if (recent.length > 0) {
-    let accSum = 0;
-    recent.forEach(item => {
-      const error = Math.abs(item.loggedHours - item.estimatedHours) / (item.estimatedHours || 1);
-      accSum += Math.max(0, 1 - error);
-    });
-    currentAccuracy = Math.round((accSum / recent.length) * 100);
-  }
-
-  return {
-    currentAccuracy,
-    accuracyTrend,
-    totalDataPoints: total,
-    lastRetrained: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
-    improvementRate: '+1.5% accuracy improvement per 50 data points'
-  };
+  const usable = history.filter(h => Number(h.estimatedHours) > 0 && Number(h.loggedHours) > 0).sort((a, b) => new Date(a.completedAt) - new Date(b.completedAt));
+  const score = rows => rows.length ? Math.round(rows.reduce((sum, h) => sum + Math.max(0, 1 - Math.abs(h.loggedHours - h.estimatedHours) / h.estimatedHours), 0) / rows.length * 100) : null;
+  const accuracyTrend = [];
+  for (let i = 0; i < usable.length; i += 10) accuracyTrend.push(score(usable.slice(i, i + 10)));
+  return { currentAccuracy: score(usable.slice(-10)), accuracyTrend, totalDataPoints: usable.length, lastRetrained: null, improvementRate: 'Estimate agreement measured from recorded actual effort; no automatic model training.' };
 }
 
 /**
  * 10. Executive Insights Dashboard
  * Compiles all 10 leadership metrics.
  */
-export function getExecutiveInsights(projects = [], tasks = [], users = [], history = [], risks = [], escalations = []) {
+export function getExecutiveInsights(projects = [], tasks = [], users = [], history = [], _risks = [], _escalations = []) {
   const analytics = getEffortAnalytics(history);
   const modelAcc = getModelAccuracy(history);
-
-  // 1. Success Rate
-  const total = projects.length;
-  const delayed = projects.filter(p => p.health === 'Delayed' || p.health === 'At Risk').length;
-  const successRate = total > 0 ? Math.round(((total - delayed) / total) * 100) : 100;
-
-  // 2. Resource Utilization
-  const avgUtil = users.reduce((sum, u) => sum + (u.workload || 0), 0) / (users.length || 1);
-
-  // 3. Most Efficient Team
-  // Group history by user's department and calculate average accuracy
-  const deptAccuracies = {};
-  history.forEach(h => {
-    const user = users.find(u => u.id === h.assigneeId);
-    const dept = user ? user.department : 'Engineering';
-    const error = Math.abs(h.loggedHours - h.estimatedHours) / (h.estimatedHours || 1);
-    const accuracy = Math.max(0, 1 - error) * 100;
-
-    if (!deptAccuracies[dept]) {
-      deptAccuracies[dept] = { sum: 0, count: 0 };
+  const usable = history.filter(h => Number(h.estimatedHours) > 0 && Number(h.loggedHours) > 0);
+  const departments = {};
+  for (const record of usable) {
+    const department = users.find(user => user.id === record.assigneeId)?.department || 'Unspecified';
+    const group = departments[department] ||= { sum: 0, count: 0 };
+    group.sum += Math.max(0, 1 - Math.abs(record.loggedHours - record.estimatedHours) / record.estimatedHours) * 100;
+    group.count++;
+  }
+  const mostEfficientTeam = Object.entries(departments).sort((a, b) => b[1].sum / b[1].count - a[1].sum / a[1].count)[0]?.[0] || 'No recorded effort';
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const delays = {};
+  const reasons = {};
+  for (const task of tasks) {
+    if (task.status !== 'Completed' && task.deadline && task.deadline < today) {
+      const department = users.find(user => user.id === task.assigneeId)?.department || 'Unassigned';
+      const group = delays[department] ||= { days: 0, count: 0 };
+      group.days += Math.max(0, Math.round((new Date(today) - new Date(task.deadline)) / 86400000));
+      group.count++;
     }
-    deptAccuracies[dept].sum += accuracy;
-    deptAccuracies[dept].count += 1;
-  });
-
-  let mostEfficientTeam = 'Engineering';
-  let maxAcc = 0;
-  Object.entries(deptAccuracies).forEach(([dept, data]) => {
-    const avg = data.sum / data.count;
-    if (avg > maxAcc) {
-      maxAcc = avg;
-      mostEfficientTeam = dept;
-    }
-  });
-
-  // 4. Projects at Risk
-  const projectsAtRisk = projects.filter(p => p.health === 'At Risk' || p.health === 'Delayed').length;
-
-  // 5. Avg Delay by Department
-  const avgDelayByDepartment = {
-    Engineering: 1.5,
-    QA: 3.2,
-    Design: 0.8,
-    'AI/ML': 1.1
-  };
-
-  // Adjust delay by department based on blocked/overdue tasks
-  tasks.forEach(t => {
-    if (t.status !== 'Completed' && new Date(t.deadline) < new Date()) {
-      const user = users.find(u => u.id === t.assigneeId);
-      const dept = user ? user.department : 'Engineering';
-      if (avgDelayByDepartment[dept] !== undefined) {
-        avgDelayByDepartment[dept] += 0.5;
-      }
-    }
-  });
-
-  // Round values
-  Object.keys(avgDelayByDepartment).forEach(k => {
-    avgDelayByDepartment[k] = Number(avgDelayByDepartment[k].toFixed(1));
-  });
-
-  // 6. Recurring Bottlenecks
-  const recurringBottlenecks = [
-    'Finance Budget Allocation reviews (average delay: 3.2 days)',
-    'QA manual regression verification cycles (average delay: 2.5 days)',
-    'Third-party bureau API scoring integrations (average delay: 4.8 days)'
-  ];
-
+    if (task.status === 'Blocked' && task.delayReason?.trim()) reasons[task.delayReason.trim()] = (reasons[task.delayReason.trim()] || 0) + 1;
+  }
+  const completedProjects = projects.map(project => {
+    const work = tasks.filter(task => task.projectId === project.id);
+    if (!work.length || work.some(task => task.status !== 'Completed' || !task.completedAt) || !(project.baselineEndDate || project.endDate)) return null;
+    const actual = work.map(task => task.completedAt.slice(0, 10)).sort().at(-1);
+    return actual <= (project.baselineEndDate || project.endDate);
+  }).filter(result => result !== null);
+  const remaining = tasks.filter(task => task.status !== 'Completed').reduce((sum, task) => sum + Math.max(0, task.remainingHours == null ? Number(task.estimatedHours || 0) * (1 - Number(task.progress || 0) / 100) : Number(task.remainingHours)), 0);
+  const weeklyCapacity = users.filter(user => user.available !== false).reduce((sum, user) => sum + Number(user.weeklyCapacityHours ?? 40), 0);
   return {
-    projectSuccessRate: successRate,
+    projectSuccessRate: completedProjects.length ? Math.round(completedProjects.filter(Boolean).length / completedProjects.length * 100) : null,
     avgEstimationAccuracy: analytics.overallAccuracy,
     mostEfficientTeam,
-    projectsAtRisk,
-    resourceUtilization: Math.round(avgUtil),
-    recurringBottlenecks,
-    planningAccuracyTrend: [75, 78, 80, 82, 85, modelAcc.currentAccuracy],
-    avgDelayByDepartment,
-    forecastAccuracy: 89
+    projectsAtRisk: projects.filter(project => project.health === 'At Risk' || project.health === 'Delayed').length,
+    resourceUtilization: weeklyCapacity ? Math.round(remaining / weeklyCapacity * 100) : null,
+    recurringBottlenecks: Object.entries(reasons).filter(([, count]) => count > 1).map(([reason, count]) => reason + ' (' + count + ' blocked tasks)'),
+    planningAccuracyTrend: modelAcc.accuracyTrend,
+    avgDelayByDepartment: Object.fromEntries(Object.entries(delays).map(([department, group]) => [department, Number((group.days / group.count).toFixed(1))])),
+    forecastAccuracy: null // Requires saved dated predictions matched to actual completion dates.
   };
 }

@@ -378,9 +378,10 @@ export const AGENT_TOOLS = [
       parameters: {
         type: 'object',
         properties: {
-          escalationId: { type: 'string', description: 'The escalation ID (e.g. esc1).' }
+          escalationId: { type: 'string', description: 'The escalation ID (e.g. esc1).' },
+          resolutionNote: { type: 'string', description: 'Evidence explaining how the escalation was resolved.' }
         },
-        required: ['escalationId']
+        required: ['escalationId', 'resolutionNote']
       }
     }
   },
@@ -478,15 +479,15 @@ export const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'schedule_meeting',
-      description: 'Schedule a new Microsoft Teams meeting or Outlook Calendar event.',
+      description: 'Record a planned meeting in the selected workspace. External calendar booking and invitations are deferred.',
       parameters: {
         type: 'object',
         properties: {
           subject: { type: 'string', description: 'Subject or title of the meeting.' },
           date: { type: 'string', description: 'Date in YYYY-MM-DD format (e.g. 2026-06-24).' },
-          startTime: { type: 'string', description: 'Start time (e.g. 11:30 AM).' },
-          endTime: { type: 'string', description: 'End time (e.g. 12:30 PM).' },
-          platform: { type: 'string', enum: ['Teams', 'Outlook'], description: 'The video/calendar platform (default is Teams).' },
+          startTime: { type: 'string', description: 'Start time in 24-hour HH:mm format.' },
+          endTime: { type: 'string', description: 'End time in 24-hour HH:mm format.' },
+          platform: { type: 'string', enum: ['In-app', 'Teams', 'Outlook'], description: 'Planned meeting platform. This does not book an external meeting.' },
           description: { type: 'string', description: 'Agenda details or description.' },
           attendees: { type: 'array', items: { type: 'string' }, description: 'Names of attendees.' }
         },
@@ -611,6 +612,7 @@ async function executeUpstreamRequest(url, headers, body, timeoutMs = 6500) {
   try {
     const response = await fetch(url, {
       method: 'POST',
+      credentials: 'include',
       headers,
       signal: abortController.signal,
       body: JSON.stringify(body)
@@ -622,7 +624,7 @@ async function executeUpstreamRequest(url, headers, body, timeoutMs = 6500) {
 }
 
 export async function callGeminiAgent(apiKey, chatHistory, appState, toolHandlers) {
-  const effectiveApiKey = apiKey || (typeof import.meta !== 'undefined' && import.meta.env?.VITE_OPENROUTER_API_KEY) || 'backend-proxy';
+  const effectiveApiKey = apiKey || 'backend-proxy';
 
   // Format context data
   const todayDate = new Date();
@@ -744,8 +746,8 @@ ${msg.text || ''}`;
         if (toolLogs.length > 0) {
           // Actions already executed in prior turns, summarize completed work safely
           return {
-            text: `> 🛡️ **Enterprise Resilient Mode**\n\nAll requested actions were successfully executed:\n\n` +
-              toolLogs.map(l => `- **\`${l.toolName}\`**: ${l.status === 'success' ? '✅ Completed' : '⚠️ Registered'}`).join('\n'),
+            text: `Recorded action results:\n\n` +
+              toolLogs.map(l => `- **\`${l.toolName}\`**: ${l.status === 'success' ? 'Completed' : 'Failed: ' + (l.result?.error || 'The change was not confirmed.')}`).join('\n'),
             toolLogs,
             mode: 'heuristic',
             isOffline: true
@@ -802,7 +804,7 @@ ${msg.text || ''}`;
             // Update log status to success
             const logIdx = toolLogs.findIndex(l => l.id === logId);
             if (logIdx !== -1) {
-              toolLogs[logIdx].status = 'success';
+              toolLogs[logIdx].status = result?.error || result?.success === false ? 'error' : 'success';
               toolLogs[logIdx].result = result;
             }
           } catch (err) {
@@ -843,8 +845,8 @@ ${msg.text || ''}`;
     console.info(`[AI Smart Proxy] External AI Gateway unreachable (${error.message}). Activating Built-in Enterprise PMO Knowledge Engine fallback...`);
     if (toolLogs.length > 0) {
       return {
-        text: `> 🛡️ **Enterprise Resilient Mode**\n\nAll requested actions were successfully executed:\n\n` +
-          toolLogs.map(l => `- **\`${l.toolName}\`**: ${l.status === 'success' ? '✅ Completed' : '⚠️ Registered'}`).join('\n'),
+        text: `Recorded action results:\n\n` +
+          toolLogs.map(l => `- **\`${l.toolName}\`**: ${l.status === 'success' ? 'Completed' : 'Failed: ' + (l.result?.error || 'The change was not confirmed.')}`).join('\n'),
         toolLogs,
         mode: 'heuristic',
         isOffline: true

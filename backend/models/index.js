@@ -1,5 +1,6 @@
 const sequelize = require('../config/database');
 const User = require('./User');
+const Upload = require('./Upload');
 const Project = require('./Project');
 const Milestone = require('./Milestone');
 const Task = require('./Task');
@@ -38,6 +39,13 @@ const WorkspaceMember = require('./WorkspaceMember');
 const WorkspaceAccessRequest = require('./WorkspaceAccessRequest');
 const WorkspaceActivity = require('./WorkspaceActivity');
 const WorkspaceInvite = require('./WorkspaceInvite');
+const PmoAction = require('./PmoAction');
+const PmoActionEvent = require('./PmoActionEvent');
+const PmoPolicy = require('./PmoPolicy');
+const PmoReport = require('./PmoReport');
+
+PmoAction.hasMany(PmoActionEvent, { foreignKey: 'actionId', as: 'events', onDelete: 'CASCADE' });
+PmoActionEvent.belongsTo(PmoAction, { foreignKey: 'actionId' });
 
 // --- Associations ---
 
@@ -186,6 +194,7 @@ WorkspaceInvite.belongsTo(User, { foreignKey: 'invited_by', as: 'inviter' });
 
 module.exports = {
   sequelize,
+  Upload,
   User,
   Project,
   Milestone,
@@ -220,5 +229,9 @@ module.exports = {
   WorkspaceMember,
   WorkspaceAccessRequest,
   WorkspaceActivity,
-  WorkspaceInvite
+  WorkspaceInvite,
+  PmoAction,
+  PmoActionEvent,
+  PmoPolicy,
+  PmoReport
 };

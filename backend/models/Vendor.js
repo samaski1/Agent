@@ -2,6 +2,7 @@ const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 
 const Vendor = sequelize.define('Vendor', {
+  workspace_id: { type: DataTypes.UUID, allowNull: true },
   id: {
     type: DataTypes.STRING,
     primaryKey: true,

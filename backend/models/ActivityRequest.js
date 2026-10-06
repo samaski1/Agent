@@ -11,6 +11,7 @@ const ActivityRequest = sequelize.define('ActivityRequest', {
     type: DataTypes.STRING,
     allowNull: false
   },
+  comment: { type: DataTypes.TEXT },
   description: {
     type: DataTypes.TEXT,
     allowNull: true

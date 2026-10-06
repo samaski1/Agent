@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { motion, useAnimate, stagger } from "motion/react";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +31,7 @@ export const TextGenerateEffect = ({
         }
       );
     }
-  }, [scope.current, words, prefersReducedMotion]);
+  }, [scope, animate, words, duration, filter, prefersReducedMotion]);
 
   const renderWords = () => {
     return (

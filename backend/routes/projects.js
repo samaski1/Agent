@@ -1,13 +1,16 @@
+const { transaction: deliveryTransaction } = require('../services/transactions');
 const express = require('express');
 const router = express.Router();
-const { Project, BudgetAllocation, AuditLog, Milestone, Notification, sequelize } = require('../models/index');
+const { Project, BudgetAllocation, AuditLog, Milestone, Notification, WorkspaceMember, sequelize } = require('../models/index');
 const { verifyToken, requireRole } = require('../middleware/auth');
+const { domainScope } = require('../services/workspaceScope');
+router.use(verifyToken, domainScope('Project'));
 
 // GET all projects
 router.get('/', verifyToken, async (req, res) => {
   try {
     // Return projects. We can also include Milestones
-    const projects = await Project.findAll({
+    const projects = await Project.findAll({ where: { id: req.scopeProjectIds },
       include: [{ model: Milestone, as: 'milestoneList' }],
       order: [['createdAt', 'DESC']]
     });
@@ -47,10 +50,15 @@ router.get('/:id', verifyToken, async (req, res) => {
 });
 
 // POST create project (PMO / Manager / Leadership) (TRANSACTION RULE)
-router.post('/', verifyToken, requireRole(['PMO', 'Manager', 'Leadership']), async (req, res) => {
+async function createProject(req, res) {
   const { id, name, code, description, status, health, priority, budget, spent, startDate, endDate, managerId, pmoId, clientName, tags, teamIds } = req.body;
   const projectId = id || `p_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const ipAddress = req.ip || req.connection.remoteAddress;
+
+  const { validDate } = require('../services/pmoDates');
+  if (typeof name !== 'string' || !name.trim() || name.length > 200) return res.status(400).json({ error: 'Enter a project name of 1 to 200 characters.' });
+  if (![startDate, endDate].every(date => !date || validDate(date)) || (startDate && endDate && endDate < startDate)) return res.status(400).json({ error: 'Enter valid project dates, with the end on or after the start.' });
+  if ([budget ?? 0, spent ?? 0].some(value => !Number.isFinite(Number(value)) || Number(value) < 0)) return res.status(400).json({ error: 'Budget and spend must be nonnegative numbers.' });
 
   // Ensure unique code to prevent Supabase PostgreSQL unique constraint errors
   let finalCode = code || `IND-${(name || 'PRJ').substring(0, 3).toUpperCase()}`;
@@ -59,18 +67,19 @@ router.post('/', verifyToken, requireRole(['PMO', 'Manager', 'Leadership']), asy
     finalCode = `${finalCode}-${Math.floor(100 + Math.random() * 900)}`;
   }
 
-  const assignedManagerId = managerId || (req.user.role === 'Manager' ? req.user.id : null);
-  const assignedPmoId = pmoId || (req.user.role === 'PMO' ? req.user.id : null);
+  const creatorIsMember = !!await WorkspaceMember.findOne({ where: { workspace_id: req.body.workspace_id, user_id: req.user.id, status: 'active' } });
+  const assignedManagerId = managerId !== undefined ? managerId || null : (creatorIsMember && req.user.role === 'Manager' ? req.user.id : null);
+  const assignedPmoId = pmoId !== undefined ? pmoId || null : (creatorIsMember && req.user.role === 'PMO' ? req.user.id : null);
 
   // Build team IDs containing manager, PMO, and creator
   const uniqueTeamIds = Array.from(new Set([
     ...(Array.isArray(teamIds) ? teamIds : []),
     assignedManagerId,
     assignedPmoId,
-    req.user.id
+    creatorIsMember ? req.user.id : null
   ].filter(Boolean)));
 
-  const t = await sequelize.transaction();
+  const t = await deliveryTransaction();
 
   try {
     // 1. Create Project
@@ -106,6 +115,12 @@ router.post('/', verifyToken, requireRole(['PMO', 'Manager', 'Leadership']), asy
       categories: { design: 0, development: budget || 0, qa: 0, infrastructure: 0, management: 0 }
     }, { transaction: t });
 
+    // Save the supplied kickoff milestones in the same transaction.
+    if (req.body.milestones !== undefined && (!Array.isArray(req.body.milestones) || req.body.milestones.length > 100)) throw new Error('Select up to 100 milestones.');
+    for (const [index, milestone] of (req.body.milestones || []).entries()) {
+      if (typeof milestone.title !== 'string' || !milestone.title.trim() || milestone.title.length > 200 || !validDate(milestone.dueDate)) throw new Error('Enter a milestone title and valid due date.');
+      await Milestone.create({ id: 'milestone_' + require('crypto').randomUUID(), projectId, title: milestone.title.trim(), dueDate: milestone.dueDate, status: 'Planned', taskIds: [] }, { transaction: t });
+    }
     // 3. Create Audit Log
     await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
@@ -138,21 +153,24 @@ router.post('/', verifyToken, requireRole(['PMO', 'Manager', 'Leadership']), asy
     
     // Return project with empty milestones
     const projectJson = project.toJSON();
-    projectJson.milestones = [];
+    projectJson.milestones = (await Milestone.findAll({ where: { projectId } })).map(item => item.toJSON());
     res.status(201).json(projectJson);
   } catch (err) {
     await t.rollback();
     console.error('[Transaction Failed] CREATE_PROJECT failed, rolled back:', err);
     res.status(500).json({ error: 'Failed to create project: ' + err.message });
   }
-});
+}
+router.post('/', verifyToken, requireRole('PMO', 'Manager'), createProject);
+router.createProject = createProject;
+
 
 // PUT update project (PMO / Manager only)
 router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res) => {
   const projectId = req.params.id;
   const ipAddress = req.ip || req.connection.remoteAddress;
 
-  const t = await sequelize.transaction();
+  const t = await deliveryTransaction();
 
   try {
     const project = await Project.findByPk(projectId, { transaction: t });
@@ -161,16 +179,28 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
       return res.status(404).json({ error: 'Project not found.' });
     }
 
-    const oldBudget = project.budget;
+    for (const key of ['id', 'baselineEndDate', 'baselineStartDate', 'baselineCapturedAt']) {
+      const same = key === 'baselineCapturedAt' ? new Date(req.body[key]).getTime() === new Date(project[key]).getTime() : String(req.body[key] ?? '') === String(project[key] ?? '');
+      if (req.body[key] !== undefined && !same) { await t.rollback(); return res.status(400).json({ error: 'Record identity and baseline fields are managed by the workflow.' }); }
+      delete req.body[key];
+    }
+    delete req.body.milestones;
+    if (req.body.workspace_id !== undefined && req.body.workspace_id !== project.workspace_id) { await t.rollback(); return res.status(400).json({ error: 'A project cannot be moved to another workspace.' }); }
+    const { validDate } = require('../services/pmoDates');
+    for (const key of ['startDate', 'endDate']) if (req.body[key] && !validDate(req.body[key])) { await t.rollback(); return res.status(400).json({ error: key + ' must use YYYY-MM-DD.' }); }
+    for (const key of ['budget', 'spent']) if (req.body[key] !== undefined && (!Number.isFinite(Number(req.body[key])) || Number(req.body[key]) < 0)) { await t.rollback(); return res.status(400).json({ error: 'Invalid ' + key + '.' }); }
+    if (project.baselineCapturedAt && ((req.body.endDate !== undefined && req.body.endDate !== project.endDate) || (req.body.budget !== undefined && Number(req.body.budget) !== Number(project.budget)))) {
+      await t.rollback(); return res.status(409).json({ error: 'Use Change Control to change the agreed project end date or budget.' });
+    }
     await project.update(req.body, { transaction: t });
 
     // Sync budget allocation if budget total changed
-    if (req.body.budget !== undefined && req.body.budget !== oldBudget) {
+    if (req.body.budget !== undefined || req.body.spent !== undefined) {
       const budgetAlloc = await BudgetAllocation.findOne({ where: { projectId }, transaction: t });
       if (budgetAlloc) {
         await budgetAlloc.update({
-          total: req.body.budget,
-          categories: { ...budgetAlloc.categories, development: req.body.budget }
+          ...(req.body.budget !== undefined ? { total: Number(req.body.budget) } : {}),
+          ...(req.body.spent !== undefined ? { spent: Number(req.body.spent) } : {})
         }, { transaction: t });
       }
     }

@@ -16,7 +16,9 @@
  * - Complete 21-step End-to-End Master Realistic Scenario
  */
 
-process.env.NODE_ENV = 'development'; // Connect to live Supabase Postgres DB
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_URL = '';
+delete process.env.PMO_TEST_DB_PATH; // In-memory database only; never the organization's database.
 
 const express = require('express');
 const cookieParser = require('cookie-parser');

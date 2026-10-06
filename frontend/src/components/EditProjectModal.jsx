@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { X } from 'lucide-react';
 
@@ -32,7 +32,7 @@ export default function EditProjectModal({ isOpen, onClose, project }) {
 
   if (!isOpen || !project) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name) return;
 
@@ -42,16 +42,17 @@ export default function EditProjectModal({ isOpen, onClose, project }) {
       description: formData.description,
       status: formData.status,
       priority: formData.priority,
-      budget: parseFloat(formData.budget) || project.budget,
+      budget: Number(formData.budget),
       startDate: formData.startDate,
       endDate: formData.endDate,
       clientName: formData.clientName
     };
 
-    dispatch({
+    const result = await dispatch({
       type: 'UPDATE_PROJECT',
       payload: updatedProject
     });
+    if (result?.success === false) return;
 
     dispatch({
       type: 'ADD_AUDIT_LOG',

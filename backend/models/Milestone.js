@@ -22,7 +22,11 @@ const Milestone = sequelize.define('Milestone', {
   status: {
     type: DataTypes.STRING,
     allowNull: false
-  }
+  },
+  baselineDueDate: DataTypes.STRING,
+  taskIds: { type: DataTypes.JSON, defaultValue: [] },
+  completionEvidence: DataTypes.TEXT,
+  completedAt: DataTypes.DATE
 }, {
   tableName: 'milestones',
   timestamps: true

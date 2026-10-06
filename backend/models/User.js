@@ -32,6 +32,8 @@ const User = sequelize.define('User', {
     type: DataTypes.INTEGER,
     defaultValue: 0
   },
+  weeklyCapacityHours: { type: DataTypes.FLOAT, defaultValue: 40 },
+  unavailableDates: { type: DataTypes.JSON, defaultValue: [] },
   department: {
     type: DataTypes.STRING,
     allowNull: true
@@ -68,7 +70,8 @@ const User = sequelize.define('User', {
   is_verified: {
     type: DataTypes.BOOLEAN,
     defaultValue: true
-  }
+  },
+  notificationPreferences: { type: DataTypes.JSON, defaultValue: {} }
 }, {
   tableName: 'users',
   timestamps: true

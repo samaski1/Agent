@@ -10,16 +10,13 @@
 import {
   getProjectHealthScore,
   predictProjectDelay,
-  recommendResource,
   generateAIInsights,
   generateStandupBriefing,
   getPortfolioMetrics
 } from '../utils/aiEngine.js';
 
 import {
-  predictETA,
-  getEffortAnalytics,
-  getResourceProfiles
+  predictETA
 } from '../utils/learningEngine.js';
 
 /**
@@ -82,7 +79,7 @@ export async function runEnterpriseHeuristicEngine(chatHistory, appState, toolHa
   const users = Array.isArray(appState?.users) ? appState.users : [];
   const risks = Array.isArray(appState?.risks) ? appState.risks : [];
   const escalations = Array.isArray(appState?.escalations) ? appState.escalations : [];
-  const budgetData = appState?.budgetData || {};
+  appState?.budgetData || {};
   const currentUser = appState?.currentUser || { name: 'Executive User', role: 'PMO' };
 
   // Find latest user query and attachment safely
@@ -106,7 +103,7 @@ export async function runEnterpriseHeuristicEngine(chatHistory, appState, toolHa
 
   if (isUpdateTaskStatus) {
     const taskMatch = q.match(/t\d+/i);
-    let targetTask = null;
+    let targetTask;
 
     if (taskMatch) {
       targetTask = tasks.find(t => t.id && t.id.toLowerCase() === taskMatch[0].toLowerCase());
@@ -123,10 +120,10 @@ export async function runEnterpriseHeuristicEngine(chatHistory, appState, toolHa
     else if (q.includes('to do') || q.includes('todo') || q.includes('backlog')) targetStatus = 'To Do';
 
     if (targetTask && targetStatus) {
-      const result = await executeTool(toolHandlers, toolLogs, 'update_task_status', {
-        taskId: targetTask.id,
-        status: targetStatus
-      });
+      await executeTool(toolHandlers, toolLogs, 'update_task_status', {
+  taskId: targetTask.id,
+  status: targetStatus
+});
 
       return {
         text: disclaimerBanner +
@@ -160,7 +157,7 @@ export async function runEnterpriseHeuristicEngine(chatHistory, appState, toolHa
     const taskMatch = q.match(/t\d+/i);
     const userMatch = q.match(/u\d+/i);
     const targetTask = taskMatch ? tasks.find(t => t.id && t.id.toLowerCase() === taskMatch[0].toLowerCase()) : tasks[0];
-    let targetUser = null;
+    let targetUser;
 
     if (userMatch) {
       targetUser = users.find(u => u.id && u.id.toLowerCase() === userMatch[0].toLowerCase());
@@ -399,9 +396,9 @@ export async function runEnterpriseHeuristicEngine(chatHistory, appState, toolHa
   // -------------------------------------------------------------------------
   if (q.includes('daily plan') || q.includes('my plan') || q.includes('agenda') || q.includes('today\'s plan')) {
     const targetUserId = currentUser?.id || users[0]?.id || 'u3';
-    const planResult = await executeTool(toolHandlers, toolLogs, 'get_daily_plan', {
-      userId: targetUserId
-    });
+    await executeTool(toolHandlers, toolLogs, 'get_daily_plan', {
+  userId: targetUserId
+});
 
     const userAssignedTasks = tasks.filter(t => t.assigneeId === targetUserId && t.status !== 'Completed');
     let markdown = disclaimerBanner;
@@ -895,7 +892,7 @@ export async function runEnterpriseHeuristicEngine(chatHistory, appState, toolHa
   // 14. BUDGET COMPTROLLER & FINANCIAL AUDIT
   // -------------------------------------------------------------------------
   if (q.includes('budget') || q.includes('burn') || q.includes('spend') || q.includes('cost') || q.includes('financial') || q.includes('inr')) {
-    const budgetResult = await executeTool(toolHandlers, toolLogs, 'get_budget_status', {});
+    await executeTool(toolHandlers, toolLogs, 'get_budget_status', {});
 
     let markdown = disclaimerBanner;
     markdown += `# 💰 Budget Comptroller & Capital Utilization Audit\n`;

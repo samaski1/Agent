@@ -1,12 +1,15 @@
+const { transaction: deliveryTransaction } = require('../services/transactions');
 const express = require('express');
 const router = express.Router();
 const { BudgetAllocation, Project, AuditLog, sequelize } = require('../models/index');
 const { verifyToken, requireRole } = require('../middleware/auth');
+const { domainScope } = require('../services/workspaceScope');
+router.use(verifyToken, domainScope('BudgetAllocation'));
 
 // GET all budgets (PMO, Leadership, Manager, Team Member)
 router.get('/', verifyToken, requireRole(['PMO', 'Leadership', 'Manager', 'Team Member']), async (req, res) => {
   try {
-    const budgets = await BudgetAllocation.findAll();
+    const budgets = await BudgetAllocation.findAll({ where: req.scopeWhere });
     res.json(budgets);
   } catch (err) {
     console.error(err);
@@ -19,7 +22,7 @@ router.put('/:projectId', verifyToken, requireRole(['PMO']), async (req, res) =>
   const { projectId } = req.params;
   const ipAddress = req.ip || req.connection.remoteAddress;
 
-  const t = await sequelize.transaction();
+  const t = await deliveryTransaction();
 
   try {
     const budgetAlloc = await BudgetAllocation.findOne({ where: { projectId }, transaction: t });
@@ -28,16 +31,17 @@ router.put('/:projectId', verifyToken, requireRole(['PMO']), async (req, res) =>
       return res.status(404).json({ error: 'Budget allocation not found.' });
     }
 
-    const prevTotal = budgetAlloc.total;
-    await budgetAlloc.update(req.body, { transaction: t });
-
-    // Sync project total budget as well if total changed
-    if (req.body.total !== undefined && req.body.total !== prevTotal) {
-      const project = await Project.findByPk(projectId, { transaction: t });
-      if (project) {
-        await project.update({ budget: req.body.total }, { transaction: t });
-      }
+    for (const key of ['total', 'spent']) if (req.body[key] !== undefined && (!Number.isFinite(Number(req.body[key])) || Number(req.body[key]) < 0)) {
+      await t.rollback();
+      return res.status(400).json({ error: 'Budget values must be non-negative numbers.' });
     }
+    const existingProject = await Project.findByPk(projectId, { transaction: t });
+    if (existingProject?.baselineCapturedAt && req.body.total !== undefined && Number(req.body.total) !== Number(budgetAlloc.total)) {
+      await t.rollback(); return res.status(409).json({ error: 'Use Change Control to change the approved budget.' });
+    }
+    await budgetAlloc.update(req.body, { transaction: t });
+    const project = await Project.findByPk(projectId, { transaction: t });
+    if (project) await project.update({ budget: budgetAlloc.total, spent: budgetAlloc.spent }, { transaction: t });
 
     await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,

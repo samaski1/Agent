@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { getPortfolioMetrics } from '../utils/aiEngine';
-import { DollarSign, TrendingUp, AlertTriangle, Edit2, X, Flame, Activity } from 'lucide-react';
+import { DollarSign, TrendingUp, AlertTriangle, Edit2, Flame, Activity } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import {
   Dialog,

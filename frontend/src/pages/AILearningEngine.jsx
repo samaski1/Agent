@@ -1,20 +1,19 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  AreaChart, Area, ResponsiveContainer
+  AreaChart, Area
 } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '../components/ui/chart';
 import {
-  Brain, Zap, Target, TrendingUp, Users, Award,
-  AlertTriangle, Clock, ArrowUpRight, Cpu, Gauge,
+  Brain, Zap, Target, TrendingUp, Users, Award, Activity, Lightbulb,
+  AlertTriangle, Clock, Cpu, Gauge,
   BarChart3, RefreshCw, HeartPulse, Sparkles, AlertOctagon, HelpCircle
 } from 'lucide-react';
 import {
   getEffortAnalytics,
   predictETA,
   getResourceProfiles,
-  recommendBestResource,
   getProjectPlanningInsights,
   getProcessBottlenecks,
   predictProjectRisks,
@@ -447,10 +446,10 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       {/* 4 KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 16 }}>
-        <KPICard icon={Gauge} label="Model Accuracy" value={accuracy} color="var(--brand-primary)" gauge />
-        <KPICard icon={Target} label="Estimation Accuracy" value={estimationAcc} color="var(--brand-primary)" subtext="Predicted vs actual hours" />
-        <KPICard icon={Award} label="Project Success Rate" value={successRate} color="#e4e4e7" subtext="On-time delivery rate" />
-        <KPICard icon={Activity} label="Forecast Accuracy" value={forecastAcc} color="#d4d4d8" subtext="Completion date predictions" />
+        <KPICard icon={Gauge} label="Estimate Agreement" value={modelAccuracy?.currentAccuracy == null ? 'No data' : accuracy} color="var(--brand-primary)" gauge />
+        <KPICard icon={Target} label="Estimation Accuracy" value={executiveInsights?.avgEstimationAccuracy == null ? "No data" : estimationAcc} color="var(--brand-primary)" subtext="Predicted vs actual hours" />
+        <KPICard icon={Award} label="Project Success Rate" value={executiveInsights?.projectSuccessRate == null ? "No data" : successRate} color="#e4e4e7" subtext="On-time delivery rate" />
+        <KPICard icon={Activity} label="Forecast Accuracy" value={executiveInsights?.forecastAccuracy == null ? "Not measured" : forecastAcc} color="#d4d4d8" subtext="Completion date predictions" />
       </div>
 
       {/* Executive Insights Grid */}
@@ -551,7 +550,7 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
         </GlassCard>
       </div>
 
-      {/* Model Learning Curve */}
+      {/* Recorded Estimate Agreement */}
       <GlassCard>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -564,7 +563,7 @@ function OverviewTab({ modelAccuracy, executiveInsights, effortAnalytics }) {
             </div>
             <div>
               <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)' }}>Model Learning Curve</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Accuracy improvement over training periods</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Estimate versus actual effort in groups of recorded completions</div>
             </div>
           </div>
           {modelAccuracy?.lastRetrained && (
@@ -625,7 +624,7 @@ function ETAPredictorTab({ etaForm, setEtaForm, etaPrediction, effortAnalytics, 
     actual: { label: 'Avg Actual', color: '#d4d4d8' },
   };
 
-  const formComplete = etaForm.taskType && etaForm.complexity;
+  etaForm.taskType && etaForm.complexity;
 
   const selectStyle = {
     width: '100%', padding: '10px 14px', borderRadius: 10,

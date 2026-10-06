@@ -12,7 +12,6 @@ import {
 import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
 import { useToast } from '../components/Toast';
 import { SpotlightCard } from '../components/ui/spotlight';
-import { ShimmerButton } from '../components/ui/shimmer-button';
 
 const PRIORITY_CONFIG = {
   Critical: { color: 'var(--text-primary)', bg: 'var(--bg-subtle)', border: 'var(--border-focus)', label: 'CRITICAL' },
@@ -98,16 +97,20 @@ function SectionHeader({ icon: Icon, title, iconColor, count, isCollapsible, isC
 }
 
 export default function DailyPlan() {
-  const { state, rawState, dispatch } = useApp();
+  const { state, rawState = state, dispatch } = useApp();
   const { showToast } = useToast();
   const {
-    currentUser, projects, escalations,
-    meetings = [],
-    integrations = { teamsConnected: false, outlookConnected: false },
-    lastSyncTime
-  } = state;
+  currentUser,
+  projects,
+  meetings = [],
+  integrations = {
+    teamsConnected: false,
+    outlookConnected: false
+  },
+  lastSyncTime
+} = state;
 
-  const [selectedUserId, setSelectedUserId] = useState(currentUser?.id);
+  const [requestedUserId, setSelectedUserId] = useState(currentUser?.id);
   const [taskControls, setTaskControls] = useState({});
   const [sectionsCollapsed, setSectionsCollapsed] = useState({
     pendingRequests: false,
@@ -166,10 +169,12 @@ export default function DailyPlan() {
 
   if (!currentUser) return null;
 
-  const allUsers = state.users || rawState.users || [];
+  const workspaceUsers = state.users || [];
+  const allUsers = workspaceUsers.some(user => user.id === currentUser.id) ? workspaceUsers : [currentUser, ...workspaceUsers];
+  const selectedUserId = allUsers.some(user => user.id === requestedUserId) ? requestedUserId : currentUser.id;
   const selectedUser = allUsers.find(u => u.id === selectedUserId) || currentUser;
 
-  const plan = generateDailyPlan(selectedUserId, state.tasks || [], state.projects || [], state.escalations || []);
+  const plan = generateDailyPlan(selectedUserId, state.tasks || [], state.projects || [], state.escalations || [], allUsers);
   const isConnected = integrations.teamsConnected || integrations.outlookConnected;
   
   const myTasks = (state.tasks || []).filter(t => t.assigneeId === selectedUserId);
@@ -177,7 +182,8 @@ export default function DailyPlan() {
 
   const pendingTasks = myTasks.filter(t => t.status !== 'Completed' && t.approvalStatus !== 'Rejected');
   const pendingCustom = dailyPlanItems.filter(i => i.status !== 'Completed');
-  const completedToday = myTasks.filter(t => t.status === 'Completed' && t.approvalStatus !== 'Rejected').length + dailyPlanItems.filter(i => i.status === 'Completed').length;
+  const isToday = value => value && new Date(value).toLocaleDateString('en-CA') === new Date().toLocaleDateString('en-CA');
+  const completedToday = myTasks.filter(t => t.status === 'Completed' && isToday(t.completedAt)).length + dailyPlanItems.filter(i => i.status === 'Completed' && isToday(i.completedAt)).length;
   const totalItems = myTasks.length + dailyPlanItems.length;
   const completionPct = totalItems > 0 ? Math.round((completedToday / totalItems) * 100) : 0;
 
@@ -185,10 +191,11 @@ export default function DailyPlan() {
     weekday: 'long', day: '2-digit', month: 'long', year: 'numeric'
   });
 
-  const handleAddCustomItem = (e) => {
+  const handleAddCustomItem = async (e) => {
     e.preventDefault();
     if (!newItemTitle.trim()) return;
-    dispatch({ type: 'ADD_PLAN_ITEM', payload: { id: `pi_${Date.now()}`, userId: selectedUserId, title: newItemTitle.trim(), priority: newItemPriority, status: 'To Do' } });
+    const saved = await dispatch({ type: 'ADD_PLAN_ITEM', payload: { id: `pi_${Date.now()}`, userId: selectedUserId, title: newItemTitle.trim(), priority: newItemPriority, status: 'To Do' } });
+    if (!saved?.success) return;
     setNewItemTitle('');
   };
 
@@ -198,9 +205,10 @@ export default function DailyPlan() {
   };
 
   const handleStartEdit = (item) => { setEditingItemId(item.id); setEditingTitleText(item.title); };
-  const handleSaveEdit = (id) => {
+  const handleSaveEdit = async (id) => {
     if (!editingTitleText.trim()) return;
-    dispatch({ type: 'UPDATE_PLAN_ITEM', payload: { id, title: editingTitleText.trim() } });
+    const saved = await dispatch({ type: 'UPDATE_PLAN_ITEM', payload: { id, title: editingTitleText.trim() } });
+    if (!saved?.success) return;
     setEditingItemId(null); setEditingTitleText('');
   };
   const handleDeleteCustomItem = (id) => dispatch({ type: 'DELETE_PLAN_ITEM', payload: id });

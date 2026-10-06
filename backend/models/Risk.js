@@ -2,6 +2,7 @@ const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 
 const Risk = sequelize.define('Risk', {
+  reviewDate: DataTypes.STRING,
   id: {
     type: DataTypes.STRING,
     primaryKey: true,

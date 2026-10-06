@@ -1,7 +1,7 @@
-import React from 'react';
+import WeeklyStatusReports from '../components/pmo/WeeklyStatusReports';
 import { useApp } from '../context/AppContext';
 import { downloadCSV, downloadWord, downloadPDF } from '../utils/exportUtils';
-import { FileText, Download, Presentation, FileSpreadsheet } from 'lucide-react';
+import { FileText, Download } from 'lucide-react';
 import { useToast } from '../components/Toast';
 import { SpotlightCard } from '../components/ui/spotlight';
 
@@ -70,23 +70,12 @@ export default function Reports() {
     }
   };
 
-  const handleExportBoard = (format) => {
-    const headers = ['code', 'name', 'status', 'health', 'progress', 'budget', 'spent'];
-    const rows = projects;
-    if (format === 'csv') {
-      downloadCSV('IND_Board_Portfolio_Summary', headers, rows);
-      showToast('Board summary exported as CSV', 'success');
-    } else if (format === 'word') {
-      downloadWord('IND_Board_Portfolio_Summary', 'IndusBank Board Portfolio Summary', headers, rows, 'High-level summary of active commercial project health, deliverables, and budgets.');
-      showToast('Board summary exported as Word Document', 'success');
-    } else if (format === 'pdf') {
-      downloadPDF('IndusBank Board Portfolio Summary', headers, rows, 'High-level summary of active commercial project health, deliverables, and budgets.');
-      showToast('Board summary exported as PDF', 'success');
-    }
-  };
+
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <WeeklyStatusReports />
+
       <div>
         <h1 style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.02em' }}>Export Reports</h1>
         <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
@@ -94,7 +83,7 @@ export default function Reports() {
         </p>
       </div>
 
-      <div className="grid-2" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+      <div className="grid-2 pmo-no-print" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
         
         {/* Project Health Report Card */}
         <SpotlightCard className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>

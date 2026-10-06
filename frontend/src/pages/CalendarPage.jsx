@@ -1,17 +1,23 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { 
-  Calendar as CalendarIcon, Video, RefreshCw, Plus, X, 
-  Check, Info, User, HelpCircle, Loader2, Sparkles,
-  ChevronLeft, ChevronRight, Clock, Link2
+  Calendar as CalendarIcon, Video, RefreshCw, Plus, X, Info, User, Loader2,
+  ChevronLeft, ChevronRight
 } from 'lucide-react';
 import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
 
 export default function CalendarPage() {
   const { state, dispatch } = useApp();
-  const { currentUser, meetings = [], integrations = { teamsConnected: false, outlookConnected: false }, lastSyncTime } = state;
+  const {
+  currentUser,
+  meetings = [],
+  integrations = {
+    teamsConnected: false,
+    outlookConnected: false
+  }
+} = state;
 
-  const [isSyncing, setIsSyncing] = useState(false);
+  const [isSyncing] = useState(false);
   const [selectedMeeting, setSelectedMeeting] = useState(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
@@ -23,9 +29,9 @@ export default function CalendarPage() {
   // New meeting form states
   const [formSubject, setFormSubject] = useState('');
   const [formDate, setFormDate] = useState(new Date().toISOString().substring(0, 10));
-  const [formTime, setFormTime] = useState('11:00 AM');
-  const [formEndTime, setFormEndTime] = useState('12:00 PM');
-  const [formPlatform, setFormPlatform] = useState('Teams');
+  const [formTime, setFormTime] = useState('11:00');
+  const [formEndTime, setFormEndTime] = useState('12:00');
+  const [formPlatform, setFormPlatform] = useState('In-app');
   const [formDesc, setFormDesc] = useState('');
   const [formAttendees, setFormAttendees] = useState('');
 
@@ -60,7 +66,8 @@ export default function CalendarPage() {
 
   // Parse hour from startTime string e.g. "10:00 AM" -> 10
   const getMeetingHour = (startTime) => {
-    const match = startTime.match(/(\d+):(\d+)\s*(AM|PM)/i);
+    if (/^\d{2}:\d{2}$/.test(startTime || '')) return Number(startTime.slice(0,2));
+    const match = (startTime || '').match(/(\d+):(\d+)\s*(AM|PM)/i);
     if (!match) return 9;
     let h = parseInt(match[1]);
     const ampm = match[3].toUpperCase();
@@ -177,11 +184,7 @@ export default function CalendarPage() {
 
   // Sync / Action Handlers
   const handleSync = () => {
-    setIsSyncing(true);
-    setTimeout(() => {
-      dispatch({ type: 'SYNC_EXTERNAL_CALENDAR' });
-      setIsSyncing(false);
-    }, 1200);
+    window.dispatchEvent(new CustomEvent('pmo-action-error', { detail: 'External calendar synchronization is not configured. Use in-app meeting records for now.' }));
   };
 
   const handleOpenCreateModal = (dateStr = formatDateString(viewDate)) => {
@@ -189,12 +192,12 @@ export default function CalendarPage() {
     setIsCreateOpen(true);
   };
 
-  const handleCreateMeeting = (e) => {
+  const handleCreateMeeting = async (e) => {
     e.preventDefault();
     if (!formSubject.trim()) return;
 
     const meetId = `m_${Date.now()}`;
-    const generatedLink = formPlatform === 'Teams' ? `https://teams.microsoft.com/l/meetup-join/meet_${Math.random().toString(36).substr(2, 9)}` : '';
+    const generatedLink = ''; // Organization calendar booking is deferred.
 
     const newMeeting = {
       id: meetId,
@@ -207,14 +210,15 @@ export default function CalendarPage() {
       attendees: [currentUser.name, ...formAttendees.split(',').map(a => a.trim()).filter(Boolean)],
       description: formDesc.trim(),
       link: generatedLink,
-      synced: true,
+      synced: false,
       actionItems: []
     };
 
-    dispatch({
+    const result = await dispatch({
       type: 'SCHEDULE_MEETING',
       payload: newMeeting
     });
+    if (result?.success === false) return;
 
     dispatch({
       type: 'ADD_AUDIT_LOG',
@@ -256,10 +260,10 @@ export default function CalendarPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
           <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <CalendarIcon size={18} style={{ color: 'var(--accent)' }} /> Outlook & Teams Calendar
+            <CalendarIcon size={18} style={{ color: 'var(--accent)' }} /> Workspace Meetings
           </h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Synchronize calendar assets, manage corporate schedules, and join virtual Teams meetings.
+            Record meeting plans, agendas and follow-up items for this workspace.
           </p>
         </div>
 
@@ -293,11 +297,11 @@ export default function CalendarPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Info size={16} style={{ color: 'var(--accent)' }} />
             <span style={{ fontSize: '12px', color: 'var(--text-primary)' }}>
-              Microsoft Outlook & Teams integrations are offline. Sync your calendar to import scheduled items automatically.
+              Meetings are recorded in this application. Organization calendar booking will be added after integration setup.
             </span>
           </div>
-          <button className="btn btn-primary" style={{ padding: '4px 10px', fontSize: '11px' }} onClick={() => setIsAuthOpen(true)}>
-            Connect Office 365
+          <button className="btn" disabled style={{ padding: '4px 10px', fontSize: '11px' }}>
+            Integration pending
           </button>
         </div>
       )}
@@ -889,10 +893,9 @@ export default function CalendarPage() {
                   <div className="form-group">
                     <label className="form-label">Start Time</label>
                     <input 
-                      type="text" 
+                      type="time"
                       className="form-input" 
                       required
-                      placeholder="e.g. 11:30 AM"
                       value={formTime}
                       onChange={e => setFormTime(e.target.value)}
                     />
@@ -900,10 +903,9 @@ export default function CalendarPage() {
                   <div className="form-group">
                     <label className="form-label">End Time</label>
                     <input 
-                      type="text" 
+                      type="time"
                       className="form-input" 
                       required
-                      placeholder="e.g. 12:30 PM"
                       value={formEndTime}
                       onChange={e => setFormEndTime(e.target.value)}
                     />
@@ -913,7 +915,8 @@ export default function CalendarPage() {
                 <div className="form-group">
                   <label className="form-label">Collaboration Platform</label>
                   <select className="form-select" value={formPlatform} onChange={e => setFormPlatform(e.target.value)}>
-                    <option value="Teams">Microsoft Teams Meetings</option>
+                    <option value="In-app">In-app meeting record</option>
+                    <option value="Teams">Planned Microsoft Teams meeting</option>
                     <option value="Outlook">Outlook Calendar Event</option>
                   </select>
                 </div>

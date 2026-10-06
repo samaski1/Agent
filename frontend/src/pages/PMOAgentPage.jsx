@@ -1,4 +1,3 @@
-import React from 'react';
 import PMOAIAgent from '../components/PMOAIAgent';
 
 export default function PMOAgentPage() {

@@ -3,9 +3,11 @@ const router = express.Router();
 const { Vendor, AuditLog } = require('../models/index');
 const { verifyToken, requireRole } = require('../middleware/auth');
 
+const { workspaceEntityScope } = require('../services/workspaceScope');
+router.use(verifyToken, workspaceEntityScope('Vendor'));
 router.get('/', verifyToken, async (req, res) => {
   try {
-    const vendors = await Vendor.findAll();
+    const vendors = await Vendor.findAll({ where: req.workspaceWhere });
     res.json(vendors);
   } catch (err) {
     console.error(err);
@@ -20,6 +22,7 @@ router.post('/', verifyToken, requireRole(['PMO']), async (req, res) => {
 
   try {
     const vendor = await Vendor.create({
+      workspace_id: req.body.workspace_id,
       id: vendorId,
       name,
       service,

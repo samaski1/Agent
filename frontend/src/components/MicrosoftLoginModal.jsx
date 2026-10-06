@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { X, Shield, Check, Loader2 } from 'lucide-react';
 
 export default function MicrosoftLoginModal({ isOpen, onClose, onAccept, platform = 'both' }) {
@@ -17,11 +17,7 @@ export default function MicrosoftLoginModal({ isOpen, onClose, onAccept, platfor
     }, 1500); // 1.5s simulated loading spinner
   };
 
-  const getPlatformLabel = () => {
-    if (platform === 'teams') return 'Microsoft Teams';
-    if (platform === 'outlook') return 'Microsoft Outlook';
-    return 'Microsoft Office 365';
-  };
+
 
   return (
     <div style={{

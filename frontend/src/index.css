@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@import "./shadcn.css";
 @import "@fontsource-variable/geist";
 
 @custom-variant dark (&:is(.dark *));
@@ -235,11 +235,15 @@ body.light-theme ::-webkit-scrollbar-thumb:hover {
   height: 100vh;
   width: 100vw;
   overflow: hidden;
-  background-color: #080a0d;
+  background-color: var(--bg-page);
   background-image: 
     radial-gradient(ellipse 45% 55% at 6% 30%, rgba(134, 188, 37, 0.12) 0%, transparent 70%),
     radial-gradient(ellipse 35% 40% at 12% 78%, rgba(16, 185, 129, 0.08) 0%, transparent 65%),
     radial-gradient(circle at 50% 50%, rgba(8, 12, 16, 0.4) 0%, transparent 100%);
+}
+
+body.light-theme .app-layout {
+  background-image: radial-gradient(ellipse 45% 55% at 6% 30%, rgba(134, 188, 37, 0.04) 0%, transparent 70%);
 }
 
 .main-container {
@@ -358,7 +362,7 @@ body.light-theme .sidebar {
   align-items: center;
   gap: 10px;
   text-decoration: none;
-  color: #ffffff;
+  color: var(--text-primary);
   outline: none;
   cursor: pointer;
   transition: opacity 0.15s ease;
@@ -375,14 +379,14 @@ body.light-theme .sidebar {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: #ffffff;
+  color: var(--text-primary);
 }
 
 .canvas-brand-name {
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  color: #ffffff;
+  color: var(--text-primary);
   white-space: nowrap;
 }
 
@@ -395,14 +399,14 @@ body.light-theme .sidebar {
   justify-content: center;
   background: transparent;
   border: none;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .canvas-collapse-btn:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  background: var(--bg-subtle);
 }
 
 /* Canvas Nav Scroll Container */
@@ -436,7 +440,7 @@ body.light-theme .sidebar {
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.32);
+  color: var(--text-muted);
   font-weight: 600;
   padding: 8px 10px 4px 10px;
   white-space: nowrap;
@@ -2260,4 +2264,3 @@ strong, b {
 .animate-shimmer {
   animation: shimmer 2.5s infinite linear;
 }
-

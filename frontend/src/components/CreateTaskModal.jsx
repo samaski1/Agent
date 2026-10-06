@@ -1,13 +1,14 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { X, Clock, UserPlus, HeartPulse, CheckSquare } from 'lucide-react';
 import { recommendBestResource, getSelfHealingActions, predictETA } from '../utils/learningEngine';
 
+const EMPTY_LIST = [];
 export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = '' }) {
   const { state, dispatch } = useApp();
-  const projects = state?.projects || [];
-  const users = state?.users || [];
-  const taskCompletionHistory = state?.taskCompletionHistory || [];
+  const projects = state?.projects || EMPTY_LIST;
+  const users = state?.users || EMPTY_LIST;
+  const taskCompletionHistory = state?.taskCompletionHistory || EMPTY_LIST;
 
   const [formData, setFormData] = useState({
     title: '',
@@ -16,7 +17,7 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
     priority: 'Medium',
     complexity: 'Medium',
     assigneeId: users[0]?.id || '',
-    deadline: '2026-06-30',
+    deadline: new Date().toLocaleDateString('en-CA'),
     estimatedHours: '20',
     tagsInput: ''
   });
@@ -29,17 +30,17 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
     } else if (projects.length === 0) {
       setFormData(prev => ({ ...prev, projectId: '' }));
     }
-  }, [projects, defaultProjectId]);
+  }, [projects, defaultProjectId, formData.projectId]);
 
   useEffect(() => {
     if (users.length > 0 && (!formData.assigneeId || !users.some(u => u.id === formData.assigneeId))) {
       setFormData(prev => ({ ...prev, assigneeId: users[0]?.id || '' }));
     }
-  }, [users]);
+  }, [users, formData.assigneeId]);
 
   const [etaSuggestion, setEtaSuggestion] = useState(null);
   const [resourceRecommendations, setResourceRecommendations] = useState(null);
-  const [loadingPrediction, setLoadingPrediction] = useState(false);
+  const [, setLoadingPrediction] = useState(false);
   const [isAssigning, setIsAssigning] = useState(false);
 
   // Helper to categorize taskType based on title keyword matches
@@ -194,7 +195,7 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                       };
                     }
                   }
-                } catch (e) {}
+                } catch (e) { /* Optional fallback handled by the surrounding workflow. */ }
                 const local = predictETA({ ...taskInput, assigneeId: uId }, taskCompletionHistory, users);
                 return {
                   predictedHours: local?.predictedHours || 20.0,
@@ -242,7 +243,7 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
   // Render check: must be after hooks to satisfy Rules of Hooks!
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.title || !formData.projectId) return;
 
@@ -267,10 +268,11 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
       dependsOn: []
     };
 
-    dispatch({
+    const result = await dispatch({
       type: 'ADD_TASK',
       payload: taskObj
     });
+    if (result?.success === false) return;
 
     dispatch({
       type: 'ADD_AUDIT_LOG',
@@ -281,25 +283,6 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
         ipAddress: '192.168.10.12'
       }
     });
-
-    if (formData.assigneeId) {
-      dispatch({
-        type: 'ADD_NOTIFICATION',
-        payload: {
-          id: `n_${Date.now()}`,
-          type: 'task_update',
-          title: 'Task Assigned',
-          message: `Assigned task: "${formData.title}" by PMO administrator.`,
-          projectId: formData.projectId,
-          timestamp: new Date().toISOString(),
-          priority: 'Normal',
-          read: false,
-          recipientId: formData.assigneeId,
-          taskId: newId,
-          navigateTo: '/tasks'
-        }
-      });
-    }
 
     onClose();
   };

@@ -3,9 +3,11 @@ const router = express.Router();
 const { KnowledgeArticle, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 
+const { workspaceEntityScope } = require('../services/workspaceScope');
+router.use(verifyToken, workspaceEntityScope('KnowledgeArticle'));
 router.get('/', verifyToken, async (req, res) => {
   try {
-    const articles = await KnowledgeArticle.findAll({ order: [['createdAt', 'DESC']] });
+    const articles = await KnowledgeArticle.findAll({ where: req.workspaceWhere, order: [['createdAt', 'DESC']] });
     res.json(articles);
   } catch (err) {
     console.error(err);
@@ -20,6 +22,7 @@ router.post('/', verifyToken, async (req, res) => {
 
   try {
     const article = await KnowledgeArticle.create({
+      workspace_id: req.body.workspace_id,
       id: kbId,
       title,
       category,

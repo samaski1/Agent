@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { RotateCcw, ArrowUpRight, Bell, Zap, AlertTriangle, CheckCircle, DollarSign } from 'lucide-react';
+import { ArrowUpRight, Bell, Zap, AlertTriangle, CheckCircle, DollarSign } from 'lucide-react';
 import { motion } from 'motion/react';
 
 const transition = {

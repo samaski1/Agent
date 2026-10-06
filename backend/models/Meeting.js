@@ -7,6 +7,8 @@ const Meeting = sequelize.define('Meeting', {
     primaryKey: true,
     allowNull: false
   },
+  workspace_id: DataTypes.UUID,
+  createdById: DataTypes.STRING,
   subject: {
     type: DataTypes.STRING,
     allowNull: false

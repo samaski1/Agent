@@ -1,15 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { 
   Cpu, 
-  ShieldCheck, 
   Lock, 
   CheckCircle2, 
   AlertCircle, 
-  ArrowRight, 
-  Sparkles,
-  KeyRound,
+  ArrowRight,
   UserCheck
 } from 'lucide-react';
 import { api } from '../services/api';

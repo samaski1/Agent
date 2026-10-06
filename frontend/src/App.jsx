@@ -1,43 +1,48 @@
-import React, { useEffect } from 'react';
+import { useEffect, useEffectEvent, useRef, lazy, Suspense } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from './context/AppContext';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import AIAdvisorPanel from './components/AIAdvisorPanel';
-import Dashboard from './pages/Dashboard';
-import Analytics from './pages/Analytics';
-import Projects from './pages/Projects';
-import ProjectDetail from './pages/ProjectDetail';
-import Tasks from './pages/Tasks';
-import Resources from './pages/Resources';
-import Collaboration from './pages/Collaboration';
-import Dependencies from './pages/Dependencies';
-import Risks from './pages/Risks';
-import Escalations from './pages/Escalations';
-import Notifications from './pages/Notifications';
-import Budget from './pages/Budget';
-import Reports from './pages/Reports';
-import AuditLog from './pages/AuditLog';
-import KnowledgeBase from './pages/KnowledgeBase';
-import DailyPlan from './pages/DailyPlan';
-import Settings from './pages/Settings';
-import PMOAgentPage from './pages/PMOAgentPage';
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const Projects = lazy(() => import('./pages/Projects'));
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
+const Tasks = lazy(() => import('./pages/Tasks'));
+const Resources = lazy(() => import('./pages/Resources'));
+const Collaboration = lazy(() => import('./pages/Collaboration'));
+const Dependencies = lazy(() => import('./pages/Dependencies'));
+const Risks = lazy(() => import('./pages/Risks'));
+const Escalations = lazy(() => import('./pages/Escalations'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const Budget = lazy(() => import('./pages/Budget'));
+const Reports = lazy(() => import('./pages/Reports'));
+const AuditLog = lazy(() => import('./pages/AuditLog'));
+const KnowledgeBase = lazy(() => import('./pages/KnowledgeBase'));
+const DailyPlan = lazy(() => import('./pages/DailyPlan'));
+const Settings = lazy(() => import('./pages/Settings'));
+const PMOAgentPage = lazy(() => import('./pages/PMOAgentPage'));
 import Login from './pages/Login';
-import CalendarPage from './pages/CalendarPage';
-import BoardDeck from './pages/BoardDeck';
-import SilentMonitor from './pages/SilentMonitor';
-import ActivityRequests from './pages/ActivityRequests';
-import SetPassword from './pages/SetPassword';
-import AccessRequests from './pages/AccessRequests';
-import AdminLogin from './pages/AdminLogin';
+const CalendarPage = lazy(() => import('./pages/CalendarPage'));
+const BoardDeck = lazy(() => import('./pages/BoardDeck'));
+const SilentMonitor = lazy(() => import('./pages/SilentMonitor'));
+const ActivityRequests = lazy(() => import('./pages/ActivityRequests'));
+const SetPassword = lazy(() => import('./pages/SetPassword'));
+const AccessRequests = lazy(() => import('./pages/AccessRequests'));
+const AdminLogin = lazy(() => import('./pages/AdminLogin'));
 import AdminLayout from './components/AdminLayout';
-import WorkspaceList from './pages/WorkspaceList';
-import CreateWorkspace from './pages/CreateWorkspace';
-import RequestWorkspace from './pages/RequestWorkspace';
-import WorkspaceDetail from './pages/WorkspaceDetail';
-import WorkspaceSettings from './pages/WorkspaceSettings';
-import AcceptInvite from './pages/AcceptInvite';
+const WorkspaceList = lazy(() => import('./pages/WorkspaceList'));
+const CreateWorkspace = lazy(() => import('./pages/CreateWorkspace'));
+const RequestWorkspace = lazy(() => import('./pages/RequestWorkspace'));
+const WorkspaceDetail = lazy(() => import('./pages/WorkspaceDetail'));
+const WorkspaceSettings = lazy(() => import('./pages/WorkspaceSettings'));
+const AcceptInvite = lazy(() => import('./pages/AcceptInvite'));
 import { ShieldAlert } from 'lucide-react';
+const PMOActionInbox = lazy(() => import('./pages/PMOActionInbox'));
+const Planning = lazy(() => import('./pages/Planning'));
+const RAIDRegister = lazy(() => import('./pages/RAIDRegister'));
+const ChangeControl = lazy(() => import('./pages/ChangeControl'));
+import { WorkflowErrorToast } from './components/pmo/PmoUI';
 import { useToast } from './components/Toast';
 
 const RouteGuard = ({ children, allowedRoles }) => {
@@ -91,11 +96,19 @@ const RouteGuard = ({ children, allowedRoles }) => {
 
 let lastNotifiedUserId = undefined;
 
-export default function App() {
-  const { state } = useApp();
+function AppContent() {
+  const { state, dispatch } = useApp();
   const { currentUser, isLoading } = state;
   const navigate = useNavigate();
   const location = useLocation();
+  const loadedRoute = useRef(location.pathname);
+  const loadPage = useEffectEvent(() => { if (state.currentUser) void dispatch({ type: 'LOAD_PAGE_DATA' }); });
+  useEffect(() => {
+    if (loadedRoute.current === location.pathname) return;
+    loadedRoute.current = location.pathname;
+    loadPage();
+  }, [location.pathname]);
+
   const { showToast } = useToast();
 
   // Toast welcome when logged in
@@ -108,7 +121,7 @@ export default function App() {
     } else {
       lastNotifiedUserId = 'none';
     }
-  }, [currentUser?.id]);
+  }, [currentUser, showToast]);
 
   const isAdminRoute = location.pathname.startsWith('/admin');
   const isAdminLogin = location.pathname === '/admin/login';
@@ -218,6 +231,7 @@ export default function App() {
 
   return (
     <div className="app-layout">
+      <WorkflowErrorToast />
       {/* Sidebar Navigation */}
       <Sidebar />
 
@@ -230,6 +244,10 @@ export default function App() {
         <div className="content-area">
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/pmo-actions" element={<PMOActionInbox />} />
+            <Route path="/planning" element={<RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}><Planning /></RouteGuard>} />
+            <Route path="/raid" element={<RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}><RAIDRegister /></RouteGuard>} />
+            <Route path="/governance" element={<RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}><ChangeControl /></RouteGuard>} />
             
             {/* Workspace Management & Access Routes */}
             <Route path="/workspaces" element={<WorkspaceList />} />
@@ -326,3 +344,5 @@ export default function App() {
     </div>
   );
 }
+
+export default function App() { return <Suspense fallback={<div role="status" style={{ padding: 24 }}>Loading workspace…</div>}><AppContent /></Suspense>; }

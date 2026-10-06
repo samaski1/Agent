@@ -1,12 +1,10 @@
-let activeApiBase = import.meta.env.VITE_API_URL || '/api';
-
 const handleResponse = async (response) => {
   if (!response.ok) {
     let errorMsg = 'An unexpected error occurred.';
     try {
       const data = await response.json();
       errorMsg = data.error || errorMsg;
-    } catch (e) {}
+    } catch (e) { /* Optional fallback handled by the surrounding workflow. */ }
 
     throw new Error(errorMsg);
   }
@@ -17,7 +15,7 @@ const handleResponse = async (response) => {
     return JSON.parse(text);
   } catch (e) {
     console.error('[api.js] Failed to parse response JSON:', e);
-    return null;
+    throw new Error('The server returned an invalid response. Please retry.', { cause: e });
   }
 };
 
@@ -25,31 +23,25 @@ const getAuthHeaders = () => {
   const headers = {
     'Content-Type': 'application/json'
   };
-  try {
-    const userRaw = sessionStorage.getItem('pmo_user_linear_v2') || localStorage.getItem('pmo_user_linear_v2');
-    if (userRaw) {
-      const user = JSON.parse(userRaw);
-      if (user && user.id) {
-        headers['X-User-Id'] = user.id;
-        headers['X-User-Role'] = user.role;
-      }
-    }
-  } catch (e) {}
   return headers;
 };
 
 const resilientFetch = async (endpoint, options, retries = 2, delayMs = 600) => {
   const apiBase = import.meta.env.VITE_API_URL || '/api';
-  for (let attempt = 0; attempt <= retries; attempt++) {
+  const retryLimit = options.method === 'GET' ? retries : 0;
+  for (let attempt = 0; attempt <= retryLimit; attempt++) {
     try {
       const res = await fetch(`${apiBase}${endpoint}`, options);
-      if (res.status === 503 && attempt < retries) {
+      if (res.status === 401 && !endpoint.startsWith('/auth/') && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('pmo-session-expired'));
+      }
+      if (res.status === 503 && attempt < retryLimit) {
         await new Promise(r => setTimeout(r, delayMs));
         continue;
       }
       return res;
     } catch (err) {
-      if (attempt < retries) {
+      if (attempt < retryLimit) {
         await new Promise(r => setTimeout(r, delayMs));
         continue;
       }

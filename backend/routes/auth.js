@@ -4,7 +4,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { Op } = require('sequelize');
 const { User, AccessRequest, EmailVerification, PasswordResetToken, sequelize } = require('../models/index');
-const { JWT_SECRET, verifyToken } = require('../middleware/auth');
+const { JWT_SECRET, verifyToken, requireRole } = require('../middleware/auth');
 const { loginLimiter, registerLimiter, forgotPasswordLimiter } = require('../middleware/rateLimit');
 const { generateToken, hashToken, verifyToken: verifySecureToken } = require('../utils/token');
 const { 
@@ -126,7 +126,7 @@ router.post('/request-access', registerLimiter, async (req, res) => {
 // =========================================================================
 // 2. GET /access-requests — Admin View to List All Access Requests
 // =========================================================================
-router.get('/access-requests', async (req, res) => {
+router.get('/access-requests', verifyToken, requireRole('PMO'), async (req, res) => {
   try {
     const requests = await AccessRequest.findAll({
       order: [['createdAt', 'DESC']]
@@ -153,7 +153,7 @@ router.get('/access-requests', async (req, res) => {
 // =========================================================================
 // 3. POST /access-requests/:id/approve — Admin Approves Request & Generates Setup Token
 // =========================================================================
-router.post('/access-requests/:id/approve', async (req, res) => {
+router.post('/access-requests/:id/approve', verifyToken, requireRole('PMO'), async (req, res) => {
   const { id } = req.params;
   const { assignedRole, adminName } = req.body;
 
@@ -163,7 +163,9 @@ router.post('/access-requests/:id/approve', async (req, res) => {
       return res.status(404).json({ error: 'Access request not found.' });
     }
 
-    const finalRole = assignedRole || accessReq.roleRequested || 'Team Member';
+    const finalRole = assignedRole || 'Team Member';
+    if (!['Team Member', 'Manager', 'PMO', 'Leadership'].includes(finalRole)) return res.status(400).json({ error: 'Choose a valid role.' });
+    if (accessReq.status !== 'pending') return res.status(409).json({ error: 'This request has already been reviewed.' });
     const rawToken = generateToken();
     const tokenHash = await hashToken(rawToken);
     const tokenExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours validity
@@ -183,8 +185,6 @@ router.post('/access-requests/:id/approve', async (req, res) => {
     return res.json({
       success: true,
       message: 'Access approved for ' + accessReq.name + ' (' + finalRole + '). Setup invitation email sent.',
-      setupLink: emailResult && emailResult.link,
-      previewUrl: emailResult && emailResult.previewUrl
     });
 
   } catch (err) {
@@ -196,7 +196,7 @@ router.post('/access-requests/:id/approve', async (req, res) => {
 // =========================================================================
 // 4. POST /access-requests/:id/reject — Admin Rejects Request
 // =========================================================================
-router.post('/access-requests/:id/reject', async (req, res) => {
+router.post('/access-requests/:id/reject', verifyToken, requireRole('PMO'), async (req, res) => {
   const { id } = req.params;
   const { rejectionReason } = req.body;
 
@@ -359,7 +359,7 @@ router.post('/set-password', async (req, res) => {
 
     // 3. Issue JWT session token
     const sessionToken = jwt.sign(
-      { id: user.id, role: user.role, name: user.name, email: user.email },
+      { id: user.id, passwordVersion: user.password_hash.slice(-16) },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN }
     );
@@ -410,14 +410,6 @@ router.post('/login', loginLimiter, async (req, res) => {
       console.warn('[Auth API] DB lookup fallback in login:', dbErr.message);
     }
 
-    // Fallback for default 4 quick-role access profiles (PMO, Manager, Team Member, Leadership)
-    if (!user) {
-      const template = defaultUsersMap[cleanEmail];
-      if (template) {
-        user = template;
-      }
-    }
-
     // If user not found, check if there is an access request pending or approved
     if (!user) {
       const pendingReq = await AccessRequest.findOne({
@@ -443,7 +435,14 @@ router.post('/login', loginLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    // If password provided -> verify credentials
+    // Explicit local role testing uses real persisted accounts. It is disabled
+    // in production and cannot be used by a remote network client.
+    const localQuickLogin = process.env.NODE_ENV === 'development' && process.env.ENABLE_LOCAL_QUICK_LOGIN === 'true'
+      && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
+      && /^(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(req.headers.host || '')
+      && (!req.headers.origin || ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:' + (process.env.PORT || '5099'), 'http://127.0.0.1:' + (process.env.PORT || '5099')].includes(req.headers.origin))
+      && Object.hasOwn(defaultUsersMap, cleanEmail) && user.is_verified === true;
+    if (!localQuickLogin && (typeof password !== 'string' || !password || !user.password_hash)) return res.status(401).json({ error: 'Enter your email and password.' });
     if (password) {
       const pwdErr = validatePassword(password);
       if (pwdErr) {
@@ -472,7 +471,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 
     // Generate JWT session token
     const token = jwt.sign(
-      { id: user.id, role: user.role, name: user.name, email: user.email },
+      { id: user.id, passwordVersion: user.password_hash.slice(-16) },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN }
     );
@@ -647,6 +646,7 @@ router.get('/me', verifyToken, async (req, res) => {
       workload: user.workload || 0,
       department: user.department,
       job_title: user.job_title,
+      notificationPreferences: user.notificationPreferences || {},
       skills: user.skills || [],
       available: user.available !== false,
       is_verified: user.is_verified !== false

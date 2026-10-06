@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
@@ -6,32 +6,23 @@ import { api } from '../services/api';
 import CreateProjectModal from '../components/CreateProjectModal';
 import {
   canManageWorkspace,
-  canApproveRequest,
-  canRequestWorkspace,
-  canCreateWorkspace
+  canApproveRequest
 } from '../utils/workspacePermissions';
 import {
   Building2,
   ArrowLeft,
   Settings,
-  Shield,
   Users,
-  KeyRound,
   Copy,
   Check,
-  Clock,
   CheckCircle2,
   XCircle,
   Trash2,
   Activity,
-  AlertCircle,
   ShieldAlert,
   UserCheck,
-  UserX,
-  FileText,
   Calendar,
   Layers,
-  Sparkles,
   UserPlus,
   FolderKanban,
   CheckSquare,
@@ -39,15 +30,13 @@ import {
   Plus,
   TrendingUp,
   AlertTriangle,
-  ArrowRight,
-  Briefcase,
   DollarSign
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 
 export default function WorkspaceDetail() {
   const { workspaceId } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { state, dispatch } = useApp();
   const { currentUser } = state;

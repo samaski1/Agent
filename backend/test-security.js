@@ -1,0 +1,137 @@
+// Every assertion uses disposable SQLite; no organization records or email are touched.
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_URL = '';
+delete process.env.PMO_TEST_DB_PATH;
+const assert = require('node:assert/strict');
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+const { randomUUID } = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+process.env.UPLOADS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pmo-security-'));
+const m = require('./models/index');
+const { JWT_SECRET } = require('./middleware/auth');
+const { app, mountRoutes } = require('./server');
+let checks = 0;
+const check = (condition, message) => { assert.ok(condition, message); checks++; };
+async function main() {
+  await m.sequelize.sync({ force: true });
+  const password = 'SecureTest!2026';
+  const password_hash = await bcrypt.hash(password, 4);
+  for (const [id, role] of [['manager','Manager'],['employee','Team Member'],['peer','Manager'],['outsider','Manager'],['pmo','PMO']]) await m.User.create({ id, role, name: id, email: id + '@example.test', password_hash });
+  const workspace = await m.Workspace.create({ id: randomUUID(), name: 'Delivery', workspace_code: 'SAFE-TEST', created_by: 'manager' });
+  const privateWorkspace = await m.Workspace.create({ id: randomUUID(), name: 'Private', workspace_code: 'PRIV-TEST', created_by: 'outsider' });
+  for (const user_id of ['manager','employee','peer']) await m.WorkspaceMember.create({ workspace_id: workspace.id, user_id });
+  await m.WorkspaceMember.create({ workspace_id: privateWorkspace.id, user_id: 'outsider' });
+  await m.Project.create({ id: 'delivery', name: 'Delivery', code: 'D', status: 'Active', workspace_id: workspace.id });
+  await m.Project.create({ id: 'private', name: 'Private', code: 'P', status: 'Active', workspace_id: privateWorkspace.id });
+  await m.Task.create({ id: 'task', projectId: 'delivery', title: 'Work', status: 'To Do', assigneeId: 'employee', progress: 0 });
+  await m.ActivityRequest.create({ id: 'request', projectId: 'private', title: 'Private request', requestedBy: 'outsider' });
+  mountRoutes();
+  const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const token = id => jwt.sign({ id, passwordVersion: password_hash.slice(-16) }, JWT_SECRET, { expiresIn: '10m' });
+  async function request(route, method = 'GET', body, user = 'manager', extra = {}) {
+    const response = await fetch(base + route, { method, headers: { 'Content-Type': 'application/json', ...(user ? { Authorization: 'Bearer ' + token(user) } : {}), ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: response.status, data: await response.json() };
+  }
+  try {
+    check((await request('/api/projects', 'GET', undefined, null, { 'X-User-Id': 'manager', 'X-User-Role': 'PMO' })).status === 401, 'Identity headers cannot impersonate a user');
+    check((await request('/api/projects', 'GET', undefined, 'deleted')).status === 401, 'Deleted accounts cannot retain JWT access');
+    for (const [route, method] of [['/api/ai/chat','POST'],['/api/sessions/manager','GET'],['/api/messages/private','GET'],['/api/auth/access-requests','GET'],['/api/auth/access-requests/id/approve','POST'],['/api/upload','POST']]) check((await request(route, method, method === 'POST' ? {} : undefined, null)).status === 401, 'Authentication required: ' + route);
+    check((await request('/api/auth/login','POST',{ email:'manager@example.test' },null)).status === 401, 'An email alone cannot create a session');
+    check((await request('/api/auth/login','POST',{ email:'manager@example.test', password },null)).status === 200, 'Password sign-in still works');
+    check((await request('/api/users/employee','PUT',{ role:'PMO' },'employee')).status === 400, 'Self profile updates cannot elevate roles');
+    check((await m.User.findByPk('employee')).role === 'Team Member', 'Rejected privilege updates do not change data');
+    check((await request('/api/users')).data.every(user => user.id !== 'outsider' && !user.password_hash), 'Team directory is scoped and never includes hashes');
+    check((await request('/api/activity-requests')).data.length === 0, 'Activity requests do not leak across workspaces');
+    check((await request('/api/activity-requests/request','PUT',{ status:'Approved' },'employee')).status !== 200, 'Members cannot approve private activity requests');
+    const reminder = await request('/api/notifications','POST',{ workspace_id:workspace.id, recipientId:'employee', type:'reminder', title:'Follow up', message:'Please update progress' });
+    check(reminder.status === 201 && reminder.data.recipientId === 'employee' && reminder.data.senderId === 'manager', 'Manual reminders preserve the intended recipient and signed-in sender');
+    check((await request('/api/notifications', 'GET', undefined, 'employee')).data.some(item => item.id === reminder.data.id), 'The recipient receives the reminder');
+    check(!(await request('/api/notifications', 'GET', undefined, 'peer')).data.some(item => item.id === reminder.data.id), 'Another manager cannot read a private reminder');
+    check((await request('/api/notifications/'+reminder.data.id+'/read','PUT',{},'peer')).status === 404, 'Private direct notification IDs stay inaccessible');
+    check((await request('/api/notifications','POST',{ projectId:'delivery', recipientId:'outsider', title:'Invalid' })).status === 400, 'Recipients must belong to the workspace');
+    check((await request('/api/notifications','POST',{ recipientId:'employee', title:'Unscoped' })).status === 400, 'Unscoped reminders cannot be misrouted');
+    const broadcast = await m.Notification.create({ id:'broadcast', projectId:'delivery', title:'Update' });
+    await request('/api/notifications/broadcast','DELETE');
+    check((await request('/api/notifications','GET',undefined,'employee')).data.some(item => item.id === broadcast.id), 'Dismissing a broadcast does not delete it for other users');
+    check((await request('/api/meetings','POST',{ workspace_id:workspace.id, subject:'Review', date:'2026-10-12', startTime:'11:00', endTime:'12:00' })).status === 201, 'Calendar time format matches the server');
+    const project = await request('/api/projects','POST',{ name:'New delivery', workspace_id:workspace.id, budget:0, milestones:[{ title:'Kickoff', dueDate:'2026-10-12' }] });
+    check(project.status === 201 && Number(project.data.budget) === 0 && project.data.milestones.length === 1, 'Zero budgets and kickoff milestones are persisted');
+    const alternative = await request('/api/workspaces/'+workspace.id+'/projects','POST',{ name:'Alternative', budget:-1 });
+    check(alternative.status === 400, 'Both project creation endpoints enforce the same validation');
+    const originalAudit = m.AuditLog.create;
+    m.AuditLog.create = async () => { throw new Error('Simulated audit outage'); };
+    try { check((await request('/api/tasks/task','PUT',{ progress:40 })).status === 500, 'A task audit failure returns an error'); }
+    finally { m.AuditLog.create = originalAudit; }
+    check((await m.Task.findByPk('task')).progress === 0, 'Task changes roll back when audit fails');
+    await request('/api/sessions','POST',{ id:'own-session', title:'Own chat', userId:'manager' });
+    check((await request('/api/messages/own-session','GET',undefined,'peer')).status === 403, 'Chats are private to their owner');
+    check((await request('/api/sessions/own-session','DELETE',undefined,'peer')).status === 403, 'Another account cannot delete a chat');
+    const form = new FormData(); form.set('file', new Blob(['Delivery evidence'],{ type:'text/plain' }), 'evidence.txt');
+    const uploadedResponse = await fetch(base+'/api/upload',{ method:'POST', headers:{ Authorization:'Bearer '+token('manager') }, body:form });
+    const uploaded = await uploadedResponse.json();
+    check(uploadedResponse.status === 200, 'Authenticated attachment upload works');
+    const storedUpload = await m.Upload.unscoped().findByPk(uploaded.url.split('/').pop());
+    check(storedUpload.content.toString() === 'Delivery evidence', 'Attachment bytes are persisted in the database');
+    const download = await fetch(base + uploaded.url, { headers: { Authorization: 'Bearer ' + token('manager') } });
+    check(download.status === 200 && await download.text() === 'Delivery evidence', 'Authenticated downloads read database bytes');
+    check((await fetch(base+uploaded.url)).status === 401, 'Uploaded attachments are never public');
+    check((await fetch(base+uploaded.url,{headers:{Authorization:'Bearer '+token('peer')}})).status === 403, 'Private attachments cannot be guessed by another account');
+    const doc = await request('/api/documents','POST',{ projectId:'delivery', name:'Evidence', filePath:uploaded.url });
+    check(doc.status === 201 && doc.data.versions.length === 1, 'Document and first version are recorded together');
+    m.AuditLog.create = async () => { throw new Error('Simulated audit outage'); };
+    try { check((await request('/api/documents/'+doc.data.id+'/version','POST',{ filePath:uploaded.url })).status === 500, 'Document audit failure returns an error'); }
+    finally { m.AuditLog.create = originalAudit; }
+    check((await m.Document.findByPk(doc.data.id)).version === 1 && await m.DocumentVersion.count({where:{documentId:doc.data.id}}) === 1, 'Document version and audit failure roll back together');
+    const blocked = new FormData(); blocked.set('file',new Blob(['<script>bad</script>']),'payload.html');
+    check((await fetch(base+'/api/upload',{method:'POST',headers:{Authorization:'Bearer '+token('manager')},body:blocked})).status === 400, 'Executable uploads are rejected');
+    for (const template of ['Blank Workspace', 'Client Engagement', 'Internal Initiative', 'Compliance Project']) {
+      const created = await request('/api/workspaces', 'POST', { name: 'Workspace test ' + template, template });
+      check(created.status === 201 && !!created.data.workspace_code, 'Workspace creation works: ' + template);
+      const id = created.data.id;
+      check(!!await m.WorkspaceMember.findOne({ where: { workspace_id: id, user_id: 'manager', status: 'active' } }), 'Workspace creator is enrolled');
+      check((await request('/api/workspaces/' + id)).status === 200, 'Created workspace detail can be opened');
+      check((await request('/api/workspaces/' + id, 'GET', undefined, 'outsider')).status === 403, 'Created workspace stays private');
+      if (template !== 'Blank Workspace') {
+        const project = await m.Project.findOne({ where: { workspace_id: id } });
+        check(!!project && await m.Milestone.count({ where: { projectId: project.id } }) === 2, 'Starter project and milestones persist');
+      }
+    }
+    check((await request('/api/users/employee', 'PUT', { notificationPreferences: { escalations: false } }, 'employee')).status === 200, 'Notification preferences save on the server');
+    check((await request('/api/auth/me', 'GET', undefined, 'employee')).data.notificationPreferences.escalations === false, 'Notification preferences survive session reload');
+    check((await request('/api/users/employee', 'PUT', { notificationPreferences: { ccb: false } }, 'employee')).data.notificationPreferences.escalations === false, 'Partial preference updates preserve previous settings');
+    check((await request('/api/users/employee', 'PUT', { notificationPreferences: { escalations: 'false' } }, 'employee')).status === 400, 'Preference types are validated');
+    check((await request('/api/users/employee', 'PUT', { notificationPreferences: { overdue: false } }, 'manager')).status === 400, 'Another user cannot change personal notification preferences');
+    const savedNodeEnv = process.env.NODE_ENV;
+    const savedQuickAccess = process.env.ENABLE_LOCAL_QUICK_LOGIN;
+    await m.User.create({ id: 'local-role', name: 'Local role check', email: 'sachin.maski@gmail.com', role: 'Team Member', password_hash });
+    try {
+      process.env.ENABLE_LOCAL_QUICK_LOGIN = 'true';
+      process.env.NODE_ENV = 'production';
+      check((await request('/api/auth/login', 'POST', { email: 'sachin.maski@gmail.com' }, null)).status === 401, 'Quick access stays disabled in production');
+      process.env.NODE_ENV = 'development';
+      check((await request('/api/auth/login', 'POST', { email: 'sachin.maski@gmail.com' }, null)).data.user.id === 'local-role', 'Explicit local quick access returns the database account');
+      check((await request('/api/auth/login', 'POST', { email: 'sachin.maski@gmail.com' }, null, { Origin: 'https://unrelated.example' })).status === 401, 'An unrelated website cannot invoke local quick access');
+      process.env.ENABLE_LOCAL_QUICK_LOGIN = 'false';
+      check((await request('/api/auth/login', 'POST', { email: 'sachin.maski@gmail.com' }, null)).status === 401, 'Quick access requires its explicit setting');
+    } finally {
+      process.env.NODE_ENV = savedNodeEnv;
+      if (savedQuickAccess === undefined) delete process.env.ENABLE_LOCAL_QUICK_LOGIN; else process.env.ENABLE_LOCAL_QUICK_LOGIN = savedQuickAccess;
+    }
+    const oversightProject = await request('/api/projects', 'POST', { name: 'PMO oversight', workspace_id: workspace.id, managerId: null, pmoId: null, teamIds: [] }, 'pmo');
+    check(oversightProject.status === 201, 'PMO can create a project without being enrolled in its workspace');
+    check(oversightProject.data.pmoId === null && !oversightProject.data.teamIds.includes('pmo'), 'Nonmember PMO is not silently assigned to project ownership or team');
+    check((await request('/api/projects', 'POST', { name: 'Invalid owner', workspace_id: workspace.id, pmoId: 'pmo' }, 'pmo')).status === 400, 'Explicit nonmember project assignments still fail validation');
+    check(!await m.WorkspaceMember.findOne({ where: { workspace_id: workspace.id, user_id: 'pmo' } }), 'Project creation does not silently enroll a PMO into another workspace');
+    check((await require('./services/schema').schemaDrift()).length === 0, 'The isolated schema matches every model');
+    console.log('PASS: ' + checks + ' server security and data integrity assertions.');
+  } finally {
+    await new Promise(resolve => server.close(resolve)); await m.sequelize.close();
+    // Only remove the exact temporary directory created above.
+    if (process.env.UPLOADS_DIR.startsWith(path.join(os.tmpdir(),'pmo-security-'))) fs.rmSync(process.env.UPLOADS_DIR,{recursive:true,force:true});
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

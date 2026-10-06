@@ -1,5 +1,5 @@
 const express = require('express');
-const router = Router = express.Router();
+const router = express.Router();
 const { DailyPlanItem, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 
@@ -39,7 +39,9 @@ router.post('/', verifyToken, async (req, res) => {
       userId: req.user.id,
       title,
       priority: priority || 'Medium',
-      completed: isCompleted
+      completed: isCompleted,
+      plannedDate: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
+      completedAt: isCompleted ? new Date() : null
     });
 
     await AuditLog.create({
@@ -80,6 +82,9 @@ router.put('/:id', verifyToken, async (req, res) => {
       updates.completed = req.body.completed === true;
     }
 
+    delete updates.id;
+    delete updates.userId;
+    updates.completedAt = updates.completed === true ? item.completedAt || new Date() : updates.completed === false ? null : item.completedAt;
     await item.update(updates);
 
     await AuditLog.create({

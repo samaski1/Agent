@@ -2,6 +2,8 @@ const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 
 const ChangeRequest = sequelize.define('ChangeRequest', {
+  reviewDueDate: DataTypes.STRING,
+  proposedEndDate: DataTypes.STRING,
   id: {
     type: DataTypes.STRING,
     primaryKey: true,

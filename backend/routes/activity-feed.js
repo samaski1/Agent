@@ -2,10 +2,12 @@ const express = require('express');
 const router = express.Router();
 const { ActivityFeed } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
+const { domainScope } = require('../services/workspaceScope');
+router.use(verifyToken, domainScope('ActivityFeed'));
 
 router.get('/', verifyToken, async (req, res) => {
   try {
-    const feed = await ActivityFeed.findAll({ order: [['createdAt', 'DESC']] });
+    const feed = await ActivityFeed.findAll({ where: req.scopeWhere, order: [['createdAt', 'DESC']] });
     res.json(feed);
   } catch (err) {
     console.error(err);

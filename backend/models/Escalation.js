@@ -2,6 +2,8 @@ const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 
 const Escalation = sequelize.define('Escalation', {
+  resolutionNote: DataTypes.TEXT,
+  resolvedAt: DataTypes.DATE,
   id: {
     type: DataTypes.STRING,
     primaryKey: true,

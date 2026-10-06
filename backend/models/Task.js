@@ -35,6 +35,11 @@ const Task = sequelize.define('Task', {
     type: DataTypes.STRING,
     allowNull: true
   },
+  approvalStatus: { type: DataTypes.STRING, defaultValue: 'Approved' },
+  plannedStart: DataTypes.STRING,
+  baselineStart: DataTypes.STRING,
+  baselineDeadline: DataTypes.STRING,
+  remainingHours: DataTypes.FLOAT,
   progress: {
     type: DataTypes.INTEGER,
     defaultValue: 0
