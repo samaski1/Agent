@@ -267,7 +267,8 @@ function appReducer(state, action) {
           ...newState.budgetData,
           [action.payload.id]: {
             ...newState.budgetData[action.payload.id],
-            total: action.payload.budget
+            ...(action.payload.budget !== undefined ? { total: action.payload.budget } : {}),
+            ...(action.payload.spent !== undefined ? { spent: action.payload.spent } : {})
           }
         };
       }
@@ -281,9 +282,13 @@ function appReducer(state, action) {
           ...action.payload.updates
         }
       };
-      if (action.payload.updates.total !== undefined) {
+      if (action.payload.updates.total !== undefined || action.payload.updates.spent !== undefined) {
         newState.projects = state.projects.map(p => 
-          p.id === action.payload.projectId ? { ...p, budget: action.payload.updates.total } : p
+          p.id === action.payload.projectId ? {
+            ...p,
+            ...(action.payload.updates.total !== undefined ? { budget: action.payload.updates.total } : {}),
+            ...(action.payload.updates.spent !== undefined ? { spent: action.payload.updates.spent } : {})
+          } : p
         );
       }
       break;
@@ -1418,12 +1423,12 @@ export function AppProvider({ children }) {
         }
         case 'UPDATE_PROJECT': {
           const updated = await api.put(`/projects/${action.payload.id}`, action.payload);
-          dispatch({ type: 'UPDATE_PROJECT', payload: updated });
+          dispatch({ type: 'UPDATE_PROJECT', payload: { ...updated, budget: Number(updated.budget) || 0, spent: Number(updated.spent) || 0 } });
           break;
         }
         case 'UPDATE_BUDGET': {
-          await api.put(`/budget/${action.payload.projectId}`, action.payload.updates);
-          dispatch({ type: 'UPDATE_BUDGET', payload: action.payload });
+          const updated = await api.put(`/budget/${action.payload.projectId}`, action.payload.updates);
+          dispatch({ type: 'UPDATE_BUDGET', payload: { projectId: action.payload.projectId, updates: { ...updated, total: Number(updated.total) || 0, spent: Number(updated.spent) || 0, monthlyBurn: Number(updated.monthlyBurn) || 0 } } });
           break;
         }
         case 'DELETE_PROJECT': {

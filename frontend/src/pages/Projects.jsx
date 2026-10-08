@@ -250,7 +250,7 @@ export default function Projects() {
                 {/* Progress */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>Deliverables Progress</span>
+                    <span style={{ color: 'var(--text-secondary)' }} title="Progress recorded by the PMO or Manager">Project Progress</span>
                     <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{p.progress}%</span>
                   </div>
                   <div className="progress-bar">

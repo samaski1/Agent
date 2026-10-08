@@ -7,7 +7,7 @@ import {
   MessageSquare, GitMerge, ShieldAlert, AlertOctagon, Bell, 
   IndianRupee, FileSpreadsheet, Database, BookOpen, Sparkles,
   Settings, LogOut, ChevronLeft, ChevronRight, Bot, Calendar,
-  BarChart3, Presentation, Eye, Building2
+  BarChart3, Eye, Building2
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -33,10 +33,6 @@ export default function Sidebar() {
     }
     if (role === 'Team Member') {
       const blocked = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck', '/planning', '/raid', '/governance'];
-      return !blocked.includes(path);
-    }
-    if (role === 'Manager') {
-      const blocked = ['/budget'];
       return !blocked.includes(path);
     }
     if (role === 'Leadership') {
@@ -79,7 +75,6 @@ export default function Sidebar() {
         { path: '/budget', label: 'Budget', icon: IndianRupee },
         { path: '/analytics', label: 'Analytics', icon: BarChart3 },
         { path: '/reports', label: 'Reports', icon: FileSpreadsheet },
-        { path: '/board-deck', label: 'Board Deck', icon: Presentation },
         { path: '/silent-monitor', label: 'Silent Monitor', icon: Eye, dot: '#86bc25' },
         { path: '/audit-log', label: 'Audit Trail', icon: Database },
         { path: '/knowledge-base', label: 'Knowledge Base', icon: BookOpen },

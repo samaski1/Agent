@@ -3,7 +3,10 @@ import { useApp } from '../context/AppContext';
 import { X } from 'lucide-react';
 
 export default function EditProjectModal({ isOpen, onClose, project }) {
-  const { dispatch } = useApp();
+  const { state, dispatch } = useApp();
+  const canEdit = ['PMO', 'Manager'].includes(state.currentUser?.role);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -12,11 +15,14 @@ export default function EditProjectModal({ isOpen, onClose, project }) {
     startDate: '',
     endDate: '',
     budget: '',
+    spent: '',
+    progress: 0,
     clientName: ''
   });
 
   useEffect(() => {
     if (project) {
+      setError('');
       setFormData({
         name: project.name || '',
         description: project.description || '',
@@ -24,45 +30,49 @@ export default function EditProjectModal({ isOpen, onClose, project }) {
         priority: project.priority || 'Medium',
         startDate: project.startDate || '',
         endDate: project.endDate || '',
-        budget: project.budget || '',
+        budget: project.budget ?? 0,
+        spent: project.spent ?? 0,
+        progress: project.progress ?? 0,
         clientName: project.clientName || ''
       });
     }
   }, [project, isOpen]);
 
-  if (!isOpen || !project) return null;
+  if (!isOpen || !project || !canEdit) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name) return;
+    if (!formData.name || saving) return;
+    setError('');
+    if (formData.progress === '' || !Number.isInteger(Number(formData.progress)) || Number(formData.progress) < 0 || Number(formData.progress) > 100) {
+      setError('Project progress must be a whole percentage from 0 to 100.'); return;
+    }
+    if ([formData.budget, formData.spent].some(value => value === '' || !Number.isSafeInteger(Number(value)) || Number(value) < 0)) {
+      setError('Budget and spent must be non-negative whole rupee amounts.');
+      return;
+    }
 
     const updatedProject = {
-      ...project,
+      id: project.id,
       name: formData.name,
       description: formData.description,
       status: formData.status,
       priority: formData.priority,
       budget: Number(formData.budget),
+      spent: Number(formData.spent),
+      progress: Number(formData.progress),
       startDate: formData.startDate,
       endDate: formData.endDate,
       clientName: formData.clientName
     };
 
+    setSaving(true);
     const result = await dispatch({
       type: 'UPDATE_PROJECT',
       payload: updatedProject
     });
-    if (result?.success === false) return;
-
-    dispatch({
-      type: 'ADD_AUDIT_LOG',
-      payload: {
-        actionType: 'UPDATE_PROJECT',
-        entity: `Project (${project.id})`,
-        detail: `Updated project configurations for: "${formData.name}".`,
-        ipAddress: '127.0.0.1 (User Interface)'
-      }
-    });
+    setSaving(false);
+    if (result?.success === false) { setError(result.error || 'Project could not be saved.'); return; }
 
     onClose();
   };
@@ -78,6 +88,12 @@ export default function EditProjectModal({ isOpen, onClose, project }) {
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
+            {error && <div role="alert" className="pmo-error">{error}</div>}
+            <div className="form-group">
+              <label className="form-label" htmlFor="project-progress">Project Progress (%)</label>
+              <input id="project-progress" type="number" className="form-input" required min="0" max="100" step="1" value={formData.progress} onChange={e => setFormData({ ...formData, progress: e.target.value })} />
+              <small style={{ color: 'var(--text-secondary)' }}>PMO and Managers set the overall delivery progress here.</small>
+            </div>
             <div className="form-group">
               <label className="form-label">Project Name</label>
               <input 
@@ -145,10 +161,22 @@ export default function EditProjectModal({ isOpen, onClose, project }) {
                   type="number" 
                   className="form-input"
                   required
+                  min="0"
+                  step="1"
+                  disabled={!!project.baselineCapturedAt}
                   value={formData.budget}
                   onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
                 />
+                {project.baselineCapturedAt && <small style={{ color: 'var(--text-secondary)' }}>Approved budget changes require Change Control.</small>}
               </div>
+
+              <div className="form-group">
+                <label className="form-label">Spent (₹)</label>
+                <input type="number" className="form-input" required min="0" step="1" value={formData.spent} onChange={e => setFormData({ ...formData, spent: e.target.value })} />
+              </div>
+            </div>
+
+            <div className="grid-2">
 
               <div className="form-group">
                 <label className="form-label">Start Date</label>
@@ -166,6 +194,7 @@ export default function EditProjectModal({ isOpen, onClose, project }) {
               <input 
                 type="date" 
                 className="form-input"
+                disabled={!!project.baselineCapturedAt}
                 value={formData.endDate}
                 onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
               />
@@ -173,7 +202,7 @@ export default function EditProjectModal({ isOpen, onClose, project }) {
           </div>
           <div className="modal-footer">
             <button type="button" className="btn" onClick={onClose}>Cancel</button>
-            <button type="submit" className="btn btn-primary">Save Changes</button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save Changes'}</button>
           </div>
         </form>
       </div>

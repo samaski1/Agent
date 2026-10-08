@@ -15,7 +15,7 @@ async function loadWorkspaceData(workspaceId, transaction) {
   ]);
   const ids = new Set(tasks.map(t => t.id));
   const plain = rows => rows.map(r => r.toJSON ? r.toJSON() : r);
-  return { projects: plain(projects), tasks: plain(tasks), milestones: plain(milestones), risks: plain(risks), issues: plain(issues), assumptions: plain(assumptions), changes: plain(changes), budgets: plain(budgets), dependencies: plain(allEdges.filter(d => ids.has(d.fromTaskId) && ids.has(d.toTaskId))), users: plain(users), escalations: plain(escalations) };
+  return { projects: plain(projects), tasks: plain(tasks), milestones: plain(milestones), risks: plain(risks), issues: plain(issues), assumptions: plain(assumptions), changes: plain(changes), budgets: plain(budgets), dependencies: plain(allEdges.filter(d => ids.has(d.toTaskId))), users: plain(users), escalations: plain(escalations) };
 }
 
 function detectActions(data, policy, now = new Date(), workspace) {
@@ -134,7 +134,7 @@ async function createReport(workspaceId, userId = null, now = new Date(), automa
       const tasks = data.tasks.filter(t => t.projectId === project.id);
       const overdue = tasks.filter(t => !complete(t.status) && t.deadline && t.deadline < today).length;
       const blocked = tasks.filter(t => t.status === 'Blocked').length;
-      const progress = tasks.length ? Math.round(tasks.reduce((sum, t) => sum + (complete(t.status) ? 100 : Number(t.progress || 0)), 0) / tasks.length) : Number(project.progress || 0);
+      const progress = Number(project.progress || 0);
       const projectActions = actions.filter(a => a.projectId === project.id);
       const health = blocked || (project.varianceDays || 0) > 7 ? 'Delayed' : overdue || projectActions.length || project.incompleteForecast || (project.varianceDays || 0) > 0 ? 'At Risk' : 'On Track';
       const budget = data.budgets.find(b => b.projectId === project.id);

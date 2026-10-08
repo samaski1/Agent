@@ -173,7 +173,7 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
   const t = await deliveryTransaction();
 
   try {
-    const project = await Project.findByPk(projectId, { transaction: t });
+    const project = await Project.findByPk(projectId, { transaction: t, lock: t.LOCK.UPDATE });
     if (!project) {
       await t.rollback();
       return res.status(404).json({ error: 'Project not found.' });
@@ -187,8 +187,13 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
     delete req.body.milestones;
     if (req.body.workspace_id !== undefined && req.body.workspace_id !== project.workspace_id) { await t.rollback(); return res.status(400).json({ error: 'A project cannot be moved to another workspace.' }); }
     const { validDate } = require('../services/pmoDates');
+    if (req.body.progress !== undefined && (req.body.progress === null || typeof req.body.progress === 'boolean' || String(req.body.progress).trim() === '' || !Number.isInteger(Number(req.body.progress)) || Number(req.body.progress) < 0 || Number(req.body.progress) > 100)) {
+      await t.rollback(); return res.status(400).json({ error: 'Project progress must be a whole percentage from 0 to 100.' });
+    }
+    const previousProgress = project.progress;
+    if (req.body.progress !== undefined) req.body.progress = Number(req.body.progress);
     for (const key of ['startDate', 'endDate']) if (req.body[key] && !validDate(req.body[key])) { await t.rollback(); return res.status(400).json({ error: key + ' must use YYYY-MM-DD.' }); }
-    for (const key of ['budget', 'spent']) if (req.body[key] !== undefined && (!Number.isFinite(Number(req.body[key])) || Number(req.body[key]) < 0)) { await t.rollback(); return res.status(400).json({ error: 'Invalid ' + key + '.' }); }
+    for (const key of ['budget', 'spent']) if (req.body[key] !== undefined && (req.body[key] === null || req.body[key] === '' || !Number.isSafeInteger(Number(req.body[key])) || Number(req.body[key]) < 0)) { await t.rollback(); return res.status(400).json({ error: 'Enter a non-negative whole rupee amount for ' + key + '.' }); }
     if (project.baselineCapturedAt && ((req.body.endDate !== undefined && req.body.endDate !== project.endDate) || (req.body.budget !== undefined && Number(req.body.budget) !== Number(project.budget)))) {
       await t.rollback(); return res.status(409).json({ error: 'Use Change Control to change the agreed project end date or budget.' });
     }
@@ -196,13 +201,11 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
 
     // Sync budget allocation if budget total changed
     if (req.body.budget !== undefined || req.body.spent !== undefined) {
-      const budgetAlloc = await BudgetAllocation.findOne({ where: { projectId }, transaction: t });
-      if (budgetAlloc) {
+      const [budgetAlloc] = await BudgetAllocation.findOrCreate({ where: { projectId }, defaults: { id: `b_${projectId}`, total: project.budget || 0, spent: project.spent || 0, monthlyBurn: 0, categories: {} }, transaction: t });
         await budgetAlloc.update({
           ...(req.body.budget !== undefined ? { total: Number(req.body.budget) } : {}),
           ...(req.body.spent !== undefined ? { spent: Number(req.body.spent) } : {})
         }, { transaction: t });
-      }
     }
 
     // Create Audit Log
@@ -212,7 +215,7 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
       userId: req.user.id,
       actionType: 'UPDATE_PROJECT',
       entity: `Project (${projectId})`,
-      detail: `Project updated. Fields: ${Object.keys(req.body).join(', ')}`,
+      detail: `Project updated. Fields: ${Object.keys(req.body).join(', ')}${req.body.progress !== undefined ? `. Progress: ${previousProgress}% to ${project.progress}%` : ''}`,
       ipAddress
     }, { transaction: t });
 

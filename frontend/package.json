@@ -12,7 +12,9 @@
     "test:pmo": "node test-pmo-workflows.js",
     "test:permissions": "node test-workspace-permissions.js",
     "test:resources": "node test-resources-render.mjs",
-    "test:daily-plan": "node test-daily-plan-render.mjs"
+    "test:daily-plan": "node test-daily-plan-render.mjs",
+    "test:budget": "node test-budget-render.mjs",
+    "test:planning": "node test-planning-controls.mjs"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.17.1",

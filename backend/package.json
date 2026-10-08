@@ -11,7 +11,8 @@
     "preview:pmo": "node test-pmo-preview.js",
     "db:migrate": "node scripts/migrate.js",
     "test:security": "node test-security.js",
-    "test:preview-auth": "node test-preview-auth.js"
+    "test:preview-auth": "node test-preview-auth.js",
+    "test:planning": "node test-planning.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

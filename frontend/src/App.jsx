@@ -302,7 +302,7 @@ function AppContent() {
             } />
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/budget" element={
-              <RouteGuard allowedRoles={['PMO', 'Leadership']}>
+              <RouteGuard allowedRoles={['PMO', 'Leadership', 'Manager']}>
                 <Budget />
               </RouteGuard>
             } />

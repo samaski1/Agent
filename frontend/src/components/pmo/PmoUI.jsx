@@ -23,7 +23,8 @@ export function useWorkspaceData(endpoint) {
     try {
       const result = await api.get('/pmo/workspaces/' + workspaceId + '/' + endpoint);
       if (sequence.current === request && currentWorkspace.current === workspaceId) { dataWorkspace.current = workspaceId; setData(result); }
-    } catch (err) { if (sequence.current === request) setError(err.message); }
+      return { success: true, data: result };
+    } catch (err) { if (sequence.current === request && currentWorkspace.current === workspaceId) setError(err.message); return { success: false, error: err.message }; }
     finally { if (sequence.current === request) setLoading(false); }
   }, [workspaceId, endpoint]);
   useEffect(() => {

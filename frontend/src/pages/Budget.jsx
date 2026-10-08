@@ -1,7 +1,6 @@
 import { formatRupees } from '../utils/currency.js';
 import { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { getPortfolioMetrics } from '../utils/aiEngine';
 import { IndianRupee, TrendingUp, AlertTriangle, Edit2, Flame, Activity } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import {
@@ -15,7 +14,13 @@ import {
 
 export default function Budget() {
   const { state, dispatch } = useApp();
-  const { projects, budgetData, tasks, risks, escalations, users, currentUser } = state;
+  const { projects, budgetData, users, currentUser } = state;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const ledgers = projects.map(project => ({
+    project,
+    budget: budgetData[project.id] || { total: project.budget ?? 0, spent: project.spent ?? 0, monthlyBurn: 0, categories: {} }
+  }));
 
   const [editingProjectId, setEditingProjectId] = useState(null);
   const [formData, setFormData] = useState({
@@ -29,26 +34,25 @@ export default function Budget() {
     management: 0
   });
 
-  const metrics = getPortfolioMetrics(projects, tasks, risks, escalations, users);
-
   // Compute overall budget metrics
   let totalAllocated = 0;
   let totalSpent = 0;
   let totalMonthlyBurn = 0;
 
-  Object.keys(budgetData).forEach(pId => {
-    const data = budgetData[pId];
-    totalAllocated += data.total;
-    totalSpent += data.spent;
-    totalMonthlyBurn += data.monthlyBurn;
+  ledgers.forEach(({ budget }) => {
+    totalAllocated += Number(budget.total) || 0;
+    totalSpent += Number(budget.spent) || 0;
+    totalMonthlyBurn += Number(budget.monthlyBurn) || 0;
   });
+  const budgetPct = totalAllocated > 0 ? Math.round(totalSpent / totalAllocated * 100) : 0;
 
   const handleEditClick = (pId, budget) => {
+    setError('');
     setEditingProjectId(pId);
     setFormData({
-      total: budget.total,
-      spent: budget.spent,
-      monthlyBurn: budget.monthlyBurn,
+      total: budget.total ?? 0,
+      spent: budget.spent ?? 0,
+      monthlyBurn: budget.monthlyBurn ?? 0,
       design: budget.categories?.design || 0,
       development: budget.categories?.development || 0,
       qa: budget.categories?.qa || 0,
@@ -58,11 +62,17 @@ export default function Budget() {
   };
 
   const handleClose = () => {
+    if (saving) return;
     setEditingProjectId(null);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (saving) return;
+    setError('');
+    if (Object.values(formData).some(value => value === '' || !Number.isSafeInteger(Number(value)) || Number(value) < 0)) {
+      setError('Enter a non-negative whole rupee amount in each field.'); return;
+    }
     const updates = {
       total: parseFloat(formData.total) || 0,
       spent: parseFloat(formData.spent) || 0,
@@ -76,26 +86,16 @@ export default function Budget() {
       }
     };
 
-    dispatch({
+    setSaving(true);
+    const result = await dispatch({
       type: 'UPDATE_BUDGET',
       payload: {
         projectId: editingProjectId,
         updates
       }
     });
-
-    const proj = projects.find(p => p.id === editingProjectId);
-
-    dispatch({
-      type: 'ADD_AUDIT_LOG',
-      payload: {
-        actionType: 'UPDATE_BUDGET',
-        entity: `Budget (${proj?.code || editingProjectId})`,
-        detail: `Manual update to budget outlay details.`,
-        ipAddress: '192.168.10.12'
-      }
-    });
-
+    setSaving(false);
+    if (result?.success === false) { setError(result.error || 'Budget could not be saved.'); return; }
     setEditingProjectId(null);
   };
 
@@ -132,7 +132,7 @@ export default function Budget() {
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>executed</span>
           </div>
           <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.budgetPct)}%`, background: 'var(--info)' }} />
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, budgetPct)}%`, background: 'var(--info)' }} />
           </div>
         </SpotlightCard>
 
@@ -142,11 +142,11 @@ export default function Budget() {
             <Activity size={16} style={{ color: 'var(--warning)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: 'var(--warning)' }}>{metrics.budgetPct}%</span>
+            <span className="metric-value" style={{ color: 'var(--warning)' }}>{totalAllocated > 0 ? `${budgetPct}%` : 'No allocation'}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>of total</span>
           </div>
           <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.budgetPct)}%`, background: 'var(--warning)' }} />
+            <div className="metric-progress-fill" style={{ width: `${Math.min(100, budgetPct)}%`, background: 'var(--warning)' }} />
           </div>
         </SpotlightCard>
 
@@ -169,12 +169,10 @@ export default function Budget() {
 
       {/* Project Budgets Grid */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        {projects.map(p => {
-          const budget = budgetData[p.id];
-          if (!budget) return null;
+        {ledgers.map(({ project: p, budget }) => {
           
-          const spentPct = Math.round((budget.spent / budget.total) * 100);
-          const isOverrunRisk = spentPct > p.progress;
+          const spentPct = Number(budget.total) > 0 ? Math.round((Number(budget.spent) / Number(budget.total)) * 100) : 0;
+          const isOverrunRisk = Number(budget.total) === 0 ? Number(budget.spent) > 0 : spentPct > (p.progress || 0);
           const manager = users.find(u => u.id === p.managerId);
 
           return (
@@ -219,7 +217,7 @@ export default function Budget() {
                   <div 
                     className="progress-fill" 
                     style={{ 
-                      width: `${spentPct}%`,
+                      width: `${Math.min(100, spentPct)}%`,
                       backgroundColor: spentPct > 80 ? 'var(--danger)' : spentPct > 60 ? 'var(--warning)' : 'var(--success)'
                     }} 
                   />
@@ -230,7 +228,7 @@ export default function Budget() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
                 <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>OUTLAY BY CATEGORY</span>
                 <div className="grid-5" style={{ marginTop: '4px' }}>
-                  {Object.keys(budget.categories).map(cat => (
+                  {Object.keys(budget.categories || {}).map(cat => (
                     <div key={cat} style={{
                       padding: '8px',
                       border: '1px solid var(--border)',
@@ -252,6 +250,8 @@ export default function Budget() {
         })}
       </div>
 
+      {projects.length === 0 && <div className="pmo-empty">No projects in this workspace. Create a project to start tracking its budget and spent amount.</div>}
+
       {/* Edit Budget Modal (shadcn/animate-ui dialog wrapper) */}
       <Dialog open={!!editingProjectId} onOpenChange={(open) => { if (!open) handleClose(); }}>
         <DialogContent className="sm:max-w-[480px]" showCloseButton={true} style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
@@ -266,6 +266,7 @@ export default function Budget() {
           </DialogHeader>
 
           <form onSubmit={handleSave}>
+            {error && <div role="alert" className="pmo-error">{error}</div>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', margin: '16px 0' }}>
               <div className="grid-2">
                 <div className="form-group">
@@ -274,9 +275,12 @@ export default function Budget() {
                     type="number" 
                     className="form-input" 
                     value={formData.total} 
+                    min="0"
+                    disabled={!!projects.find(p => p.id === editingProjectId)?.baselineCapturedAt}
                     onChange={(e) => setFormData({ ...formData, total: e.target.value })} 
                     required 
                   />
+                  {projects.find(p => p.id === editingProjectId)?.baselineCapturedAt && <small style={{ color: 'var(--text-secondary)' }}>Approved allocation changes require Change Control. Spent can be updated here.</small>}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Spent (₹)</label>
@@ -363,7 +367,7 @@ export default function Budget() {
             
             <DialogFooter>
               <button type="button" className="btn" onClick={handleClose}>Cancel</button>
-              <button type="submit" className="btn btn-primary">Save allocations</button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save allocations'}</button>
             </DialogFooter>
           </form>
         </DialogContent>

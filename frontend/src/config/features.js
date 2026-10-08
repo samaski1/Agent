@@ -1,14 +1,9 @@
 /**
  * Application Feature Flags
  * 
- * Issue 4 Configuration:
- * In accordance with earlier product decisions, financial/budget tracking
- * is disabled by default (ENABLE_FINANCIAL_METRICS = false).
- * To re-enable financial utilization panels and spend metrics across the PMO,
- * toggle this flag to true or set VITE_ENABLE_FINANCIAL_METRICS=true in .env.
+ * Financial tracking is enabled by default. An explicit false setting can
+ * hide optional financial panels for an installation that does not use them.
  */
 
-export const ENABLE_FINANCIAL_METRICS = 
-  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ENABLE_FINANCIAL_METRICS === 'true') ||
-  (globalThis.process?.env?.VITE_ENABLE_FINANCIAL_METRICS === 'true') ||
-  false;
+export const ENABLE_FINANCIAL_METRICS =
+  (import.meta.env?.VITE_ENABLE_FINANCIAL_METRICS ?? globalThis.process?.env?.VITE_ENABLE_FINANCIAL_METRICS) !== 'false';

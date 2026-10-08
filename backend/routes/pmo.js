@@ -140,12 +140,13 @@ for (const method of ['post', 'put']) router[method]('/workspaces/:workspaceId/m
     if (typeof body.title !== 'string' || !body.title.trim() || body.title.length > 200 || !validDate(body.dueDate)) throw httpError(400, 'Enter a milestone title and valid due date.');
     if (!['Planned', 'In Progress', 'Completed'].includes(body.status || 'Planned')) throw httpError(400, 'Invalid milestone status.');
     if (!Array.isArray(body.taskIds || []) || (body.taskIds || []).length > 100) throw httpError(400, 'Select up to 100 linked tasks.');
+    if (body.completionEvidence != null && (typeof body.completionEvidence !== 'string' || body.completionEvidence.length > 4000)) throw httpError(400, 'Acceptance evidence must contain at most 4000 characters.');
     const taskIds = [...new Set(body.taskIds || [])];
     const tasks = await Task.findAll({ where: { id: { [Op.in]: taskIds }, projectId: project.id }, transaction });
     if (tasks.length !== taskIds.length) throw httpError(400, 'Linked tasks must belong to this project.');
     if (body.status === 'Completed') {
       note(body.completionEvidence);
-      if (tasks.some(task => !complete(task.status))) throw httpError(409, 'Complete the linked tasks before accepting this milestone.');
+      if (tasks.some(task => !['completed', 'done'].includes(String(task.status).toLowerCase()))) throw httpError(409, 'Complete the linked tasks before accepting this milestone.');
     }
     const fields = { projectId: project.id, title: body.title.trim(), dueDate: body.dueDate, status: body.status || 'Planned', taskIds, completionEvidence: body.completionEvidence || '', completedAt: body.status === 'Completed' ? (existing?.completedAt || new Date()) : null };
     const milestone = existing ? await existing.update(fields, { transaction }) : await Milestone.create({ ...fields, id: 'milestone_' + randomUUID() }, { transaction });
@@ -183,9 +184,10 @@ router.put('/workspaces/:workspaceId/capacity/:userId', route(async (req, res) =
   const member = await WorkspaceMember.findOne({ where: { workspace_id: req.workspace.id, user_id: req.params.userId, status: 'active' } });
   if (!member) throw httpError(404, 'Active member not found.');
   const hours = Number(req.body.weeklyCapacityHours);
-  const dates = req.body.unavailableDates || [];
-  if (!Number.isFinite(hours) || hours < 0 || hours > 80 || !Array.isArray(dates) || dates.length > 366 || dates.some(d => !validDate(d))) throw httpError(400, 'Capacity must be 0–80 hours per week; leave dates must use YYYY-MM-DD.');
+  const dates = req.body.unavailableDates === undefined ? [] : req.body.unavailableDates;
+  if (req.body.weeklyCapacityHours == null || req.body.weeklyCapacityHours === '' || typeof req.body.weeklyCapacityHours === 'boolean' || !Number.isFinite(hours) || hours < 0 || hours > 80 || !Array.isArray(dates) || dates.length > 366 || dates.some(d => !validDate(d))) throw httpError(400, 'Capacity must be 0–80 hours per week; leave dates must use YYYY-MM-DD.');
   const user = await User.findByPk(req.params.userId);
+  if (!user) throw httpError(404, 'Active member account not found.');
   await withTransaction(async transaction => {
     await user.update({ weeklyCapacityHours: hours, unavailableDates: [...new Set(dates)] }, { transaction });
     await AuditLog.create({ id: 'audit_' + randomUUID(), timestamp: new Date().toISOString(), userId: req.user.id, actionType: 'UPDATE_CAPACITY', entity: 'User (' + user.id + ')', detail: 'Weekly capacity: ' + hours + 'h; unavailable dates: ' + dates.join(', ') }, { transaction });

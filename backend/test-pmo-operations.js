@@ -100,7 +100,12 @@ async function main() {
     check((await request('/budget/p1', 'PUT', { spent: 250 }, 'pmo')).status === 200 && Number((await m.Project.findByPk('p1')).spent) === 250, 'Budget and report spending remain synchronized');
     const risk = await request('/risks', 'POST', { projectId: 'p1', title: 'Delivery dependency', probability: 1, impact: 1, ownerId: 'manager', mitigation: 'Track the dependency.', reviewDate: '2026-10-09' });
     check(risk.data.score === 10, 'Risk scores consistently use the 0–10 scale');
+    check((await request('/projects/p1', 'PUT', { progress: 37 })).status === 200, 'Manager sets manual progress for reports');
+    check((await request('/projects/p1', 'PUT', { progress: 50 }, 'leader')).status === 403, 'Leadership cannot change manual progress');
+    await request('/tasks/t2', 'PUT', { progress: 80 });
+    check((await m.Project.findByPk('p1')).progress === 37, 'Task progress does not override the manually recorded project percentage');
     const report = await createReport(w1.id, 'manager', new Date(), true);
+    check(report.snapshot.projects.find(p => p.id === 'p1').progress === 37, 'New report uses manual project progress rather than task averages');
     const snapshot = JSON.stringify(report.snapshot);
     check(report.snapshot.totals.spent === 250 && report.snapshot.projects.every(p => p.id === 'p1'), 'Saved report reflects actual scoped delivery and spending');
     check((await createReport(w1.id, null, new Date(), true)).id === report.id, 'Weekly automation produces only one draft per week');

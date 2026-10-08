@@ -126,6 +126,33 @@ async function main() {
     check(oversightProject.data.pmoId === null && !oversightProject.data.teamIds.includes('pmo'), 'Nonmember PMO is not silently assigned to project ownership or team');
     check((await request('/api/projects', 'POST', { name: 'Invalid owner', workspace_id: workspace.id, pmoId: 'pmo' }, 'pmo')).status === 400, 'Explicit nonmember project assignments still fail validation');
     check(!await m.WorkspaceMember.findOne({ where: { workspace_id: workspace.id, user_id: 'pmo' } }), 'Project creation does not silently enroll a PMO into another workspace');
+    await m.Project.update({ managerId: 'manager' }, { where: { id: 'delivery' } });
+    const budgetSave = await request('/api/budget/delivery', 'PUT', { total: 1000, spent: 200, monthlyBurn: 50, categories: { development: 1000 } });
+    check(budgetSave.status === 200 && Number(budgetSave.data.spent) === 200, 'Assigned manager can save a missing budget ledger');
+    check(Number((await m.Project.findByPk('delivery')).spent) === 200, 'Budget updates synchronize recorded project spend');
+    check((await request('/api/budget/delivery', 'PUT', { spent: 300 }, 'peer')).status === 403, 'A peer manager cannot change another managers budget');
+    check((await request('/api/budget/delivery', 'PUT', { monthlyBurn: -1 })).status === 400, 'Negative monthly burn is rejected');
+    check((await request('/api/budget/delivery', 'PUT', { projectId: 'private' }, 'pmo')).status === 400, 'Budget updates cannot replace project identity');
+    await m.Project.update({ baselineCapturedAt: new Date() }, { where: { id: 'delivery' } });
+    check((await request('/api/budget/delivery', 'PUT', { total: 1200 }, 'pmo')).status === 409, 'Approved budget increases require Change Control');
+    check((await request('/api/budget/delivery', 'PUT', { spent: 300 }, 'pmo')).status === 200, 'Baseline protection still allows recording actual spend');
+    check((await request('/api/projects/delivery', 'PUT', { spent: 400 })).status === 200, 'Project editing can save spent independently of its approved budget');
+    check(Number((await m.BudgetAllocation.findOne({ where: { projectId: 'delivery' } })).spent) === 400, 'Project spent is synchronized back to its ledger');
+    const originalBudgetAudit = m.AuditLog.create;
+    m.AuditLog.create = async () => { throw new Error('Simulated budget audit failure'); };
+    try { check((await request('/api/budget/delivery', 'PUT', { spent: 500 }, 'pmo')).status === 500, 'An audit failure rejects the budget save'); }
+    finally { m.AuditLog.create = originalBudgetAudit; }
+    check(Number((await m.Project.findByPk('delivery')).spent) === 400 && Number((await m.BudgetAllocation.findOne({ where: { projectId: 'delivery' } })).spent) === 400, 'Failed saves roll back both project and ledger spend');
+    check((await request('/api/projects/delivery', 'PUT', { progress: 35 }, 'pmo')).status === 200, 'PMO can manually set project progress');
+    check((await request('/api/projects/delivery', 'PUT', { progress: 60 })).status === 200, 'Manager can manually set project progress');
+    check((await request('/api/projects/delivery')).data.progress === 60, 'Saved progress survives a fresh API read');
+    check((await request('/api/projects/delivery', 'PUT', { progress: 90 }, 'employee')).status === 403, 'Team members cannot change project progress');
+    for (const progress of [-1, 101, null, '', true, 12.5]) check((await request('/api/projects/delivery', 'PUT', { progress }, 'pmo')).status === 400, 'Invalid manual progress rejected');
+    check((await request('/api/projects/private', 'PUT', { progress: 80 })).status === 403, 'Project progress updates retain workspace access checks');
+    const projectAudit = m.AuditLog.create; m.AuditLog.create = async () => { throw new Error('Simulated progress audit failure'); };
+    try { check((await request('/api/projects/delivery', 'PUT', { progress: 70 }, 'pmo')).status === 500, 'Failed audit rejects manual progress change'); }
+    finally { m.AuditLog.create = projectAudit; }
+    check((await m.Project.findByPk('delivery')).progress === 60, 'Failed progress save rolls back to previous percentage');
     check((await require('./services/schema').schemaDrift()).length === 0, 'The isolated schema matches every model');
     console.log('PASS: ' + checks + ' server security and data integrity assertions.');
   } finally {
