@@ -1,3 +1,4 @@
+import { formatRupees } from '../utils/currency.js';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
@@ -30,7 +31,7 @@ import {
   Plus,
   TrendingUp,
   AlertTriangle,
-  DollarSign
+  IndianRupee
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 
@@ -745,7 +746,7 @@ export default function WorkspaceDetail() {
                   <div style={{ paddingTop: '10px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11.5px', color: 'var(--text-muted)' }}>
                     <span>{p.taskCount || 0} tasks ({p.completedTaskCount || 0} done)</span>
                     <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                      ${((p.budget || 0) / 1000).toFixed(0)}k budget
+                      {formatRupees(p.budget, { unit: 'lakh' })} budget
                     </span>
                   </div>
                 </div>
@@ -836,14 +837,14 @@ export default function WorkspaceDetail() {
                 <SpotlightCard className="metric-card">
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span className="metric-label">Total Budget</span>
-                    <DollarSign size={16} style={{ color: 'var(--brand-primary)' }} />
+                    <IndianRupee size={16} style={{ color: 'var(--brand-primary)' }} />
                   </div>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
                     <span className="metric-value">
-                      ${(reports.totalBudget / 1000000).toFixed(2)}M
+                      {formatRupees(reports.totalBudget, { unit: 'crore', decimals: 2 })}
                     </span>
                     <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                      ${(reports.totalSpent / 1000000).toFixed(2)}M spent
+                      {formatRupees(reports.totalSpent, { unit: 'crore', decimals: 2 })} spent
                     </span>
                   </div>
                   <div className="metric-progress-track">

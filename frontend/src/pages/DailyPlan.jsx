@@ -705,16 +705,15 @@ export default function DailyPlan() {
         </div>
 
         {/* Completion Ring */}
-        <div style={{
+        <div className="daily-completion-summary" style={{
           flexShrink: 0, display: 'flex', alignItems: 'center', gap: '16px',
           padding: '16px 22px', borderRadius: '16px',
-          backgroundColor: 'rgba(16, 21, 30, 0.75)', border: '1px solid rgba(255, 255, 255, 0.08)',
-          backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
-          boxShadow: '0 6px 20px rgba(0,0,0,0.35)'
+          backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)',
+          backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)'
         }}>
           <div style={{ position: 'relative', width: '64px', height: '64px' }}>
             <svg width="64" height="64" viewBox="0 0 64 64">
-              <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255, 255, 255, 0.08)" strokeWidth="6" />
+              <circle cx="32" cy="32" r="26" fill="none" stroke="var(--bg-subtle)" strokeWidth="6" />
               <circle cx="32" cy="32" r="26" fill="none"
                 stroke="var(--brand-primary)"
                 strokeWidth="6"

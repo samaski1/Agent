@@ -1,7 +1,8 @@
+import { formatRupees } from '../utils/currency.js';
 import { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { getPortfolioMetrics } from '../utils/aiEngine';
-import { DollarSign, TrendingUp, AlertTriangle, Edit2, Flame, Activity } from 'lucide-react';
+import { IndianRupee, TrendingUp, AlertTriangle, Edit2, Flame, Activity } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import {
   Dialog,
@@ -110,10 +111,10 @@ export default function Budget() {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Total Allocated</span>
-            <DollarSign size={16} style={{ color: 'var(--brand-primary)' }} />
+            <IndianRupee size={16} style={{ color: 'var(--brand-primary)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value">₹{(totalAllocated / 10000000).toFixed(2)} Cr</span>
+            <span className="metric-value">{formatRupees(totalAllocated, { unit: 'crore', decimals: 2 })}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>pool</span>
           </div>
           <div className="metric-progress-track">
@@ -127,7 +128,7 @@ export default function Budget() {
             <TrendingUp size={16} style={{ color: 'var(--info)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value">₹{(totalSpent / 10000000).toFixed(2)} Cr</span>
+            <span className="metric-value">{formatRupees(totalSpent, { unit: 'crore', decimals: 2 })}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>executed</span>
           </div>
           <div className="metric-progress-track">
@@ -156,7 +157,7 @@ export default function Budget() {
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
             <span className="metric-value" style={{ color: 'var(--danger)' }}>
-              ₹{(totalMonthlyBurn / 100000).toFixed(1)} L/mo
+              {formatRupees(totalMonthlyBurn, { unit: 'lakh' })}/month
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>rate</span>
           </div>
@@ -211,7 +212,7 @@ export default function Budget() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
                   <span style={{ color: 'var(--text-secondary)' }}>Budget Outlay</span>
                   <span style={{ fontFamily: 'var(--font-mono)' }}>
-                    INR {(budget.spent / 100000).toFixed(1)}L spent / {(budget.total / 100000).toFixed(1)}L ({spentPct}%)
+                    {formatRupees(budget.spent, { unit: 'lakh' })} spent / {formatRupees(budget.total, { unit: 'lakh' })} ({spentPct}%)
                   </span>
                 </div>
                 <div className="progress-bar" style={{ height: '6px' }}>
@@ -240,7 +241,7 @@ export default function Budget() {
                     }}>
                       <span style={{ fontSize: '9px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{cat}</span>
                       <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
-                        INR {(budget.categories[cat] / 100000).toFixed(1)}L
+                        {formatRupees(budget.categories[cat], { unit: 'lakh' })}
                       </span>
                     </div>
                   ))}
@@ -268,7 +269,7 @@ export default function Budget() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', margin: '16px 0' }}>
               <div className="grid-2">
                 <div className="form-group">
-                  <label className="form-label">Total Allocation (INR)</label>
+                  <label className="form-label">Total Allocation (₹)</label>
                   <input 
                     type="number" 
                     className="form-input" 
@@ -278,7 +279,7 @@ export default function Budget() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Spent (INR)</label>
+                  <label className="form-label">Spent (₹)</label>
                   <input 
                     type="number" 
                     className="form-input" 
@@ -290,7 +291,7 @@ export default function Budget() {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Monthly Burn Rate (INR)</label>
+                <label className="form-label">Monthly Burn Rate (₹)</label>
                 <input 
                   type="number" 
                   className="form-input" 

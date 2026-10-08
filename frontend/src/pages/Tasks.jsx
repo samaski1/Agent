@@ -88,14 +88,14 @@ export default function Tasks() {
           gap: '4px',
           padding: '2px 7px',
           borderRadius: '9999px',
-          backgroundColor: 'rgba(239, 68, 68, 0.12)',
-          border: '1px solid rgba(239, 68, 68, 0.3)',
-          color: '#ef4444',
+          backgroundColor: 'var(--danger-dim)',
+          border: '1px solid var(--danger-border)',
+          color: 'var(--danger)',
           fontSize: '9.5px',
           fontFamily: 'var(--font-mono)',
           fontWeight: 700
         }}>
-          <span style={{ width: '4.5px', height: '4.5px', borderRadius: '50%', backgroundColor: '#ef4444', boxShadow: '0 0 5px #ef4444' }} />
+          <span style={{ width: '4.5px', height: '4.5px', borderRadius: '50%', backgroundColor: 'var(--danger)', boxShadow: '0 0 5px #ef4444' }} />
           CRITICAL
         </span>
       );
@@ -108,14 +108,14 @@ export default function Tasks() {
           gap: '4px',
           padding: '2px 7px',
           borderRadius: '9999px',
-          backgroundColor: 'rgba(245, 158, 11, 0.12)',
-          border: '1px solid rgba(245, 158, 11, 0.3)',
-          color: '#f59e0b',
+          backgroundColor: 'var(--warning-dim)',
+          border: '1px solid var(--warning-border)',
+          color: 'var(--warning)',
           fontSize: '9.5px',
           fontFamily: 'var(--font-mono)',
           fontWeight: 600
         }}>
-          <span style={{ width: '4.5px', height: '4.5px', borderRadius: '50%', backgroundColor: '#f59e0b', boxShadow: '0 0 4px #f59e0b' }} />
+          <span style={{ width: '4.5px', height: '4.5px', borderRadius: '50%', backgroundColor: 'var(--warning)', boxShadow: '0 0 4px #f59e0b' }} />
           HIGH
         </span>
       );
@@ -128,14 +128,14 @@ export default function Tasks() {
           gap: '4px',
           padding: '2px 7px',
           borderRadius: '9999px',
-          backgroundColor: 'rgba(134, 188, 37, 0.12)',
-          border: '1px solid rgba(134, 188, 37, 0.3)',
-          color: '#86bc25',
+          backgroundColor: 'var(--brand-dim)',
+          border: '1px solid var(--brand-border)',
+          color: 'var(--brand-primary)',
           fontSize: '9.5px',
           fontFamily: 'var(--font-mono)',
           fontWeight: 600
         }}>
-          <span style={{ width: '4.5px', height: '4.5px', borderRadius: '50%', backgroundColor: '#86bc25', boxShadow: '0 0 5px #86bc25' }} />
+          <span style={{ width: '4.5px', height: '4.5px', borderRadius: '50%', backgroundColor: 'var(--brand-primary)', boxShadow: '0 0 5px #86bc25' }} />
           MED
         </span>
       );
@@ -147,25 +147,25 @@ export default function Tasks() {
         gap: '4px',
         padding: '2px 7px',
         borderRadius: '9999px',
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
-        color: '#94a3b8',
+        backgroundColor: 'var(--bg-elevated)',
+        border: '1px solid var(--border)',
+        color: 'var(--text-muted)',
         fontSize: '9.5px',
         fontFamily: 'var(--font-mono)',
         fontWeight: 500
       }}>
-        <span style={{ width: '4.5px', height: '4.5px', borderRadius: '50%', backgroundColor: '#94a3b8' }} />
+        <span style={{ width: '4.5px', height: '4.5px', borderRadius: '50%', backgroundColor: 'var(--text-muted)' }} />
         {priority ? priority.toUpperCase() : 'LOW'}
       </span>
     );
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', height: '100%' }}>
+    <div className="task-board-page" style={{ display: 'flex', flexDirection: 'column', gap: '16px', height: '100%' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em', color: '#ffffff' }}>Task Board</h1>
+          <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>Task Board</h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>Track deliverables across workflow stages. Drag and drop cards to update status.</p>
         </div>
         {currentUser?.role !== 'Team Member' && (
@@ -178,7 +178,7 @@ export default function Tasks() {
               padding: '7px 15px',
               borderRadius: '8px',
               backgroundColor: 'var(--brand-primary, #86bc25)',
-              border: '1px solid #98d12b',
+              border: '1px solid var(--brand-primary-hover)',
               color: '#0c1505',
               fontSize: '12px',
               fontWeight: 600,
@@ -210,9 +210,9 @@ export default function Tasks() {
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '10px 14px',
-        border: '1px solid rgba(255, 255, 255, 0.07)',
+        border: '1px solid var(--border)',
         borderRadius: '12px',
-        backgroundColor: 'rgba(14, 19, 28, 0.7)',
+        backgroundColor: 'var(--bg-surface)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)'
       }}>
@@ -222,8 +222,8 @@ export default function Tasks() {
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            backgroundColor: 'rgba(255, 255, 255, 0.04)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
             borderRadius: '8px',
             padding: '5px 10px',
             width: '210px'
@@ -238,7 +238,7 @@ export default function Tasks() {
                 background: 'transparent',
                 border: 'none',
                 outline: 'none',
-                color: '#ffffff',
+                color: 'var(--text-primary)',
                 fontSize: '11.5px',
                 width: '100%'
               }}
@@ -261,9 +261,9 @@ export default function Tasks() {
                 padding: '4px 8px',
                 fontSize: '11.5px',
                 borderRadius: '7px',
-                backgroundColor: 'rgba(255, 255, 255, 0.04)',
-                borderColor: selectedProject !== 'All' ? 'rgba(134, 188, 37, 0.5)' : 'rgba(255, 255, 255, 0.08)',
-                color: selectedProject !== 'All' ? '#ffffff' : 'var(--text-secondary)'
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: selectedProject !== 'All' ? 'var(--brand-border)' : 'var(--border)',
+                color: selectedProject !== 'All' ? 'var(--text-primary)' : 'var(--text-secondary)'
               }}
               value={selectedProject}
               onChange={(e) => setSelectedProject(e.target.value)}
@@ -283,9 +283,9 @@ export default function Tasks() {
                 padding: '4px 8px',
                 fontSize: '11.5px',
                 borderRadius: '7px',
-                backgroundColor: 'rgba(255, 255, 255, 0.04)',
-                borderColor: selectedPriority !== 'All' ? 'rgba(134, 188, 37, 0.5)' : 'rgba(255, 255, 255, 0.08)',
-                color: selectedPriority !== 'All' ? '#ffffff' : 'var(--text-secondary)'
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: selectedPriority !== 'All' ? 'var(--brand-border)' : 'var(--border)',
+                color: selectedPriority !== 'All' ? 'var(--text-primary)' : 'var(--text-secondary)'
               }}
               value={selectedPriority}
               onChange={(e) => setSelectedPriority(e.target.value)}
@@ -306,9 +306,9 @@ export default function Tasks() {
                 padding: '4px 8px',
                 fontSize: '11.5px',
                 borderRadius: '7px',
-                backgroundColor: 'rgba(255, 255, 255, 0.04)',
-                borderColor: selectedAssignee !== 'All' ? 'rgba(134, 188, 37, 0.5)' : 'rgba(255, 255, 255, 0.08)',
-                color: selectedAssignee !== 'All' ? '#ffffff' : 'var(--text-secondary)'
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: selectedAssignee !== 'All' ? 'var(--brand-border)' : 'var(--border)',
+                color: selectedAssignee !== 'All' ? 'var(--text-primary)' : 'var(--text-secondary)'
               }}
               value={selectedAssignee}
               onChange={(e) => setSelectedAssignee(e.target.value)}
@@ -330,7 +330,7 @@ export default function Tasks() {
               }}
               style={{
                 background: 'transparent',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
+                border: '1px solid var(--border)',
                 borderRadius: '6px',
                 padding: '3px 8px',
                 fontSize: '11px',
@@ -370,10 +370,10 @@ export default function Tasks() {
                     width: '6px', 
                     height: '6px', 
                     borderRadius: '50%',
-                    backgroundColor: col === 'In Progress' ? '#86bc25' :
-                                     col === 'Completed' ? '#10b981' :
-                                     col === 'Blocked' ? '#ef4444' :
-                                     col === 'Review' ? '#f59e0b' : '#71717a',
+                    backgroundColor: col === 'In Progress' ? 'var(--brand-primary)' :
+                                     col === 'Completed' ? 'var(--success)' :
+                                     col === 'Blocked' ? 'var(--danger)' :
+                                     col === 'Review' ? 'var(--warning)' : '#71717a',
                     boxShadow: col === 'In Progress' ? '0 0 8px #86bc25' :
                                col === 'Completed' ? '0 0 8px #10b981' :
                                col === 'Blocked' ? '0 0 8px #ef4444' : 'none'
@@ -391,10 +391,10 @@ export default function Tasks() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     padding: '36px 16px',
-                    border: '1px dashed rgba(255, 255, 255, 0.07)',
+                    border: '1px dashed var(--border)',
                     borderRadius: '10px',
                     margin: '4px 0',
-                    backgroundColor: 'rgba(255, 255, 255, 0.01)',
+                    backgroundColor: 'var(--bg-elevated)',
                     color: 'var(--text-muted)',
                     gap: '4px'
                   }}>
@@ -432,11 +432,11 @@ export default function Tasks() {
                           fontSize: '10px',
                           fontFamily: 'var(--font-mono)',
                           fontWeight: 600,
-                          color: '#94a3b8',
+                          color: 'var(--text-muted)',
                           padding: '1px 6px',
                           borderRadius: '4px',
-                          backgroundColor: 'rgba(255, 255, 255, 0.04)',
-                          border: '1px solid rgba(255, 255, 255, 0.07)'
+                          backgroundColor: 'var(--bg-elevated)',
+                          border: '1px solid var(--border)'
                         }}>
                           {proj ? proj.code : 'IND'}
                         </span>
@@ -444,17 +444,17 @@ export default function Tasks() {
 
                       {/* Lightweight Deloitte Green Progress Bar */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '6px', marginBottom: '10px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: '#94a3b8' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: 'var(--text-muted)' }}>
                           <span>Progress</span>
-                          <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#ffffff' }}>{task.progress || 0}%</span>
+                          <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-primary)' }}>{task.progress || 0}%</span>
                         </div>
-                        <div style={{ width: '100%', height: '4px', backgroundColor: 'rgba(255, 255, 255, 0.06)', borderRadius: '9999px', overflow: 'hidden' }}>
+                        <div style={{ width: '100%', height: '4px', backgroundColor: 'var(--bg-subtle)', borderRadius: '9999px', overflow: 'hidden' }}>
                           <div 
                             style={{ 
                               width: `${task.progress || 0}%`,
                               height: '100%',
                               borderRadius: '9999px',
-                              background: (task.progress || 0) === 100 ? '#10b981' : task.status === 'Blocked' ? '#ef4444' : 'linear-gradient(90deg, #86bc25, #98d12b)',
+                              background: (task.progress || 0) === 100 ? 'var(--success)' : task.status === 'Blocked' ? 'var(--danger)' : 'linear-gradient(90deg, var(--brand-primary), var(--brand-primary-hover))',
                               boxShadow: task.status === 'Blocked' ? '0 0 8px rgba(239, 68, 68, 0.4)' : '0 0 8px rgba(134, 188, 37, 0.4)',
                               transition: 'width 0.3s ease'
                             }} 
@@ -462,7 +462,7 @@ export default function Tasks() {
                         </div>
                       </div>
 
-                      <div className="kanban-card-footer" style={{ borderTop: '1px solid rgba(255, 255, 255, 0.05)', paddingTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div className="kanban-card-footer" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <div className="avatar ring-1 ring-[var(--border)]" style={{ width: '22px', height: '22px', fontSize: '9px', fontWeight: 600 }}>
                             {user ? user.avatar : '?'}
@@ -475,8 +475,8 @@ export default function Tasks() {
                         <span style={{ 
                           fontSize: '10px', 
                           fontFamily: 'var(--font-mono)',
-                          color: isOverdue ? '#ef4444' : 'var(--text-muted)',
-                          backgroundColor: isOverdue ? 'rgba(239, 68, 68, 0.1)' : 'transparent',
+                          color: isOverdue ? 'var(--danger)' : 'var(--text-muted)',
+                          backgroundColor: isOverdue ? 'var(--danger-dim)' : 'transparent',
                           padding: isOverdue ? '1px 5px' : '0',
                           borderRadius: '4px',
                           display: 'flex',

@@ -1,3 +1,4 @@
+import { formatRupees } from '../utils/currency.js';
 import { useState, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
@@ -143,43 +144,44 @@ export default function ProjectDetail() {
           </SpotlightCard>
 
           {/* AI Forecast & Planning Audit Panel */}
-          <SpotlightCard className="p-4 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] flex flex-col gap-3">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: 'var(--brand-primary)' }}>
+          <SpotlightCard className="project-forecast">
+            <div className="project-forecast-title">
               <Sparkles size={16} style={{ color: 'var(--brand-primary)' }} />
               <span>AI FORECAST & PLANNING AUDIT</span>
             </div>
+            <p className="project-forecast-note">Indicative estimates based on recorded progress, task status and schedule.</p>
             
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', margin: '4px 0' }}>
+            <div className="project-forecast-metrics">
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>COMPLETION PROBABILITY</span>
+                <span className="project-forecast-label">ON-TIME COMPLETION ESTIMATE</span>
                 <span style={{ fontSize: '20px', fontWeight: 700, color: planningInsights.completionProbability > 70 ? 'var(--success)' : planningInsights.completionProbability > 50 ? 'var(--warning)' : 'var(--danger)', fontFamily: 'var(--font-mono)' }}>
                   {planningInsights.completionProbability}%
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>PREDICTED COMPLETION</span>
+                <span className="project-forecast-label">ESTIMATED COMPLETION</span>
                 <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', marginTop: '4px' }}>
-                  {planningInsights.estimatedCompletionDate}
+                  {planningInsights.estimatedCompletionDate ? new Date(`${planningInsights.estimatedCompletionDate.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not available'}
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>DELAY RISK INDEX</span>
-                <span style={{ fontSize: '20px', fontWeight: 700, color: riskPrediction.delayProbability > 50 ? 'var(--danger)' : 'var(--success)', fontFamily: 'var(--font-mono)' }}>
+                <span className="project-forecast-label">DELAY RISK INDEX</span>
+                <span style={{ fontSize: '20px', fontWeight: 700, color: riskPrediction.delayProbability > 50 ? 'var(--danger)' : riskPrediction.delayProbability > 30 ? 'var(--warning)' : 'var(--success)', fontFamily: 'var(--font-mono)' }}>
                   {riskPrediction.delayProbability}%
                 </span>
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
+            <div className="project-forecast-details">
               <div>
-                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>Early Warning Signals</div>
-                <ul style={{ paddingLeft: '14px', margin: 0, display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                <h3>Early Warning Signals</h3>
+                <ul>
                   {riskPrediction.reasons.map((r, idx) => <li key={idx}>{r}</li>)}
                 </ul>
               </div>
               <div>
-                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>AI Recommended Strategy</div>
-                <ul style={{ paddingLeft: '14px', margin: 0, display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                <h3>Recommended Actions</h3>
+                <ul>
                   {planningInsights.recommendations.map((r, idx) => <li key={idx}>{r}</li>)}
                 </ul>
               </div>
@@ -344,7 +346,7 @@ export default function ProjectDetail() {
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
                 <span>Budget Spent Utilizations</span>
                 <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
-                  INR {projectBudget.spent / 100000} Lakhs / {projectBudget.total / 100000} Lakhs
+                  {formatRupees(projectBudget.spent, { unit: 'lakh' })} / {formatRupees(projectBudget.total, { unit: 'lakh' })}
                 </span>
               </div>
               <div className="progress-bar" style={{ height: '8px' }}>
@@ -362,7 +364,7 @@ export default function ProjectDetail() {
               <div key={cat} className="metric-card">
                 <span className="metric-label" style={{ textTransform: 'capitalize' }}>{cat}</span>
                 <span className="metric-value" style={{ fontSize: '14px' }}>
-                  INR {projectBudget.categories[cat] / 100000}L
+                  {formatRupees(projectBudget.categories[cat], { unit: 'lakh' })}
                 </span>
               </div>
             ))}

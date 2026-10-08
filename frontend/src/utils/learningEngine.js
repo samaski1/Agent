@@ -515,6 +515,16 @@ export function recommendBestResource(task, history = [], users = [], _project =
  * 5. Intelligent Planning Support
  * Predicts project risk level and completion probabilities.
  */
+function getProjectScheduleGap(project) {
+  const start = new Date(project.startDate);
+  const end = new Date(project.endDate);
+  const progress = Number(project.progress);
+  const today = new Date();
+  if (!project.startDate || !project.endDate || project.progress == null || !Number.isFinite(progress) || !(end > start) || today <= start) return 0;
+  const elapsedRatio = Math.min((today - start) / (end - start), 1);
+  return Math.max(0, elapsedRatio * 100 - Math.min(100, Math.max(0, progress)));
+}
+
 export function getProjectPlanningInsights(project, tasks = [], _users = [], _history = []) {
   if (!project) return { completionProbability: 50, riskLevel: 'Medium', estimatedCompletionDate: '', recommendations: [] };
 
@@ -531,17 +541,10 @@ export function getProjectPlanningInsights(project, tasks = [], _users = [], _hi
     probability -= (overdue / totalTasks) * 35;
   }
 
-  // Deduct based on budget vs timeline elapsed
-  const today = new Date();
-  const start = new Date(project.startDate);
+  // Compare recorded progress with the elapsed schedule in both forecast views.
   const end = new Date(project.endDate);
-  if (today > start && end > start) {
-    const elapsedRatio = Math.min((today - start) / (end - start), 1);
-    const progressDiff = (elapsedRatio * 100) - project.progress;
-    if (progressDiff > 10) {
-      probability -= progressDiff * 0.7;
-    }
-  }
+  const scheduleGap = getProjectScheduleGap(project);
+  if (scheduleGap > 10) probability -= scheduleGap * 0.7;
 
   probability = Math.round(Math.max(15, Math.min(98, probability)));
 
@@ -551,8 +554,8 @@ export function getProjectPlanningInsights(project, tasks = [], _users = [], _hi
   else if (probability < 75) riskLevel = 'Medium';
 
   // Estimate completion date based on velocity
-  let estimatedCompletionDate = project.endDate;
-  if (probability < 80) {
+  let estimatedCompletionDate = project.endDate && Number.isFinite(end.getTime()) ? end.toISOString().split('T')[0] : '';
+  if (probability < 80 && estimatedCompletionDate) {
     const extensionDays = Math.round((100 - probability) * 0.8);
     const estDate = new Date(end);
     estDate.setDate(estDate.getDate() + extensionDays);
@@ -568,10 +571,10 @@ export function getProjectPlanningInsights(project, tasks = [], _users = [], _hi
     recommendations.push(`Reassign or allocate additional support to the ${overdue} overdue task(s).`);
   }
   if (probability < 70) {
-    recommendations.push('Add one senior backend or fullstack engineer to accelerate current feature delivery.');
-    recommendations.push('Negotiate minor scope reduction of 2-3 low-priority backlog deliverables.');
+    recommendations.push('Review remaining effort and available team capacity with the project owner; agree a recovery plan.');
+    recommendations.push('If the recovery plan changes scope or dates, submit it through change control for approval.');
   } else {
-    recommendations.push('Continue with the current sprint plan. Maintain continuous async updates to verify API checkpoints.');
+    recommendations.push('Maintain the delivery plan and keep task progress, effort and deadlines current.');
   }
 
   return {
@@ -629,6 +632,13 @@ export function predictProjectRisks(project, tasks = [], history = []) {
   const reasons = [];
   const recommendations = [];
 
+  const scheduleGap = getProjectScheduleGap(project);
+  if (scheduleGap > 10) {
+    score += scheduleGap * 0.7;
+    reasons.push(`Recorded progress is ${Math.round(scheduleGap)} percentage points behind the elapsed project schedule.`);
+    recommendations.push('Review the remaining work and agree a recovery plan with the project owner.');
+  }
+
   // 1. Analyze task blockers
   if (blocked.length > 0) {
     score += blocked.length * 15;
@@ -660,11 +670,11 @@ export function predictProjectRisks(project, tasks = [], history = []) {
     recommendations.push('Apply a 15% contingency buffer to all future estimation models.');
   }
 
-  const delayProbability = Math.min(95, Math.max(5, score));
+  const delayProbability = Math.round(Math.min(95, Math.max(5, score)));
 
   return {
     delayProbability,
-    reasons: reasons.length ? reasons : ['No critical risk factors identified. Project velocity is stable.'],
+    reasons: reasons.length ? reasons : ['No blockers, overdue tasks or schedule slippage detected in recorded data.'],
     recommendations: recommendations.length ? recommendations : ['Maintain current progress monitoring schedule.']
   };
 }

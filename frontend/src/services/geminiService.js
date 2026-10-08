@@ -584,7 +584,7 @@ Analyze the content intelligently and proactively assist the user:
 - Propose or execute relevant workflows (such as scheduling meetings and setting reminders).
 - Answer user questions, synthesize summaries/briefs, and extract key insights.
 
-Important context: Refer to the CURRENT SYSTEM DATE AND TIME system message for today's exact date. All operations happen in INR.
+Important context: Refer to the CURRENT SYSTEM DATE AND TIME system message for today's exact date. All monetary amounts are Indian rupees (INR); display them with ₹ and Indian number grouping. Use lakh or crore when abbreviating large amounts.
 Keep your output structured, clear, and focused on executive action.
 `;
 

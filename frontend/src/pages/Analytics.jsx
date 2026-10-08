@@ -1,3 +1,4 @@
+import { formatRupees } from '../utils/currency.js';
 import { useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { getPortfolioMetrics } from '../utils/aiEngine';
@@ -10,7 +11,7 @@ import {
   ChartContainer, ChartTooltip, ChartTooltipContent 
 } from '../components/ui/chart';
 import { 
-  DollarSign, Users, Award, 
+  IndianRupee, Users, Award,
   Activity, Sparkles
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
@@ -147,10 +148,10 @@ export default function Analytics() {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Allocated Capital</span>
-            <DollarSign size={16} style={{ color: 'var(--brand-primary)' }} />
+            <IndianRupee size={16} style={{ color: 'var(--brand-primary)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value">₹{totalAllocatedLakhs.toFixed(1)}L</span>
+            <span className="metric-value">{formatRupees(totalAllocatedLakhs * 100000, { unit: 'lakh' })}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
               across {projects.length} programs
             </span>
@@ -168,7 +169,7 @@ export default function Analytics() {
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
             <span className="metric-value" style={{ color: metrics.budgetPct > 90 ? 'var(--danger)' : 'inherit' }}>
-              ₹{totalSpentLakhs.toFixed(1)}L
+              {formatRupees(totalSpentLakhs * 100000, { unit: 'lakh' })}
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
               {metrics.budgetPct}% utilized
@@ -234,15 +235,15 @@ export default function Analytics() {
         <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>Budget Execution by Program</h2>
-            <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Allocated funds vs actual spend in INR Lakhs</p>
+            <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Allocated funds vs actual spend in ₹ lakh</p>
           </div>
           <div style={{ height: '240px', width: '100%' }}>
             <ChartContainer id="budget-chart" config={budgetConfig} style={{ width: '100%', height: '100%' }} className="aspect-auto h-full w-full">
               <BarChart data={budgetSpendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="name" />
-                <YAxis unit="L" />
-                <ChartTooltip content={<ChartTooltipContent />} />
+                <YAxis tickFormatter={value => formatRupees(value * 100000, { unit: 'lakh', decimals: 0 })} width={90} />
+                <ChartTooltip content={<ChartTooltipContent formatter={(value, name) => <><span>{name === 'budget' ? 'Allocated' : name === 'spent' ? 'Spent' : 'Burn'}</span><strong>{formatRupees(value * 100000, { unit: 'lakh' })}</strong></>} />} />
                 <Bar dataKey="budget" fill="var(--brand-primary)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                 <Bar dataKey="spent" fill="#a3e635" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
@@ -379,8 +380,8 @@ export default function Analytics() {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="month" />
-                <YAxis unit="L" />
-                <ChartTooltip content={<ChartTooltipContent />} />
+                <YAxis tickFormatter={value => formatRupees(value * 100000, { unit: 'lakh', decimals: 0 })} width={90} />
+                <ChartTooltip content={<ChartTooltipContent formatter={(value, name) => <><span>{name === 'budget' ? 'Allocated' : name === 'spent' ? 'Spent' : 'Burn'}</span><strong>{formatRupees(value * 100000, { unit: 'lakh' })}</strong></>} />} />
                 <Area type="monotone" dataKey="burn" stroke="var(--brand-primary)" strokeWidth={2} fillOpacity={1} fill="url(#colorBurn)" isAnimationActive={false} />
               </AreaChart>
             </ChartContainer>

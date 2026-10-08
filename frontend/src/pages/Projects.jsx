@@ -1,9 +1,10 @@
+import { formatRupees } from '../utils/currency.js';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp, selectProjects } from '../context/AppContext';
 import { ENABLE_FINANCIAL_METRICS } from '../config/features';
 import CreateProjectModal from '../components/CreateProjectModal';
-import { Plus, Calendar, DollarSign, FolderKanban, Layers, Search, X } from 'lucide-react';
+import { Plus, Calendar, IndianRupee, FolderKanban, Layers, Search, X } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import { ShimmerButton } from '../components/ui/shimmer-button';
 import { VgpuMesh } from '../components/ui/vgpu-mesh';
@@ -272,7 +273,7 @@ export default function Projects() {
                   </span>
                   {ENABLE_FINANCIAL_METRICS ? (
                     <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <DollarSign size={12} /> INR {p.spent / 100000}L spent ({spentPct}%)
+                      <IndianRupee size={12} /> {formatRupees(p.spent, { unit: 'lakh' })} spent ({spentPct}%)
                     </span>
                   ) : (
                     <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>

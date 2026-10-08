@@ -7,6 +7,7 @@
 // Operates on live workspace application state, executing real tools and
 // generating structured, executive-grade governance reports.
 
+import { formatRupees } from '../utils/currency.js';
 import {
   getProjectHealthScore,
   predictProjectDelay,
@@ -65,8 +66,7 @@ async function executeTool(toolHandlers, toolLogs, toolName, args = {}) {
  * Format currency in Lakhs (INR)
  */
 function formatLakhs(amount) {
-  if (amount == null || isNaN(amount)) return 'INR 0';
-  return `INR ${(amount / 100000).toFixed(1)} Lakhs`;
+  return formatRupees(amount, { unit: 'lakh' });
 }
 
 /**
@@ -252,7 +252,7 @@ export async function runEnterpriseHeuristicEngine(chatHistory, appState, toolHa
         `### ✅ New Project Provisioned in Portfolio\n\n` +
         `- **Project Name**: **${projName}**\n` +
         `- **Priority**: **High**\n` +
-        `- **Initial Capital Allocation**: INR 50.0 Lakhs\n` +
+        `- **Initial Capital Allocation**: ₹50.0 lakh\n` +
         `- **Governance Status**: \`Planning\`\n\n` +
         `Project workspace initialized and added to portfolio governance oversight.`,
       toolLogs,
@@ -896,7 +896,7 @@ export async function runEnterpriseHeuristicEngine(chatHistory, appState, toolHa
 
     let markdown = disclaimerBanner;
     markdown += `# 💰 Budget Comptroller & Capital Utilization Audit\n`;
-    markdown += `*Portfolio Financial Governance · All values in INR Lakhs*\n\n`;
+    markdown += `*Portfolio Financial Governance · All values in Indian rupees (₹ lakh)*\n\n`;
 
     let totalAlloc = 0;
     let totalSpent = 0;

@@ -284,7 +284,7 @@ function AIChatLoadingBubble() {
 
         <span style={{ 
           fontSize: '11px', 
-          color: '#a1a1aa', 
+          color: 'var(--text-secondary)',
           fontWeight: 400,
           whiteSpace: 'nowrap',
           overflow: 'hidden',
@@ -307,7 +307,7 @@ function AIChatLoadingBubble() {
         .ai-eq-bar {
           width: 3px;
           border-radius: 2px;
-          background: #fafafa;
+          background: var(--text-primary);
           animation: aiWave 0.9s ease-in-out infinite alternate;
         }
         .bar-1 { height: 8px; animation-delay: 0s; }
@@ -960,7 +960,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
                   marginTop: '10px',
                   padding: '8px 12px',
                   borderRadius: '6px',
-                  backgroundColor: msg.sender === 'user' ? 'rgba(255, 255, 255, 0.1)' : 'var(--bg-elevated)',
+                  backgroundColor: 'var(--bg-elevated)',
                   border: '1px solid var(--border)',
                   maxWidth: '300px',
                   width: 'fit-content'
@@ -1078,7 +1078,7 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
             backgroundColor: 'var(--bg-elevated)',
             borderTop: '1px solid var(--border)'
           }}>
-            <ShieldCheck size={13} style={{ color: '#fafafa', flexShrink: 0 }} />
+            <ShieldCheck size={13} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
             <span>Enterprise offline mode active · Real-time project auditing, risk scans & task mutations running locally.</span>
           </div>
         )}

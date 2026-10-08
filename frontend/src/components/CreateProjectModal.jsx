@@ -208,7 +208,7 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
               </div>
               
               <div className="form-group">
-                <label className="form-label">Budget (INR)</label>
+                <label className="form-label">Budget (₹)</label>
                 <input 
                   type="number" 
                   className="form-input"

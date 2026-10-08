@@ -1,3 +1,4 @@
+import { formatRupees } from './currency.js';
 // Local AI Analytics Calculations for PMO OS
 
 export function getProjectHealthScore(project, projectTasks = []) {
@@ -218,11 +219,11 @@ export function generateAIInsights(projects = [], tasks = [], risks = [], escala
           type: 'budget',
           priority: 'High',
           title: `Budget Threshold Alert: ${p.code}`,
-          detail: `Actual spent is at ${Math.round((p.spent / p.budget) * 100)}% of total INR ${p.budget / 100000} Lakhs budget allocations.`,
+          detail: `Actual spent is at ${Math.round((p.spent / p.budget) * 100)}% of total ${formatRupees(p.budget, { unit: 'lakh' })} budget allocations.`,
           action: 'Perform audit log burn review to identify scope creeps.',
           actionType: 'review_budget',
           projectId: p.id,
-          icon: 'DollarSign'
+          icon: 'IndianRupee'
         });
       }
     });

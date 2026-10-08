@@ -1,3 +1,4 @@
+import { formatRupees } from '../utils/currency.js';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
@@ -15,7 +16,7 @@ import { ENABLE_FINANCIAL_METRICS } from '../config/features';
 import AIActionModal from '../components/AIActionModal';
 import { 
   FolderKanban, AlertTriangle, CheckSquare, Zap, Activity, 
-  ArrowRight, ShieldAlert, Sparkles, DollarSign, CheckCircle2,
+  ArrowRight, ShieldAlert, Sparkles, IndianRupee, CheckCircle2,
   HelpCircle, ThumbsUp, Bell
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
@@ -570,7 +571,7 @@ function ManagerDashboard({ state, dispatch, navigate }) {
                                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
                                     <span style={{ color: 'var(--text-muted)' }}>Budget Status:</span>
                                     <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
-                                      INR {p.spent / 100000}L / {p.budget / 100000}L ({Math.round((p.spent / p.budget) * 100)}%)
+                                      {formatRupees(p.spent, { unit: 'lakh' })} / {formatRupees(p.budget, { unit: 'lakh' })} ({Math.round((p.spent / p.budget) * 100)}%)
                                     </span>
                                   </div>
                                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
@@ -838,7 +839,7 @@ function LeadershipDashboard({ state, _navigate }) {
           <SpotlightCard className="metric-card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span className="metric-label">Financial Utilization</span>
-              <DollarSign size={16} style={{ color: 'var(--ai-accent)' }} />
+              <IndianRupee size={16} style={{ color: 'var(--ai-accent)' }} />
             </div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
               <span className="metric-value" style={{ color: 'var(--ai-accent)' }}>{metrics.budgetPct}%</span>
@@ -925,7 +926,7 @@ function LeadershipDashboard({ state, _navigate }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {ENABLE_FINANCIAL_METRICS && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Financial Outlays (INR Lakhs)</h2>
+              <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Financial Outlays (₹ lakh)</h2>
               <div style={{
                 border: '1px solid var(--border)',
                 borderRadius: '8px',
@@ -1261,7 +1262,7 @@ function PmoDashboard({ state, navigate }) {
                                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
                                     <span style={{ color: 'var(--text-muted)' }}>Budget Status:</span>
                                     <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
-                                      INR {p.spent / 100000}L / {p.budget / 100000}L ({Math.round((p.spent / p.budget) * 100)}%)
+                                      {formatRupees(p.spent, { unit: 'lakh' })} / {formatRupees(p.budget, { unit: 'lakh' })} ({Math.round((p.spent / p.budget) * 100)}%)
                                     </span>
                                   </div>
                                 )}
@@ -1407,7 +1408,7 @@ function PmoDashboard({ state, navigate }) {
 
         {ENABLE_FINANCIAL_METRICS && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Financial Utilization (INR)</h2>
+            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Financial Utilization (₹)</h2>
             <div style={{
               border: '1px solid var(--border)',
               borderRadius: '8px',
@@ -1424,7 +1425,7 @@ function PmoDashboard({ state, navigate }) {
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
                       <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.code} — {p.name}</span>
                       <span style={{ color: 'var(--text-secondary)' }}>
-                        INR {p.spent / 100000}L / {p.budget / 100000}L ({spentPct}%)
+                        {formatRupees(p.spent, { unit: 'lakh' })} / {formatRupees(p.budget, { unit: 'lakh' })} ({spentPct}%)
                       </span>
                     </div>
                     <div className="progress-bar" style={{ height: '5px' }}>

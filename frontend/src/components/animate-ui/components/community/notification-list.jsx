@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { ArrowUpRight, Bell, Zap, AlertTriangle, CheckCircle, DollarSign } from 'lucide-react';
+import { ArrowUpRight, Bell, Zap, AlertTriangle, CheckCircle, IndianRupee } from 'lucide-react';
 import { motion } from 'motion/react';
 
 const transition = {
@@ -62,7 +62,7 @@ const getNotificationIcon = (type) => {
     case 'escalation': return <Zap size={13} style={{ color: 'var(--danger)' }} />;
     case 'deadline': return <AlertTriangle size={13} style={{ color: 'var(--warning)' }} />;
     case 'task_update': return <CheckCircle size={13} style={{ color: 'var(--success)' }} />;
-    case 'budget': return <DollarSign size={13} style={{ color: 'var(--info)' }} />;
+    case 'budget': return <IndianRupee size={13} style={{ color: 'var(--info)' }} />;
     default: return <Bell size={13} style={{ color: 'var(--text-secondary)' }} />;
   }
 };

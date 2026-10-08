@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { generateAIInsights } from '../utils/aiEngine';
 import AIActionModal from './AIActionModal';
 import { 
-  Bot, X, AlertTriangle, UserMinus, TrendingUp, Zap, DollarSign 
+  Bot, X, AlertTriangle, UserMinus, TrendingUp, Zap, IndianRupee
 } from 'lucide-react';
 
 export default function AIAdvisorPanel() {
@@ -21,7 +21,7 @@ export default function AIAdvisorPanel() {
       case 'resource': return <UserMinus size={15} style={{ color: 'var(--warning)' }} />;
       case 'delay': return <TrendingUp size={15} style={{ color: 'var(--warning)' }} />;
       case 'escalation': return <Zap size={15} style={{ color: 'var(--danger)' }} />;
-      case 'budget': return <DollarSign size={15} style={{ color: 'var(--info)' }} />;
+      case 'budget': return <IndianRupee size={15} style={{ color: 'var(--info)' }} />;
       default: return <Bot size={15} style={{ color: 'var(--accent)' }} />;
     }
   };

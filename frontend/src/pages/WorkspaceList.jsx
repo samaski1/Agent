@@ -1,3 +1,4 @@
+import { formatRupees } from '../utils/currency.js';
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
@@ -375,7 +376,7 @@ export default function WorkspaceList() {
                       </td>
                       <td style={{ padding: '12px 16px' }}>
                         <div style={{ fontSize: '11.5px', color: 'var(--text-primary)' }}>
-                          INR {(ws.totalSpent / 100000).toFixed(1)}L / {(ws.totalBudget / 100000).toFixed(1)}L ({spentPct}%)
+                          {formatRupees(ws.totalSpent, { unit: 'lakh' })} / {formatRupees(ws.totalBudget, { unit: 'lakh' })} ({spentPct}%)
                         </div>
                       </td>
                       <td style={{ padding: '12px 16px' }}>

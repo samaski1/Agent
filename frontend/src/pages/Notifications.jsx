@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { 
-  Bell, AlertTriangle, CheckCircle, Zap, DollarSign, Check, 
+  Bell, AlertTriangle, CheckCircle, Zap, IndianRupee, Check,
   Send, Clock, User, AlertOctagon,
   ExternalLink, ArrowRight, X, Building2
 } from 'lucide-react';
@@ -57,7 +57,7 @@ export default function Notifications() {
       case 'task_update': 
         return <CheckCircle size={16} style={{ color: 'var(--text-primary)' }} />;
       case 'budget': 
-        return <DollarSign size={16} style={{ color: 'var(--text-primary)' }} />;
+        return <IndianRupee size={16} style={{ color: 'var(--text-primary)' }} />;
       case 'reminder': 
         return <Bell size={16} style={{ color: 'var(--text-primary)' }} />;
       default: 

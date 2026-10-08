@@ -1,3 +1,4 @@
+import { formatRupees } from '../utils/currency.js';
 import { 
   getProjectHealthScore, 
   predictProjectDelay, 
@@ -36,8 +37,8 @@ export function buildToolHandlers(state, dispatch, navigate) {
           progress: `${proj.progress}%`,
           startDate: proj.startDate,
           endDate: proj.endDate,
-          budget: `INR ${proj.budget / 100000} Lakhs`,
-          spent: `INR ${proj.spent / 100000} Lakhs`,
+          budget: formatRupees(proj.budget, { unit: 'lakh' }),
+          spent: formatRupees(proj.spent, { unit: 'lakh' }),
           healthScore,
           delayProbability: `${delayProb}%`
         },
@@ -219,10 +220,10 @@ export function buildToolHandlers(state, dispatch, navigate) {
         return {
           projectId: proj.id,
           projectCode: proj.code,
-          allocated: `INR ${budget.total / 100000} Lakhs`,
-          spent: `INR ${budget.spent / 100000} Lakhs`,
+          allocated: formatRupees(budget.total, { unit: 'lakh' }),
+          spent: formatRupees(budget.spent, { unit: 'lakh' }),
           utilization: `${Math.round((budget.spent / budget.total) * 100)}%`,
-          monthlyBurn: `INR ${budget.monthlyBurn / 100000} Lakhs`,
+          monthlyBurn: formatRupees(budget.monthlyBurn, { unit: 'lakh' }),
           monthsRemaining: budget.monthsRemaining,
           categories: budget.categories
         };
@@ -233,8 +234,8 @@ export function buildToolHandlers(state, dispatch, navigate) {
         const budget = state.budgetData[pId];
         return {
           projectCode: proj ? proj.code : pId,
-          allocated: `INR ${budget.total / 100000} Lakhs`,
-          spent: `INR ${budget.spent / 100000} Lakhs`,
+          allocated: formatRupees(budget.total, { unit: 'lakh' }),
+          spent: formatRupees(budget.spent, { unit: 'lakh' }),
           utilization: `${Math.round((budget.spent / budget.total) * 100)}%`
         };
       });

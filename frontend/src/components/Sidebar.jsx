@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext';
 import { 
   LayoutGrid, LayoutDashboard, FolderKanban, CheckSquare, Users, 
   MessageSquare, GitMerge, ShieldAlert, AlertOctagon, Bell, 
-  DollarSign, FileSpreadsheet, Database, BookOpen, Sparkles, 
+  IndianRupee, FileSpreadsheet, Database, BookOpen, Sparkles,
   Settings, LogOut, ChevronLeft, ChevronRight, Bot, Calendar,
   BarChart3, Presentation, Eye, Building2
 } from 'lucide-react';
@@ -76,7 +76,7 @@ export default function Sidebar() {
     {
       title: 'Enterprise',
       links: [
-        { path: '/budget', label: 'Budget', icon: DollarSign },
+        { path: '/budget', label: 'Budget', icon: IndianRupee },
         { path: '/analytics', label: 'Analytics', icon: BarChart3 },
         { path: '/reports', label: 'Reports', icon: FileSpreadsheet },
         { path: '/board-deck', label: 'Board Deck', icon: Presentation },

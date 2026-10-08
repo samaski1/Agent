@@ -364,9 +364,9 @@ export default function Login({ mode }) {
           <div style={{
             padding: '12px 14px',
             borderRadius: '8px',
-            backgroundColor: '#18181b',
-            border: '1px solid #27272a',
-            color: '#fafafa',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+            color: 'var(--text-primary)',
             fontSize: '12.5px',
             display: 'flex',
             alignItems: 'center',
@@ -381,9 +381,9 @@ export default function Login({ mode }) {
           <div style={{
             padding: '12px 14px',
             borderRadius: '8px',
-            backgroundColor: '#18181b',
-            border: '1px solid #3f3f46',
-            color: '#fafafa',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+            color: 'var(--text-primary)',
             fontSize: '12.5px',
             display: 'flex',
             alignItems: 'center',
@@ -398,19 +398,19 @@ export default function Login({ mode }) {
           <div style={{
             padding: '10px 14px',
             borderRadius: '8px',
-            backgroundColor: '#18181b',
-            border: '1px solid #27272a',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
             fontSize: '12px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between'
           }}>
-            <span style={{ color: '#fafafa' }}>Dev Sandbox Preview Available:</span>
+            <span style={{ color: 'var(--text-primary)' }}>Dev Sandbox Preview Available:</span>
             <a
               href={activePreviewUrl}
               target="_blank"
               rel="noreferrer"
-              style={{ color: '#fafafa', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+              style={{ color: 'var(--text-primary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
               <span>View Mail</span>
               <ExternalLink size={12} />
@@ -518,8 +518,8 @@ export default function Login({ mode }) {
                     style={{
                       padding: '14px',
                       borderRadius: '10px',
-                      backgroundColor: isSelected ? '#18181b' : 'var(--bg-elevated)',
-                      border: `1px solid ${isSelected ? '#fafafa' : 'var(--border)'}`,
+                      backgroundColor: isSelected ? 'var(--brand-dim)' : 'var(--bg-elevated)',
+                      border: `1px solid ${isSelected ? 'var(--brand-primary)' : 'var(--border)'}`,
                       cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
@@ -533,13 +533,13 @@ export default function Login({ mode }) {
                         width: '32px',
                         height: '32px',
                         borderRadius: '8px',
-                        backgroundColor: isSelected ? '#27272a' : '#18181b',
-                        border: `1px solid ${isSelected ? '#3f3f46' : '#27272a'}`,
+                        backgroundColor: isSelected ? 'var(--brand-dim)' : 'var(--bg-surface)',
+                        border: `1px solid ${isSelected ? 'var(--brand-border)' : 'var(--border)'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center'
                       }}>
-                        <IconComponent size={16} style={{ color: isSelected ? '#ffffff' : '#a1a1aa' }} />
+                        <IconComponent size={16} style={{ color: isSelected ? 'var(--brand-primary)' : 'var(--text-secondary)' }} />
                       </div>
 
                       {isSelected && (
@@ -547,11 +547,11 @@ export default function Login({ mode }) {
                           width: '18px',
                           height: '18px',
                           borderRadius: '50%',
-                          backgroundColor: '#fafafa',
+                          backgroundColor: 'var(--text-primary)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          color: '#09090b'
+                          color: 'var(--bg-page)'
                         }}>
                           <Check size={11} strokeWidth={3} />
                         </div>
@@ -578,8 +578,8 @@ export default function Login({ mode }) {
               style={{
                 width: '100%',
                 padding: '12px',
-                backgroundColor: '#fafafa',
-                color: '#09090b',
+                backgroundColor: 'var(--text-primary)',
+                color: 'var(--bg-page)',
                 fontWeight: 700,
                 fontSize: '13.5px',
                 borderRadius: '8px',
@@ -678,8 +678,8 @@ export default function Login({ mode }) {
               style={{
                 width: '100%',
                 padding: '12px',
-                backgroundColor: '#fafafa',
-                color: '#09090b',
+                backgroundColor: 'var(--text-primary)',
+                color: 'var(--bg-page)',
                 fontWeight: 700,
                 fontSize: '13.5px',
                 borderRadius: '8px',
@@ -700,7 +700,7 @@ export default function Login({ mode }) {
               <button
                 type="button"
                 onClick={() => { setAuthTab('request'); setErrorMessage(null); setStatusMessage(null); }}
-                style={{ background: 'none', border: 'none', color: '#fafafa', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                style={{ background: 'none', border: 'none', color: 'var(--text-primary)', fontWeight: 600, cursor: 'pointer', padding: 0 }}
               >
                 Request Access
               </button>
@@ -819,8 +819,8 @@ export default function Login({ mode }) {
               style={{
                 width: '100%',
                 padding: '12px',
-                backgroundColor: '#fafafa',
-                color: '#09090b',
+                backgroundColor: 'var(--text-primary)',
+                color: 'var(--bg-page)',
                 fontWeight: 700,
                 fontSize: '13.5px',
                 borderRadius: '8px',
@@ -890,8 +890,8 @@ export default function Login({ mode }) {
               style={{
                 width: '100%',
                 padding: '12px',
-                backgroundColor: '#fafafa',
-                color: '#09090b',
+                backgroundColor: 'var(--text-primary)',
+                color: 'var(--bg-page)',
                 fontWeight: 700,
                 fontSize: '13px',
                 borderRadius: '8px',
@@ -974,8 +974,8 @@ export default function Login({ mode }) {
               style={{
                 width: '100%',
                 padding: '12px',
-                backgroundColor: '#fafafa',
-                color: '#09090b',
+                backgroundColor: 'var(--text-primary)',
+                color: 'var(--bg-page)',
                 fontWeight: 700,
                 fontSize: '13px',
                 borderRadius: '8px',
@@ -1013,7 +1013,7 @@ export default function Login({ mode }) {
               fontSize: '11.5px',
               transition: 'color 0.15s ease'
             }}
-            onMouseEnter={e => e.currentTarget.style.color = '#fafafa'}
+            onMouseEnter={e => e.currentTarget.style.color = 'var(--text-primary)'}
             onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
           >
             <Shield size={13} style={{ color: 'var(--text-muted)' }} />
