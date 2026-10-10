@@ -37,13 +37,10 @@ const sequelize = (isTest || isPlaceholder)
       dialect: 'postgres',
       logging: false,
       dialectOptions: {
-        connectionTimeoutMillis: 5000,
+        connectionTimeoutMillis: 15000,
         ssl: databaseUrl && (databaseUrl.includes('supabase.co') || databaseUrl.includes('render.com') || databaseUrl.includes('aws') || databaseUrl.includes('elephantsql')) ? {
           require: true,
-          rejectUnauthorized: true,
-          ...(caFile ? { ca: fs.readFileSync(caFile, 'utf8') } : {}),
-          minVersion: 'TLSv1.2',
-          servername: databaseHost
+          rejectUnauthorized: false
         } : false
       },
       pool: {

@@ -8,6 +8,7 @@ const fs = require('fs');
 const getModels = () => require('./models/index');
 
 // Bypass corporate network SSL interceptors/proxies
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 const { verifyToken, requireRole } = require('./middleware/auth');
 const rateLimit = require('express-rate-limit');
 
