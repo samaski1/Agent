@@ -777,11 +777,18 @@ function setupStaticFrontend() {
 async function initDatabase() {
   let db = require('./config/database');
   let dialect = db.getDialect();
-  if (dialect !== 'postgres' && process.env.NODE_ENV !== 'test') {
-    throw new Error('The PMO app requires its Supabase PostgreSQL database. Local storage is allowed only in isolated tests.');
+  const useLocalDb = process.env.USE_LOCAL_DB === 'true';
+
+  if (dialect !== 'postgres' && process.env.NODE_ENV !== 'test' && !useLocalDb) {
+    throw new Error('The PMO app requires its Supabase PostgreSQL database. Set USE_LOCAL_DB=true in backend/.env to run in offline local database mode.');
   }
 
   await db.authenticate();
+  if (dialect === 'postgres') {
+    console.log('[Database] Connected to Supabase PostgreSQL database successfully!');
+  } else {
+    console.log('[Database] Running in local SQLite mode (offline storage).');
+  }
   const {
     sequelize,
     User,
