@@ -36,9 +36,12 @@ async function main() {
   // Quick access exists only on this loopback server with synthetic accounts.
   // Page loads never create, replace or switch the selected user's session.
   app.post('/api/auth/login', async (req, res, next) => {
-    if (req.body.password) return next();
     const user = users.find(user => user.email === String(req.body.email || '').trim().toLowerCase());
     if (!user) return res.status(401).json({ error: 'This account is not part of the local demo.' });
+    if (req.body.password) {
+      const valid = await require('bcrypt').compare(req.body.password, demoPasswordHash);
+      if (!valid) return res.status(401).json({ error: 'Invalid password.' });
+    }
     const token = require('jsonwebtoken').sign({ id: user.id }, require('./middleware/auth').JWT_SECRET, { expiresIn: '7d' });
     res.cookie('pmo_token', token, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 7 * 86400000 });
     return res.json({ success: true, user });

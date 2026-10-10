@@ -7,7 +7,7 @@ import {
   MessageSquare, GitMerge, ShieldAlert, AlertOctagon, Bell, 
   IndianRupee, FileSpreadsheet, Database, BookOpen, Sparkles,
   Settings, LogOut, ChevronLeft, ChevronRight, Bot, Calendar,
-  BarChart3, Eye, Building2
+  BarChart3, Eye, Building2, UserCheck
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -27,19 +27,28 @@ export default function Sidebar() {
     navigate('/login');
   };
 
+  const isAccessAdmin = currentUser?.role === 'access_admin' && currentUser?.is_access_approver === true;
+
   const isLinkAllowed = (path, role) => {
+    if (path === '/admin/account-requests') {
+      return false; // Handled separately: in navigation only for access_admin
+    }
+    if (isAccessAdmin) {
+      return false; // Access admin has no access to any work route
+    }
     if (path === '/workspaces' || path.startsWith('/workspaces')) {
       return true; // Workspaces is accessible for all authenticated roles
     }
-    if (role === 'Team Member') {
+    const normalizedRole = String(role || '').toLowerCase();
+    if (normalizedRole === 'team member' || normalizedRole === 'user') {
       const blocked = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck', '/planning', '/raid', '/governance'];
       return !blocked.includes(path);
     }
-    if (role === 'Leadership') {
+    if (normalizedRole === 'leadership') {
       const blocked = ['/tasks', '/dependencies'];
       return !blocked.includes(path);
     }
-    return true; // PMO has full access
+    return true; // PMO and Manager access
   };
 
   const navSections = [
@@ -84,7 +93,16 @@ export default function Sidebar() {
     }
   ];
 
-  const filteredNavSections = navSections.map(section => ({
+  // The access admin's navigation shows only "Account requests" and Sign out.
+  // For anyone else, "Account requests" is not in navigation.
+  const filteredNavSections = isAccessAdmin ? [
+    {
+      title: 'Administration',
+      links: [
+        { path: '/admin/account-requests', label: 'Account requests', icon: UserCheck, dot: '#86bc25' }
+      ]
+    }
+  ] : navSections.map(section => ({
     ...section,
     links: section.links.filter(link => isLinkAllowed(link.path, currentUser.role))
   })).filter(section => section.links.length > 0);
@@ -93,7 +111,7 @@ export default function Sidebar() {
     <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''} select-none`}>
       {/* Brand Header with Deloitte PMO identity */}
       <div className="canvas-sidebar-header">
-        <Link to="/" className="canvas-brand-link">
+        <Link to={isAccessAdmin ? "/admin/account-requests" : "/"} className="canvas-brand-link">
           <div className="canvas-logo-icon">
             <LayoutGrid size={20} style={{ color: 'var(--brand-primary, #86bc25)' }} />
           </div>
@@ -211,8 +229,8 @@ export default function Sidebar() {
       <div className="canvas-user-strip">
         <div 
           className="flex items-center gap-2.5 overflow-hidden flex-1 cursor-pointer"
-          onClick={() => navigate('/settings')}
-          title="Account Settings"
+          onClick={() => isAccessAdmin ? handleLogout() : navigate('/settings')}
+          title={isAccessAdmin ? "Sign Out" : "Account Settings"}
         >
           {currentUser.avatar_url ? (
             <img 

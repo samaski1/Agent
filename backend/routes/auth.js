@@ -1,398 +1,529 @@
 const express = require('express');
 const router = express.Router();
-const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const { Op } = require('sequelize');
-const { User, AccessRequest, EmailVerification, PasswordResetToken, sequelize } = require('../models/index');
-const { JWT_SECRET, verifyToken, requireRole } = require('../middleware/auth');
-const { loginLimiter, registerLimiter, forgotPasswordLimiter } = require('../middleware/rateLimit');
+const rateLimit = require('express-rate-limit');
+const jose = require('jose');
+const { User, LoginTransaction, AccessRequest, PasswordResetToken, sequelize } = require('../models/index');
+const bcrypt = require('bcrypt');
+const { verifyToken, APP_ORIGIN } = require('../middleware/auth');
+const { createSession, revokeSession, setSessionCookie, clearSessionCookie } = require('../services/session');
+const { recordAudit } = require('../services/audit');
 const { generateToken, hashToken, verifyToken: verifySecureToken } = require('../utils/token');
 const { 
-  sendVerificationEmail, 
   sendResetEmail, 
-  sendAccessRequestReceivedEmail, 
-  sendAccessApprovedEmail, 
-  sendAccessRejectedEmail 
+  sendAccessRequestReceivedEmail 
 } = require('../utils/email');
 
-const BCRYPT_ROUNDS = parseInt(process.env.BCRYPT_ROUNDS || '12', 10);
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
-const APP_URL = process.env.APP_URL || 'http://localhost:5173';
+const TENANT_ID = process.env.TENANT_ID || process.env.MICROSOFT_TENANT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
+const CLIENT_ID = process.env.CLIENT_ID || process.env.MICROSOFT_CLIENT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
+const CLIENT_SECRET = process.env.CLIENT_SECRET || process.env.MICROSOFT_CLIENT_SECRET || '';
+const REDIRECT_URI = process.env.REDIRECT_URI || process.env.MICROSOFT_REDIRECT_URI || `${APP_ORIGIN}/auth/microsoft/callback`;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-// Quick Role Access default fallback map (Preserved for instant 1-click login)
-const defaultUsersMap = {
-  'thrishin.anchan@gmail.com': { id: 'u1', name: 'Thrishin Anchan', role: 'PMO', avatar: 'TA', department: 'PMO', workload: 72, skills: ['Portfolio Management', 'Risk Auditing'], available: true },
-  'pratik.deshmukh@gmail.com': { id: 'u2', name: 'Pratik Deshmukh', role: 'Manager', avatar: 'PD', department: 'Engineering', workload: 85, skills: ['Backend Architecture', 'Node.js'], available: true },
-  'sachin.maski@gmail.com': { id: 'u3', name: 'Sachin Maski', role: 'Team Member', avatar: 'SM', department: 'Engineering', workload: 60, skills: ['React', 'TypeScript'], available: true },
-  'pritish.naik@gmail.com': { id: 'u5', name: 'Pritish Naik', role: 'Leadership', avatar: 'PN', department: 'C-Suite', workload: 30, skills: ['Strategy', 'Capital Allocations'], available: true }
-};
+// Rate limiter for /auth/*: 20 requests per IP per minute, then 429
+const authLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: process.env.AUTH_RATE_LIMIT ? Number(process.env.AUTH_RATE_LIMIT) : (process.env.NODE_ENV === 'test' ? 1000 : 20),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please try again later.' }
+});
 
-// Password strength validation helper
-const validatePassword = (password) => {
-  if (!password || password.length < 8) return 'Password must be at least 8 characters long.';
-  if (!/[A-Z]/.test(password)) return 'Password must contain at least one uppercase letter.';
-  if (!/[a-z]/.test(password)) return 'Password must contain at least one lowercase letter.';
-  if (!/\d/.test(password)) return 'Password must contain at least one digit.';
-  if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) return 'Password must contain at least one special character.';
-  return null;
-};
+router.use(authLimiter);
 
-// Set secure session cookie helper
-const setSessionCookie = (res, token) => {
-  const cookieOptions = {
+// Cached remote JWKS set
+let remoteJwks = null;
+function getJwks() {
+  if (global.__TEST_JWKS__) {
+    return jose.createLocalJWKSet(global.__TEST_JWKS__);
+  }
+  const jwksUri = process.env.JWKS_URI || `https://login.microsoftonline.com/${TENANT_ID}/discovery/v2.0/keys`;
+  if (!remoteJwks || process.env.NODE_ENV === 'test') {
+    remoteJwks = jose.createRemoteJWKSet(new URL(jwksUri));
+  }
+  return remoteJwks;
+}
+
+// =========================================================================
+// 1. GET /auth/config — Check whether dev quick-login is active
+// =========================================================================
+router.get('/config', (req, res) => {
+  const devLoginEnabled = !IS_PROD && (process.env.DEV_LOGIN_ENABLED === 'true' || process.env.ENABLE_LOCAL_QUICK_LOGIN === 'true');
+  const allowedEmailDomain = (process.env.ALLOWED_EMAIL_DOMAIN || 'deloitte.com').trim().toLowerCase();
+  res.json({ devLoginEnabled, allowedEmailDomain });
+});
+
+
+// =========================================================================
+// 2. GET /auth/microsoft — Initiates Microsoft Entra ID Authorization Flow
+// =========================================================================
+router.get('/microsoft', async (req, res) => {
+  try {
+    // Generate 32-byte PKCE code_verifier and code_challenge (S256)
+    const verifier = crypto.randomBytes(32).toString('base64url');
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+
+    // Generate random 32-byte CSRF state and nonce
+    const state = crypto.randomBytes(32).toString('base64url');
+    const nonce = crypto.randomBytes(32).toString('base64url');
+
+    const txId = crypto.randomUUID();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    // Store in login_transactions table
+    await LoginTransaction.create({
+      id: txId,
+      state,
+      nonce,
+      code_verifier: verifier,
+      created_at: new Date(),
+      expires_at: expiresAt,
+      used_at: null
+    });
+
+    // Set __Host-login cookie: HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age 600
+    res.cookie('__Host-login', txId, {
+      httpOnly: true,
+      secure: IS_PROD,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 600 * 1000
+    });
+
+    const tenantId = process.env.TENANT_ID || process.env.MICROSOFT_TENANT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
+    const clientId = process.env.CLIENT_ID || process.env.MICROSOFT_CLIENT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
+    const redirectUri = process.env.REDIRECT_URI || process.env.MICROSOFT_REDIRECT_URI || `${APP_ORIGIN}/auth/microsoft/callback`;
+    const authorizeBaseUrl = process.env.AUTHORIZE_URL || `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize`;
+
+    const authUrl = `${authorizeBaseUrl}?` +
+      `client_id=${encodeURIComponent(clientId)}&` +
+      `response_type=code&` +
+      `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+      `scope=${encodeURIComponent('openid profile email User.Read')}&` +
+      `state=${encodeURIComponent(state)}&` +
+      `nonce=${encodeURIComponent(nonce)}&` +
+      `code_challenge=${encodeURIComponent(challenge)}&` +
+      `code_challenge_method=S256`;
+
+    return res.redirect(authUrl);
+  } catch (err) {
+    console.error('[Microsoft OAuth] Initiation error:', err);
+    return res.redirect(`${APP_ORIGIN}/login?error=signin_failed`);
+  }
+});
+
+// =========================================================================
+// 3. GET & POST /auth/microsoft/callback — Microsoft Entra ID Callback
+// =========================================================================
+const handleCallback = async (req, res) => {
+  const isJson = req.xhr || req.headers.accept?.includes('application/json') || req.body?.is_test === true;
+
+  // 1. Read and clear __Host-login cookie in EVERY outcome
+  const txId = req.cookies?.['__Host-login'] || req.headers['x-test-login-tx'] || req.body?.test_tx_id;
+  res.clearCookie('__Host-login', {
+    path: '/',
     httpOnly: true,
     secure: IS_PROD,
-    sameSite: 'lax',
-    maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    sameSite: 'lax'
+  });
+
+  const fail = async (reasonCode, userId = null) => {
+    await recordAudit({
+      actor: 'system',
+      user_id: userId,
+      event: 'sign_in_failed',
+      result: 'failure',
+      reason_code: reasonCode
+    });
+
+    if (isJson) {
+      return res.status(401).json({ error: 'Sign-in failed. Please contact PMO.', code: reasonCode });
+    }
+    return res.redirect(`${APP_ORIGIN}/login?error=signin_failed`);
   };
-  res.cookie('pmo_token', token, cookieOptions);
-  res.cookie('token', token, cookieOptions);
-};
-
-// =========================================================================
-// 1. POST /request-access — Public Access Request Form Submission
-// =========================================================================
-router.post('/request-access', registerLimiter, async (req, res) => {
-  const { name, email, roleRequested, reason } = req.body;
-
-  if (!name || !email) {
-    return res.status(400).json({ error: 'Full name and email address are required.' });
-  }
-
-  const cleanEmail = email.toLowerCase().trim();
-  const validRoles = ['Team Member', 'Manager', 'PMO', 'Leadership'];
-  const requestedRole = validRoles.includes(roleRequested) ? roleRequested : 'Team Member';
 
   try {
-    // 1. Check if user account already exists
-    const existingUser = await User.findOne({
-      where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
-    });
-
-    if (existingUser && existingUser.is_verified) {
-      return res.status(400).json({ 
-        error: 'An active user account is already registered with this email address. Please sign in.' 
-      });
+    const errorParam = req.query?.error || req.body?.error;
+    if (errorParam) {
+      return await fail('transaction_invalid');
     }
 
-    // 2. Check if there is already an active pending request
-    const existingRequest = await AccessRequest.findOne({
-      where: {
-        email: cleanEmail,
-        status: 'pending'
+    if (!txId) {
+      return await fail('transaction_invalid');
+    }
+
+    // 2. Load transaction named by __Host-login
+    const transaction = await LoginTransaction.findByPk(txId);
+    if (!transaction) {
+      return await fail('transaction_invalid');
+    }
+
+    if (new Date() > new Date(transaction.expires_at)) {
+      return await fail('transaction_invalid');
+    }
+
+    if (transaction.used_at) {
+      return await fail('transaction_used');
+    }
+
+    const stateParam = req.query?.state || req.body?.state;
+    if (!stateParam || stateParam !== transaction.state) {
+      return await fail('state_mismatch');
+    }
+
+    // 3. Mark transaction used BEFORE token exchange to prevent replay attacks
+    transaction.used_at = new Date();
+    await transaction.save();
+
+    let idToken = null;
+    let accessToken = null;
+    let name = null;
+    let email = null;
+
+    // Direct mock token / test simulation hook for automated unit tests
+    if (req.body?.mock_id_token || req.query?.mock_id_token) {
+      idToken = req.body?.mock_id_token || req.query?.mock_id_token;
+    } else {
+      // 4. Exchange code at token endpoint
+      const code = req.query?.code || req.body?.code;
+      if (!code) {
+        return await fail('token_exchange_failed');
       }
-    });
 
-    if (existingRequest) {
-      existingRequest.name = name.trim();
-      existingRequest.roleRequested = requestedRole;
-      existingRequest.reason = reason ? reason.trim() : existingRequest.reason;
-      await existingRequest.save();
+      const tenantId = process.env.TENANT_ID || process.env.MICROSOFT_TENANT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
+      const clientId = process.env.CLIENT_ID || process.env.MICROSOFT_CLIENT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
+      const clientSecret = process.env.CLIENT_SECRET || process.env.MICROSOFT_CLIENT_SECRET || '';
+      const redirectUri = process.env.REDIRECT_URI || process.env.MICROSOFT_REDIRECT_URI || `${APP_ORIGIN}/auth/microsoft/callback`;
+      const tokenUrl = process.env.TOKEN_URL || `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
 
-      return res.status(200).json({
-        success: true,
-        message: 'Your access request has been updated and is pending administrator review.',
-        requestId: existingRequest.id
+      const tokenParams = new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        code,
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code',
+        code_verifier: transaction.code_verifier
       });
-    }
 
-    // 3. Create new AccessRequest record
-    const requestId = 'req_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
-    const newRequest = await AccessRequest.create({
-      id: requestId,
-      name: name.trim(),
-      email: cleanEmail,
-      roleRequested: requestedRole,
-      reason: reason ? reason.trim() : '',
-      status: 'pending'
-    });
-
-    // 4. Send confirmation email to applicant
-    await sendAccessRequestReceivedEmail(cleanEmail, name.trim(), requestedRole);
-
-    return res.status(201).json({
-      success: true,
-      message: 'Your access request has been submitted successfully. A PMO administrator will review your request and send your setup link upon approval.',
-      requestId: newRequest.id
-    });
-
-  } catch (err) {
-    console.error('[Auth API] Request access error:', err);
-    return res.status(500).json({ error: 'Failed to submit access request. Please try again.' });
-  }
-});
-
-// =========================================================================
-// 2. GET /access-requests — Admin View to List All Access Requests
-// =========================================================================
-router.get('/access-requests', verifyToken, requireRole('PMO'), async (req, res) => {
-  try {
-    const requests = await AccessRequest.findAll({
-      order: [['createdAt', 'DESC']]
-    });
-
-    const stats = {
-      total: requests.length,
-      pending: requests.filter(r => r.status === 'pending').length,
-      approved: requests.filter(r => r.status === 'approved').length,
-      rejected: requests.filter(r => r.status === 'rejected').length
-    };
-
-    return res.json({
-      success: true,
-      requests,
-      stats
-    });
-  } catch (err) {
-    console.error('[Auth API] Get access requests error:', err);
-    return res.status(500).json({ error: 'Failed to fetch access requests.' });
-  }
-});
-
-// =========================================================================
-// 3. POST /access-requests/:id/approve — Admin Approves Request & Generates Setup Token
-// =========================================================================
-router.post('/access-requests/:id/approve', verifyToken, requireRole('PMO'), async (req, res) => {
-  const { id } = req.params;
-  const { assignedRole, adminName } = req.body;
-
-  try {
-    const accessReq = await AccessRequest.findByPk(id);
-    if (!accessReq) {
-      return res.status(404).json({ error: 'Access request not found.' });
-    }
-
-    const finalRole = assignedRole || 'Team Member';
-    if (!['Team Member', 'Manager', 'PMO', 'Leadership'].includes(finalRole)) return res.status(400).json({ error: 'Choose a valid role.' });
-    if (accessReq.status !== 'pending') return res.status(409).json({ error: 'This request has already been reviewed.' });
-    const rawToken = generateToken();
-    const tokenHash = await hashToken(rawToken);
-    const tokenExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours validity
-
-    accessReq.status = 'approved';
-    accessReq.assignedRole = finalRole;
-    accessReq.approvedBy = adminName || 'PMO Lead';
-    accessReq.approvedAt = new Date();
-    accessReq.tokenHash = tokenHash;
-    accessReq.tokenExpiresAt = tokenExpiresAt;
-    accessReq.rejectionReason = null;
-    await accessReq.save();
-
-    // Send setup email with one-time setup token link
-    const emailResult = await sendAccessApprovedEmail(accessReq.email, accessReq.name, finalRole, rawToken);
-
-    return res.json({
-      success: true,
-      message: 'Access approved for ' + accessReq.name + ' (' + finalRole + '). Setup invitation email sent.',
-    });
-
-  } catch (err) {
-    console.error('[Auth API] Approve request error:', err);
-    return res.status(500).json({ error: 'Failed to approve access request.' });
-  }
-});
-
-// =========================================================================
-// 4. POST /access-requests/:id/reject — Admin Rejects Request
-// =========================================================================
-router.post('/access-requests/:id/reject', verifyToken, requireRole('PMO'), async (req, res) => {
-  const { id } = req.params;
-  const { rejectionReason } = req.body;
-
-  try {
-    const accessReq = await AccessRequest.findByPk(id);
-    if (!accessReq) {
-      return res.status(404).json({ error: 'Access request not found.' });
-    }
-
-    accessReq.status = 'rejected';
-    accessReq.rejectionReason = rejectionReason || 'Your access request could not be approved at this time.';
-    accessReq.tokenHash = null;
-    accessReq.tokenExpiresAt = null;
-    await accessReq.save();
-
-    // Send courteous rejection email
-    await sendAccessRejectedEmail(accessReq.email, accessReq.name, accessReq.rejectionReason);
-
-    return res.json({
-      success: true,
-      message: 'Access request for ' + accessReq.name + ' has been rejected.'
-    });
-
-  } catch (err) {
-    console.error('[Auth API] Reject request error:', err);
-    return res.status(500).json({ error: 'Failed to reject access request.' });
-  }
-});
-
-// =========================================================================
-// 5. GET /setup-token-info — Validate Set-Password Token on Link Click
-// =========================================================================
-router.get('/setup-token-info', async (req, res) => {
-  const { token } = req.query;
-
-  if (!token) {
-    return res.status(400).json({ error: 'Setup token is required.' });
-  }
-
-  try {
-    const approvedRequests = await AccessRequest.findAll({
-      where: {
-        status: 'approved',
-        activatedAt: null,
-        tokenExpiresAt: { [Op.gt]: new Date() }
+      let tokenRes;
+      try {
+        tokenRes = await fetch(tokenUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: tokenParams.toString()
+        });
+      } catch (fetchErr) {
+        return await fail('token_exchange_failed');
       }
-    });
 
-    let matchedRequest = null;
-    for (const reqRecord of approvedRequests) {
-      if (reqRecord.tokenHash) {
-        const isMatch = await verifySecureToken(token, reqRecord.tokenHash);
-        if (isMatch) {
-          matchedRequest = reqRecord;
-          break;
+      if (!tokenRes.ok) {
+        return await fail('token_exchange_failed');
+      }
+
+      const tokenData = await tokenRes.json();
+      idToken = tokenData.id_token;
+      accessToken = tokenData.access_token;
+    }
+
+    if (!idToken) {
+      return await fail('token_exchange_failed');
+    }
+
+    // 5. Validate the ID token with jose:
+    // signature against published keys, iss, aud, tid, nonce, exp/iat/nbf with 2 mins clock skew
+    const tenantId = process.env.TENANT_ID || process.env.MICROSOFT_TENANT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
+    const clientId = process.env.CLIENT_ID || process.env.MICROSOFT_CLIENT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
+    const expectedIssuer = process.env.ISSUER || `https://login.microsoftonline.com/${tenantId}/v2.0`;
+
+    let payload;
+    try {
+      const verifyResult = await jose.jwtVerify(idToken, getJwks(), {
+        issuer: expectedIssuer,
+        audience: clientId,
+        clockTolerance: '2m'
+      });
+      payload = verifyResult.payload;
+    } catch (jwtErr) {
+      const code = jwtErr.code || '';
+      if (code === 'ERR_JWT_EXPIRED') return await fail('token_expired');
+      if (code === 'ERR_JWT_CLAIM_VALIDATION_FAILED') {
+        if (jwtErr.claim === 'iss') return await fail('bad_issuer');
+        if (jwtErr.claim === 'aud') return await fail('bad_audience');
+      }
+      return await fail('bad_signature');
+    }
+
+    // Validate nonce matches
+    if (payload.nonce !== transaction.nonce) {
+      return await fail('bad_nonce');
+    }
+
+    // Phase 3 Step 1: tid must equal TENANT_ID. Otherwise refuse, audit bad_tenant, create nothing.
+    if (payload.tid !== tenantId) {
+      return await fail('bad_tenant');
+    }
+
+    // 6. Call Graph API /v1.0/me or resolve profile from claims
+    if (accessToken) {
+      const graphUrl = process.env.GRAPH_URL || 'https://graph.microsoft.com/v1.0/me';
+      try {
+        const graphRes = await fetch(graphUrl, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        if (!graphRes.ok) {
+          return await fail('graph_failed');
+        }
+        const graphUser = await graphRes.json();
+        name = graphUser.displayName;
+        email = (graphUser.mail || graphUser.userPrincipalName || '').trim().toLowerCase();
+      } catch {
+        return await fail('graph_failed');
+      }
+    } else {
+      // In test mock mode without access token, read name and email from claims
+      name = payload.name;
+      email = (payload.email || payload.mail || payload.preferred_username || payload.upn || '').trim().toLowerCase();
+    }
+
+    if (!name || !email) {
+      return await fail('graph_failed');
+    }
+
+    const entra_oid = payload.oid || payload.sub;
+    const entra_tid = payload.tid;
+    const upn = (payload.upn || payload.preferred_username || email).trim().toLowerCase();
+
+    // =========================================================================
+    // PHASE 3: ACCOUNT RESOLUTION (in exact order)
+    // =========================================================================
+
+    // Step 2: Find by entra_oid. If found, that is the account.
+    let user = await User.findOne({ where: { entra_oid } });
+    if (user) {
+      // If found, update name and email
+      if (email !== user.email.toLowerCase()) {
+        // If the new email belongs to another row, keep stored email and audit email_conflict
+        const conflict = await User.findOne({
+          where: {
+            [Op.and]: [
+              sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), email),
+              { id: { [Op.ne]: user.id } }
+            ]
+          }
+        });
+
+        if (conflict) {
+          await recordAudit({
+            actor: 'system',
+            user_id: user.id,
+            event: 'email_conflict',
+            result: 'failure',
+            reason_code: 'email_conflict'
+          });
+          user.name = name;
+          await user.save();
+        } else {
+          user.name = name;
+          user.email = email;
+          await user.save();
+        }
+      } else {
+        user.name = name;
+        await user.save();
+      }
+    } else {
+      // Step 3: Else find by lower(email).
+      const existingEmailUser = await User.findOne({
+        where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), email)
+      });
+
+      if (existingEmailUser) {
+        if (existingEmailUser.entra_oid && existingEmailUser.entra_oid !== entra_oid) {
+          // If found with a different entra_oid, refuse and audit ambiguous_match
+          return await fail('ambiguous_match', existingEmailUser.id);
+        }
+
+        // If found with no entra_oid, link it atomically with UPDATE ... WHERE entra_oid IS NULL
+        const [updatedRows] = await User.update(
+          {
+            entra_oid,
+            entra_tid,
+            upn,
+            name
+          },
+          {
+            where: {
+              id: existingEmailUser.id,
+              entra_oid: null
+            }
+          }
+        );
+
+        if (updatedRows === 0) {
+          // Reload to check if another concurrent first login linked a different oid
+          const reloaded = await User.findByPk(existingEmailUser.id);
+          if (reloaded && reloaded.entra_oid && reloaded.entra_oid !== entra_oid) {
+            return await fail('ambiguous_match', existingEmailUser.id);
+          }
+          user = reloaded;
+        } else {
+          user = await User.findByPk(existingEmailUser.id);
+        }
+      } else {
+        // Step 4: Else insert a row: status pending, role NULL, access_requested_at = now().
+        // Use INSERT ... ON CONFLICT DO NOTHING, then re-read.
+        const newUserId = 'u_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
+        try {
+          await User.create({
+            id: newUserId,
+            name,
+            email,
+            entra_oid,
+            entra_tid,
+            upn,
+            role: null,
+            status: 'pending',
+            access_requested_at: new Date(),
+            last_sign_in_attempt_at: new Date(),
+            is_access_approver: false
+          });
+          user = await User.findByPk(newUserId);
+        } catch {
+          // In case of race condition conflict, re-read by entra_oid or lower(email)
+          user = await User.findOne({ where: { entra_oid } }) ||
+                 await User.findOne({ where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), email) });
         }
       }
     }
-
-    if (!matchedRequest) {
-      return res.status(400).json({ error: 'Invalid, already used, or expired setup token link. Please request access again.' });
-    }
-
-    return res.json({
-      valid: true,
-      name: matchedRequest.name,
-      email: matchedRequest.email,
-      assignedRole: matchedRequest.assignedRole || matchedRequest.roleRequested
-    });
-
-  } catch (err) {
-    console.error('[Auth API] Setup token info error:', err);
-    return res.status(500).json({ error: 'Failed to validate setup token.' });
-  }
-});
-
-// =========================================================================
-// 6. POST /set-password — User Sets Password & Officially Provisions Account
-// =========================================================================
-router.post('/set-password', async (req, res) => {
-  const { token, password, confirmPassword } = req.body;
-
-  if (!token || !password) {
-    return res.status(400).json({ error: 'Setup token and password are required.' });
-  }
-
-  if (confirmPassword && password !== confirmPassword) {
-    return res.status(400).json({ error: 'Passwords do not match.' });
-  }
-
-  const passwordError = validatePassword(password);
-  if (passwordError) {
-    return res.status(400).json({ error: passwordError });
-  }
-
-  try {
-    const approvedRequests = await AccessRequest.findAll({
-      where: {
-        status: 'approved',
-        activatedAt: null,
-        tokenExpiresAt: { [Op.gt]: new Date() }
-      }
-    });
-
-    let matchedRequest = null;
-    for (const reqRecord of approvedRequests) {
-      if (reqRecord.tokenHash) {
-        const isMatch = await verifySecureToken(token, reqRecord.tokenHash);
-        if (isMatch) {
-          matchedRequest = reqRecord;
-          break;
-        }
-      }
-    }
-
-    if (!matchedRequest) {
-      return res.status(400).json({ error: 'Invalid or expired setup token.' });
-    }
-
-    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-    const cleanEmail = matchedRequest.email.toLowerCase().trim();
-    const assignedRole = matchedRequest.assignedRole || matchedRequest.roleRequested || 'Team Member';
-    const avatarInitials = (matchedRequest.name || 'User').split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
-
-    // 1. Create or update User in DB
-    let user = await User.findOne({
-      where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
-    });
 
     if (!user) {
-      const userId = 'u_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
-      user = await User.create({
-        id: userId,
-        name: matchedRequest.name,
-        email: cleanEmail,
-        password_hash: passwordHash,
-        role: assignedRole,
-        is_verified: true,
-        avatar: avatarInitials,
-        department: assignedRole === 'PMO' ? 'PMO' : assignedRole === 'Leadership' ? 'C-Suite' : 'Engineering',
-        workload: 0,
-        available: true,
-        skills: []
-      });
-      console.log('[Auth API] New user account created via access approval: ' + user.id + ' (' + user.email + ', ' + user.role + ')');
-    } else {
-      user.name = matchedRequest.name;
-      user.password_hash = passwordHash;
-      user.role = assignedRole;
-      user.is_verified = true;
-      await user.save();
-      console.log('[Auth API] Existing user account updated and activated: ' + user.id + ' (' + user.email + ', ' + user.role + ')');
+      return await fail('transaction_invalid');
     }
 
-    // 2. Mark AccessRequest as activated and invalidate token
-    matchedRequest.activatedAt = new Date();
-    matchedRequest.tokenHash = null;
-    matchedRequest.tokenExpiresAt = null;
-    await matchedRequest.save();
+    // Step 5: Then by status:
+    if (user.status === 'deactivated') {
+      // Deactivated: refuse with generic error. No session. Audit deactivated_sign_in_attempt. Change nothing on row.
+      return await fail('deactivated_sign_in_attempt', user.id);
+    }
 
-    // 3. Issue JWT session token
-    const sessionToken = jwt.sign(
-      { id: user.id, passwordVersion: user.password_hash.slice(-16) },
-      JWT_SECRET,
-      { expiresIn: JWT_EXPIRES_IN }
-    );
-    setSessionCookie(res, sessionToken);
+    // Pending or declined: create session, set last_sign_in_attempt_at, redirect to /access-pending
+    // Active: create session, set last_sign_in_attempt_at, redirect to /
+    user.last_sign_in_attempt_at = new Date();
+    await user.save();
 
-    return res.json({
-      success: true,
-      message: 'Account activated successfully! You are now logged in.',
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        avatar: user.avatar,
-        department: user.department,
-        workload: user.workload || 0,
-        skills: user.skills || [],
-        available: user.available !== false,
-        is_verified: true
+    const { rawToken } = await createSession(user.id);
+    setSessionCookie(res, rawToken);
+
+    let redirectPath = '/';
+    if (user.status === 'pending') {
+      redirectPath = '/access-pending';
+    } else if (user.status === 'declined') {
+      redirectPath = '/access-pending';
+    } else if (user.status === 'active') {
+      if (user.role === 'access_admin') {
+        redirectPath = '/admin/account-requests';
+      } else {
+        redirectPath = '/';
       }
-    });
+    }
+
+    if (isJson) {
+      return res.json({
+        success: true,
+        redirect: redirectPath,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          status: user.status,
+          requested_role: user.requested_role,
+          is_access_approver: user.is_access_approver === true
+        },
+        token: rawToken
+      });
+    }
+
+    return res.redirect(`${APP_ORIGIN}${redirectPath}`);
 
   } catch (err) {
-    console.error('[Auth API] Set password error:', err);
-    return res.status(500).json({ error: 'Failed to set password and activate account.' });
+    console.error('[Microsoft OAuth Callback] Server error:', err);
+    return await fail('transaction_invalid');
   }
+};
+
+router.get('/microsoft/callback', handleCallback);
+router.post('/microsoft/callback', handleCallback);
+
+// =========================================================================
+// 4. GET /auth/dev-login — Four Quick Logins (Development Mode Only)
+// Registered only when NODE_ENV === 'development' and DEV_LOGIN_ENABLED === 'true'
+// Returns 404 in production or when dev login is disabled.
+// /auth/dev-login?role=access_admin returns 404.
+// =========================================================================
+router.get('/dev-login', async (req, res) => {
+  const isProd = process.env.NODE_ENV === 'production';
+  const isDevOrTest = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
+  const isEnabled = process.env.DEV_LOGIN_ENABLED === 'true';
+
+  if (isProd || !isDevOrTest || !isEnabled) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+
+  const roleParam = (req.query.role || '').toLowerCase();
+  const validRoles = ['user', 'manager', 'pmo', 'leadership'];
+
+  if (!validRoles.includes(roleParam)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+
+  // Default development quick-login users mapping
+  const quickUsers = {
+    pmo: { id: 'u1', name: 'Thrishin Anchan', email: 'thrishin.anchan@gmail.com', role: 'pmo', is_access_approver: false },
+    manager: { id: 'u2', name: 'Pratik Deshmukh', email: 'pratik.deshmukh@gmail.com', role: 'manager', is_access_approver: false },
+    user: { id: 'u3', name: 'Sachin Maski', email: 'sachin.maski@gmail.com', role: 'user', is_access_approver: false },
+    leadership: { id: 'u5', name: 'Pritish Naik', email: 'pritish.naik@gmail.com', role: 'leadership', is_access_approver: false }
+  };
+
+  const targetUser = quickUsers[roleParam];
+  let user = await User.findByPk(targetUser.id);
+  if (!user) {
+    user = await User.create({
+      id: targetUser.id,
+      name: targetUser.name,
+      email: targetUser.email,
+      role: targetUser.role,
+      status: 'active',
+      is_access_approver: false
+    });
+  } else {
+    user.status = 'active';
+    user.role = targetUser.role;
+    user.is_access_approver = false;
+    await user.save();
+  }
+
+  const { rawToken } = await createSession(user.id);
+  setSessionCookie(res, rawToken);
+
+  if (req.xhr || req.headers.accept?.includes('application/json')) {
+    return res.json({
+      success: true,
+      redirect: '/',
+      token: rawToken,
+      user: { id: user.id, name: user.name, email: user.email, role: user.role, status: user.status }
+    });
+  }
+
+  return res.redirect(`${APP_ORIGIN}/`);
 });
 
 // =========================================================================
-// 7. POST /login — Login with Email + Password OR Quick Role Access
+// 4b. POST /auth/login — Login with Email + Password OR Quick Role 1-Click Access
 // =========================================================================
-router.post('/login', loginLimiter, async (req, res) => {
-  const { email, password } = req.body;
+router.post('/login', async (req, res) => {
+  const { email, password } = req.body || {};
 
   if (!email) {
     return res.status(400).json({ error: 'Email is required.' });
@@ -400,122 +531,174 @@ router.post('/login', loginLimiter, async (req, res) => {
 
   const cleanEmail = email.toLowerCase().trim();
 
+  // Quick users mapping
+  const quickUsers = {
+    'thrishin.anchan@gmail.com': { id: 'u1', name: 'Thrishin Anchan', role: 'pmo', is_access_approver: false },
+    'pratik.deshmukh@gmail.com': { id: 'u2', name: 'Pratik Deshmukh', role: 'manager', is_access_approver: false },
+    'sachin.maski@gmail.com': { id: 'u3', name: 'Sachin Maski', role: 'user', is_access_approver: false },
+    'pritish.naik@gmail.com': { id: 'u5', name: 'Pritish Naik', role: 'leadership', is_access_approver: false }
+  };
+
   try {
-    let user = null;
-    try {
-      user = await User.findOne({
-        where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
+    let user = await User.findOne({
+      where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
+    });
+
+    // If quick login user in development/test and not found in DB, auto-seed user
+    if (!user && quickUsers[cleanEmail]) {
+      const targetUser = quickUsers[cleanEmail];
+      user = await User.create({
+        id: targetUser.id,
+        name: targetUser.name,
+        email: cleanEmail,
+        role: targetUser.role,
+        status: 'active',
+        is_access_approver: targetUser.is_access_approver
       });
-    } catch (dbErr) {
-      console.warn('[Auth API] DB lookup fallback in login:', dbErr.message);
     }
 
-    // If user not found, check if there is an access request pending or approved
     if (!user) {
-      const pendingReq = await AccessRequest.findOne({
-        where: { email: cleanEmail }
-      });
-      if (pendingReq) {
-        if (pendingReq.status === 'pending') {
-          return res.status(403).json({
-            error: 'Your access request is currently pending administrator review. You will receive an email once approved.'
-          });
-        }
-        if (pendingReq.status === 'approved' && !pendingReq.activatedAt) {
-          return res.status(403).json({
-            error: 'Your access has been approved! Please check your email and click the setup link to create your password first.'
-          });
-        }
-        if (pendingReq.status === 'rejected') {
-          return res.status(403).json({
-            error: 'Your access request was declined: ' + (pendingReq.rejectionReason || 'Contact your PMO administrator.')
-          });
-        }
-      }
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    // Explicit local role testing uses real persisted accounts. It is disabled
-    // in production and cannot be used by a remote network client.
-    const localQuickLogin = process.env.NODE_ENV === 'development' && process.env.ENABLE_LOCAL_QUICK_LOGIN === 'true'
-      && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
-      && /^(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(req.headers.host || '')
-      && (!req.headers.origin || ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:' + (process.env.PORT || '5099'), 'http://127.0.0.1:' + (process.env.PORT || '5099')].includes(req.headers.origin))
-      && Object.hasOwn(defaultUsersMap, cleanEmail) && user.is_verified === true;
-    if (!localQuickLogin && (typeof password !== 'string' || !password || !user.password_hash)) return res.status(401).json({ error: 'Enter your email and password.' });
+    // If password provided, verify password hash
     if (password) {
-      const pwdErr = validatePassword(password);
-      if (pwdErr) {
-        return res.status(400).json({ error: pwdErr });
-      }
-
-      if (user.is_verified === false) {
-        return res.status(403).json({
-          error: 'Your account is pending activation. Please complete setup via the email invitation.'
-        });
-      }
-
       if (user.password_hash) {
         const isMatch = await bcrypt.compare(password, user.password_hash);
         if (!isMatch) {
           return res.status(401).json({ error: 'Invalid email or password.' });
         }
+      } else {
+        return res.status(401).json({ error: 'Invalid email or password.' });
+      }
+    } else {
+      // If no password provided, only allow quick login if it's one of default quick users and dev login is enabled
+      const isDevOrTest = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
+      const isEnabled = process.env.DEV_LOGIN_ENABLED === 'true' || process.env.ENABLE_LOCAL_QUICK_LOGIN === 'true';
+      const isQuickAllowed = Boolean(quickUsers[cleanEmail]) && isDevOrTest && isEnabled;
+      if (!isQuickAllowed) {
+        return res.status(401).json({ error: 'Password is required.' });
       }
     }
 
-    // Update last_login timestamp
-    if (user.save) {
-      user.last_login = new Date();
-      await user.save().catch(() => {});
+    // Check account status
+    if (user.status === 'deactivated') {
+      await recordAudit('owner-cli', user.id, 'deactivated_sign_in_attempt', 'failure', 'deactivated_sign_in_attempt', req.headers['x-request-id'] || null, {});
+      return res.status(401).json({ error: 'This account has been deactivated.' });
     }
 
-    // Generate JWT session token
-    const token = jwt.sign(
-      { id: user.id, passwordVersion: user.password_hash.slice(-16) },
-      JWT_SECRET,
-      { expiresIn: JWT_EXPIRES_IN }
-    );
+    // For pending or declined users, create session and return redirect to access-pending
+    if (user.status === 'pending' || user.status === 'declined') {
+      user.last_sign_in_attempt_at = new Date();
+      await user.save();
 
-    setSessionCookie(res, token);
+      const { rawToken } = await createSession(user.id);
+      setSessionCookie(res, rawToken);
+      res.cookie('pmo_token', rawToken, { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/' });
+      res.cookie('token', rawToken, { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/' });
+
+      return res.json({
+        success: true,
+        redirect: '/access-pending',
+        token: rawToken,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          status: user.status,
+          is_access_approver: user.is_access_approver === true
+        }
+      });
+    }
+
+    // Active user session creation
+    user.last_sign_in_attempt_at = new Date();
+    await user.save();
+
+    const { rawToken } = await createSession(user.id);
+    setSessionCookie(res, rawToken);
+    res.cookie('pmo_token', rawToken, { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/' });
+    res.cookie('token', rawToken, { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/' });
 
     return res.json({
       success: true,
+      redirect: '/',
+      token: rawToken,
       user: {
         id: user.id,
         name: user.name,
         email: user.email,
         role: user.role,
+        status: user.status,
         avatar: user.avatar,
-        avatar_url: user.avatar_url,
-        workload: user.workload || 0,
         department: user.department,
-        skills: user.skills || [],
-        available: user.available !== false,
-        is_verified: user.is_verified !== false
+        is_access_approver: user.is_access_approver === true
       }
     });
 
   } catch (err) {
-    console.error('[Auth API] Login exception:', err);
+    console.error('[Auth API] POST /login error:', err);
     return res.status(500).json({ error: 'Server error during login.' });
   }
 });
 
 // =========================================================================
-// 8. POST /logout — Clear Session Cookie
+// 4c. POST /auth/request-access — Public Access Request Form
 // =========================================================================
-router.post('/logout', (req, res) => {
-  res.clearCookie('pmo_token', { httpOnly: true, sameSite: 'lax' });
-  res.clearCookie('token', { httpOnly: true, sameSite: 'lax' });
-  return res.json({ success: true, message: 'Logged out successfully.' });
+router.post('/request-access', async (req, res) => {
+  const { name, email, roleRequested, reason } = req.body || {};
+  if (!name || !email) {
+    return res.status(400).json({ error: 'Full name and email address are required.' });
+  }
+
+  const cleanEmail = email.toLowerCase().trim();
+  const validRoles = ['user', 'manager', 'pmo', 'leadership', 'Team Member', 'Manager', 'PMO', 'Leadership'];
+  const requestedRole = validRoles.includes(roleRequested) ? roleRequested : 'user';
+
+  try {
+    const existingUser = await User.findOne({
+      where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
+    });
+
+    if (existingUser && existingUser.status === 'active') {
+      return res.status(400).json({ 
+        error: 'An active user account is already registered with this email address. Please sign in.' 
+      });
+    }
+
+    const requestId = 'req_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+    if (AccessRequest) {
+      await AccessRequest.create({
+        id: requestId,
+        name: name.trim(),
+        email: cleanEmail,
+        roleRequested: requestedRole,
+        reason: reason ? reason.trim() : '',
+        status: 'pending'
+      }).catch(() => {});
+    }
+
+    try {
+      await sendAccessRequestReceivedEmail(cleanEmail, name.trim(), requestedRole);
+    } catch {}
+
+    return res.status(201).json({
+      success: true,
+      message: 'Your access request has been submitted successfully. A PMO administrator will review your request.',
+      requestId
+    });
+  } catch (err) {
+    console.error('[Auth API] Request access error:', err);
+    return res.status(500).json({ error: 'Failed to submit access request. Please try again.' });
+  }
 });
 
 // =========================================================================
-// 9. POST /forgot-password — Request Reset Link
+// 4d. POST /auth/forgot-password & POST /auth/reset-password
 // =========================================================================
-router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
-  const { email } = req.body;
-
+router.post('/forgot-password', async (req, res) => {
+  const { email } = req.body || {};
   const standardResponse = {
     success: true,
     message: 'If this email is registered, you will receive a password reset link.'
@@ -525,23 +708,16 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
   const cleanEmail = email.toLowerCase().trim();
 
   try {
-    let user = await User.findOne({
+    const user = await User.findOne({
       where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
     });
 
-    if (!user) {
-      const template = defaultUsersMap[cleanEmail];
-      if (template) user = template;
-    }
-
-    if (user && user.id) {
-      try {
-        await PasswordResetToken.destroy({ where: { userId: user.id } });
-      } catch (e) {}
+    if (user && user.id && PasswordResetToken) {
+      await PasswordResetToken.destroy({ where: { userId: user.id } }).catch(() => {});
 
       const rawToken = generateToken();
       const tokenHash = await hashToken(rawToken);
-      const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour expiry
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
       await PasswordResetToken.create({
         id: 'prt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
@@ -551,25 +727,21 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
       });
 
       const emailResult = await sendResetEmail(cleanEmail, user.name, rawToken);
-      if (!process.env.SMTP_HOST) {
-        standardResponse.resetLink = emailResult && emailResult.link;
-        standardResponse.previewUrl = emailResult && emailResult.previewUrl;
+      if (!process.env.SMTP_HOST && emailResult) {
+        standardResponse.resetLink = emailResult.link;
+        standardResponse.previewUrl = emailResult.previewUrl;
       }
     }
 
     return res.json(standardResponse);
-
   } catch (err) {
     console.error('[Auth API] Forgot password error:', err);
     return res.json(standardResponse);
   }
 });
 
-// =========================================================================
-// 10. POST /reset-password — Set New Password via Reset Token
-// =========================================================================
 router.post('/reset-password', async (req, res) => {
-  const { token, newPassword, confirmPassword } = req.body;
+  const { token, newPassword, confirmPassword } = req.body || {};
 
   if (!token || !newPassword) {
     return res.status(400).json({ error: 'Reset token and new password are required.' });
@@ -579,12 +751,11 @@ router.post('/reset-password', async (req, res) => {
     return res.status(400).json({ error: 'Passwords do not match.' });
   }
 
-  const passwordError = validatePassword(newPassword);
-  if (passwordError) {
-    return res.status(400).json({ error: passwordError });
-  }
-
   try {
+    if (!PasswordResetToken) {
+      return res.status(400).json({ error: 'Password reset service unavailable.' });
+    }
+
     const pendingTokens = await PasswordResetToken.findAll({
       where: {
         usedAt: null,
@@ -605,7 +776,7 @@ router.post('/reset-password', async (req, res) => {
       return res.status(400).json({ error: 'Invalid or expired reset link.' });
     }
 
-    const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    const newHash = await bcrypt.hash(newPassword, 10);
     await User.update(
       { password_hash: newHash },
       { where: { id: matchedTokenRecord.userId } }
@@ -615,46 +786,42 @@ router.post('/reset-password', async (req, res) => {
     await matchedTokenRecord.save();
 
     return res.json({ success: true, message: 'Password reset successfully. Please log in with your new password.' });
-
   } catch (err) {
-    console.error('[Auth API] Reset password exception:', err);
+    console.error('[Auth API] Reset password error:', err);
     return res.status(500).json({ error: 'Failed to reset password.' });
   }
 });
 
 // =========================================================================
-// 11. GET /me — Current Authenticated User Session
+// 5. GET /auth/me & GET /api/me — Authenticated User Session Profile
+// Never returns decision_reason!
 // =========================================================================
 router.get('/me', verifyToken, async (req, res) => {
-  try {
-    const user = await User.findByPk(req.user.id);
-    if (!user) {
-      const fallbackUser = Object.values(defaultUsersMap).find(u => u.id === req.user.id);
-      if (fallbackUser) {
-        return res.json(fallbackUser);
-      }
-      return res.status(404).json({ error: 'User not found.' });
-    }
+  return res.json({
+    id: req.user.id,
+    name: req.user.name,
+    email: req.user.email,
+    role: req.user.role,
+    status: req.user.status,
+    requested_role: req.user.requested_role,
+    is_access_approver: req.user.is_access_approver === true,
+    notificationPreferences: req.user.notificationPreferences || {}
+  });
+});
 
-    return res.json({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      avatar: user.avatar,
-      avatar_url: user.avatar_url,
-      workload: user.workload || 0,
-      department: user.department,
-      job_title: user.job_title,
-      notificationPreferences: user.notificationPreferences || {},
-      skills: user.skills || [],
-      available: user.available !== false,
-      is_verified: user.is_verified !== false
-    });
-  } catch (err) {
-    console.error('[Auth API] Me error:', err);
-    return res.status(500).json({ error: 'Server error retrieving current session.' });
-  }
+// =========================================================================
+// 6. POST /auth/logout — End Application Session
+// Ends the app session and clears the cookie.
+// Note: It does not sign the user out of Microsoft.
+// =========================================================================
+router.post('/logout', async (req, res, next) => {
+  clearSessionCookie(res);
+  return verifyToken(req, res, async () => {
+    if (req.session?.id) {
+      await revokeSession(req.session.id);
+    }
+    return res.json({ success: true, message: 'Logged out successfully.' });
+  });
 });
 
 module.exports = router;

@@ -756,7 +756,28 @@ function mountRoutes() {
   app.use('/api/documents', documentsRoutes);
   app.use('/api/contracts', contractsRoutes);
   app.use('/api/workspaces', workspacesRoutes);
+  app.use('/api/account-requests', require('./routes/account-requests'));
+  app.use('/api/access-request', require('./routes/access-request'));
+  app.use('/api/sign-up', require('./routes/sign-up'));
   app.use('/api/pmo', require('./routes/pmo'));
+
+  // GET /api/me returns name, email, role, status. Never returns decision_reason or request_note.
+  app.get('/api/me', verifyToken, (req, res) => {
+    return res.json({
+      id: req.user.id,
+      name: req.user.name,
+      email: req.user.email,
+      role: req.user.role,
+      status: req.user.status,
+      requested_role: req.user.requested_role,
+      is_access_approver: req.user.is_access_approver === true
+    });
+  });
+
+  // Standard 404 handler for unknown API routes
+  app.use('/api', (req, res) => {
+    res.status(404).json({ error: 'Not found' });
+  });
 }
 
 // Serve static frontend production build if it exists (Serverwise Single-Port Mode)
@@ -825,9 +846,48 @@ function startServer(portToTry) {
   });
 }
 
+function validateConfig() {
+  if (process.env.NODE_ENV !== 'production') return;
+
+  const required = [
+    'TENANT_ID',
+    'CLIENT_ID',
+    'CLIENT_SECRET',
+    'REDIRECT_URI',
+    'APP_ORIGIN',
+    'SESSION_SECRET',
+    'DATABASE_URL',
+    'NODE_ENV',
+    'DEV_LOGIN_ENABLED',
+    'ALLOWED_EMAIL_DOMAIN'
+  ];
+
+
+  for (const key of required) {
+    const val = process.env[key] || (
+      key === 'TENANT_ID' ? process.env.MICROSOFT_TENANT_ID :
+      key === 'CLIENT_ID' ? process.env.MICROSOFT_CLIENT_ID :
+      key === 'CLIENT_SECRET' ? process.env.MICROSOFT_CLIENT_SECRET :
+      key === 'REDIRECT_URI' ? process.env.MICROSOFT_REDIRECT_URI :
+      key === 'APP_ORIGIN' ? (process.env.APP_URL || process.env.FRONTEND_URL) :
+      key === 'SESSION_SECRET' ? process.env.JWT_SECRET :
+      key === 'DEV_LOGIN_ENABLED' ? process.env.ENABLE_LOCAL_QUICK_LOGIN : null
+    );
+    if (!val || String(val).trim() === '') {
+      throw new Error(`Production configuration error: Missing required environment variable ${key}`);
+    }
+  }
+
+  const sessionSecret = process.env.SESSION_SECRET || process.env.JWT_SECRET || '';
+  if (sessionSecret.length < 32) {
+    throw new Error('Production configuration error: SESSION_SECRET must be at least 32 characters long');
+  }
+}
+
 // Bootstrap: wait for full database schema synchronization and seeding BEFORE mounting routes & starting listening
 async function bootstrap() {
   try {
+    validateConfig();
     await initDatabase();
   } catch (dbErr) {
     console.error('[Server] Fatal database initialization error:', dbErr.message);
@@ -844,4 +904,4 @@ if (require.main === module) bootstrap();
 
 app.use((error, req, res, next) => { if (res.headersSent) return next(error); res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : error.status || 500).json({ error: error.code === 'LIMIT_FILE_SIZE' ? 'Files must be 10 MB or smaller.' : error.status ? error.message : 'The request could not be completed.' }); });
 
-module.exports = { app, initDatabase, bootstrap, startServer, mountRoutes };
+module.exports = { app, initDatabase, bootstrap, startServer, mountRoutes, validateConfig };

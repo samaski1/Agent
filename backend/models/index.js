@@ -32,6 +32,9 @@ const Message = require('./Message');
 const EmailVerification = require('./EmailVerification');
 const PasswordResetToken = require('./PasswordResetToken');
 const AccessRequest = require('./AccessRequest');
+const LoginTransaction = require('./LoginTransaction');
+const AuthSession = require('./AuthSession');
+const AuditLogRecord = require('./AuditLogRecord');
 
 // Workspace Management Models
 const Workspace = require('./Workspace');
@@ -53,6 +56,9 @@ Session.hasMany(Message, { foreignKey: 'sessionId', as: 'messages', onDelete: 'C
 Message.belongsTo(Session, { foreignKey: 'sessionId', as: 'session' });
 
 // Project - Milestone
+User.hasMany(AuthSession, { foreignKey: 'user_id', as: 'sessions', onDelete: 'CASCADE' });
+AuthSession.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+
 Project.hasMany(Milestone, { foreignKey: 'projectId', as: 'milestoneList', onDelete: 'CASCADE' });
 Milestone.belongsTo(Project, { foreignKey: 'projectId', as: 'project' });
 
@@ -225,6 +231,9 @@ module.exports = {
   EmailVerification,
   PasswordResetToken,
   AccessRequest,
+  LoginTransaction,
+  AuthSession,
+  AuditLogRecord,
   Workspace,
   WorkspaceMember,
   WorkspaceAccessRequest,

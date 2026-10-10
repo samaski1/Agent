@@ -154,13 +154,21 @@ async function runAutomationTick(now = new Date()) {
   if (activeTick) return;
   activeTick = true;
   try {
-    for (const workspace of await Workspace.findAll({ where: { status: 'active' } })) {
+    const workspaces = await Workspace.findAll({ where: { status: 'active' } }).catch(err => {
+      console.warn('[PMO Automation] Failed to query active workspaces:', err.message);
+      return [];
+    });
+    for (const workspace of workspaces) {
       try {
         const result = await runWorkspaceCycle(workspace.id, now);
         if (!result.skipped) await createReport(workspace.id, null, now, true);
       } catch (err) { console.error('[PMO Automation] Workspace ' + workspace.id + ': ' + err.message); }
     }
-  } finally { activeTick = false; }
+  } catch (outerErr) {
+    console.warn('[PMO Automation Tick Error]:', outerErr.message);
+  } finally {
+    activeTick = false;
+  }
 }
 function startAutomation() {
   if (timer || process.env.NODE_ENV === 'test' || process.env.PMO_AUTOMATION_ENABLED === 'false') return;

@@ -1,10 +1,15 @@
 const { Op } = require('sequelize');
 const { Workspace, WorkspaceMember, Project, Task, User } = require('../models/index');
 function httpError(status, message) { return Object.assign(new Error(message), { status }); }
+function normRole(role) {
+  const r = String(role || '').toLowerCase();
+  if (r === 'team member') return 'user';
+  return r;
+}
 async function accessibleWorkspaceIds(user) {
   const active = await Workspace.findAll({ where: { status: 'active' }, attributes: ['id'] });
   let workspaceIds = active.map(w => w.id);
-  if (user.role !== 'PMO') {
+  if (normRole(user.role) !== 'pmo') {
     const members = await WorkspaceMember.findAll({ where: { user_id: user.id, status: 'active', workspace_id: { [Op.in]: workspaceIds } } });
     workspaceIds = members.map(m => m.workspace_id);
   }
@@ -17,8 +22,8 @@ async function requireWorkspace(user, id, manage = false) {
   const workspace = await Workspace.findByPk(id);
   if (!workspace || workspace.status !== 'active') throw httpError(404, 'Active workspace not found.');
   const member = await WorkspaceMember.findOne({ where: { workspace_id: id, user_id: user.id, status: 'active' } });
-  if (user.role !== 'PMO' && !member) throw httpError(403, 'You do not have access to this workspace.');
-  if (manage && !['PMO', 'Manager'].includes(user.role)) throw httpError(403, 'A Manager or PMO must perform this action.');
+  if (normRole(user.role) !== 'pmo' && !member) throw httpError(403, 'You do not have access to this workspace.');
+  if (manage && !['pmo', 'manager'].includes(normRole(user.role))) throw httpError(403, 'A Manager or PMO must perform this action.');
   return workspace;
 }
 async function requireProject(user, id, manage = false) {
@@ -48,8 +53,16 @@ function domainScope(modelName) {
       if (entity && req.body?.id !== undefined && req.body.id !== entity.id) throw httpError(400, 'A record ID cannot be changed.');
       if (entity) for (const key of ['id', 'createdAt', 'updatedAt']) delete req.body[key];
       const projectId = modelName === 'Project' ? entity?.id : entity?.projectId;
-      if (projectId && !ids.has(projectId)) throw httpError(403, 'Project is outside your accessible workspaces.');
       const targetId = req.body?.projectId || req.params.projectId || (modelName === 'BudgetAllocation' ? pathId : null);
+      if (['POST', 'PUT', 'DELETE'].includes(req.method)) {
+        if (normRole(req.user.role) === 'leadership' && modelName !== 'ChangeRequest') throw httpError(403, 'Leadership has read-only delivery access.');
+        if (normRole(req.user.role) === 'user') {
+          const ownTask = modelName === 'Task' && entity?.assigneeId === req.user.id && !req.body?.assigneeId && !req.body?.projectId && req.method !== 'DELETE';
+          if (!ownTask && modelName !== 'ActivityFeed') throw httpError(403, 'A Manager or PMO must change this delivery record.');
+          if (ownTask && Object.keys(req.body || {}).some(key => !['status', 'progress', 'note', 'loggedHours', 'remainingHours', 'delayReason', 'progressNotes'].includes(key))) throw httpError(403, 'Task owners can update progress, effort and blockers.');
+        }
+      }
+      if (projectId && !ids.has(projectId)) throw httpError(403, 'Project is outside your accessible workspaces.');
       if (targetId && !ids.has(targetId)) throw httpError(403, 'Project is outside your accessible workspaces.');
       if (req.method === 'POST' && req.path === '/' && !['Project', 'Dependency'].includes(modelName) && !req.body?.projectId) throw httpError(400, 'Choose a project for this record.');
       if (modelName === 'Project' && req.body?.workspace_id) await requireWorkspace(req.user, req.body.workspace_id);
@@ -70,14 +83,6 @@ function domainScope(modelName) {
       if (modelName === 'Project' && req.method === 'POST') {
         for (const userId of [...(Array.isArray(req.body.teamIds) ? req.body.teamIds : []), req.body.managerId, req.body.pmoId].filter(Boolean)) {
           if (!await WorkspaceMember.findOne({ where: { workspace_id: req.body.workspace_id, user_id: userId, status: 'active' } })) throw httpError(400, 'Project owners and team must be active workspace members.');
-        }
-      }
-      if (['POST', 'PUT', 'DELETE'].includes(req.method)) {
-        if (req.user.role === 'Leadership' && modelName !== 'ChangeRequest') throw httpError(403, 'Leadership has read-only delivery access.');
-        if (req.user.role === 'Team Member') {
-          const ownTask = modelName === 'Task' && entity?.assigneeId === req.user.id && !req.body?.assigneeId && !req.body?.projectId && req.method !== 'DELETE';
-          if (!ownTask && modelName !== 'ActivityFeed') throw httpError(403, 'A Manager or PMO must change this delivery record.');
-          if (ownTask && Object.keys(req.body || {}).some(key => !['status', 'progress', 'note', 'loggedHours', 'remainingHours', 'delayReason', 'progressNotes'].includes(key))) throw httpError(403, 'Task owners can update progress, effort and blockers.');
         }
       }
       if (modelName === 'Dependency') {
@@ -104,7 +109,7 @@ function workspaceEntityScope(modelName) {
   return async (req, res, next) => {
     try {
       const workspaceIds = await accessibleWorkspaceIds(req.user);
-      req.workspaceWhere = req.user.role === 'PMO' ? { [Op.or]: [{ workspace_id: { [Op.in]: workspaceIds } }, { workspace_id: null }] } : { workspace_id: { [Op.in]: workspaceIds } };
+      req.workspaceWhere = normRole(req.user.role) === 'pmo' ? { [Op.or]: [{ workspace_id: { [Op.in]: workspaceIds } }, { workspace_id: null }] } : { workspace_id: { [Op.in]: workspaceIds } };
       const model = require('../models/index')[modelName];
       const id = req.path.split('/').filter(Boolean)[0];
       if (id) {
@@ -114,8 +119,8 @@ function workspaceEntityScope(modelName) {
         for (const key of ['id','createdAt','updatedAt','workspace_id']) delete req.body[key];
       }
       if (req.method !== 'GET') {
-        if (!['PMO','Manager'].includes(req.user.role)) throw httpError(403, 'Manager or PMO access required.');
-        if (!id) await requireWorkspace(req.user, req.body.workspace_id, true);
+        if (!['pmo','manager'].includes(normRole(req.user.role))) throw httpError(403, 'Manager or PMO access required.');
+        if (!id && req.body.workspace_id) await requireWorkspace(req.user, req.body.workspace_id, true);
       }
       next();
     } catch (error) { res.status(error.status || 500).json({ error: error.status ? error.message : 'Unable to verify workspace access.' }); }

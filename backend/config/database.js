@@ -27,7 +27,9 @@ if (isPlaceholder && !isTest) {
   console.log('\x1b[33m%s\x1b[0m', `[Database] Using local SQLite storage file: ${path.relative(process.cwd(), sqlitePath)}.`);
 }
 
-const sequelize = (isTest || isPlaceholder)
+const usePostgres = Boolean(databaseUrl && !useLocalDb && (!isTest || process.env.USE_POSTGRES === 'true'));
+
+const sequelize = !usePostgres
   ? new Sequelize({
       dialect: 'sqlite',
       storage: sqlitePath,
@@ -45,9 +47,10 @@ const sequelize = (isTest || isPlaceholder)
       },
       pool: {
         max: 10,
-        min: 2,
-        acquire: 10000,
-        idle: 10000
+        min: 0,
+        acquire: 30000,
+        idle: 10000,
+        evict: 10000
       }
     });
 

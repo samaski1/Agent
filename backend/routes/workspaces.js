@@ -78,12 +78,16 @@ async function generateUniqueWorkspaceCode() {
   return code;
 }
 
+function isPMO(user) {
+  return String(user?.role || '').toLowerCase() === 'pmo';
+}
+
 /**
  * Check if user is workspace admin (PMO role or workspace creator)
  */
 function isWorkspaceAdmin(workspace, user) {
   if (!user) return false;
-  if (user.role === 'PMO') return true;
+  if (isPMO(user)) return true;
   if (workspace && workspace.created_by === user.id) return true;
   return false;
 }
@@ -132,8 +136,9 @@ router.use(verifyToken);
  */
 router.post('/', async (req, res) => {
   try {
+    const userRole = String(req.user.role || '').toLowerCase();
     // Only PMO and Manager roles can create workspaces
-    if (req.user.role !== 'PMO' && req.user.role !== 'Manager') {
+    if (userRole !== 'pmo' && userRole !== 'manager') {
       return res.status(403).json({
         error: 'Access denied. Only PMO and Manager roles can create workspaces.'
       });
@@ -145,7 +150,7 @@ router.post('/', async (req, res) => {
     }
 
     // Section 7.3: Creation limits for Managers (Soft limit: 10 active workspaces)
-    if (req.user.role === 'Manager') {
+    if (userRole === 'manager') {
       const activeOwnedCount = await Workspace.count({
         where: { created_by: req.user.id, status: 'active' }
       });
@@ -230,8 +235,8 @@ router.post('/', async (req, res) => {
           priority: 'High',
           budget: starterBudget,
           spent: 0,
-          managerId: req.user.role === 'Manager' ? req.user.id : null,
-          pmoId: req.user.role === 'PMO' ? req.user.id : null,
+          managerId: ['manager', 'Manager'].includes(req.user.role) ? req.user.id : null,
+          pmoId: ['pmo', 'PMO'].includes(req.user.role) ? req.user.id : null,
           teamIds: [req.user.id],
           workspace_id: workspace.id
         });
@@ -279,7 +284,7 @@ router.post('/', async (req, res) => {
  */
 router.get('/', async (req, res) => {
   try {
-    if (req.user.role === 'PMO') {
+    if (isPMO(req.user)) {
       const allWorkspaces = await Workspace.findAll({
         where: { status: { [Op.ne]: 'archived' } },
         include: [
@@ -377,7 +382,7 @@ router.get('/', async (req, res) => {
  */
 router.get('/pmo/portfolio', async (req, res) => {
   try {
-    if (req.user.role !== 'PMO') {
+    if (!isPMO(req.user)) {
       return res.status(403).json({ error: 'Access denied: PMO role required for Portfolio View.' });
     }
 
@@ -441,7 +446,7 @@ router.get('/pmo/portfolio', async (req, res) => {
  */
 router.get('/offboarding-check/:userId', async (req, res) => {
   try {
-    if (req.user.role !== 'PMO') {
+    if (!isPMO(req.user)) {
       return res.status(403).json({ error: 'Access denied: PMO role required for offboarding checks.' });
     }
 
@@ -706,9 +711,9 @@ router.get('/:id', async (req, res) => {
 
     // Check membership or PMO privilege
     const isMember = workspace.members && workspace.members.some(m => m.user_id === req.user.id && m.status === 'active');
-    const isPMO = req.user.role === 'PMO';
+    const userIsPMO = isPMO(req.user);
 
-    if (!isMember && !isPMO) {
+    if (!isMember && !userIsPMO) {
       return res.status(403).json({ error: 'Access denied: You are no longer a member of this workspace.', access_revoked: true });
     }
 
@@ -809,7 +814,7 @@ router.put('/:id/archive', async (req, res) => {
  */
 router.post('/:id/transfer-ownership', async (req, res) => {
   try {
-    if (req.user.role !== 'PMO') {
+    if (!isPMO(req.user)) {
       return res.status(403).json({ error: 'Access denied: Only PMO can transfer workspace ownership.' });
     }
 
@@ -828,7 +833,8 @@ router.post('/:id/transfer-ownership', async (req, res) => {
       return res.status(404).json({ error: 'Target new owner user not found.' });
     }
 
-    if (newOwner.role !== 'Manager' && newOwner.role !== 'PMO') {
+    const newOwnerRole = String(newOwner.role || '').toLowerCase();
+    if (newOwnerRole !== 'manager' && newOwnerRole !== 'pmo') {
       return res.status(400).json({ error: 'Ownership can only be transferred to a Manager or PMO.' });
     }
 
@@ -1318,9 +1324,9 @@ router.get('/:id/members', async (req, res) => {
     const memberRecord = await WorkspaceMember.findOne({
       where: { workspace_id: req.params.id, user_id: req.user.id, status: 'active' }
     });
-    const isPMO = req.user.role === 'PMO';
+    const userIsPMO = isPMO(req.user);
 
-    if (!memberRecord && !isPMO) {
+    if (!memberRecord && !userIsPMO) {
       return res.status(403).json({ error: 'Access denied: You are not a member of this workspace.' });
     }
 
@@ -1477,7 +1483,7 @@ router.post('/:id/leave', async (req, res) => {
  */
 router.delete('/:id', async (req, res) => {
   try {
-    if (req.user.role !== 'PMO') {
+    if (!isPMO(req.user)) {
       return res.status(403).json({ error: 'Access denied: Only PMO can delete workspaces.' });
     }
 
@@ -1519,9 +1525,9 @@ router.get('/:id/activities', async (req, res) => {
     const memberRecord = await WorkspaceMember.findOne({
       where: { workspace_id: req.params.id, user_id: req.user.id, status: 'active' }
     });
-    const isPMO = req.user.role === 'PMO';
+    const userIsPMO = isPMO(req.user);
 
-    if (!memberRecord && !isPMO) {
+    if (!memberRecord && !userIsPMO) {
       return res.status(403).json({ error: 'Access denied: You are no longer a member of this workspace.', access_revoked: true });
     }
 
@@ -1557,8 +1563,8 @@ router.get('/:id/projects', async (req, res) => {
     }
 
     const isMember = await isWorkspaceMember(req.params.id, req.user.id);
-    const isPMO = req.user.role === 'PMO';
-    if (!isMember && !isPMO) {
+    const userIsPMO = isPMO(req.user);
+    if (!isMember && !userIsPMO) {
       return res.status(403).json({ error: 'Access denied: You are no longer a member of this workspace.', access_revoked: true });
     }
 
@@ -1604,8 +1610,8 @@ router.post('/:id/projects', (req, res, next) => {
 router.get('/:id/projects/:projectId', async (req, res) => {
   try {
     const isMember = await isWorkspaceMember(req.params.id, req.user.id);
-    const isPMO = req.user.role === 'PMO';
-    if (!isMember && !isPMO) {
+    const userIsPMO = isPMO(req.user);
+    if (!isMember && !userIsPMO) {
       return res.status(403).json({ error: 'Access denied: You are no longer a member of this workspace.', access_revoked: true });
     }
 
@@ -1635,8 +1641,8 @@ router.get('/:id/projects/:projectId', async (req, res) => {
 router.get('/:id/tasks', async (req, res) => {
   try {
     const isMember = await isWorkspaceMember(req.params.id, req.user.id);
-    const isPMO = req.user.role === 'PMO';
-    if (!isMember && !isPMO) {
+    const userIsPMO = isPMO(req.user);
+    if (!isMember && !userIsPMO) {
       return res.status(403).json({ error: 'Access denied: You are no longer a member of this workspace.', access_revoked: true });
     }
 
@@ -1669,8 +1675,8 @@ router.get('/:id/tasks', async (req, res) => {
 router.get('/:id/reports', async (req, res) => {
   try {
     const isMember = await isWorkspaceMember(req.params.id, req.user.id);
-    const isPMO = req.user.role === 'PMO';
-    if (!isMember && !isPMO) {
+    const userIsPMO = isPMO(req.user);
+    if (!isMember && !userIsPMO) {
       return res.status(403).json({ error: 'Access denied: You are no longer a member of this workspace.', access_revoked: true });
     }
 

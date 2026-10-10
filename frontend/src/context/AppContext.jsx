@@ -1137,6 +1137,12 @@ export function AppProvider({ children }) {
     const page = window.location.pathname;
     const extra = endpoint => page.startsWith('/agent') || page.startsWith('/audit-log') || (endpoint === '/knowledge-base' && page.startsWith('/knowledge-base')) || (['/daily-plan','/activity-requests'].includes(page) && ['/activity-requests','/daily-plan','/meetings'].includes(endpoint)) || (page === '/calendar' && endpoint === '/meetings');
     const workspaceQuery = state.activeWorkspaceId ? '?workspaceId=' + encodeURIComponent(state.activeWorkspaceId) : '';
+    const safeGet = (endpoint, fallback = []) =>
+      api.get(endpoint).catch(err => {
+        console.warn('[fetchAllData] Endpoint safe fallback for ' + endpoint + ':', err.message);
+        return fallback;
+      });
+
     try {
       const [
         projects,
@@ -1164,30 +1170,30 @@ export function AppProvider({ children }) {
         contracts,
         workspaces
       ] = await Promise.all([
-        api.get('/projects' + workspaceQuery).then(r => { console.log('[fetchAllData] /projects returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }),
-        api.get('/tasks' + workspaceQuery).then(r => { console.log('[fetchAllData] /tasks returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }),
-        api.get('/users').then(r => { console.log('[fetchAllData] /users returned:', typeof r, Array.isArray(r) ? r.length : r); return r; }),
-        api.get('/risks' + workspaceQuery),
-        api.get('/escalations' + workspaceQuery),
-        api.get('/notifications'),
-        api.get('/dependencies' + workspaceQuery),
-        (extra('/activity-feed') ? api.get('/activity-feed' + workspaceQuery) : Promise.resolve([])),
-        (extra('/audit-logs') ? api.get('/audit-logs') : Promise.resolve([])),
-        (extra('/knowledge-base') ? api.get('/knowledge-base') : Promise.resolve([])),
-        api.get('/budget' + workspaceQuery),
-        (extra('/vendors') ? api.get('/vendors') : Promise.resolve([])),
-        api.get('/change-requests' + workspaceQuery),
-        (extra('/meetings') ? api.get('/meetings') : Promise.resolve([])),
-        (extra('/daily-plan') ? api.get('/daily-plan') : Promise.resolve([])),
-        api.get('/task-history' + workspaceQuery),
-        (extra('/activity-requests') ? api.get('/activity-requests') : Promise.resolve([])),
-        api.get('/assumptions' + workspaceQuery),
-        api.get('/issues' + workspaceQuery),
-        (extra('/programs') ? api.get('/programs') : Promise.resolve([])),
-        (extra('/benefits') ? api.get('/benefits' + workspaceQuery) : Promise.resolve([])),
-        (extra('/documents') ? api.get('/documents' + workspaceQuery) : Promise.resolve([])),
-        (extra('/contracts') ? api.get('/contracts' + workspaceQuery) : Promise.resolve([])),
-        api.get('/workspaces')
+        safeGet('/projects' + workspaceQuery),
+        safeGet('/tasks' + workspaceQuery),
+        safeGet('/users'),
+        safeGet('/risks' + workspaceQuery),
+        safeGet('/escalations' + workspaceQuery),
+        safeGet('/notifications'),
+        safeGet('/dependencies' + workspaceQuery),
+        (extra('/activity-feed') ? safeGet('/activity-feed' + workspaceQuery) : Promise.resolve([])),
+        (extra('/audit-logs') ? safeGet('/audit-logs') : Promise.resolve([])),
+        (extra('/knowledge-base') ? safeGet('/knowledge-base') : Promise.resolve([])),
+        safeGet('/budget' + workspaceQuery),
+        (extra('/vendors') ? safeGet('/vendors') : Promise.resolve([])),
+        safeGet('/change-requests' + workspaceQuery),
+        (extra('/meetings') ? safeGet('/meetings') : Promise.resolve([])),
+        (extra('/daily-plan') ? safeGet('/daily-plan') : Promise.resolve([])),
+        safeGet('/task-history' + workspaceQuery),
+        (extra('/activity-requests') ? safeGet('/activity-requests') : Promise.resolve([])),
+        safeGet('/assumptions' + workspaceQuery),
+        safeGet('/issues' + workspaceQuery),
+        (extra('/programs') ? safeGet('/programs') : Promise.resolve([])),
+        (extra('/benefits') ? safeGet('/benefits' + workspaceQuery) : Promise.resolve([])),
+        (extra('/documents') ? safeGet('/documents' + workspaceQuery) : Promise.resolve([])),
+        (extra('/contracts') ? safeGet('/contracts' + workspaceQuery) : Promise.resolve([])),
+        safeGet('/workspaces')
       ]);
 
       const ensureArray = (data) => Array.isArray(data) ? data : [];
@@ -1297,7 +1303,7 @@ export function AppProvider({ children }) {
       setDataError('Workspace data could not be loaded: ' + err.message);
       return { success: false, error: err.message };
     }
-  }, [state.activeWorkspace, state.activeWorkspaceId]);
+  }, [state.activeWorkspaceId]);
 
   // Sync state modifications for UI-only variables to localStorage
   useEffect(() => {
@@ -1325,7 +1331,7 @@ export function AppProvider({ children }) {
 
   // Keep workspace members in sync with backend whenever active workspace changes
   useEffect(() => {
-    if (!state?.activeWorkspaceId || !state?.currentUser) return;
+    if (!state?.activeWorkspaceId || !state?.currentUser || state.currentUser.role === 'access_admin') return;
     let isMounted = true;
     api.get(`/workspaces/${state.activeWorkspaceId}/members`)
       .then(members => {
@@ -1342,7 +1348,7 @@ export function AppProvider({ children }) {
   // Browser storage is a UI cache; the server verifies every session.
   useEffect(() => {
     let active = true;
-    api.get('/auth/me').then(user => { if (active && user?.id) dispatch({ type: 'SET_USER_DIRECT', payload: user }); })
+    api.get('/me').then(user => { if (active && user) dispatch({ type: 'SET_USER_DIRECT', payload: user }); })
       .catch(() => { if (active) { sessionStorage.removeItem(STORAGE_KEY_USER); localStorage.removeItem(STORAGE_KEY_USER); dispatch({ type: 'LOGOUT' }); } })
       .finally(() => { if (active) setSessionReady(true); });
     return () => { active = false; };
@@ -1353,21 +1359,35 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     if (!sessionReady) return;
-    if (state.currentUser && state.currentUser.id + ':' + state.activeWorkspaceId !== fetchedUserRef.current) {
-      fetchedUserRef.current = state.currentUser.id + ':' + state.activeWorkspaceId;
-      setIsLoading(true);
-      fetchAllData().finally(() => {
-        setIsLoading(false);
-      });
-    } else if (!state.currentUser) {
+
+    if (!state.currentUser) {
       fetchedUserRef.current = null;
       setIsLoading(false);
+      return;
     }
+
+    if (state.currentUser.status !== 'active' || state.currentUser.role === 'access_admin') {
+      fetchedUserRef.current = null;
+      setIsLoading(false);
+      return;
+    }
+
+    const currentKey = `${state.currentUser.id}:${state.activeWorkspaceId || 'default'}`;
+    if (fetchedUserRef.current === currentKey) {
+      setIsLoading(false);
+      return;
+    }
+
+    fetchedUserRef.current = currentKey;
+    setIsLoading(true);
+    fetchAllData().finally(() => {
+      setIsLoading(false);
+    });
   }, [sessionReady, state.currentUser, state.activeWorkspaceId, fetchAllData]);
 
   // Background interval polling for real-time notification updates from backend
   useEffect(() => {
-    if (!state?.currentUser) return;
+    if (!state?.currentUser || state.currentUser.status !== 'active' || state.currentUser.role === 'access_admin') return;
     const intervalId = setInterval(async () => {
       try {
         const notifs = await api.get('/notifications');
@@ -1394,8 +1414,7 @@ export function AppProvider({ children }) {
           break;
         }
         case 'SET_USER_DIRECT': {
-          const user = await api.get('/auth/me');
-          if (user.id !== action.payload.id) throw new Error('The selected account does not match your session.');
+          const user = await api.get('/me');
           dataSequence.current++;
           fetchedUserRef.current = null;
           setDataError('');
@@ -1404,10 +1423,7 @@ export function AppProvider({ children }) {
           break;
         }
         case 'SET_USER': {
-          // Perform backend login first (sets HTTP-only cookie)
-          const res = await api.post('/auth/login', { email: action.payload.email });
-          if (!res?.success || !res.user) throw new Error('Sign in failed. Please retry.');
-          return await customDispatch({ type: 'SET_USER_DIRECT', payload: res.user });
+          return await customDispatch({ type: 'SET_USER_DIRECT', payload: action.payload });
         }
         case 'LOGOUT': {
           await api.post('/auth/logout');
@@ -1778,7 +1794,7 @@ export function AppProvider({ children }) {
     return { success: true };
   };
 
-  if (!sessionReady || isLoading) {
+  if (!sessionReady || (isLoading && state?.currentUser?.status === 'active')) {
     return <FullPageLoader theme={state?.theme || 'dark'} />;
   }
 

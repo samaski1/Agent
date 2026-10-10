@@ -39,11 +39,7 @@
       const hash = window.location.hash;
       const queryParams = search || (hash ? '?' + hash.substring(1) : '');
 
-      const backendHost = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-        ? 'http://localhost:5000'
-        : window.location.origin;
-
-      window.location.href = backendHost + '/api/auth/microsoft/callback' + queryParams;
+      window.location.href = '/api/auth/microsoft/callback' + queryParams;
     }
 
     processRedirect();

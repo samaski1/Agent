@@ -33,13 +33,18 @@ async function main() {
   const base = 'http://127.0.0.1:' + server.address().port;
   const token = id => jwt.sign({ id, passwordVersion: password_hash.slice(-16) }, JWT_SECRET, { expiresIn: '10m' });
   async function request(route, method = 'GET', body, user = 'manager', extra = {}) {
-    const response = await fetch(base + route, { method, headers: { 'Content-Type': 'application/json', ...(user ? { Authorization: 'Bearer ' + token(user) } : {}), ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
-    return { status: response.status, data: await response.json() };
+    const response = await fetch(base + route, { method, redirect: 'manual', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', ...(user ? { Authorization: 'Bearer ' + token(user) } : {}), ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const isJson = response.headers.get('content-type')?.includes('application/json');
+    let data;
+    try { data = isJson ? await response.json() : await response.text(); } catch { data = null; }
+    return { status: response.status, data };
   }
   try {
     check((await request('/api/projects', 'GET', undefined, null, { 'X-User-Id': 'manager', 'X-User-Role': 'PMO' })).status === 401, 'Identity headers cannot impersonate a user');
     check((await request('/api/projects', 'GET', undefined, 'deleted')).status === 401, 'Deleted accounts cannot retain JWT access');
-    for (const [route, method] of [['/api/ai/chat','POST'],['/api/sessions/manager','GET'],['/api/messages/private','GET'],['/api/auth/access-requests','GET'],['/api/auth/access-requests/id/approve','POST'],['/api/upload','POST']]) check((await request(route, method, method === 'POST' ? {} : undefined, null)).status === 401, 'Authentication required: ' + route);
+    for (const [route, method] of [['/api/ai/chat','POST'],['/api/sessions/manager','GET'],['/api/messages/private','GET'],['/api/upload','POST']]) check((await request(route, method, method === 'POST' ? {} : undefined, null)).status === 401, 'Authentication required: ' + route);
+    check((await request('/api/account-requests','GET',undefined,null)).status === 404, 'Account requests route is cloaked as 404 for unauthenticated access');
+    check((await request('/api/account-requests/id/approve','POST',{},null)).status === 404, 'Account requests approve is cloaked as 404 for unauthenticated access');
     check((await request('/api/auth/login','POST',{ email:'manager@example.test' },null)).status === 401, 'An email alone cannot create a session');
     check((await request('/api/auth/login','POST',{ email:'manager@example.test', password },null)).status === 200, 'Password sign-in still works');
     check((await request('/api/users/employee','PUT',{ role:'PMO' },'employee')).status === 400, 'Self profile updates cannot elevate roles');
@@ -106,20 +111,19 @@ async function main() {
     check((await request('/api/users/employee', 'PUT', { notificationPreferences: { escalations: 'false' } }, 'employee')).status === 400, 'Preference types are validated');
     check((await request('/api/users/employee', 'PUT', { notificationPreferences: { overdue: false } }, 'manager')).status === 400, 'Another user cannot change personal notification preferences');
     const savedNodeEnv = process.env.NODE_ENV;
-    const savedQuickAccess = process.env.ENABLE_LOCAL_QUICK_LOGIN;
-    await m.User.create({ id: 'local-role', name: 'Local role check', email: 'sachin.maski@gmail.com', role: 'Team Member', password_hash });
+    const savedDevLogin = process.env.DEV_LOGIN_ENABLED;
     try {
-      process.env.ENABLE_LOCAL_QUICK_LOGIN = 'true';
       process.env.NODE_ENV = 'production';
-      check((await request('/api/auth/login', 'POST', { email: 'sachin.maski@gmail.com' }, null)).status === 401, 'Quick access stays disabled in production');
+      check((await request('/auth/dev-login?role=user', 'GET', undefined, null)).status === 404, 'Dev quick login is disabled (404) in production');
       process.env.NODE_ENV = 'development';
-      check((await request('/api/auth/login', 'POST', { email: 'sachin.maski@gmail.com' }, null)).data.user.id === 'local-role', 'Explicit local quick access returns the database account');
-      check((await request('/api/auth/login', 'POST', { email: 'sachin.maski@gmail.com' }, null, { Origin: 'https://unrelated.example' })).status === 401, 'An unrelated website cannot invoke local quick access');
-      process.env.ENABLE_LOCAL_QUICK_LOGIN = 'false';
-      check((await request('/api/auth/login', 'POST', { email: 'sachin.maski@gmail.com' }, null)).status === 401, 'Quick access requires its explicit setting');
+      process.env.DEV_LOGIN_ENABLED = 'true';
+      const devRes = await request('/auth/dev-login?role=user', 'GET', undefined, null);
+      check(devRes.status === 200 || devRes.status === 302, 'Dev quick access operates in development');
+      process.env.DEV_LOGIN_ENABLED = 'false';
+      check((await request('/auth/dev-login?role=user', 'GET', undefined, null)).status === 404, 'Dev quick login returns 404 when DEV_LOGIN_ENABLED is false');
     } finally {
       process.env.NODE_ENV = savedNodeEnv;
-      if (savedQuickAccess === undefined) delete process.env.ENABLE_LOCAL_QUICK_LOGIN; else process.env.ENABLE_LOCAL_QUICK_LOGIN = savedQuickAccess;
+      if (savedDevLogin === undefined) delete process.env.DEV_LOGIN_ENABLED; else process.env.DEV_LOGIN_ENABLED = savedDevLogin;
     }
     const oversightProject = await request('/api/projects', 'POST', { name: 'PMO oversight', workspace_id: workspace.id, managerId: null, pmoId: null, teamIds: [] }, 'pmo');
     check(oversightProject.status === 201, 'PMO can create a project without being enrolled in its workspace');

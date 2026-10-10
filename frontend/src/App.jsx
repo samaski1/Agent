@@ -27,10 +27,11 @@ const CalendarPage = lazy(() => import('./pages/CalendarPage'));
 const BoardDeck = lazy(() => import('./pages/BoardDeck'));
 const SilentMonitor = lazy(() => import('./pages/SilentMonitor'));
 const ActivityRequests = lazy(() => import('./pages/ActivityRequests'));
-const SetPassword = lazy(() => import('./pages/SetPassword'));
-const AccessRequests = lazy(() => import('./pages/AccessRequests'));
-const AdminLogin = lazy(() => import('./pages/AdminLogin'));
-import AdminLayout from './components/AdminLayout';
+const AccessPending = lazy(() => import('./pages/AccessPending'));
+const AccessDeclined = lazy(() => import('./pages/AccessDeclined'));
+const RequestAccess = lazy(() => import('./pages/RequestAccess'));
+const SignUp = lazy(() => import('./pages/SignUp'));
+const AccountRequests = lazy(() => import('./pages/AccountRequests'));
 const WorkspaceList = lazy(() => import('./pages/WorkspaceList'));
 const CreateWorkspace = lazy(() => import('./pages/CreateWorkspace'));
 const RequestWorkspace = lazy(() => import('./pages/RequestWorkspace'));
@@ -50,7 +51,11 @@ const RouteGuard = ({ children, allowedRoles }) => {
   const { currentUser } = state;
   
   if (!currentUser) return null;
-  if (!allowedRoles.includes(currentUser.role)) {
+  const normalizedAllowed = allowedRoles.map(r => r.toLowerCase() === 'team member' ? 'user' : r.toLowerCase());
+  const currentRole = String(currentUser.role || '').toLowerCase();
+  const normalizedCurrent = currentRole === 'team member' ? 'user' : currentRole;
+
+  if (!normalizedAllowed.includes(normalizedCurrent) && !allowedRoles.includes(currentUser.role)) {
     return (
       <div style={{
         display: 'flex',
@@ -123,33 +128,45 @@ function AppContent() {
     }
   }, [currentUser, showToast]);
 
-  const isAdminRoute = location.pathname.startsWith('/admin');
-  const isAdminLogin = location.pathname === '/admin/login';
-  const isAuthRoute = location.pathname === '/login' || location.pathname.startsWith('/auth');
-  const hasAdminRole = currentUser && (currentUser.role === 'PMO' || currentUser.role === 'Manager' || currentUser.role === 'Leadership');
+  const isStatusRoute = location.pathname === '/access-pending' || location.pathname === '/access-declined' || location.pathname === '/request-access';
+  const isAuthRoute = location.pathname === '/login' || location.pathname === '/sign-up' || location.pathname.startsWith('/auth') || isStatusRoute;
 
-  // Redirect to login if user session is not authenticated
+  // Redirect to login or access status if user session requires
   useEffect(() => {
     if (isLoading) return; // Wait until initial session check completes
 
-    if (isAdminRoute) {
-      if (!isAdminLogin && !hasAdminRole) {
-        navigate('/admin/login');
-      } else if (isAdminLogin && hasAdminRole) {
-        navigate('/admin');
+    if (currentUser) {
+      if (currentUser.status === 'pending' || currentUser.status === 'declined') {
+        if (location.pathname !== '/access-pending') {
+          navigate('/access-pending');
+        }
+        return;
       }
-    } else {
-      if (!currentUser && !isAuthRoute) {
-        navigate('/login');
-      } else if (currentUser && location.pathname === '/login') {
-        navigate('/');
+      if (currentUser.status === 'active') {
+        if (currentUser.role === 'access_admin') {
+          if (location.pathname !== '/admin/account-requests') {
+            navigate('/admin/account-requests');
+          }
+        } else {
+          if (isStatusRoute || location.pathname === '/login' || location.pathname === '/sign-up') {
+            navigate('/');
+          }
+        }
+        return;
       }
     }
-  }, [currentUser, hasAdminRole, isLoading, location.pathname, isAdminRoute, isAdminLogin, isAuthRoute, navigate]);
+
+    if (!currentUser && !isAuthRoute) {
+      navigate('/login');
+    } else if (currentUser && (location.pathname === '/login' || location.pathname === '/sign-up')) {
+      navigate(currentUser.role === 'access_admin' ? '/admin/account-requests' : '/');
+    }
+  }, [currentUser, isLoading, location.pathname, isAuthRoute, isStatusRoute, navigate]);
+
 
   // Show loading indicator while session check is processing
   if (isLoading) {
-    if ((!currentUser && !isAuthRoute && !isAdminLogin) || (isAdminRoute && !hasAdminRole && !isAdminLogin)) {
+    if (!currentUser && !isAuthRoute) {
       return (
         <div style={{
           display: 'flex',
@@ -177,57 +194,55 @@ function AppContent() {
     }
   }
 
-  // 1. Standalone Admin Portal Routes
-  if (isAdminRoute) {
+  // 1. Access State & Public Auth Routes
+  if (location.pathname === '/request-access') {
     return (
-      <Routes>
-        <Route path="/admin/login" element={<AdminLogin />} />
-        <Route 
-          path="/admin" 
-          element={
-            hasAdminRole ? (
-              <AdminLayout>
-                <AccessRequests />
-              </AdminLayout>
-            ) : (
-              <AdminLogin />
-            )
-          } 
-        />
-        <Route 
-          path="/admin/access-requests" 
-          element={
-            hasAdminRole ? (
-              <AdminLayout>
-                <AccessRequests />
-              </AdminLayout>
-            ) : (
-              <AdminLogin />
-            )
-          } 
-        />
-      </Routes>
+      <Suspense fallback={<div />}>
+        <RequestAccess />
+      </Suspense>
+    );
+  }
+  if (location.pathname === '/access-pending') {
+    return (
+      <Suspense fallback={<div />}>
+        <AccessPending />
+      </Suspense>
+    );
+  }
+  if (location.pathname === '/access-declined') {
+    return (
+      <Suspense fallback={<div />}>
+        <AccessDeclined />
+      </Suspense>
     );
   }
 
-  // 2. Standard Public Auth Routes
+  if (location.pathname === '/sign-up') {
+    return (
+      <Suspense fallback={<div />}>
+        <SignUp />
+      </Suspense>
+    );
+  }
+
   if (isAuthRoute) {
     return (
       <>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/auth/verify" element={<Login mode="verify" />} />
-          <Route path="/auth/reset-password" element={<Login mode="reset-password" />} />
-          <Route path="/auth/set-password" element={<SetPassword />} />
+          <Route path="/sign-up" element={<SignUp />} />
         </Routes>
         <div className="version-watermark">build.sam,0.0.1</div>
       </>
     );
   }
 
+
   if (!currentUser) {
     return null; // Awaiting redirect
   }
+
+  const isAccessAdmin = currentUser?.role === 'access_admin';
 
   return (
     <div className="app-layout">
@@ -238,12 +253,13 @@ function AppContent() {
       {/* Main content viewport */}
       <div className="main-container">
         {/* Top Header Bar */}
-        <TopBar />
+        {!isAccessAdmin && <TopBar />}
 
         {/* Dynamic Content Canvas */}
         <div className="content-area">
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/admin/account-requests" element={<AccountRequests />} />
             <Route path="/pmo-actions" element={<PMOActionInbox />} />
             <Route path="/planning" element={<RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}><Planning /></RouteGuard>} />
             <Route path="/raid" element={<RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}><RAIDRegister /></RouteGuard>} />
@@ -337,7 +353,7 @@ function AppContent() {
       </div>
 
       {/* Collapsible right-hand side AI Advisor drawer */}
-      <AIAdvisorPanel />
+      {!isAccessAdmin && <AIAdvisorPanel />}
 
       {/* Version Watermark */}
       <div className="version-watermark">build.sam,0.0.1</div>

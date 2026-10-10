@@ -25,7 +25,8 @@ async function audit(req, id, type, detail, transaction) {
 }
 router.get('/', handle(async (req, res) => res.json(await ChangeRequest.findAll({ where: req.scopeWhere, order: [['createdAt', 'DESC']] }))));
 router.post('/', handle(async (req, res) => {
-  if (!['Manager', 'PMO'].includes(req.user.role)) throw httpError(403, 'A Manager or PMO must raise a change request.');
+  const userRoleLower = String(req.user.role || '').toLowerCase();
+  if (!['manager', 'pmo'].includes(userRoleLower)) throw httpError(403, 'A Manager or PMO must raise a change request.');
   const fields = validate(req.body);
   const cr = await deliveryTransaction(async transaction => {
     const record = await ChangeRequest.create({ ...fields, id: 'cr_' + randomUUID(), projectId: req.body.projectId, status: 'Pending Review', raisedDate: dateKey(), approvalChain: [{ role: fields.authorityLevelRequired, approved: false, note: '' }] }, { transaction });
@@ -35,7 +36,8 @@ router.post('/', handle(async (req, res) => {
   res.status(201).json(cr);
 }));
 router.put('/:id', handle(async (req, res) => {
-  if (!['Manager', 'PMO'].includes(req.user.role)) throw httpError(403, 'A Manager or PMO must edit a change request.');
+  const userRoleLower = String(req.user.role || '').toLowerCase();
+  if (!['manager', 'pmo'].includes(userRoleLower)) throw httpError(403, 'A Manager or PMO must edit a change request.');
   if (['status', 'rationale', 'decisionDate', 'finalApproverId', 'approvalChain', 'authorityLevelRequired'].some(key => req.body[key] !== undefined)) throw httpError(400, 'Use the approval workflow to record a decision.');
   const record = await deliveryTransaction(async transaction => {
     const cr = await ChangeRequest.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
@@ -55,8 +57,10 @@ router.post('/:id/approve', handle(async (req, res) => {
     const cr = await ChangeRequest.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!cr) throw httpError(404, 'Change request not found.');
     if (cr.status !== 'Pending Review') throw httpError(409, 'This change request has already been decided.');
-    const weights = { Manager: 1, PMO: 2, Leadership: 3 };
-    if ((weights[req.user.role] || 0) < (weights[cr.authorityLevelRequired] || 1)) throw httpError(403, 'This change requires ' + cr.authorityLevelRequired + ' authority.');
+    const weights = { manager: 1, pmo: 2, leadership: 3 };
+    const reqRoleWeight = weights[String(req.user.role || '').toLowerCase()] || 0;
+    const authRequiredWeight = weights[String(cr.authorityLevelRequired || '').toLowerCase()] || 1;
+    if (reqRoleWeight < authRequiredWeight) throw httpError(403, 'This change requires ' + cr.authorityLevelRequired + ' authority.');
     const approved = req.body.approved !== false;
     const project = await Project.findByPk(cr.projectId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!project) throw httpError(404, 'Project no longer exists.');

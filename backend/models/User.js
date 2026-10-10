@@ -18,11 +18,74 @@ const User = sequelize.define('User', {
   },
   password_hash: {
     type: DataTypes.STRING,
-    allowNull: false
+    allowNull: true
   },
   role: {
     type: DataTypes.STRING,
-    allowNull: false
+    allowNull: true,
+    validate: {
+      isIn: [['user', 'manager', 'pmo', 'leadership', 'access_admin', 'Team Member', 'Manager', 'PMO', 'Leadership']]
+    }
+  },
+  requested_role: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    validate: {
+      isIn: [['user', 'manager', 'pmo', 'leadership', 'Team Member', 'Manager', 'PMO', 'Leadership']]
+    }
+  },
+  requested_at: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  request_note: {
+    type: DataTypes.STRING(300),
+    allowNull: true
+  },
+  status: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    defaultValue: 'active',
+    validate: {
+      isIn: [['pending', 'active', 'declined', 'deactivated']]
+    }
+  },
+  access_requested_at: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  last_sign_in_attempt_at: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  decided_at: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  decided_by: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  decision_reason: {
+    type: DataTypes.STRING(500),
+    allowNull: true
+  },
+  is_access_approver: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
+  },
+  entra_oid: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  entra_tid: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  upn: {
+    type: DataTypes.STRING,
+    allowNull: true
   },
   avatar: {
     type: DataTypes.STRING,
@@ -75,6 +138,12 @@ const User = sequelize.define('User', {
 }, {
   tableName: 'users',
   timestamps: true
+});
+
+User.beforeValidate((user) => {
+  if (user.role && user.status === 'pending') {
+    user.status = 'active';
+  }
 });
 
 module.exports = User;

@@ -1,12 +1,17 @@
 const handleResponse = async (response) => {
   if (!response.ok) {
     let errorMsg = 'An unexpected error occurred.';
+    let errData = null;
     try {
       const data = await response.json();
       errorMsg = data.error || errorMsg;
+      errData = data;
     } catch (e) { /* Optional fallback handled by the surrounding workflow. */ }
 
-    throw new Error(errorMsg);
+    const err = new Error(errorMsg);
+    err.status = response.status;
+    err.data = errData;
+    throw err;
   }
 
   try {

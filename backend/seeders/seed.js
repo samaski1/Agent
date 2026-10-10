@@ -31,15 +31,26 @@ const {
 
 // Static Initial Seed Data derived from frontend/src/data/mockData.js
 const seedUsers = [
-  { id: 'u1', name: 'Thrishin Anchan', role: 'PMO', avatar: 'TA', email: 'thrishin.anchan@gmail.com', skills: ['Portfolio Management', 'Risk Auditing', 'Budget Optimization'], workload: 72, available: true, department: 'PMO' },
-  { id: 'u2', name: 'Pratik Deshmukh', role: 'Manager', avatar: 'PD', email: 'pratik.deshmukh@gmail.com', skills: ['Backend Architecture', 'Node.js', 'Core Banking Systems'], workload: 85, available: true, department: 'Engineering' },
-  { id: 'u3', name: 'Sachin Maski', role: 'Team Member', avatar: 'SM', email: 'sachin.maski@gmail.com', skills: ['React', 'TypeScript', 'Tailwind', 'REST APIs'], workload: 60, available: true, department: 'Engineering' },
-  { id: 'u4', name: 'Sneha Patel', role: 'Team Member', avatar: 'SP', email: 'sneha.patel@gmail.com', skills: ['Automated QA', 'Selenium', 'Security Testing'], workload: 40, available: true, department: 'QA' },
-  { id: 'u5', name: 'Pritish Naik', role: 'Leadership', avatar: 'PN', email: 'pritish.naik@gmail.com', skills: ['Strategy', 'Capital Allocations', 'Risk Acceptance'], workload: 30, available: true, department: 'C-Suite' },
-  { id: 'u6', name: 'Ananya Roy', role: 'Team Member', avatar: 'AR', email: 'ananya.roy@gmail.com', skills: ['UX Research', 'Figma', 'Prototyping'], workload: 55, available: true, department: 'Design' },
-  { id: 'u7', name: 'Karan Joshi', role: 'Manager', avatar: 'KJ', email: 'karan.joshi@gmail.com', skills: ['DevOps', 'AWS Cloud', 'Kubernetes Orchestration'], workload: 90, available: false, department: 'Infrastructure' },
-  { id: 'u8', name: 'Divya Nair', role: 'Team Member', avatar: 'DN', email: 'divya.nair@gmail.com', skills: ['Data Analysis', 'Python', 'MLOps', 'Credit Scoring Models'], workload: 65, available: true, department: 'AI/ML' }
+  { id: 'u_access_admin', name: 'Access Admin', role: 'access_admin', status: 'active', is_access_approver: true, avatar: 'AA', email: 'access.admin@deloitte.test', skills: ['Access Governance'], workload: 0, available: true, department: 'Access Administration' },
+  { id: 'u1', name: 'Thrishin Anchan', role: 'pmo', status: 'active', is_access_approver: false, avatar: 'TA', email: 'thrishin.anchan@gmail.com', skills: ['Portfolio Management', 'Risk Auditing', 'Budget Optimization'], workload: 72, available: true, department: 'PMO' },
+  { id: 'u2', name: 'Pratik Deshmukh', role: 'manager', status: 'active', is_access_approver: false, avatar: 'PD', email: 'pratik.deshmukh@gmail.com', skills: ['Backend Architecture', 'Node.js', 'Core Banking Systems'], workload: 85, available: true, department: 'Engineering' },
+  { id: 'u3', name: 'Sachin Maski', role: 'user', status: 'active', is_access_approver: false, avatar: 'SM', email: 'sachin.maski@gmail.com', skills: ['React', 'TypeScript', 'Tailwind', 'REST APIs'], workload: 60, available: true, department: 'Engineering' },
+  { id: 'u4', name: 'Sneha Patel', role: 'user', status: 'active', is_access_approver: false, avatar: 'SP', email: 'sneha.patel@gmail.com', skills: ['Automated QA', 'Selenium', 'Security Testing'], workload: 40, available: true, department: 'QA' },
+  { id: 'u5', name: 'Pritish Naik', role: 'leadership', status: 'active', is_access_approver: false, avatar: 'PN', email: 'pritish.naik@gmail.com', skills: ['Strategy', 'Capital Allocations', 'Risk Acceptance'], workload: 30, available: true, department: 'C-Suite' },
+  { id: 'u6', name: 'Ananya Roy', role: 'user', status: 'active', is_access_approver: false, avatar: 'AR', email: 'ananya.roy@gmail.com', skills: ['UX Research', 'Figma', 'Prototyping'], workload: 55, available: true, department: 'Design' },
+  { id: 'u7', name: 'Karan Joshi', role: 'manager', status: 'active', is_access_approver: false, avatar: 'KJ', email: 'karan.joshi@gmail.com', skills: ['DevOps', 'AWS Cloud', 'Kubernetes Orchestration'], workload: 90, available: false, department: 'Infrastructure' },
+  { id: 'u8', name: 'Divya Nair', role: 'user', status: 'active', is_access_approver: false, avatar: 'DN', email: 'divya.nair@gmail.com', skills: ['Data Analysis', 'Python', 'MLOps', 'Credit Scoring Models'], workload: 65, available: true, department: 'AI/ML' },
+  // Development seed test accounts:
+  // 1. One pending user with requested_role = manager and a note
+  { id: 'u_pending_requested', name: 'Dev Pending Requester', role: null, status: 'pending', requested_role: 'manager', request_note: 'Requesting manager privileges for engineering oversight.', requested_at: new Date(), is_access_approver: false, avatar: 'PR', email: 'pending.requested@gmail.com', skills: ['Delivery'], workload: 0, available: true, department: 'Engineering' },
+  // 2. One pending user with no request
+  { id: 'u_pending_dev', name: 'Dev Pending User', role: null, status: 'pending', requested_role: null, request_note: null, requested_at: null, is_access_approver: false, avatar: 'DP', email: 'pending.dev@gmail.com', skills: ['Full Stack'], workload: 0, available: true, department: 'Engineering' },
+  // 3. One declined user
+  { id: 'u_declined_dev', name: 'Dev Declined User', role: null, status: 'declined', requested_role: 'user', is_access_approver: false, avatar: 'DD', email: 'declined.dev@gmail.com', skills: ['QA Testing'], workload: 0, available: false, department: 'QA', access_requested_at: new Date(Date.now() - 86400000), decided_at: new Date(), decided_by: 'u_access_admin', decision_reason: 'Missing department credentials during initial verification.' },
+  // 4. One unlinked pending sign-up with a company email and requested_role = manager
+  { id: 'u_unlinked_signup_seed', name: 'Seed Unlinked Candidate', role: null, status: 'pending', requested_role: 'manager', request_note: 'Dev seed unlinked sign-up', requested_at: new Date(), entra_oid: null, is_access_approver: false, avatar: 'UC', email: 'unlinked.candidate@deloitte.com', skills: ['Delivery'], workload: 0, available: true, department: 'Engineering' }
 ];
+
 
 const seedProjects = [
   {
