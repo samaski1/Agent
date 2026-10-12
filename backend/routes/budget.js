@@ -38,7 +38,7 @@ router.put('/:projectId', verifyToken, requireRole(['PMO', 'Manager']), async (r
     t = await deliveryTransaction();
     const project = await Project.findByPk(projectId, { transaction: t, lock: t.LOCK.UPDATE });
     if (!project) { await t.rollback(); return res.status(404).json({ error: 'Project not found.' }); }
-    if (req.user.role === 'Manager' && project.managerId !== req.user.id) { await t.rollback(); return res.status(403).json({ error: 'Only the assigned project manager or PMO can update this budget.' }); }
+    if (String(req.user.role || '').toLowerCase() === 'manager' && project.managerId !== req.user.id) { await t.rollback(); return res.status(403).json({ error: 'Only the assigned project manager or PMO can update this budget.' }); }
     if (project.baselineCapturedAt && updates.total !== undefined && updates.total !== Number(project.budget)) {
       await t.rollback(); return res.status(409).json({ error: 'Use Change Control to change the approved budget.' });
     }

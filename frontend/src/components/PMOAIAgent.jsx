@@ -348,19 +348,7 @@ export default function PMOAIAgent({ embedded = false }) {
   const welcomeMessage = {
     id: 'welcome',
     sender: 'assistant',
-    text: `Greetings, I am the **NEXUS Master PMO Orchestrator**. 
-
-I have direct, real-time command over your project databases and coordinate 8 specialized AI subagents:
-* 📊 **Portfolio Analyst** — Status audits and delay forecasting.
-* 🛡️ **Risk Auditor** — Monitoring regulatory and code blockages.
-* 👥 **Resource Planner** — Workload checks and skill matching.
-* 💰 **Budget Comptroller** — Spent utilization and burn analysis.
-* ⚡ **Escalation Handler** — SLA blockade resolutions.
-* ⚙️ **Operations Coordinator** — Task assignments and status modifications.
-* ✨ **Daily Plan Synthesizer** — Composing developer focus agendas.
-* 📅 **Schedule Sync Coordinator** — Outlook calendar sync and Teams meeting bookings.
-
-Operating with multi-layered enterprise resilience: both live AI Gateway and Built-in Enterprise Offline Heuristics are fully operational. Try using the quick action pills below or chat with me.`,
+    text: 'Hi! How can I help with your PMO work today? Ask a question or choose a quick action below.',
     timestamp: new Date().toISOString()
   };
 
@@ -949,7 +937,13 @@ Operating with multi-layered enterprise resilience: both live AI Gateway and Bui
                 </div>
               )}
               <div style={{ whiteSpace: 'pre-wrap' }}>
-                {parseMarkdown(msg.text)}
+                {parseMarkdown(
+                  msg.sender === 'assistant' &&
+                  (msg.id === 'welcome' || String(msg.id).startsWith('welcome_')) &&
+                  msg.text?.includes('NEXUS Master PMO Orchestrator')
+                    ? welcomeMessage.text
+                    : msg.text
+                )}
               </div>
 
               {msg.attachment && (

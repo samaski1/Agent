@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { Op } = require('sequelize');
 const { User, sequelize } = require('../models/index');
-const { verifyToken, APP_ORIGIN } = require('../middleware/auth');
+const { verifyToken, isAllowedRequestOrigin } = require('../middleware/auth');
 const { recordAudit } = require('../services/audit');
 
 const VALID_ROLES = ['user', 'manager', 'pmo', 'leadership'];
@@ -41,14 +41,14 @@ async function requireApprover(req, res, next) {
 // Middleware: Origin validation for POST requests
 function verifyOrigin(req, res, next) {
   const origin = req.headers.origin;
-  if (origin && origin !== APP_ORIGIN) {
+  if (!isAllowedRequestOrigin(origin)) {
     return res.status(403).json({ error: 'Forbidden: Invalid request origin.' });
   }
   next();
 }
 
 // =========================================================================
-// 1. GET /api/account-requests?status=pending|declined
+// 1. GET /api/account-requests?status=pending|approved|declined
 // =========================================================================
 router.get('/', verifyToken, requireApprover, async (req, res) => {
   try {
@@ -57,37 +57,38 @@ router.get('/', verifyToken, requireApprover, async (req, res) => {
 
     if (status) {
       const requestedStatuses = status.split(',').map(s => s.trim().toLowerCase());
-      statusFilter = requestedStatuses.filter(s => ['pending', 'declined'].includes(s));
+      statusFilter = requestedStatuses.filter(s => ['pending', 'approved', 'declined'].includes(s));
       if (!statusFilter.length) {
-        return res.status(400).json({ error: 'Invalid status filter. Allowed values: pending, declined.' });
+        return res.status(400).json({ error: 'Invalid status filter. Allowed values: pending, approved, declined.' });
       }
     }
 
-    const whereConditions = [];
-    if (statusFilter.includes('pending') && statusFilter.includes('declined')) {
-      whereConditions.push({
-        [Op.or]: [
-          { status: 'declined' },
-          {
-            status: 'pending',
-            requested_role: { [Op.ne]: null },
-            entra_oid: { [Op.ne]: null }
-          }
-        ]
-      });
-    } else if (statusFilter.includes('pending')) {
-      whereConditions.push({
+    const statusConditions = [];
+    if (statusFilter.includes('pending')) {
+      statusConditions.push({
         status: 'pending',
         requested_role: { [Op.ne]: null },
         entra_oid: { [Op.ne]: null }
       });
-    } else if (statusFilter.includes('declined')) {
-      whereConditions.push({ status: 'declined' });
+    }
+    if (statusFilter.includes('approved')) {
+      // Only completed access requests belong here, not every seeded or
+      // pre-existing active user. An active account cannot be approved again.
+      statusConditions.push({
+        status: 'active',
+        requested_role: { [Op.ne]: null },
+        entra_oid: { [Op.ne]: null },
+        decided_at: { [Op.ne]: null },
+        is_access_approver: false
+      });
+    }
+    if (statusFilter.includes('declined')) {
+      statusConditions.push({ status: 'declined' });
     }
 
     const requests = await User.findAll({
       where: {
-        [Op.and]: whereConditions
+        [Op.or]: statusConditions
       },
       attributes: [
         'id',

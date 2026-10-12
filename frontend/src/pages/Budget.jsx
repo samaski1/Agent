@@ -192,7 +192,7 @@ export default function Budget() {
                       <AlertTriangle size={11} /> Spend Exceeds Progress (+{spentPct - p.progress}%)
                     </div>
                   )}
-                  {(currentUser?.role === 'PMO' || currentUser?.id === p.managerId) && (
+                  {(currentUser?.role === 'pmo' || currentUser?.id === p.managerId) && (
                     <button 
                       className="btn btn-ghost btn-icon" 
                       onClick={() => handleEditClick(p.id, budget)}
@@ -252,23 +252,24 @@ export default function Budget() {
 
       {projects.length === 0 && <div className="pmo-empty">No projects in this workspace. Create a project to start tracking its budget and spent amount.</div>}
 
-      {/* Edit Budget Modal (shadcn/animate-ui dialog wrapper) */}
+      {/* Edit Budget Modal */}
       <Dialog open={!!editingProjectId} onOpenChange={(open) => { if (!open) handleClose(); }}>
-        <DialogContent className="sm:max-w-[480px]" showCloseButton={true} style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
-          <DialogHeader>
+        <DialogContent className="budget-edit-modal sm:max-w-[520px]" showCloseButton={true} style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
+          <DialogHeader className="budget-edit-header">
             <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
               BUDGET AUDITING / {projects.find(p => p.id === editingProjectId)?.code}
             </span>
             <DialogTitle style={{ marginTop: '2px', color: 'var(--text-primary)' }}>Edit Budget Allocations</DialogTitle>
             <DialogDescription style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: '1.4' }}>
-              Make changes to the project budget outlay and cost distributions here. Click save allocations when you're done.
+              Update the allocation, spending, monthly burn plan, and category amounts.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSave}>
+          <form className="budget-edit-form" onSubmit={handleSave}>
+            <div className="budget-edit-body">
             {error && <div role="alert" className="pmo-error">{error}</div>}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', margin: '16px 0' }}>
-              <div className="grid-2">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <div className="budget-edit-grid">
                 <div className="form-group">
                   <label className="form-label">Total Allocation (₹)</label>
                   <input 
@@ -364,8 +365,9 @@ export default function Budget() {
                 </div>
               </div>
             </div>
+            </div>
             
-            <DialogFooter>
+            <DialogFooter className="budget-edit-footer">
               <button type="button" className="btn" onClick={handleClose}>Cancel</button>
               <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save allocations'}</button>
             </DialogFooter>

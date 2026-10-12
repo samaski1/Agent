@@ -1,0 +1,24 @@
+{
+  "governance": [
+    "data stewardship",
+    "data ownership and accountability",
+    "data policies and standards",
+    "business glossary management",
+    "metadata cataloging",
+    "data lineage mapping",
+    "data classification",
+    "data quality rule design",
+    "master data approval workflows"
+  ],
+  "management": [
+    "master data modeling",
+    "source-to-target mapping",
+    "data profiling",
+    "data cleansing and standardization",
+    "entity matching and deduplication",
+    "golden record survivorship",
+    "master data integration and replication",
+    "master data hierarchy management",
+    "reference data management"
+  ]
+}

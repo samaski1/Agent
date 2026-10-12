@@ -49,7 +49,7 @@ export function canCreateWorkspace(role) {
   if (!role || typeof role !== 'string') {
     return false;
   }
-  return role === 'Manager' || role === 'PMO';
+  return ['manager', 'pmo'].includes(role.trim().toLowerCase());
 }
 
 /**
@@ -63,7 +63,7 @@ export function canGenerateWorkspaceCode(role) {
   if (!role || typeof role !== 'string') {
     return false;
   }
-  return role === 'Manager' || role === 'PMO';
+  return ['manager', 'pmo'].includes(role.trim().toLowerCase());
 }
 
 /**
@@ -81,10 +81,10 @@ export function canManageWorkspace(role, workspace, userId) {
   if (!role || typeof role !== 'string') {
     return false;
   }
-  if (role === 'PMO') {
+  if (role.trim().toLowerCase() === 'pmo') {
     return true;
   }
-  if (role === 'Manager') {
+  if (role.trim().toLowerCase() === 'manager') {
     return isWorkspaceCreator(workspace, userId);
   }
   return false;
@@ -123,10 +123,10 @@ export function canApproveRequest(role, workspace, userId) {
   if (!role || typeof role !== 'string') {
     return false;
   }
-  if (role === 'PMO') {
+  if (role.trim().toLowerCase() === 'pmo') {
     return true;
   }
-  if (role === 'Manager') {
+  if (role.trim().toLowerCase() === 'manager') {
     return isWorkspaceCreator(workspace, userId);
   }
   return false;
@@ -141,7 +141,7 @@ export function canApproveRequest(role, workspace, userId) {
  */
 export function canTransferOwnership(role) {
   if (!role || typeof role !== 'string') return false;
-  return role === 'PMO';
+  return role.trim().toLowerCase() === 'pmo';
 }
 
 /**

@@ -85,7 +85,7 @@ export default function KnowledgeBase() {
           <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Knowledge Base</h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>Reference guides, standard operating procedures, and sprint retrospectives.</p>
         </div>
-        {['Manager', 'PMO'].includes(state.currentUser?.role) && <ShimmerButton onClick={() => setCreateOpen(!createOpen)} className="text-xs">
+        {['manager', 'pmo'].includes(state.currentUser?.role) && <ShimmerButton onClick={() => setCreateOpen(!createOpen)} className="text-xs">
           {createOpen ? <X size={14} /> : <Plus size={14} />} Write Article
         </ShimmerButton>}
       </div>

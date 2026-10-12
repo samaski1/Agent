@@ -1,96 +1,72 @@
-# 🚀 Microsoft Teams SSO & Enterprise Setup Guide
+# Microsoft sign-in and access request setup
 
-This guide details the complete configuration required to run the **Deloitte PMO Enterprise Platform** with Microsoft Teams / Entra ID Single Sign-On (SSO) on any machine or organizational environment.
+The PMO app signs users in through the backend's authorization-code flow. The
+React login and sign-up pages send the browser to `/auth/microsoft`; Microsoft
+returns to `/auth/microsoft/callback`. The backend validates the ID token,
+loads the Microsoft Graph profile, and stores the app session in PostgreSQL.
+New users remain pending until an access admin approves their requested role.
 
----
+## 1. Choose the Microsoft identity to test
 
-## 📦 1. Installation & Dependencies
+The app accepts one token tenant ID and checks it against every ID token.
+For the temporary personal-account preview, use the existing `Nexus PMO`
+registration and the Microsoft consumer tenant ID
+`9188040d-6c67-4c5b-b112-36a304b66dad`. This consumer token ID differs
+from the registration's personal Default Directory ID. Microsoft documents
+that personal Microsoft account tokens use the consumer ID.
 
-To set up the project on a new or existing system, install dependencies for both microservices:
+The personal `Nexus PMO` registration has client ID
+`fade73ef-3892-478c-a3ba-7b0b6442375e`. Its old Web callback points to
+`http://localhost:5000/api/auth/microsoft/callback`; add the current callback
+below. For organization deployment, switch to an approved organization
+registration and its tenant ID, client ID, credential, and work email domain.
 
-### Backend Microservice:
-```bash
-cd backend
-npm install
-```
+## 2. Configure the Entra registration
 
-### Frontend Application:
-```bash
-cd frontend
-npm install
-```
+- Supported account type: the existing registration supports personal
+  Microsoft accounts. For organization deployment, select the organization's
+  approved account type.
+- Platform: **Web** (the backend exchanges the authorization code with a
+  server-side credential). For local Vite development, add
+  `http://localhost:5173/auth/microsoft/callback` as a Web redirect URI.
+  Vite proxies `/auth` to the backend. For a single-server deployment, use
+  `<app-origin>/auth/microsoft/callback` instead.
+- API permission: delegated Microsoft Graph `User.Read`, so the backend can
+  read the signed-in user's profile. Follow the organization's consent policy.
+- Create a client secret or approved confidential-client credential in the
+  registration. Store the value only in the backend environment.
 
----
+Do not add the callback as a SPA redirect URI. Microsoft Graph change
+notification subscriptions are unrelated to sign-in and are not required.
 
-## 🔑 2. Azure Entra ID (Azure AD) App Registration Setup
+## 3. Configure the backend
 
-1. Open **[Azure Portal](https://portal.azure.com)** and navigate to **Microsoft Entra ID** → **App Registrations**.
-2. Click **New registration** or select your existing App Registration.
-3. Configure the following settings:
-   - **Supported Account Types**: Select:
-     - `Accounts in any organizational directory (Any Microsoft Entra ID directory - Multitenant) and personal Microsoft accounts` (for all corporate work & personal accounts).
-     - OR `Accounts in this organizational directory only` (if restricted strictly to your organization's tenant).
-   - **Platform Configuration / Redirect URI**:
-     - Platform Type: **Single-Page Application (SPA)**
-     - Redirect URI: `http://localhost:5173/redirect.html` (for local dev) or `https://yourdomain.com/redirect.html` (for production).
-   - **API Permissions** (Grant Admin Consent):
-     - `Microsoft Graph` → `User.Read` (Delegated)
-     - `openid` (Delegated)
-     - `profile` (Delegated)
-     - `email` (Delegated)
-
----
-
-## ⚙️ 3. Environment Variables Configuration
-
-Create or update `backend/.env` with your organization's credentials:
+Set these keys in `backend/.env` or the server's secret store, replacing every
+placeholder with the organization's real values:
 
 ```env
-# Server Port
-PORT=5000
-
-# PostgreSQL / Supabase Database Connection
-DATABASE_URL=postgresql://APP_USER:YOUR_PASSWORD@YOUR_DATABASE_HOST:5432/postgres
-
-# Session Secret Key
-JWT_SECRET=f95d3e0984ba038cc91b29a28e75e11d13db9b8918237ba51c6b8ee9e54d8b94f
-
-# Microsoft Entra ID OAuth 2.0 Credentials
-MICROSOFT_CLIENT_ID=fade73ef-3892-478c-a3ba-7b0b6442375e
-MICROSOFT_CLIENT_SECRET=
-MICROSOFT_TENANT_ID=common
-MICROSOFT_REDIRECT_URI=http://localhost:5173/redirect.html
-
-# Frontend Application Origin
-FRONTEND_URL=http://localhost:5173
+APP_URL=http://localhost:5173
+MICROSOFT_TENANT_ID=<token tenant GUID; consumer ID for personal preview>
+MICROSOFT_CLIENT_ID=<application client GUID>
+MICROSOFT_CLIENT_SECRET=<server-side secret value>
+MICROSOFT_REDIRECT_URI=http://localhost:5173/auth/microsoft/callback
+ALLOWED_EMAIL_DOMAIN=<approved email domain; outlook.com for personal preview>
 ```
 
----
+Use the same hostname in the browser, `APP_URL`, and the redirect URI. For local
+development, use `http://localhost:5173`. Production requires an HTTPS origin.
+The frontend needs its normal `VITE_API_URL=/api`; it does not need the Microsoft
+client secret or a separate MSAL registration for this backend flow.
 
-## 🚀 4. Running the Platform
+Restart the backend, then run:
 
-### Start Backend Microservice:
-```bash
-cd backend
-npm start
+```powershell
+npm.cmd run auth:check --prefix backend
+npm.cmd run test:microsoft-config --prefix backend
 ```
-*Backend will run on `http://localhost:5000` connected to PostgreSQL.*
 
-### Start Frontend Application:
-```bash
-cd frontend
-npm run dev
-```
-*Frontend will run on `http://localhost:5173`.*
-
----
-
-## 🛡️ 5. Authentication Flow Summary
-
-1. User clicks **Sign in with Teams SSO** on `http://localhost:5173/login`.
-2. Browser initiates authorization with Microsoft Entra ID.
-3. User completes authentication on Microsoft's secure gateway.
-4. Microsoft returns authorization code to `http://localhost:5173/redirect.html`.
-5. `redirect.html` forwards code to backend `/api/auth/microsoft/callback`.
-6. Backend exchanges code via Microsoft Graph `GET /v1.0/me`, extracts user display name, email, and Teams photo, and upserts PostgreSQL `users` database.
-7. Backend signs JWT session cookie and lands user directly on the **PMO Platform Dashboard**.
+`auth:check` checks the local configuration's shape. A live sign-in with an
+Microsoft account is still needed to verify the Entra registration, consent,
+callback, Graph profile read, database link, and app session. A new user can
+submit the Request access form and sign in with Microsoft; an access admin then
+reviews the request before the user can enter work areas.

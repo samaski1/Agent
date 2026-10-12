@@ -10,6 +10,7 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
   const [members, setMembers] = useState([]);
   const [loadingMembers, setLoadingMembers] = useState(false);
   const currentUser = state.currentUser;
+  const currentUserIsPmo = String(currentUser?.role || '').toLowerCase() === 'pmo';
   const targetWorkspaceId = workspaceId || state.activeWorkspaceId || state.activeWorkspace?.id;
   const [formData, setFormData] = useState({
     name: '',
@@ -33,7 +34,7 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
       const users = records.filter(member => member.status === 'active' && member.user).map(member => member.user);
       setMembers(users);
       const selfIsMember = users.some(user => user.id === currentUser?.id);
-      setFormData(form => ({ ...form, managerId: selfIsMember && currentUser?.role === 'Manager' ? currentUser.id : '', pmoId: selfIsMember && currentUser?.role === 'PMO' ? currentUser.id : '' }));
+      setFormData(form => ({ ...form, managerId: selfIsMember && currentUser?.role === 'manager' ? currentUser.id : '', pmoId: selfIsMember && currentUser?.role === 'pmo' ? currentUser.id : '' }));
     }).catch(error => { if (active) setErrorMsg(error.message); })
       .finally(() => { if (active) setLoadingMembers(false); });
     return () => { active = false; };
@@ -179,18 +180,19 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
                 <label className="form-label" htmlFor="project-manager">Project Manager</label>
                 <select id="project-manager" className="form-select" disabled={loadingMembers} value={formData.managerId} onChange={e => setFormData({ ...formData, managerId: e.target.value })}>
                   <option value="">Unassigned</option>
-                  {members.filter(user => user.role === 'Manager').map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
+                  {members.filter(user => user.role === 'manager').map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
                 </select>
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="project-pmo">PMO Owner</label>
                 <select id="project-pmo" className="form-select" disabled={loadingMembers} value={formData.pmoId} onChange={e => setFormData({ ...formData, pmoId: e.target.value })}>
                   <option value="">Unassigned</option>
-                  {members.filter(user => user.role === 'PMO').map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
+                  {currentUserIsPmo && <option value={currentUser.id}>Assign to me ({currentUser.name})</option>}
+                  {members.filter(user => String(user.role || '').toLowerCase() === 'pmo' && user.id !== (currentUserIsPmo ? currentUser.id : null)).map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
                 </select>
               </div>
             </div>
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px' }}>{loadingMembers ? 'Loading workspace members…' : 'Project owners must be active members of this workspace. You can assign owners later.'}</p>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px' }}>{loadingMembers ? 'Loading workspace members…' : currentUserIsPmo && formData.pmoId === currentUser.id && !members.some(user => user.id === currentUser.id) ? 'Assigning yourself also adds you as an active member of this workspace.' : 'Project owners must be active members of this workspace. You can assign owners later.'}</p>
 
             <div className="grid-2">
               <div className="form-group">

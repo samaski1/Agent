@@ -26,7 +26,7 @@ router.get('/:id', async (req, res) => {
 router.put('/:id', async (req, res) => {
   try {
     const ids = await visibleUserIds(req.user);
-    if ((ids && !ids.includes(req.params.id)) || (req.user.id !== req.params.id && !['PMO','Manager'].includes(req.user.role))) return res.status(403).json({ error: 'You cannot update this profile.' });
+    if ((ids && !ids.includes(req.params.id)) || (req.user.id !== req.params.id && !['pmo','manager'].includes(req.user.role))) return res.status(403).json({ error: 'You cannot update this profile.' });
     const allowed = ['name','avatar','avatar_url','department','skills','available','job_title','notificationPreferences'];
     if (Object.keys(req.body).some(key => !allowed.includes(key))) return res.status(400).json({ error: 'Profile updates cannot change identity, credentials, roles or capacity. Use the appropriate workflow.' });
     if (req.body.name !== undefined && (typeof req.body.name !== 'string' || !req.body.name.trim() || req.body.name.length > 200)) return res.status(400).json({ error: 'Enter a valid name.' });

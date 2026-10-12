@@ -26,7 +26,9 @@ function test(name, fn) {
 // 1. canCreateWorkspace
 test('canCreateWorkspace returns true for PMO and Manager', () => {
   assert.equal(canCreateWorkspace('PMO'), true);
+  assert.equal(canCreateWorkspace('pmo'), true);
   assert.equal(canCreateWorkspace('Manager'), true);
+  assert.equal(canCreateWorkspace('manager'), true);
 });
 
 test('canCreateWorkspace returns false for Team Member, User, Leadership, and invalid roles', () => {
@@ -44,7 +46,9 @@ test('canCreateWorkspace returns false for Team Member, User, Leadership, and in
 // 2. canGenerateWorkspaceCode
 test('canGenerateWorkspaceCode returns true for PMO and Manager', () => {
   assert.equal(canGenerateWorkspaceCode('PMO'), true);
+  assert.equal(canGenerateWorkspaceCode('pmo'), true);
   assert.equal(canGenerateWorkspaceCode('Manager'), true);
+  assert.equal(canGenerateWorkspaceCode('manager'), true);
 });
 
 test('canGenerateWorkspaceCode returns false for other roles and falsy values', () => {
@@ -61,6 +65,7 @@ test('canGenerateWorkspaceCode returns false for other roles and falsy values', 
 // 3. canManageWorkspace
 test('canManageWorkspace returns true for PMO regardless of workspace or userId', () => {
   assert.equal(canManageWorkspace('PMO', null, null), true);
+  assert.equal(canManageWorkspace('pmo', null, null), true);
   assert.equal(canManageWorkspace('PMO', undefined, undefined), true);
   assert.equal(canManageWorkspace('PMO', { created_by: 'user-1' }, 'user-2'), true);
   assert.equal(canManageWorkspace('PMO', { created_by: 'user-1' }, 'user-1'), true);
@@ -72,6 +77,7 @@ test('canManageWorkspace returns true for Manager only if they are the creator (
   const wsNumeric = { id: 'ws-3', created_by: 42 };
 
   assert.equal(canManageWorkspace('Manager', wsSnake, 'mgr-1'), true);
+  assert.equal(canManageWorkspace('manager', wsSnake, 'mgr-1'), true);
   assert.equal(canManageWorkspace('Manager', wsCamel, 'mgr-1'), true);
   assert.equal(canManageWorkspace('Manager', wsNumeric, '42'), true);
   assert.equal(canManageWorkspace('Manager', wsNumeric, 42), true);
@@ -124,6 +130,7 @@ test('canRequestWorkspace returns false for null, undefined, empty string, or wh
 // 5. canApproveRequest
 test('canApproveRequest returns true for PMO regardless of workspace/userId', () => {
   assert.equal(canApproveRequest('PMO', null, null), true);
+  assert.equal(canApproveRequest('pmo', null, null), true);
   assert.equal(canApproveRequest('PMO', { created_by: 'u1' }, 'u2'), true);
 });
 

@@ -14,7 +14,7 @@ const route = handler => async (req, res) => {
   catch (err) { console.error('[PMO API]', err.message); res.status(err.status || 500).json({ error: err.status ? err.message : 'PMO operation failed. Please retry.' }); }
 };
 const manager = req => {
-  if (!['Manager', 'PMO'].includes(req.user.role)) throw httpError(403, 'A Manager or PMO must perform this action.');
+  if (!['manager', 'pmo'].includes(req.user.role)) throw httpError(403, 'A Manager or PMO must perform this action.');
 };
 const note = value => {
   if (typeof value !== 'string' || !value.trim() || value.length > 4000) throw httpError(400, 'Enter a note of 1 to 4000 characters.');
@@ -28,7 +28,7 @@ router.param('workspaceId', async (req, res, next, id) => {
 
 router.get('/workspaces/:workspaceId/actions', route(async (req, res) => {
   const where = { workspace_id: req.workspace.id };
-  if (req.user.role === 'Team Member') where.ownerId = req.user.id;
+  if (req.user.role === 'user') where.ownerId = req.user.id;
   if (req.query.status && req.query.status !== 'All') where.status = req.query.status;
   else if (!req.query.status) where.status = { [Op.ne]: 'Resolved' };
   const actions = await PmoAction.findAll({ where, order: [['firstDetectedAt', 'ASC']] });
@@ -73,7 +73,7 @@ router.post('/workspaces/:workspaceId/scan', route(async (req, res) => { manager
 async function actionFor(req) {
   const action = await PmoAction.findOne({ where: { id: req.params.actionId, workspace_id: req.workspace.id } });
   if (!action) throw httpError(404, 'PMO action not found.');
-  if (req.user.role === 'Team Member' && action.ownerId !== req.user.id) throw httpError(403, 'This PMO action belongs to another owner.');
+  if (req.user.role === 'user' && action.ownerId !== req.user.id) throw httpError(403, 'This PMO action belongs to another owner.');
   return action;
 }
 router.get('/workspaces/:workspaceId/actions/:actionId/events', route(async (req, res) => {
@@ -83,7 +83,7 @@ router.get('/workspaces/:workspaceId/actions/:actionId/events', route(async (req
 for (const verb of ['respond', 'snooze']) {
   router.post('/workspaces/:workspaceId/actions/:actionId/' + verb, route(async (req, res) => {
     const action = await actionFor(req);
-    if (req.user.role === 'Leadership') throw httpError(403, 'This action must be updated by its owner or delivery manager.');
+    if (req.user.role === 'leadership') throw httpError(403, 'This action must be updated by its owner or delivery manager.');
     const response = note(req.body.note);
     const hours = verb === 'snooze' ? Number(req.body.hours) : 24;
     if (!Number.isInteger(hours) || hours < 1 || hours > 168) throw httpError(400, 'Follow-up must be between 1 and 168 hours.');
@@ -99,16 +99,16 @@ for (const verb of ['respond', 'snooze']) {
 }
 
 router.get('/workspaces/:workspaceId/reports', route(async (req, res) => {
-  if (req.user.role === 'Team Member') throw httpError(403, 'Leadership, Manager or PMO access required.');
+  if (req.user.role === 'user') throw httpError(403, 'Leadership, Manager or PMO access required.');
   res.json(await PmoReport.findAll({ where: { workspace_id: req.workspace.id }, order: [['generatedAt', 'DESC']], limit: 52 }));
 }));
 router.post('/workspaces/:workspaceId/reports', route(async (req, res) => {
-  if (!['PMO', 'Manager', 'Leadership'].includes(req.user.role)) throw httpError(403, 'Reporting access required.');
+  if (!['pmo', 'manager', 'leadership'].includes(req.user.role)) throw httpError(403, 'Reporting access required.');
   await runWorkspaceCycle(req.workspace.id);
   res.status(201).json(await createReport(req.workspace.id, req.user.id));
 }));
 router.post('/workspaces/:workspaceId/reports/:reportId/sign-off', route(async (req, res) => {
-  if (!['PMO', 'Manager', 'Leadership'].includes(req.user.role)) throw httpError(403, 'Reporting approval access required.');
+  if (!['pmo', 'manager', 'leadership'].includes(req.user.role)) throw httpError(403, 'Reporting approval access required.');
   const reviewNote = note(req.body.note);
   const report = await serialized(() => sequelize.transaction(async transaction => {
     const record = await PmoReport.findOne({ where: { id: req.params.reportId, workspace_id: req.workspace.id }, transaction, lock: transaction.LOCK.UPDATE });
@@ -157,7 +157,7 @@ for (const method of ['post', 'put']) router[method]('/workspaces/:workspaceId/m
 }));
 
 router.get('/workspaces/:workspaceId/register', route(async (req, res) => {
-  if (req.user.role === 'Team Member') throw httpError(403, 'Governance access required.');
+  if (req.user.role === 'user') throw httpError(403, 'Governance access required.');
   const data = await loadWorkspaceData(req.workspace.id);
   res.json({ risks: data.risks, issues: data.issues, assumptions: data.assumptions, changes: data.changes, dependencies: data.dependencies, tasks: data.tasks, projects: data.projects, users: data.users, escalations: data.escalations });
 }));

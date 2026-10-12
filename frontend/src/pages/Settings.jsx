@@ -6,7 +6,6 @@ import {
   Moon, Sun, Database, Check, Save, Sparkles, Sliders
 } from 'lucide-react';
 import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
-import { SpotlightCard } from '../components/ui/spotlight';
 
 export default function Settings() {
   const { state, dispatch } = useApp();
@@ -230,7 +229,7 @@ export default function Settings() {
 
       {/* 1. USER PROFILE TAB */}
       {activeTab === 'Profile' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 520px) minmax(280px, 360px)', gap: '20px', alignItems: 'start' }}>
+        <div style={{ maxWidth: '520px' }}>
           <form className="card" onSubmit={handleSaveProfile} style={{ gap: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span className="card-title" style={{ fontSize: '14px', fontWeight: 700 }}>Personal Information</span>
@@ -307,31 +306,6 @@ export default function Settings() {
             </button>
           </form>
 
-          {/* Role Summary Card */}
-          <SpotlightCard className="card" style={{ gap: '14px' }}>
-            <span className="card-title" style={{ fontSize: '13px', fontWeight: 700 }}>Role Authority & Rights</span>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>System Role:</span>
-                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{currentUser.role}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Change Request Limit:</span>
-                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                  {currentUser.role === 'Leadership' ? 'Unlimited (> ₹25L)' : currentUser.role === 'PMO' ? 'Up to ₹25,00,000' : 'Up to ₹5,00,000'}
-                </span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Multi-Tab Isolation:</span>
-                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Active (sessionStorage)</span>
-              </div>
-            </div>
-
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: '1.4', backgroundColor: 'var(--bg-elevated)', padding: '10px', borderRadius: '6px' }}>
-              ℹ️ Your role authority governs which Change Control Board (CCB) proposals, RAID log items, and project budget updates you can approve.
-            </div>
-          </SpotlightCard>
         </div>
       )}
 

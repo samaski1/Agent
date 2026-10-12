@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { X, Calendar, Clock, AlertTriangle, HeartPulse, UserPlus, Play, Pause, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { recommendBestResource, getSelfHealingActions, predictETA } from '../utils/learningEngine';
+import { api } from '../services/api';
+import { todayInTimezone } from '../utils/workspaceDate';
 
 export default function TaskDetailModal({ isOpen, onClose, taskId }) {
   const { state, dispatch } = useApp();
@@ -9,14 +11,23 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
 
   const task = tasks.find(t => t.id === taskId);
   const project = task ? projects.find(p => p.id === task.projectId) : null;
+  const workspaceTimezone = state.workspaces?.find(workspace => workspace.id === project?.workspace_id)?.timezone || 'Asia/Kolkata';
 
   const [formData, setFormData] = useState({
     status: '',
     progress: 0,
     assigneeId: '',
-    loggedHoursToAdd: 0,
     loggedHours: 0
   });
+  const [logDate, setLogDate] = useState(() => todayInTimezone(workspaceTimezone));
+  const [logHours, setLogHours] = useState('');
+  const [dailyTotal, setDailyTotal] = useState(null);
+  const [logError, setLogError] = useState('');
+  const [logging, setLogging] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) { setLogDate(todayInTimezone(workspaceTimezone)); setLogHours(''); setLogError(''); }
+  }, [isOpen, task?.id, workspaceTimezone]);
 
   const [isAssigning, setIsAssigning] = useState(false);
   const [resourceRecommendations, setResourceRecommendations] = useState(null);
@@ -60,11 +71,32 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
         status: task.status,
         progress: task.progress,
         assigneeId: task.assigneeId || '',
-        loggedHoursToAdd: 0,
         loggedHours: task.loggedHours
       });
     }
   }, [task]);
+
+  useEffect(() => {
+    if (!isOpen || !logDate) return;
+    let active = true;
+    api.get(`/time-entries/daily-total?date=${encodeURIComponent(logDate)}`)
+      .then(result => { if (active) setDailyTotal(result.hours); })
+      .catch(() => { if (active) setDailyTotal(null); });
+    return () => { active = false; };
+  }, [isOpen, logDate]);
+
+  const saveHours = async () => {
+    if (!task || !project) return;
+    setLogging(true);
+    setLogError('');
+    try {
+      const result = await api.post('/time-entries', { workspace_id: project.workspace_id, task_id: task.id, entry_date: logDate, hours: Number(logHours) });
+      setDailyTotal(result.daily_total);
+      setLogHours('');
+      await dispatch({ type: 'LOAD_PAGE_DATA' });
+    } catch (error) { setLogError(error.message || 'Hours could not be logged.'); }
+    finally { setLogging(false); }
+  };
 
   // Derived Task Type (safe fallback if task is undefined)
   const derivedType = task ? (task.taskType || 'Backend') : 'Backend';
@@ -174,14 +206,11 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    const newLoggedHours = task.loggedHours + (parseInt(formData.loggedHoursToAdd) || 0);
-
     const updatedTask = {
       ...task,
       status: formData.status,
       progress: formData.status === 'Completed' ? 100 : parseInt(formData.progress),
-      assigneeId: formData.assigneeId,
-      loggedHours: newLoggedHours
+      assigneeId: formData.assigneeId
     };
 
     const saved = await dispatch({
@@ -199,7 +228,6 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
       const uName = users.find(u => u.id === formData.assigneeId)?.name || 'Unassigned';
       changes.push(`assignee to "${uName}"`);
     }
-    if (formData.loggedHoursToAdd > 0) changes.push(`logged hours added +${formData.loggedHoursToAdd}`);
 
     if (changes.length > 0) {
       dispatch({
@@ -399,7 +427,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                   className="form-select"
                   value={formData.assigneeId}
                   onChange={(e) => setFormData({ ...formData, assigneeId: e.target.value })}
-                  disabled={currentUser?.role === 'Team Member'}
+                  disabled={currentUser?.role === 'user'}
                 >
                   <option value="">Unassigned</option>
                   {users.map(u => (
@@ -415,7 +443,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                 marginTop: '-8px', marginBottom: '8px', display: 'flex', flexDirection: 'column', gap: '8px',
                 padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border)',
                 background: 'var(--bg-elevated)',
-                opacity: currentUser?.role === 'Team Member' ? 0.6 : 1
+                opacity: currentUser?.role === 'user' ? 0.6 : 1
               }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
                   <UserPlus size={12} style={{ color: 'var(--text-primary)' }} />
@@ -430,17 +458,17 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                       border: formData.assigneeId === resourceRecommendations.recommended.userId ? '1.5px solid var(--accent)' : '1px solid var(--border)',
                       borderRadius: '6px', padding: '6px 8px',
                       background: formData.assigneeId === resourceRecommendations.recommended.userId ? 'var(--bg-elevated)' : 'transparent',
-                      color: 'var(--text-primary)', cursor: (currentUser?.role === 'Team Member' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
+                      color: 'var(--text-primary)', cursor: (currentUser?.role === 'user' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
                       opacity: isAssigning ? 0.7 : 1
                     }}
                     onClick={() => {
-                      if (currentUser?.role !== 'Team Member' && !isAssigning) {
+                      if (currentUser?.role !== 'user' && !isAssigning) {
                         setIsAssigning(true);
                         setFormData({ ...formData, assigneeId: resourceRecommendations.recommended.userId });
                         setTimeout(() => setIsAssigning(false), 500);
                       }
                     }}
-                    disabled={currentUser?.role === 'Team Member' || isAssigning}
+                    disabled={currentUser?.role === 'user' || isAssigning}
                   >
                     <span style={{ fontSize: '10.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                       {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 ? '⭐' : '👤'} {resourceRecommendations.recommended.name}
@@ -478,17 +506,17 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                         border: formData.assigneeId === alt.userId ? '1.5px solid var(--accent)' : '1px solid var(--border)',
                         borderRadius: '6px', padding: '6px 8px',
                         background: formData.assigneeId === alt.userId ? 'var(--bg-elevated)' : 'transparent',
-                        color: 'var(--text-primary)', cursor: (currentUser?.role === 'Team Member' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
+                        color: 'var(--text-primary)', cursor: (currentUser?.role === 'user' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
                         opacity: isAssigning ? 0.7 : 1
                       }}
                       onClick={() => {
-                        if (currentUser?.role !== 'Team Member' && !isAssigning) {
+                        if (currentUser?.role !== 'user' && !isAssigning) {
                           setIsAssigning(true);
                           setFormData({ ...formData, assigneeId: alt.userId });
                           setTimeout(() => setIsAssigning(false), 500);
                         }
                       }}
-                      disabled={currentUser?.role === 'Team Member' || isAssigning}
+                      disabled={currentUser?.role === 'user' || isAssigning}
                     >
                       <span style={{ fontSize: '10.5px', fontWeight: 600 }}>👤 {alt.name}</span>
                       <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {alt.score || alt.matchScore}%</span>
@@ -542,21 +570,18 @@ export default function TaskDetailModal({ isOpen, onClose, taskId }) {
                   <Clock size={11} /> HOURS TRACKED
                 </span>
                 <span style={{ fontSize: '12px', fontWeight: 500 }}>
-                  {formData.loggedHours} / {task.estimatedHours} hrs
+                  {formData.loggedHours} / {task.estimatedHours == null ? 'No estimate' : `${task.estimatedHours} hrs`}
                 </span>
               </div>
 
-              <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label" style={{ fontSize: '9px' }}>LOG WORK (HRS)</label>
-                <input 
-                  type="number" 
-                  min="0"
-                  className="form-input"
-                  style={{ padding: '4px 8px', fontSize: '11px' }}
-                  value={formData.loggedHoursToAdd}
-                  onChange={(e) => setFormData({ ...formData, loggedHoursToAdd: parseInt(e.target.value) || 0 })}
-                />
-              </div>
+              {['user', 'manager', 'pmo'].includes(currentUser?.role) && <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label" style={{ fontSize: '9px' }}>Log hours</label>
+                <input type="date" className="form-input" aria-label="Work date" value={logDate} onChange={event => setLogDate(event.target.value)} />
+                <input type="number" min="0.25" max="12" step="0.25" className="form-input" aria-label="Hours worked" value={logHours} onChange={event => setLogHours(event.target.value)} />
+                <small>{dailyTotal == null ? 'Daily total unavailable' : `${dailyTotal} hours logged on this date`}</small>
+                {logError && <small role="alert">{logError}</small>}
+                <button type="button" className="btn" disabled={logging || !logHours || !logDate} onClick={saveHours}>Save hours</button>
+              </div>}
             </div>
           </div>
           

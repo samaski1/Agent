@@ -20,6 +20,7 @@ const Workspace = sequelize.define('Workspace', {
     type: DataTypes.TEXT,
     allowNull: true
   },
+  timezone: { type: DataTypes.STRING(100), allowNull: false, defaultValue: 'Asia/Kolkata' },
   created_by: {
     type: DataTypes.STRING,
     allowNull: false

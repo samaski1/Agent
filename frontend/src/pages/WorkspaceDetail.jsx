@@ -130,7 +130,7 @@ export default function WorkspaceDetail() {
 
   const isAdmin = canManageWorkspace(currentUser?.role, workspace, currentUser?.id) || workspace?.isAdmin;
   const canApprove = canApproveRequest(currentUser?.role, workspace, currentUser?.id);
-  const canCreateProj = currentUser?.role === 'PMO' || currentUser?.role === 'Manager';
+  const canCreateProj = currentUser?.role === 'pmo' || currentUser?.role === 'manager';
 
   // Fetch tab-specific data
   const fetchProjects = useCallback(async () => {

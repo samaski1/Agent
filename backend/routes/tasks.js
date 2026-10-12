@@ -1,7 +1,8 @@
 const { transaction: deliveryTransaction } = require('../services/transactions');
 const express = require('express');
 const router = express.Router();
-const { Task, Project, User, Notification, AuditLog, TaskCompletionHistory, sequelize } = require('../models/index');
+const { Task, TaskReviewEvent, Project, User, Notification, AuditLog, TaskCompletionHistory, TaskType, Skill, TaskSkill, TaskSuggestion, AssignmentDecision, WorkspaceMember, WorkspaceActivity, sequelize } = require('../models/index');
+const { randomUUID } = require('crypto');
 const { verifyToken } = require('../middleware/auth');
 const { domainScope, accessibleProjects, requireProject, memberUsers } = require('../services/workspaceScope');
 const { completeTask } = require('../services/taskCompletion');
@@ -141,12 +142,46 @@ router.post('/', verifyToken, async (req, res) => {
   const { id, projectId, title, description, priority, assigneeId, deadline, estimatedHours } = req.body;
   const taskId = id || `t_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const { validDate } = require('../services/pmoDates');
+  const taskTypeCode = req.body.task_type;
+  const primarySkillId = req.body.primary_skill_id;
+  const skillIds = req.body.required_skill_ids;
+  const startDate = req.body.start_date || req.body.plannedStart;
+  const dueDate = req.body.due_date || deadline;
+  const newAssignment = taskTypeCode !== undefined || primarySkillId !== undefined || skillIds !== undefined || req.body.suggestion_id !== undefined;
   if (typeof title !== 'string' || !title.trim() || title.length > 200) return res.status(400).json({ error: 'Enter a task title of 1 to 200 characters.' });
-  if (![deadline, req.body.plannedStart].every(date => !date || validDate(date))) return res.status(400).json({ error: 'Task dates must use YYYY-MM-DD.' });
-  if (!Number.isFinite(Number(estimatedHours ?? 8)) || Number(estimatedHours ?? 8) < 0) return res.status(400).json({ error: 'Estimated hours must be nonnegative.' });
+  if (![dueDate, startDate].every(date => !date || validDate(date))) return res.status(400).json({ error: 'Task dates must use YYYY-MM-DD.' });
+  if (startDate && dueDate && dueDate < startDate) return res.status(400).json({ error: 'Due date cannot precede start date.' });
+  if (newAssignment && (typeof taskTypeCode !== 'string' || typeof primarySkillId !== 'string' || !Array.isArray(skillIds) || skillIds.length > 30 || skillIds.some(skillId => typeof skillId !== 'string'))) return res.status(400).json({ error: 'Choose a task type and up to 30 valid skills.' });
+  if (newAssignment && (estimatedHours === '' || estimatedHours == null ? false : !Number.isFinite(Number(estimatedHours)) || Number(estimatedHours) <= 0 || Number(estimatedHours) > 500)) return res.status(400).json({ error: 'Estimated hours must be greater than zero and at most 500.' });
+  if (!newAssignment && (!Number.isFinite(Number(estimatedHours ?? 8)) || Number(estimatedHours ?? 8) < 0)) return res.status(400).json({ error: 'Estimated hours must be nonnegative.' });
   if ((req.body.dependsOn || []).length) return res.status(400).json({ error: 'Create the task, then link prerequisites in the dependency register.' });
   try {
     const task = await deliveryTransaction(async transaction => {
+      const project = await Project.findByPk(projectId, { transaction });
+      if (!project) throw Object.assign(new Error('Project not found.'), { status: 404 });
+      if (assigneeId) {
+        const member = await WorkspaceMember.findOne({ where: { workspace_id: project.workspace_id, user_id: assigneeId, status: 'active' }, transaction });
+        const person = member && await User.findByPk(assigneeId, { transaction });
+        if (!person || person.status !== 'active' || !['user', 'manager', 'pmo'].includes(person.role)) throw Object.assign(new Error('That person is no longer available. Choose again.'), { status: 409 });
+      }
+      let suggestion = null;
+      let required = [];
+      if (newAssignment) {
+        const type = await TaskType.findOne({ where: { code: taskTypeCode, active: true }, transaction });
+        if (!type) throw Object.assign(new Error('Choose an active task type.'), { status: 400 });
+        if (!primarySkillId || !Array.isArray(skillIds) || !skillIds.includes(primarySkillId)) throw Object.assign(new Error('Exactly one primary skill is required among the task skills.'), { status: 400 });
+        const uniqueSkillIds = [...new Set(skillIds)];
+        required = await Skill.findAll({ where: { id: uniqueSkillIds }, transaction });
+        if (required.length !== uniqueSkillIds.length) throw Object.assign(new Error('Choose valid skills.'), { status: 400 });
+        if (req.body.suggestion_id) {
+          suggestion = await TaskSuggestion.findByPk(req.body.suggestion_id, { transaction });
+          if (!suggestion || suggestion.workspace_id !== project.workspace_id || suggestion.requested_by !== req.user.id) throw Object.assign(new Error('Suggestion is not valid for this workspace.'), { status: 409 });
+          if (Date.now() - new Date(suggestion.created_at).getTime() > 30 * 60000) throw Object.assign(new Error('Suggestion expired. Refresh and press Create again.'), { status: 409, code: 'SUGGESTION_EXPIRED' });
+          const override = Boolean(assigneeId && assigneeId !== suggestion.top_user_id);
+          const allowedReasons = ['domain_knowledge', 'unavailable_not_recorded', 'workload', 'client_preference', 'other'];
+          if (override && !allowedReasons.includes(req.body.override_reason)) throw Object.assign(new Error('Choose a reason for the assignment override.'), { status: 400 });
+        }
+      }
       const record = await Task.create({
       id: taskId,
       projectId,
@@ -155,10 +190,14 @@ router.post('/', verifyToken, async (req, res) => {
       status: 'To Do',
       priority: priority || 'Medium',
       assigneeId: assigneeId || null,
-      deadline: deadline || null,
-      plannedStart: req.body.plannedStart || null,
+      deadline: dueDate || null,
+      plannedStart: startDate || null,
+      due_date: newAssignment ? dueDate || null : null,
+      start_date: newAssignment ? startDate || null : null,
+      task_type: newAssignment ? taskTypeCode : null,
+      ai_estimate_hours: newAssignment && assigneeId && assigneeId === suggestion?.top_user_id ? suggestion.top_estimate_hours || null : null,
       progress: 0,
-      estimatedHours: Number(estimatedHours ?? 8),
+      estimatedHours: newAssignment ? (estimatedHours === '' || estimatedHours == null ? null : Number(estimatedHours)) : Number(estimatedHours ?? 8),
       loggedHours: 0,
       tags: Array.isArray(req.body.tags) ? req.body.tags : [],
       dependsOn: [],
@@ -166,6 +205,12 @@ router.post('/', verifyToken, async (req, res) => {
       taskType: req.body.taskType || 'General',
       progressNotes: []
       }, { transaction });
+
+      if (newAssignment) {
+        await TaskSkill.bulkCreate(required.map(skill => ({ task_id: taskId, skill_id: skill.id, is_primary: skill.id === primarySkillId })), { transaction });
+        await WorkspaceActivity.create({ workspace_id: project.workspace_id, user_id: req.user.id, action: 'task_created', metadata: { task_id: taskId } }, { transaction });
+        await AssignmentDecision.create({ suggestion_id: suggestion?.id || null, workspace_id: project.workspace_id, task_id: taskId, shown_user_ids: suggestion?.shown_user_ids || [], top_user_id: suggestion?.top_user_id || null, chosen_user_id: assigneeId || null, override: Boolean(suggestion && assigneeId && assigneeId !== suggestion.top_user_id), override_reason: suggestion && assigneeId !== suggestion.top_user_id ? req.body.override_reason || null : null, human_estimate_hours: estimatedHours === '' || estimatedHours == null ? null : Number(estimatedHours), ai_estimate_hours: assigneeId && assigneeId === suggestion?.top_user_id ? suggestion.top_estimate_hours || null : null, decided_by: req.user.id }, { transaction });
+      }
 
     // Create Audit Log
     const ipAddress = req.ip || req.connection.remoteAddress;
@@ -176,6 +221,7 @@ router.post('/', verifyToken, async (req, res) => {
 
     res.status(201).json(task);
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });
     console.error(err);
     res.status(500).json({ error: 'Failed to create task.' });
   }
@@ -388,11 +434,13 @@ router.delete('/:id', verifyToken, async (req, res) => {
     const task = await Task.findByPk(req.params.id);
     if (!task) return res.status(404).json({ error: 'Task not found.' });
 
-    const title = task.title;
-    await task.destroy();
-
     const ipAddress = req.ip || req.connection.remoteAddress;
-    await logAudit(req.user.id, 'DELETE_TASK', `Task (${req.params.id})`, `Deleted task: "${title}".`, ipAddress, null);
+    await deliveryTransaction(async transaction => {
+      await TaskReviewEvent.create({ id: randomUUID(), task_id: task.id, project_id: task.projectId,
+        event_type: 'deleted', occurred_at: new Date() }, { transaction });
+      await task.destroy({ transaction });
+      await logAudit(req.user.id, 'DELETE_TASK', `Task (${req.params.id})`, `Deleted task: "${task.title}".`, ipAddress, transaction);
+    });
 
     res.json({ success: true, message: 'Task deleted successfully.' });
   } catch (err) {

@@ -46,7 +46,8 @@ const Task = sequelize.define('Task', {
   },
   estimatedHours: {
     type: DataTypes.FLOAT,
-    defaultValue: 0
+    allowNull: true,
+    defaultValue: null
   },
   loggedHours: {
     type: DataTypes.FLOAT,
@@ -68,6 +69,10 @@ const Task = sequelize.define('Task', {
     type: DataTypes.STRING,
     allowNull: true
   },
+  task_type: { type: DataTypes.STRING(80), allowNull: true },
+  start_date: { type: DataTypes.DATEONLY, allowNull: true },
+  due_date: { type: DataTypes.DATEONLY, allowNull: true },
+  ai_estimate_hours: { type: DataTypes.DECIMAL(8, 2), allowNull: true },
   startedAt: {
     type: DataTypes.STRING,
     allowNull: true
@@ -80,6 +85,7 @@ const Task = sequelize.define('Task', {
     type: DataTypes.TEXT,
     allowNull: true
   },
+  blocked_cause: { type: DataTypes.STRING(20), allowNull: true },
   reassignmentCount: {
     type: DataTypes.INTEGER,
     defaultValue: 0

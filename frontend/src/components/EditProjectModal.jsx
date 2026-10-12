@@ -1,11 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { X } from 'lucide-react';
+import TwoStepDeleteDialog from './TwoStepDeleteDialog';
 
-export default function EditProjectModal({ isOpen, onClose, project }) {
+export default function EditProjectModal({ isOpen, onClose, onDeleted, project }) {
   const { state, dispatch } = useApp();
-  const canEdit = ['PMO', 'Manager'].includes(state.currentUser?.role);
+  const canEdit = ['pmo', 'manager'].includes(String(state.currentUser?.role || '').toLowerCase());
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [error, setError] = useState('');
   const [formData, setFormData] = useState({
     name: '',
@@ -23,6 +27,8 @@ export default function EditProjectModal({ isOpen, onClose, project }) {
   useEffect(() => {
     if (project) {
       setError('');
+      setDeleteError('');
+      setDeleteOpen(false);
       setFormData({
         name: project.name || '',
         description: project.description || '',
@@ -75,6 +81,16 @@ export default function EditProjectModal({ isOpen, onClose, project }) {
     if (result?.success === false) { setError(result.error || 'Project could not be saved.'); return; }
 
     onClose();
+  };
+
+  const handleDelete = async confirmName => {
+    setDeleting(true);
+    setDeleteError('');
+    const result = await dispatch({ type: 'DELETE_PROJECT', payload: { id: project.id, confirmName } });
+    setDeleting(false);
+    if (result?.success === false) { setDeleteError(result.error || 'Project could not be deleted.'); return; }
+    setDeleteOpen(false);
+    onDeleted?.(project.id);
   };
 
   return (
@@ -201,11 +217,13 @@ export default function EditProjectModal({ isOpen, onClose, project }) {
             </div>
           </div>
           <div className="modal-footer">
+            <button type="button" className="btn btn-danger" style={{ marginRight: 'auto' }} onClick={() => setDeleteOpen(true)}>Delete Project</button>
             <button type="button" className="btn" onClick={onClose}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save Changes'}</button>
           </div>
         </form>
       </div>
+      {deleteOpen && <TwoStepDeleteDialog itemType="project" itemName={project.name} impact="Its tasks, milestones, risks, budget records, files, and PMO follow-ups will also be deleted." busy={deleting} error={deleteError} onClose={() => setDeleteOpen(false)} onConfirm={handleDelete} />}
     </div>
   );
 }

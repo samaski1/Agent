@@ -1,14 +1,39 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { X, Clock, UserPlus, HeartPulse, CheckSquare } from 'lucide-react';
-import { recommendBestResource, getSelfHealingActions, predictETA } from '../utils/learningEngine';
+import { X, CheckSquare } from 'lucide-react';
+import { api } from '../services/api';
+import TaskAssignmentForecast from './TaskAssignmentForecast';
+import { todayInTimezone } from '../utils/workspaceDate';
+import masterDataSkills from '../../../shared/master-data-skills.json';
 
 const EMPTY_LIST = [];
+const governanceNames = new Set(masterDataSkills.governance);
+const managementNames = new Set(masterDataSkills.management);
+const skillLabel = name => governanceNames.has(name) || managementNames.has(name)
+  ? name.replace(/\b\w/g, letter => letter.toUpperCase())
+  : name;
+const primarySkillLabel = name => governanceNames.has(name) ? `MDG · ${skillLabel(name)}`
+  : managementNames.has(name) ? `MDM · ${skillLabel(name)}`
+    : skillLabel(name);
+const groupSkills = skills => [
+  { label: 'Master Data Governance (MDG)', items: skills.filter(skill => governanceNames.has(skill.name)) },
+  { label: 'Master Data Management (MDM)', items: skills.filter(skill => managementNames.has(skill.name)) }
+].filter(group => group.items.length);
 export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = '' }) {
   const { state, dispatch } = useApp();
   const projects = state?.projects || EMPTY_LIST;
   const users = state?.users || EMPTY_LIST;
-  const taskCompletionHistory = state?.taskCompletionHistory || EMPTY_LIST;
+  const workspaceTimezone = state?.workspaces?.find(workspace => workspace.id === state.activeWorkspaceId)?.timezone || 'Asia/Kolkata';
+  const selectedTypeManually = useRef(false);
+  const [taskTypes, setTaskTypes] = useState([]);
+  const [skills, setSkills] = useState([]);
+  const [catalogError, setCatalogError] = useState('');
+  const [suggestionResponse, setSuggestionResponse] = useState(null);
+  const [suggestionRefresh, setSuggestionRefresh] = useState(0);
+  const [refreshPending, setRefreshPending] = useState(false);
+  const [overrideReason, setOverrideReason] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -16,9 +41,12 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
     projectId: defaultProjectId || (projects[0]?.id || ''),
     priority: 'Medium',
     complexity: 'Medium',
-    assigneeId: users[0]?.id || '',
-    deadline: new Date().toLocaleDateString('en-CA'),
-    estimatedHours: '20',
+    assigneeId: '',
+    taskTypeCode: '',
+    primarySkillId: '',
+    plannedStart: todayInTimezone(workspaceTimezone),
+    deadline: todayInTimezone(workspaceTimezone),
+    estimatedHours: '',
     tagsInput: ''
   });
 
@@ -33,15 +61,13 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
   }, [projects, defaultProjectId, formData.projectId]);
 
   useEffect(() => {
-    if (users.length > 0 && (!formData.assigneeId || !users.some(u => u.id === formData.assigneeId))) {
-      setFormData(prev => ({ ...prev, assigneeId: users[0]?.id || '' }));
-    }
-  }, [users, formData.assigneeId]);
-
-  const [etaSuggestion, setEtaSuggestion] = useState(null);
-  const [resourceRecommendations, setResourceRecommendations] = useState(null);
-  const [, setLoadingPrediction] = useState(false);
-  const [isAssigning, setIsAssigning] = useState(false);
+    if (!isOpen) return;
+    let active = true;
+    Promise.all([api.get('/task-types'), api.get('/skills')])
+      .then(([types, list]) => { if (active) { setTaskTypes(types || []); setSkills(list || []); setCatalogError(''); } })
+      .catch(() => { if (active) setCatalogError('Task types and skills could not be loaded.'); });
+    return () => { active = false; };
+  }, [isOpen]);
 
   // Helper to categorize taskType based on title keyword matches
   const getTaskTypeFromTitle = (title) => {
@@ -57,195 +83,43 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
   };
 
   const derivedType = useMemo(() => getTaskTypeFromTitle(formData.title), [formData.title]);
+  useEffect(() => {
+    if (selectedTypeManually.current || !formData.title || !taskTypes.length) return;
+    const map = { API: 'backend_api', Backend: 'backend_api', Frontend: 'frontend_ui', Testing: 'qa_testing', Database: 'data_migration', DevOps: 'integration', Documentation: 'documentation' };
+    const code = map[derivedType];
+    if (taskTypes.some(type => type.code === code)) setFormData(previous => previous.taskTypeCode === code ? previous : { ...previous, taskTypeCode: code });
+  }, [derivedType, formData.title, taskTypes]);
 
   const selectedProject = useMemo(() => {
     return projects.find(p => p.id === formData.projectId) || null;
   }, [formData.projectId, projects]);
+  const selectedWorkspace = state.workspaces?.find(workspace => workspace.id === selectedProject?.workspace_id);
+  const canSeeSuggestions = state.currentUser?.role === 'pmo' || (state.currentUser?.role === 'manager' && selectedWorkspace?.created_by === state.currentUser.id);
 
-  // AI Task Optimization & Pre-emptive Risk Mitigations
-  const healingActions = useMemo(() => {
-    if (!formData.title) return null;
-    
-    // Construct a temporary task object to feed to the learning engine
-    const tempTask = {
-      id: 't_new',
-      projectId: formData.projectId,
-      title: formData.title,
-      description: formData.description,
-      status: 'To Do',
-      priority: formData.priority,
-      complexity: formData.complexity,
-      taskType: derivedType,
-      assigneeId: formData.assigneeId,
-      deadline: formData.deadline,
-      progress: 0,
-      estimatedHours: parseInt(formData.estimatedHours) || 20,
-      loggedHours: 0
-    };
-    
-    return getSelfHealingActions(tempTask, selectedProject, state.tasks, taskCompletionHistory, users);
-  }, [formData, derivedType, selectedProject, state.tasks, taskCompletionHistory, users]);
-
-  // Load predictions and suggestions from Python API asynchronously
+  const localMembers = useMemo(() => {
+    const workspaceMembers = selectedProject?.workspace_id === state.activeWorkspaceId ? state.workspaceMembers : state.workspaces?.find(workspace => workspace.id === selectedProject?.workspace_id)?.members || [];
+    const activeIds = new Set((workspaceMembers || []).filter(member => member.status === 'active').map(member => member.user_id || member.user?.id));
+    return users.filter(user => activeIds.has(user.id) && user.status === 'active' && ['user', 'manager', 'pmo'].includes(user.role)).sort((a, b) => a.name.localeCompare(b.name));
+  }, [state.activeWorkspaceId, state.workspaceMembers, state.workspaces, selectedProject?.workspace_id, users]);
+  const draftKey = JSON.stringify({ project_id: formData.projectId, task_type: formData.taskTypeCode, primary_skill_id: formData.primarySkillId, required_skill_ids: [], complexity: formData.complexity, priority: formData.priority, start_date: formData.plannedStart || null, due_date: formData.deadline || null, estimated_hours: formData.estimatedHours === '' ? null : Number(formData.estimatedHours), refresh: suggestionRefresh });
+  const currentSuggestion = suggestionResponse?.draftKey === draftKey ? suggestionResponse : null;
+  const topUserId = currentSuggestion?.recommended?.[0]?.id || null;
+  const needsOverride = Boolean(canSeeSuggestions && formData.assigneeId && currentSuggestion && formData.assigneeId !== topUserId);
   useEffect(() => {
-    if (!formData.title) {
-      setEtaSuggestion(null);
-      setResourceRecommendations(null);
-      return;
+    if (currentSuggestion?.all_members && formData.assigneeId && !currentSuggestion.all_members.some(member => member.id === formData.assigneeId)) {
+      setFormData(previous => ({ ...previous, assigneeId: '' }));
+      setSaveError('That person is no longer available. Choose again.');
     }
-
-    const controller = new AbortController();
-    const fetchPredictions = async () => {
-      setLoadingPrediction(true);
-      try {
-        const taskInput = {
-          taskType: derivedType || 'Backend',
-          complexity: formData.complexity,
-          priority: formData.priority === 'Critical' ? 1 : formData.priority === 'High' ? 2 : formData.priority === 'Medium' ? 3 : 4,
-          title: formData.title,
-          description: formData.description
-        };
-
-        // 1. Compute matching resources
-        const rec = recommendBestResource(taskInput, taskCompletionHistory, users, selectedProject);
-        let recommendedWithETA = null;
-        let alternativesWithETA = [];
-
-        if (rec && rec.recommended) {
-          // Pre-fill default in case API fails
-          recommendedWithETA = { ...rec.recommended, predictedHours: 20.0 };
-          alternativesWithETA = rec.alternatives.map(alt => ({ ...alt, predictedHours: 20.0 }));
-
-          setResourceRecommendations({
-            recommended: recommendedWithETA,
-            alternatives: alternativesWithETA,
-            reasoning: rec.reasoning
-          });
-        }
-
-        // 2. Fetch main ETA Prediction from Python microservice with local fallback
-        const computeLocalETAFallback = () => {
-          const localPred = predictETA({ ...taskInput, assigneeId: formData.assigneeId || undefined }, taskCompletionHistory, users);
-          setEtaSuggestion(localPred);
-
-          if (rec && rec.recommended) {
-            const recEta = predictETA({ ...taskInput, assigneeId: rec.recommended.userId }, taskCompletionHistory, users);
-            const recommendedWithETA = { 
-              ...rec.recommended, 
-              predictedHours: recEta?.predictedHours || 20.0,
-              isLowConfidence: Boolean(recEta?.isLowConfidence),
-              isInsufficientData: Boolean(recEta?.isInsufficientData),
-              confidenceLabel: recEta?.confidenceLabel || 'confident'
-            };
-            const alternativesWithETA = rec.alternatives.map(alt => {
-              const altEta = predictETA({ ...taskInput, assigneeId: alt.userId }, taskCompletionHistory, users);
-              return {
-                ...alt,
-                predictedHours: altEta?.predictedHours || 20.0,
-                isLowConfidence: Boolean(altEta?.isLowConfidence),
-                isInsufficientData: Boolean(altEta?.isInsufficientData),
-                confidenceLabel: altEta?.confidenceLabel || 'confident'
-              };
-            });
-            setResourceRecommendations({
-              recommended: recommendedWithETA,
-              alternatives: alternativesWithETA,
-              reasoning: rec.reasoning
-            });
-          }
-        };
-
-        try {
-          const apiBase = import.meta.env.VITE_API_URL || '/api';
-          const response = await fetch(`${apiBase}/predict-eta`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              task: { ...taskInput, assigneeId: formData.assigneeId || undefined },
-              history: taskCompletionHistory,
-              users: users
-            }),
-            signal: controller.signal
-          });
-
-          if (response.ok) {
-            const predictionData = await response.json();
-            setEtaSuggestion(predictionData);
-
-            if (rec && rec.recommended) {
-              const getSpecificETA = async (uId) => {
-                try {
-                  const r = await fetch(`${apiBase}/predict-eta`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      task: { ...taskInput, assigneeId: uId },
-                      history: taskCompletionHistory,
-                      users: users
-                    })
-                  });
-                  if (r.ok) {
-                    const d = await r.json();
-                    if (d && typeof d.predictedHours === 'number') {
-                      return {
-                        predictedHours: d.predictedHours,
-                        isLowConfidence: Boolean(d.isLowConfidence || d.status === 'low_confidence' || d.confidenceLabel === 'low confidence'),
-                        isInsufficientData: Boolean(d.isInsufficientData || d.status === 'insufficient_data' || d.confidenceLabel === 'insufficient data — first time estimate'),
-                        confidenceLabel: d.confidenceLabel || 'confident'
-                      };
-                    }
-                  }
-                } catch (e) { /* Optional fallback handled by the surrounding workflow. */ }
-                const local = predictETA({ ...taskInput, assigneeId: uId }, taskCompletionHistory, users);
-                return {
-                  predictedHours: local?.predictedHours || 20.0,
-                  isLowConfidence: Boolean(local?.isLowConfidence),
-                  isInsufficientData: Boolean(local?.isInsufficientData),
-                  confidenceLabel: local?.confidenceLabel || 'confident'
-                };
-              };
-
-              const recEta = await getSpecificETA(rec.recommended.userId);
-              recommendedWithETA = { ...rec.recommended, ...recEta };
-
-              alternativesWithETA = await Promise.all(rec.alternatives.map(async alt => {
-                const altEta = await getSpecificETA(alt.userId);
-                return { ...alt, ...altEta };
-              }));
-
-              setResourceRecommendations({
-                recommended: recommendedWithETA,
-                alternatives: alternativesWithETA,
-                reasoning: rec.reasoning
-              });
-            }
-          } else {
-            computeLocalETAFallback();
-          }
-        } catch (fetchErr) {
-          if (fetchErr.name !== 'AbortError') {
-            computeLocalETAFallback();
-          }
-        }
-      } finally {
-        setLoadingPrediction(false);
-      }
-    };
-
-    // Debounce to prevent multiple API requests when typing
-    const timeoutId = setTimeout(fetchPredictions, 300);
-    return () => {
-      clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [formData.title, formData.description, derivedType, formData.complexity, formData.priority, formData.assigneeId, taskCompletionHistory, users, selectedProject]);
+  }, [currentSuggestion, formData.assigneeId]);
 
   // Render check: must be after hooks to satisfy Rules of Hooks!
   if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.title || !formData.projectId) return;
+    if (!formData.title || !formData.projectId || !formData.taskTypeCode || !formData.primarySkillId || needsOverride && !overrideReason || submitting || refreshPending) return;
+    setSubmitting(true);
+    setSaveError('');
 
     const newId = `t_${Date.now()}`;
     const tags = formData.tagsInput.split(',').map(t => t.trim()).filter(t => t !== '');
@@ -259,10 +133,18 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
       priority: formData.priority,
       complexity: formData.complexity,
       taskType: derivedType,
+      task_type: formData.taskTypeCode,
+      primary_skill_id: formData.primarySkillId,
+      required_skill_ids: [formData.primarySkillId],
+      start_date: formData.plannedStart || null,
+      due_date: formData.deadline || null,
+      suggestion_id: currentSuggestion?.suggestion_id || null,
+      override_reason: needsOverride ? overrideReason : null,
       assigneeId: formData.assigneeId,
+      plannedStart: formData.plannedStart,
       deadline: formData.deadline,
       progress: 0,
-      estimatedHours: parseInt(formData.estimatedHours) || 20,
+      estimatedHours: formData.estimatedHours === '' ? null : Number(formData.estimatedHours),
       loggedHours: 0,
       tags,
       dependsOn: []
@@ -272,7 +154,13 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
       type: 'ADD_TASK',
       payload: taskObj
     });
-    if (result?.success === false) return;
+    if (result?.success === false) {
+      setSubmitting(false);
+      setSaveError(result.error || 'Task could not be created.');
+      if (result.code === 'SUGGESTION_EXPIRED' || /Suggestion expired/i.test(result.error || '')) { setRefreshPending(true); setSuggestionRefresh(value => value + 1); }
+      if (result.status === 409 && /no longer available/i.test(result.error || '')) setFormData(previous => ({ ...previous, assigneeId: '' }));
+      return;
+    }
 
     dispatch({
       type: 'ADD_AUDIT_LOG',
@@ -284,11 +172,9 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
       }
     });
 
+    setSubmitting(false);
     onClose();
   };
-
-  // Find currently selected assignee name to show in title
-  const selectedAssignee = users.find(u => u.id === formData.assigneeId);
 
   return (
     <div className="modal-overlay">
@@ -363,43 +249,22 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
               />
             </div>
 
-            {/* AI Self-Healing Corrective Suggestions Widget */}
-            {healingActions?.actions && healingActions.actions.length > 0 && healingActions.actions[0].action !== 'No corrective action required at this stage.' && (
-              <div style={{
-                border: '1px solid #27272a',
-                borderRadius: '8px',
-                padding: '12px 14px',
-                backgroundColor: '#18181b',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px',
-                marginTop: '-8px',
-                marginBottom: '16px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--accent)' }}>
-                  <HeartPulse size={14} style={{ color: 'var(--accent)' }} />
-                  <span>💡 AI TASK OPTIMIZATION & RISK MITIGATIONS</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '2px' }}>
-                  {healingActions.actions.map((act, actIdx) => (
-                    <div key={actIdx} style={{
-                      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                      fontSize: '11px', color: 'var(--text-secondary)'
-                    }}>
-                      <span>• {act.action}</span>
-                      <span style={{
-                        fontSize: '9px', fontWeight: 600, padding: '1px 6px', borderRadius: 4,
-                        backgroundColor: 'var(--bg-card)',
-                        color: 'var(--text-primary)',
-                        border: '1px solid var(--border)'
-                      }}>
-                        {act.impact} Impact
-                      </span>
-                    </div>
-                  ))}
-                </div>
+            <div className="grid-2">
+              <div className="form-group">
+                <label className="form-label" htmlFor="create-task-type">Task type</label>
+                <select id="create-task-type" className="form-select" required value={formData.taskTypeCode} onChange={event => { selectedTypeManually.current = true; setFormData(previous => ({ ...previous, taskTypeCode: event.target.value })); }}>
+                  <option value="">Choose task type</option>
+                  {taskTypes.map(type => <option key={type.code} value={type.code}>{type.label}</option>)}
+                </select>
               </div>
-            )}
+              <div className="form-group">
+                <label className="form-label" htmlFor="create-primary-skill">Primary skill</label>
+                <select id="create-primary-skill" className="form-select task-primary-skill-select" required value={formData.primarySkillId} onChange={event => setFormData(previous => ({ ...previous, primarySkillId: event.target.value }))}>
+                  <option value="">Choose primary skill</option>
+                  {groupSkills(skills).flatMap(group => group.items.map(skill => <option key={skill.id} value={skill.id}>{primarySkillLabel(skill.name)}</option>))}
+                </select>
+              </div>
+            </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
               <div className="form-group">
@@ -429,125 +294,27 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                 </select>
               </div>
 
-              <div className="form-group">
+              {canSeeSuggestions ? <TaskAssignmentForecast workspaceId={selectedProject?.workspace_id || state.activeWorkspaceId} draftKey={draftKey} localMembers={localMembers} assigneeId={formData.assigneeId} onSelect={id => { setFormData(previous => ({ ...previous, assigneeId: id })); setOverrideReason(''); }} onRetry={() => setSuggestionRefresh(value => value + 1)} onSuggestionChange={result => { setSuggestionResponse(result ? { ...result, draftKey } : null); if (result) setRefreshPending(false); }} /> : <div className="form-group">
                 <label className="form-label">Assignee</label>
-                <select 
-                  className="form-select"
-                  value={formData.assigneeId}
-                  onChange={(e) => setFormData({ ...formData, assigneeId: e.target.value })}
-                >
-                  <option value="">Unassigned</option>
-                  {users.map(u => (
-                    <option key={u.id} value={u.id}>{u.name} ({u.role})</option>
-                  ))}
+                <select className="form-select" value={formData.assigneeId} onChange={event => setFormData(previous => ({ ...previous, assigneeId: event.target.value }))}>
+                  <option value="">Select assignee</option>
+                  {localMembers.map(user => <option key={user.id} value={user.id}>{user.name} ({user.role})</option>)}
                 </select>
-              </div>
+              </div>}
             </div>
-
-            {/* AI Multi-Resource suggestions widget displaying member specific estimates */}
-            {formData.title && resourceRecommendations?.recommended && (
-              <div style={{
-                marginTop: '-8px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '8px',
-                padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border)',
-                background: 'var(--bg-elevated)'
-              }}>
-                <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
-                  <UserPlus size={12} style={{ color: 'var(--text-primary)' }} />
-                  <span>AI Resource Suggestions & Python-Estimated ETAs:</span>
-                </div>
-                
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', marginTop: '2px' }}>
-                  {/* Primary Suggestion Option */}
-                  <button
-                    type="button"
-                    style={{
-                      border: formData.assigneeId === resourceRecommendations.recommended.userId ? '1.5px solid var(--accent)' : '1px solid var(--border)',
-                      borderRadius: '6px', padding: '6px 8px',
-                      background: formData.assigneeId === resourceRecommendations.recommended.userId ? 'var(--bg-elevated)' : 'transparent',
-                      color: 'var(--text-primary)', cursor: isAssigning ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
-                      opacity: isAssigning ? 0.7 : 1
-                    }}
-                    onClick={() => {
-                      if (!isAssigning) {
-                        setIsAssigning(true);
-                        setFormData({ ...formData, assigneeId: resourceRecommendations.recommended.userId });
-                        setTimeout(() => setIsAssigning(false), 500);
-                      }
-                    }}
-                    disabled={isAssigning}
-                  >
-                    <span style={{ fontSize: '10.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 ? '⭐' : '👤'} {resourceRecommendations.recommended.name}
-                      {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 && (
-                        <span style={{ fontSize: '8.5px', padding: '0 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)' }}>Suggested</span>
-                      )}
-                    </span>
-                    <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore}%</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginTop: '2px' }}>
-                      <span style={{ fontSize: '10px', color: 'var(--text-primary)', fontWeight: 600 }}>
-                        Estimate: {resourceRecommendations.recommended.predictedHours} hrs
-                      </span>
-                      {resourceRecommendations.recommended.isInsufficientData ? (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
-                          ℹ️ Insufficient Data
-                        </span>
-                      ) : resourceRecommendations.recommended.isLowConfidence ? (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
-                          ⚠️ Low Confidence (Team Avg)
-                        </span>
-                      ) : (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)', fontWeight: 600 }}>
-                          ✓ Confident
-                        </span>
-                      )}
-                    </div>
-                  </button>
-
-                  {/* Alternative Suggestion Options */}
-                  {resourceRecommendations.alternatives.map((alt, altIdx) => (
-                    <button
-                      key={altIdx}
-                      type="button"
-                      style={{
-                        border: formData.assigneeId === alt.userId ? '1.5px solid var(--accent)' : '1px solid var(--border)',
-                        borderRadius: '6px', padding: '6px 8px',
-                        background: formData.assigneeId === alt.userId ? 'var(--bg-elevated)' : 'transparent',
-                        color: 'var(--text-primary)', cursor: isAssigning ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
-                        opacity: isAssigning ? 0.7 : 1
-                      }}
-                      onClick={() => {
-                        if (!isAssigning) {
-                          setIsAssigning(true);
-                          setFormData({ ...formData, assigneeId: alt.userId });
-                          setTimeout(() => setIsAssigning(false), 500);
-                        }
-                      }}
-                      disabled={isAssigning}
-                    >
-                      <span style={{ fontSize: '10.5px', fontWeight: 600 }}>👤 {alt.name}</span>
-                      <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {alt.score || alt.matchScore}%</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginTop: '2px' }}>
-                        <span style={{ fontSize: '10px', color: 'var(--text-primary)', fontWeight: 600 }}>
-                          Estimate: {alt.predictedHours} hrs
-                        </span>
-                        {alt.isInsufficientData ? (
-                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
-                            ℹ️ Insufficient Data
-                          </span>
-                        ) : alt.isLowConfidence ? (
-                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
-                            ⚠️ Low Confidence
-                          </span>
-                        ) : null}
-                      </div>
-                    </button>
-                  ))}
-
-                </div>
-              </div>
-            )}
+            {needsOverride && <div className="form-group"><label className="form-label" htmlFor="task-override-reason">Reason for choosing a different person</label><select id="task-override-reason" className="form-select" required value={overrideReason} onChange={event => setOverrideReason(event.target.value)}><option value="">Choose a reason</option><option value="domain_knowledge">Domain knowledge</option><option value="unavailable_not_recorded">Unavailable but not in the system</option><option value="workload">Workload</option><option value="client_preference">Client preference</option><option value="other">Other</option></select></div>}
 
             <div className="grid-2">
+              <div className="form-group">
+                <label className="form-label">Start Date</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={formData.plannedStart}
+                  onChange={(e) => setFormData({ ...formData, plannedStart: e.target.value })}
+                />
+              </div>
+
               <div className="form-group">
                 <label className="form-label">Due Date</label>
                 <input 
@@ -557,50 +324,22 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                   onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
                 />
               </div>
+            </div>
 
+            <div className="grid-2">
               <div className="form-group">
                 <label className="form-label">Estimated Hours</label>
                 <input 
                   type="number" 
+                  min="0.01"
+                  max="500"
+                  step="any"
                   className="form-input"
                   value={formData.estimatedHours}
                   onChange={(e) => setFormData({ ...formData, estimatedHours: e.target.value })}
                 />
               </div>
             </div>
-
-            {/* AI ETA Estimation Widget */}
-            {formData.title && etaSuggestion && (
-              <div style={{
-                marginTop: '-8px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '6px',
-                padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)',
-                background: 'var(--bg-elevated)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Clock size={12} style={{ color: 'var(--text-muted)' }} />
-                    <span>
-                      AI Predicted Effort ({selectedAssignee ? selectedAssignee.name : 'Unassigned'}): <strong style={{ color: 'var(--text-primary)' }}>{etaSuggestion.predictedHours} hours</strong> (Conf: {etaSuggestion.confidence}%)
-                    </span>
-                  </span>
-                  {String(formData.estimatedHours) !== String(Math.round(etaSuggestion.predictedHours)) && (
-                    <button
-                      type="button"
-                      style={{
-                        border: '1px solid var(--border)', background: 'var(--accent)', color: '#ffffff', fontSize: '10px',
-                        fontWeight: 600, padding: '3px 8px', borderRadius: '4px', cursor: 'pointer'
-                      }}
-                      onClick={() => setFormData({ ...formData, estimatedHours: String(Math.round(etaSuggestion.predictedHours)) })}
-                    >
-                      Apply AI ETA
-                    </button>
-                  )}
-                </div>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontStyle: 'italic', lineHeight: '1.3' }}>
-                  {etaSuggestion.adjustmentReason}
-                </div>
-              </div>
-            )}
 
             <div className="form-group">
               <label className="form-label">Tags (comma-separated)</label>
@@ -612,10 +351,12 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                 placeholder="e.g. Database, AWS, Infosec"
               />
             </div>
+            {catalogError && <p role="alert">{catalogError}</p>}
+            {saveError && <p role="alert">{saveError}</p>}
           </div>
           <div className="modal-footer">
             <button type="button" className="btn" onClick={onClose}>Cancel</button>
-            <button type="submit" className="btn btn-primary">Create Task</button>
+            <button type="submit" className="btn btn-primary" disabled={submitting || refreshPending || !formData.taskTypeCode || !formData.primarySkillId || needsOverride && !overrideReason}>{submitting ? 'Creating…' : refreshPending ? 'Refreshing suggestions…' : 'Create Task'}</button>
           </div>
         </form>
       </div>

@@ -37,7 +37,8 @@ async function recordAudit({
   reason_code = null,
   request_id = null,
   metadata = null,
-  transaction = null
+  transaction = null,
+  strict = false
 }) {
   try {
     const id = 'aud_' + crypto.randomUUID();
@@ -56,6 +57,7 @@ async function recordAudit({
     }, { transaction });
   } catch (err) {
     console.error('[Audit] Failed to record audit log:', err.message);
+    if (strict) throw err;
   }
 }
 

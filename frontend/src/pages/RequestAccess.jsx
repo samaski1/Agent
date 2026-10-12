@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
@@ -194,6 +194,7 @@ export default function RequestAccess() {
                 backgroundColor: 'rgba(255, 255, 255, 0.05)',
                 border: '1px solid rgba(255, 255, 255, 0.12)',
                 color: '#ffffff',
+                colorScheme: 'dark',
                 fontSize: '14px',
                 outline: 'none',
                 cursor: 'pointer'

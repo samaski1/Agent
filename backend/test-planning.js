@@ -42,7 +42,7 @@ async function main() {
   check(plan([]).tasks.length === 0 && plan([]).capacity[0].allocatedHours === 0, 'Empty task list');
 
   await m.sequelize.sync({ force: true });
-  for (const [id, role] of [['manager','Manager'],['member','Team Member'],['leader','Leadership'],['outsider','Manager']]) await m.User.create({ id, name: id, role, email: id + '@example.test', password_hash: 'test-only' });
+  for (const [id, role] of [['manager','manager'],['member','user'],['leader','leadership'],['outsider','manager']]) await m.User.create({ id, name: id, role, email: id + '@example.test', password_hash: 'test-only' });
   const workspace = await m.Workspace.create({ id: randomUUID(), name: 'Planning test', workspace_code: 'PLAN-TEST', created_by: 'manager' });
   for (const user_id of ['manager','member','leader']) await m.WorkspaceMember.create({ workspace_id: workspace.id, user_id, status: 'active' });
   await m.Project.create({ id: 'p', name: 'Plan', code: 'PLAN', status: 'Active', workspace_id: workspace.id, startDate: '2026-10-01', endDate: '2026-10-30', managerId: 'manager' });

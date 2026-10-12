@@ -3,7 +3,7 @@ const router = express.Router();
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const { User, sequelize } = require('../models/index');
-const { APP_ORIGIN } = require('../middleware/auth');
+const { isAllowedRequestOrigin } = require('../middleware/auth');
 const { recordAudit } = require('../services/audit');
 
 const ALLOWED_REQUEST_ROLES = ['user', 'manager', 'pmo', 'leadership'];
@@ -30,9 +30,9 @@ const signUpLimiter = rateLimit({
 
 
 router.post('/', signUpLimiter, async (req, res) => {
-  // 1. Origin must equal APP_ORIGIN, otherwise 403
+  // 1. Reject browser origins that are not allowed for this deployment.
   const origin = req.headers.origin;
-  if (origin && origin !== APP_ORIGIN) {
+  if (!isAllowedRequestOrigin(origin)) {
     return res.status(403).json({ error: 'Forbidden: Invalid request origin.' });
   }
 

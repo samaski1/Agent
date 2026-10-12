@@ -23,7 +23,7 @@ export default function Notifications() {
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [selectedNotif, setSelectedNotif] = useState(null);
 
-  const isManager = currentUser?.role === 'Manager';
+  const isManager = currentUser?.role === 'manager';
 
 
 
@@ -134,7 +134,7 @@ export default function Notifications() {
     }
 
     // Role-based path safety
-    if (currentUser?.role === 'Team Member') {
+    if (currentUser?.role === 'user') {
       const blockedPaths = ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck'];
       const basePath = path.split('?')[0];
       if (blockedPaths.includes(basePath)) {

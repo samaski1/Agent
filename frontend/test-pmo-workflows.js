@@ -4,7 +4,7 @@ import { callGeminiAgent } from './src/services/geminiService.js';
 import { getModelAccuracy, getExecutiveInsights, getEffortAnalytics, getProjectPlanningInsights, predictProjectRisks } from './src/utils/learningEngine.js';
 import { generateDailyPlan } from './src/data/mockData.js';
 
-const state = { currentUser: { id: 'actual-user', name: 'Actual User', role: 'Manager' }, activeWorkspaceId: 'workspace', projects: [{ id: 'p', code: 'P', name: 'Delivery' }], tasks: [{ id: 't', title: 'Actual task', projectId: 'p', status: 'To Do', assigneeId: 'actual-user' }], users: [{ id: 'actual-user', name: 'Actual User', role: 'Manager' }], escalations: [], risks: [], notifications: [], meetings: [], taskCompletionHistory: [], budgetData: {}, integrations: { teamsConnected: false, outlookConnected: false } };
+const state = { currentUser: { id: 'actual-user', name: 'Actual User', role: 'manager' }, activeWorkspaceId: 'workspace', projects: [{ id: 'p', code: 'P', name: 'Delivery' }], tasks: [{ id: 't', title: 'Actual task', projectId: 'p', status: 'To Do', assigneeId: 'actual-user' }], users: [{ id: 'actual-user', name: 'Actual User', role: 'manager' }], escalations: [], risks: [], notifications: [], meetings: [], taskCompletionHistory: [], budgetData: {}, integrations: { teamsConnected: false, outlookConnected: false } };
 let assertions = 0;
 const check = (condition, message) => { assert.ok(condition, message); assertions++; };
 let release;

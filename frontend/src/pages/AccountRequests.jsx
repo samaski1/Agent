@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import { useToast } from '../components/Toast';
@@ -7,8 +7,7 @@ import {
   RefreshCw, 
   ShieldAlert,
   XCircle,
-  Check,
-  X
+  CheckCircle2
 } from 'lucide-react';
 
 const WORK_ROLES = [
@@ -36,9 +35,11 @@ export default function AccountRequests() {
                         currentUser?.role === 'access_admin' && 
                         currentUser?.status === 'active';
 
-  const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'declined'
+  const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'approved' | 'declined'
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const requestSequence = useRef(0);
 
   // Modal State for Approve
   const [approvingUser, setApprovingUser] = useState(null);
@@ -52,19 +53,21 @@ export default function AccountRequests() {
 
   const fetchRequests = useCallback(async () => {
     if (!isAccessAdmin) return;
+    const sequence = ++requestSequence.current;
     setLoading(true);
+    setLoadError('');
     try {
       const res = await api.get(`/account-requests?status=${activeTab}`);
-      if (res && res.success) {
+      if (sequence === requestSequence.current && res && res.success) {
         setRequests(res.requests || []);
       }
     } catch (err) {
-      if (err.status !== 404) {
-        console.error('[AccountRequests] Fetch error:', err);
-        showToast(err.message || 'Failed to load account requests', 'error');
-      }
+      if (sequence !== requestSequence.current) return;
+      setRequests([]);
+      setLoadError(err.status === 404 ? 'Admin access could not be verified. Sign in again.' : (err.message || 'Failed to load account requests.'));
+      showToast('Could not load account requests.', 'error');
     } finally {
-      setLoading(false);
+      if (sequence === requestSequence.current) setLoading(false);
     }
   }, [isAccessAdmin, activeTab, showToast]);
 
@@ -220,7 +223,7 @@ export default function AccountRequests() {
         </button>
       </div>
 
-      {/* Tabs: Pending | Declined */}
+      {/* Tabs: Pending | Approved | Declined */}
       <div style={{
         display: 'flex',
         borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
@@ -245,6 +248,26 @@ export default function AccountRequests() {
         >
           <Clock size={16} color={activeTab === 'pending' ? '#86bc25' : '#a1a1aa'} />
           Pending
+        </button>
+
+        <button
+          onClick={() => setActiveTab('approved')}
+          style={{
+            padding: '10px 18px',
+            backgroundColor: 'transparent',
+            border: 'none',
+            borderBottom: activeTab === 'approved' ? '2px solid #86bc25' : '2px solid transparent',
+            color: activeTab === 'approved' ? '#ffffff' : '#a1a1aa',
+            fontWeight: 600,
+            fontSize: '14px',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}
+        >
+          <CheckCircle2 size={16} color={activeTab === 'approved' ? '#86bc25' : '#a1a1aa'} />
+          Approved
         </button>
 
         <button
@@ -280,9 +303,19 @@ export default function AccountRequests() {
             <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 12px auto' }} />
             Loading account requests...
           </div>
+        ) : loadError ? (
+          <div role="alert" style={{ padding: '48px', textAlign: 'center', color: '#ef4444' }}>
+            {loadError}
+          </div>
         ) : requests.length === 0 ? (
           <div style={{ padding: '48px', textAlign: 'center', color: '#71717a' }}>
             No {activeTab} account requests found.
+            {activeTab === 'pending' && (
+              <div style={{ marginTop: '10px', fontSize: '12px', lineHeight: 1.5 }}>
+                New requests appear here after the applicant signs in with the same Microsoft email.
+                Previously approved accounts appear under Approved. Active accounts do not create another pending request.
+              </div>
+            )}
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
@@ -301,6 +334,13 @@ export default function AccountRequests() {
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>Note</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>Requested Time</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600, textAlign: 'right' }}>Actions</th>
+                    </>
+                  ) : activeTab === 'approved' ? (
+                    <>
+                      <th style={{ padding: '12px 16px', fontWeight: 600 }}>Requested Role</th>
+                      <th style={{ padding: '12px 16px', fontWeight: 600 }}>Current Role</th>
+                      <th style={{ padding: '12px 16px', fontWeight: 600 }}>Approved Date</th>
+                      <th style={{ padding: '12px 16px', fontWeight: 600 }}>Decided By</th>
                     </>
                   ) : (
                     <>
@@ -382,6 +422,21 @@ export default function AccountRequests() {
                               Decline
                             </button>
                           </div>
+                        </td>
+                      </>
+                    ) : activeTab === 'approved' ? (
+                      <>
+                        <td style={{ padding: '14px 16px', color: '#d4d4d8' }}>
+                          {String(ROLE_LABELS[req.requested_role] || req.requested_role || '-')}
+                        </td>
+                        <td style={{ padding: '14px 16px', color: '#86bc25', fontWeight: 600 }}>
+                          {String(ROLE_LABELS[req.role] || req.role || '-')}
+                        </td>
+                        <td style={{ padding: '14px 16px', color: '#a1a1aa', whiteSpace: 'nowrap' }}>
+                          {req.decided_at ? new Date(req.decided_at).toLocaleString() : 'N/A'}
+                        </td>
+                        <td style={{ padding: '14px 16px', color: '#d4d4d8' }}>
+                          {String(req.decided_by_name || req.decided_by || 'Admin')}
                         </td>
                       </>
                     ) : (

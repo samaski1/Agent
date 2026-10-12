@@ -17,7 +17,7 @@ export default function RAIDRegister({ initialTab = 'risks' }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { setForm(null); setError(''); }, [query.workspaceId]);
-  const canManage = ['Manager', 'PMO'].includes(state.currentUser?.role);
+  const canManage = ['manager', 'pmo'].includes(state.currentUser?.role);
   const settings = config[tab];
   const data = query.data;
   const perform = async fn => { setBusy(true); setError(''); try { await fn(); await query.reload(); await dispatch({ type: 'REFRESH_PMO_DATA' }); } catch (err) { setError(err.message); } finally { setBusy(false); } };

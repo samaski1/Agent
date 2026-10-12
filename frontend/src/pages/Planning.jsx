@@ -27,7 +27,7 @@ export default function Planning() {
     milestoneForm.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     milestoneTitle.current?.focus({ preventScroll: true });
   }, [milestoneKey]);
-  const canManage = ['Manager', 'PMO'].includes(state.currentUser?.role);
+  const canManage = ['manager', 'pmo'].includes(state.currentUser?.role);
   const perform = async (fn, onSaved) => {
     if (saving.current) return;
     const workspaceId = query.workspaceId;

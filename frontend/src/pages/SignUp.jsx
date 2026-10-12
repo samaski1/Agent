@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { Cpu, AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Cpu, AlertCircle, ArrowRight } from 'lucide-react';
 import { api } from '../services/api';
 import { Spotlight } from '../components/ui/spotlight';
 import { SparklesCore } from '../components/ui/sparkles';
@@ -22,42 +22,59 @@ export default function SignUp() {
   const [email, setEmail] = useState('');
   const [requestedRole, setRequestedRole] = useState('');
   const [note, setNote] = useState('');
-  const [allowedDomain, setAllowedDomain] = useState('deloitte.com');
+  const [allowedDomain, setAllowedDomain] = useState(null);
+  const [domainError, setDomainError] = useState(false);
+  const [configRetry, setConfigRetry] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
 
-  // Active session: redirect to /. Pending or declined session: redirect to /access-pending.
+  // Signed-in users submit a role request through their authenticated account.
   useEffect(() => {
     if (currentUser) {
       const accountState = currentUser.status;
       if (accountState === 'active') {
         navigate('/');
-      } else if (accountState === 'pending' || accountState === 'declined') {
+      } else if (accountState === 'pending') {
+        navigate(currentUser.requested_role ? '/access-pending' : '/request-access');
+      } else if (accountState === 'declined') {
         navigate('/access-pending');
       }
     }
   }, [currentUser, navigate]);
 
-  // Load allowed domain configuration
+  // Keep validation in sync with the backend, including when this tab was
+  // opened before the sign-in configuration changed.
   useEffect(() => {
     let isMounted = true;
-    api.get('/auth/config')
-      .then(res => {
-        if (isMounted && res?.allowedEmailDomain) {
-          setAllowedDomain(res.allowedEmailDomain);
-        }
-      })
-      .catch(() => {});
-    return () => { isMounted = false; };
-  }, []);
+    const loadAllowedDomain = () => {
+      api.get('/auth/config')
+        .then(res => {
+          if (!isMounted) return;
+          if (!res?.allowedEmailDomain) throw new Error('Missing allowed email domain');
+          setAllowedDomain(res.allowedEmailDomain.trim().toLowerCase());
+          setDomainError(false);
+        })
+        .catch(() => {
+          if (!isMounted) return;
+          setAllowedDomain(null);
+          setDomainError(true);
+        });
+    };
+    loadAllowedDomain();
+    window.addEventListener('focus', loadAllowedDomain);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('focus', loadAllowedDomain);
+    };
+  }, [configRetry]);
 
   const trimmedName = name.trim();
   const trimmedEmail = email.trim().toLowerCase();
   const isNameValid = trimmedName.length >= 2 && trimmedName.length <= 100;
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const emailParts = trimmedEmail.split('@');
-  const isEmailValid = emailRegex.test(trimmedEmail) && emailParts.length === 2 && emailParts[1] === allowedDomain.toLowerCase();
+  const isEmailValid = Boolean(allowedDomain) && emailRegex.test(trimmedEmail) && emailParts.length === 2 && emailParts[1] === allowedDomain;
   const isRoleValid = ['user', 'manager', 'pmo', 'leadership'].includes(requestedRole);
   const isFormValid = isNameValid && isEmailValid && isRoleValid && note.length <= 300;
 
@@ -88,7 +105,9 @@ export default function SignUp() {
   };
 
   const handleMicrosoftSignIn = () => {
-    window.location.assign('/auth/microsoft');
+    // Suggest the submitted address and ask Microsoft to let the person choose
+    // the correct account, since approval is tied to that exact identity.
+    window.location.assign(`/auth/microsoft?login_hint=${encodeURIComponent(trimmedEmail)}`);
   };
 
   return (
@@ -159,7 +178,7 @@ export default function SignUp() {
           </h1>
 
           <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '0', lineHeight: '1.45', textAlign: 'center' }}>
-            An access admin approves your role after you sign in with Microsoft using the same work email.
+            An access admin approves your role after you sign in with Microsoft using the same email.
           </p>
         </div>
 
@@ -195,8 +214,12 @@ export default function SignUp() {
               justifyContent: 'center',
               marginTop: '4px'
             }}>
-              <CheckCircle2 size={24} style={{ color: '#86bc25' }} />
+              <ArrowRight size={24} style={{ color: '#86bc25' }} />
             </div>
+
+            <h2 style={{ fontSize: '16px', fontWeight: 700, margin: 0 }}>
+              Verify your Microsoft account
+            </h2>
 
             <p style={{
               fontSize: '14px',
@@ -204,7 +227,9 @@ export default function SignUp() {
               lineHeight: '1.5',
               margin: '0'
             }}>
-              Request received. Next, sign in with Microsoft using the same work email.
+              Continue with Microsoft using {trimmedEmail} to check your access.
+              New accounts enter the approval queue after sign-in. If this account
+              already has access, it opens the existing profile and creates no new request.
             </p>
 
             <button
@@ -282,14 +307,14 @@ export default function SignUp() {
                 color: 'var(--text-secondary)',
                 marginBottom: '6px'
               }}>
-                Work email <span style={{ color: '#ef4444' }}>*</span>
+                Microsoft account email <span style={{ color: '#ef4444' }}>*</span>
               </label>
               <input
                 id="signup-email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={`name@${allowedDomain}`}
+                placeholder={allowedDomain ? `name@${allowedDomain}` : 'Checking allowed email domain...'}
                 required
                 style={{
                   width: '100%',
@@ -303,6 +328,15 @@ export default function SignUp() {
                   boxSizing: 'border-box'
                 }}
               />
+              {domainError ? (
+                <span role="alert" style={{ display: 'block', marginTop: '6px', color: '#ef4444', fontSize: '12px' }}>
+                  Could not check the allowed email domain. <button type="button" onClick={() => setConfigRetry(value => value + 1)} style={{ color: 'inherit', textDecoration: 'underline', background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>Retry</button>
+                </span>
+              ) : allowedDomain && trimmedEmail && !isEmailValid ? (
+                <span role="alert" style={{ display: 'block', marginTop: '6px', color: '#ef4444', fontSize: '12px' }}>
+                  Use the same Microsoft email ending in @{allowedDomain}.
+                </span>
+              ) : null}
             </div>
 
             {/* Role Needed Dropdown (no default) */}

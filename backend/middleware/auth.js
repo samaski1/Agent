@@ -7,18 +7,34 @@ const { validateSession } = require('../services/session');
 
 const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === 'test' ? randomBytes(48).toString('hex') : null);
 const APP_ORIGIN = process.env.APP_ORIGIN || process.env.APP_URL || process.env.FRONTEND_URL || 'http://localhost:5173';
+const developmentOrigins = process.env.NODE_ENV === 'production' ? [] : [
+  process.env.APP_URL,
+  process.env.FRONTEND_URL,
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  `http://localhost:${process.env.PORT || '5000'}`,
+  `http://127.0.0.1:${process.env.PORT || '5000'}`
+];
+const allowedRequestOrigins = new Set([APP_ORIGIN, ...developmentOrigins].filter(Boolean).map(value => value.replace(/\/+$/, '')));
+const isAllowedRequestOrigin = origin => !origin || allowedRequestOrigins.has(origin);
 
 async function verifyToken(req, res, next) {
-  // Extract token from __Host-session cookie or Authorization header
-  const rawToken = req.cookies?.['__Host-session'] || 
-                   /^Bearer (.+)$/i.exec(req.headers.authorization || '')?.[1] || 
-                   req.headers['x-auth-token'] || 
-                   req.cookies?.pmo_token || 
-                   req.cookies?.token;
-
   const currentUrl = req.originalUrl || req.url || '';
+  const isAdminEndpoint = currentUrl.startsWith('/api/account-requests') || currentUrl.startsWith('/api/auth/admin/');
+  // Local HTTP uses an unprefixed cookie; production uses a Secure host cookie.
+  const sessionCookie = process.env.NODE_ENV === 'production'
+    ? req.cookies?.['__Host-session']
+    : (req.cookies?.pmo_session || req.cookies?.['__Host-session']);
+  const selectedCookie = isAdminEndpoint
+    ? (req.cookies?.pmo_admin_session || (process.env.NODE_ENV === 'test' ? sessionCookie : null))
+    : sessionCookie;
+  const rawToken = selectedCookie ||
+                   /^Bearer (.+)$/i.exec(req.headers.authorization || '')?.[1] ||
+                   req.headers['x-auth-token'] ||
+                   (!isAdminEndpoint && (req.cookies?.pmo_token || req.cookies?.token));
+
   if (!rawToken) {
-    if (currentUrl.startsWith('/api/account-requests')) {
+    if (isAdminEndpoint) {
       return res.status(404).json({ error: 'Not found' });
     }
     return res.status(401).json({ error: 'Not logged in' });
@@ -37,8 +53,9 @@ async function verifyToken(req, res, next) {
     console.error('[Auth Middleware] Session validation error:', err.message);
   }
 
-  // 2. Fallback to JWT claims (preserves compatibility for existing test suites)
-  if (!dbUserId && JWT_SECRET) {
+  // Legacy signed tokens are accepted only by isolated tests. Deployed sessions
+  // must exist in the revocable database session store.
+  if (!dbUserId && process.env.NODE_ENV === 'test' && JWT_SECRET) {
     try {
       const claims = jwt.verify(rawToken, JWT_SECRET, { algorithms: ['HS256'] });
       if (claims && claims.id) {
@@ -50,7 +67,7 @@ async function verifyToken(req, res, next) {
   }
 
   if (!dbUserId) {
-    if (currentUrl.startsWith('/api/account-requests')) {
+    if (isAdminEndpoint) {
       return res.status(404).json({ error: 'Not found' });
     }
     return res.status(401).json({ error: 'Session expired or revoked' });
@@ -68,34 +85,34 @@ async function verifyToken(req, res, next) {
     req.user = user;
     req.session = activeSession;
 
-    // Origin Verification: POST, PUT, PATCH, DELETE require Origin = APP_ORIGIN if Origin header is present
+    // Production uses the configured origin; development also accepts the local frontend and backend hosts.
     const origin = req.headers.origin;
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-      if (origin && origin !== APP_ORIGIN) {
+      if (!isAllowedRequestOrigin(origin)) {
         return res.status(403).json({ error: 'Forbidden: Invalid request origin.' });
       }
     }
 
-    const currentUrl = req.originalUrl || req.url || '';
-
     // Account-request routes return 404 to anyone who is not the active access admin
-    if (currentUrl.startsWith('/api/account-requests')) {
+    if (isAdminEndpoint) {
       const isApprover = user.is_access_approver === true && user.role === 'access_admin' && user.status === 'active';
       if (!isApprover) {
         return res.status(404).json({ error: 'Not found' });
       }
     }
 
-    // access_admin may call only GET /api/me, POST /auth/logout and the account-request routes.
+    // access_admin may call only profile, logout, and account-request routes.
     // Every other route returns 403 to them.
     if (user.role === 'access_admin') {
       const isMeRoute = (req.method === 'GET') && (
         currentUrl === '/api/me' || currentUrl.startsWith('/api/me?') ||
+        currentUrl === '/api/auth/admin/me' || currentUrl.startsWith('/api/auth/admin/me?') ||
         currentUrl === '/api/auth/me' || currentUrl.startsWith('/api/auth/me?') ||
         currentUrl === '/auth/me' || currentUrl.startsWith('/auth/me?')
       );
       const isLogoutRoute = (req.method === 'POST') && (
         currentUrl === '/auth/logout' || currentUrl === '/api/auth/logout'
+        || currentUrl === '/api/auth/admin/logout'
       );
       const isAccountRequestsRoute = currentUrl.startsWith('/api/account-requests');
 
@@ -157,5 +174,6 @@ module.exports = {
   authMiddleware: verifyToken,
   requireRole,
   JWT_SECRET,
-  APP_ORIGIN
+  APP_ORIGIN,
+  isAllowedRequestOrigin
 };

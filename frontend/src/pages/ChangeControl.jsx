@@ -13,7 +13,7 @@ export default function ChangeControl() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { setForm({ projectId: '', title: '', description: '', impactAnalysis: '', costImpact: 0, proposedEndDate: '', reviewDueDate: '' }); setSelected(null); setReason(''); setError(''); }, [query.workspaceId]);
-  const canRaise = ['Manager', 'PMO'].includes(state.currentUser?.role);
+  const canRaise = ['manager', 'pmo'].includes(state.currentUser?.role);
   const perform = async fn => { setBusy(true); setError(''); try { await fn(); await query.reload(); await dispatch({ type: 'REFRESH_PMO_DATA' }); } catch (err) { setError(err.message); } finally { setBusy(false); } };
   const input = (key, label, type = 'text') => <label>{label}<input type={type} value={form[key]} onChange={e => setForm({ ...form, [key]: e.target.value })} required={['title', 'projectId'].includes(key)} /></label>;
   if (!query.workspaceId) return <WorkspaceRequired />;

@@ -53,7 +53,7 @@ export function predictProjectDelay(project, projectTasks = []) {
 export function recommendResource(task, users = []) {
   if (!task || !users.length) return [];
   
-  const candidates = users.filter(u => u.available && u.role !== 'Leadership');
+  const candidates = users.filter(u => u.available && u.role !== 'leadership');
   
   const ranked = candidates.map(user => {
     let score = 0;
@@ -290,9 +290,6 @@ export const generateStandupBriefing = generateAsyncStatusSummary;
 
 export function getPortfolioMetrics(projects = [], tasks = [], risks = [], escalations = [], users = []) {
   const totalProjects = projects.length;
-  if (totalProjects === 0) {
-    return { avgHealth: 0, atRisk: 0, openEsc: 0, highRisks: 0, overloaded: 0, budgetPct: 0, overdueTasks: 0, blockedTasks: 0, totalProjects: 0 };
-  }
 
   let totalHealth = 0;
   projects.forEach(p => {
@@ -300,7 +297,7 @@ export function getPortfolioMetrics(projects = [], tasks = [], risks = [], escal
     totalHealth += getProjectHealthScore(p, projectTasks);
   });
   
-  const avgHealth = Math.round(totalHealth / totalProjects);
+  const avgHealth = totalProjects > 0 ? Math.round(totalHealth / totalProjects) : 0;
   const atRisk = projects.filter(p => p.health === 'At Risk' || p.health === 'Delayed').length;
   const openEsc = escalations.filter(e => e.status !== 'Resolved').length;
   
@@ -310,8 +307,8 @@ export function getPortfolioMetrics(projects = [], tasks = [], risks = [], escal
   let totalAllocated = 0;
   let totalSpent = 0;
   projects.forEach(p => {
-    totalAllocated += p.budget;
-    totalSpent += p.spent;
+    totalAllocated += Number(p.budget) || 0;
+    totalSpent += Number(p.spent) || 0;
   });
   
   const budgetPct = totalAllocated > 0 ? Math.round((totalSpent / totalAllocated) * 100) : 0;

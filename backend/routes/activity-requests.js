@@ -8,11 +8,11 @@ const { Op } = require('sequelize');
 router.use(verifyToken, async (req, res, next) => {
   try {
     const ids = (await accessibleProjects(req.user)).map(project => project.id);
-    req.activityWhere = { projectId: { [Op.in]: ids }, ...(req.user.role === 'Team Member' ? { requestedBy: req.user.id } : {}) };
+    req.activityWhere = { projectId: { [Op.in]: ids }, ...(req.user.role === 'user' ? { requestedBy: req.user.id } : {}) };
     const id = req.path.split('/').filter(Boolean)[0];
     if (id && !await ActivityRequest.findOne({ where: { ...req.activityWhere, id } })) throw httpError(404, 'Activity request not found.');
     if (req.method === 'POST') await requireProject(req.user, req.body.projectId);
-    if (req.method === 'PUT' && !['Manager','PMO'].includes(req.user.role)) throw httpError(403, 'Only a Manager or PMO can review requests.');
+    if (req.method === 'PUT' && !['manager','pmo'].includes(req.user.role)) throw httpError(403, 'Only a Manager or PMO can review requests.');
     next();
   } catch (error) { res.status(error.status || 500).json({ error: error.status ? error.message : 'Unable to verify request access.' }); }
 });

@@ -42,7 +42,10 @@ const sequelize = !usePostgres
         connectionTimeoutMillis: 15000,
         ssl: databaseUrl && (databaseUrl.includes('supabase.co') || databaseUrl.includes('render.com') || databaseUrl.includes('aws') || databaseUrl.includes('elephantsql')) ? {
           require: true,
-          rejectUnauthorized: false
+          rejectUnauthorized: true,
+          ...(caFile ? { ca: fs.readFileSync(caFile, 'utf8') } : {}),
+          minVersion: 'TLSv1.2',
+          servername: databaseHost
         } : false
       },
       pool: {

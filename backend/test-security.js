@@ -19,7 +19,7 @@ async function main() {
   await m.sequelize.sync({ force: true });
   const password = 'SecureTest!2026';
   const password_hash = await bcrypt.hash(password, 4);
-  for (const [id, role] of [['manager','Manager'],['employee','Team Member'],['peer','Manager'],['outsider','Manager'],['pmo','PMO']]) await m.User.create({ id, role, name: id, email: id + '@example.test', password_hash });
+  for (const [id, role] of [['manager','manager'],['employee','user'],['peer','manager'],['outsider','manager'],['pmo','pmo']]) await m.User.create({ id, role, name: id, email: id + '@example.test', password_hash });
   const workspace = await m.Workspace.create({ id: randomUUID(), name: 'Delivery', workspace_code: 'SAFE-TEST', created_by: 'manager' });
   const privateWorkspace = await m.Workspace.create({ id: randomUUID(), name: 'Private', workspace_code: 'PRIV-TEST', created_by: 'outsider' });
   for (const user_id of ['manager','employee','peer']) await m.WorkspaceMember.create({ workspace_id: workspace.id, user_id });
@@ -37,7 +37,7 @@ async function main() {
     const isJson = response.headers.get('content-type')?.includes('application/json');
     let data;
     try { data = isJson ? await response.json() : await response.text(); } catch { data = null; }
-    return { status: response.status, data };
+    return { status: response.status, data, cookies: response.headers.getSetCookie() };
   }
   try {
     check((await request('/api/projects', 'GET', undefined, null, { 'X-User-Id': 'manager', 'X-User-Role': 'PMO' })).status === 401, 'Identity headers cannot impersonate a user');
@@ -48,7 +48,7 @@ async function main() {
     check((await request('/api/auth/login','POST',{ email:'manager@example.test' },null)).status === 401, 'An email alone cannot create a session');
     check((await request('/api/auth/login','POST',{ email:'manager@example.test', password },null)).status === 200, 'Password sign-in still works');
     check((await request('/api/users/employee','PUT',{ role:'PMO' },'employee')).status === 400, 'Self profile updates cannot elevate roles');
-    check((await m.User.findByPk('employee')).role === 'Team Member', 'Rejected privilege updates do not change data');
+    check((await m.User.findByPk('employee')).role === 'user', 'Rejected privilege updates do not change data');
     check((await request('/api/users')).data.every(user => user.id !== 'outsider' && !user.password_hash), 'Team directory is scoped and never includes hashes');
     check((await request('/api/activity-requests')).data.length === 0, 'Activity requests do not leak across workspaces');
     check((await request('/api/activity-requests/request','PUT',{ status:'Approved' },'employee')).status !== 200, 'Members cannot approve private activity requests');
@@ -112,18 +112,50 @@ async function main() {
     check((await request('/api/users/employee', 'PUT', { notificationPreferences: { overdue: false } }, 'manager')).status === 400, 'Another user cannot change personal notification preferences');
     const savedNodeEnv = process.env.NODE_ENV;
     const savedDevLogin = process.env.DEV_LOGIN_ENABLED;
+    const savedQuickLogin = process.env.ENABLE_LOCAL_QUICK_LOGIN;
     try {
+      await m.User.create({
+        id: 'local-access-admin',
+        name: 'Local Access Administrator',
+        email: 'local.access.admin@example.test',
+        status: 'active',
+        role: 'access_admin',
+        is_access_approver: true
+      });
       process.env.NODE_ENV = 'production';
       check((await request('/auth/dev-login?role=user', 'GET', undefined, null)).status === 404, 'Dev quick login is disabled (404) in production');
+      check((await request('/auth/dev-admin-login', 'GET', undefined, null)).status === 404, 'Local admin login is disabled (404) in production');
       process.env.NODE_ENV = 'development';
       process.env.DEV_LOGIN_ENABLED = 'true';
       const devRes = await request('/auth/dev-login?role=user', 'GET', undefined, null);
       check(devRes.status === 200 || devRes.status === 302, 'Dev quick access operates in development');
+      const adminRes = await request('/auth/dev-admin-login', 'GET', undefined, null);
+      check(adminRes.status === 302, 'Dedicated local admin login operates in development');
+      check(await m.AuthSession.count({ where: { user_id: 'local-access-admin' } }) === 1, 'Local admin login creates a server-backed session for the designated approver');
+      const adminCookie = adminRes.cookies.find(cookie => cookie.startsWith('pmo_admin_session='))?.split(';')[0];
+      const userCookie = devRes.cookies.find(cookie => cookie.startsWith('pmo_session='))?.split(';')[0];
+      check(Boolean(adminCookie && userCookie), 'Admin and standard sign-in use separate cookies');
+      check((await fetch(base + '/api/auth/admin/me', { headers: { Cookie: userCookie } })).status === 404, 'Standard session cannot open the admin portal');
+      check((await fetch(base + '/api/me', { headers: { Cookie: adminCookie } })).status === 401, 'Admin session does not sign in to the standard app');
+      const combinedCookies = `${adminCookie}; ${userCookie}`;
+      const adminProfile = await fetch(base + '/api/auth/admin/me', { headers: { Cookie: combinedCookies } });
+      const userProfile = await fetch(base + '/api/me', { headers: { Cookie: combinedCookies } });
+      check(adminProfile.status === 200 && (await adminProfile.json()).id === 'local-access-admin', 'Admin portal keeps its account when a standard user signs in');
+      check(userProfile.status === 200 && (await userProfile.json()).role === 'user', 'Standard app keeps its user when admin signs in');
+      const adminQueue = await fetch(base + '/api/account-requests?status=pending', { headers: { Cookie: combinedCookies } });
+      check(adminQueue.status === 200, 'Admin request list uses the admin session when both cookies exist');
+      const adminLogout = await fetch(base + '/api/auth/admin/logout', { method: 'POST', headers: { Cookie: combinedCookies } });
+      check(adminLogout.status === 200, 'Admin logout succeeds with its separate session');
+      check((await fetch(base + '/api/me', { headers: { Cookie: combinedCookies } })).status === 200, 'Admin logout does not revoke the standard user session');
+      check((await fetch(base + '/api/auth/admin/me', { headers: { Cookie: combinedCookies } })).status === 404, 'Admin logout revokes only the admin session');
       process.env.DEV_LOGIN_ENABLED = 'false';
+      process.env.ENABLE_LOCAL_QUICK_LOGIN = 'false';
       check((await request('/auth/dev-login?role=user', 'GET', undefined, null)).status === 404, 'Dev quick login returns 404 when DEV_LOGIN_ENABLED is false');
+      check((await request('/auth/dev-admin-login', 'GET', undefined, null)).status === 404, 'Local admin login returns 404 when local access is disabled');
     } finally {
       process.env.NODE_ENV = savedNodeEnv;
       if (savedDevLogin === undefined) delete process.env.DEV_LOGIN_ENABLED; else process.env.DEV_LOGIN_ENABLED = savedDevLogin;
+      if (savedQuickLogin === undefined) delete process.env.ENABLE_LOCAL_QUICK_LOGIN; else process.env.ENABLE_LOCAL_QUICK_LOGIN = savedQuickLogin;
     }
     const oversightProject = await request('/api/projects', 'POST', { name: 'PMO oversight', workspace_id: workspace.id, managerId: null, pmoId: null, teamIds: [] }, 'pmo');
     check(oversightProject.status === 201, 'PMO can create a project without being enrolled in its workspace');

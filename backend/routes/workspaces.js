@@ -12,12 +12,16 @@ const {
   Notification,
   User,
   Project,
+  ProjectReview,
   Task,
   Milestone,
   Risk,
-  BudgetAllocation
+  BudgetAllocation,
+  AuditLog
 } = require('../models/index');
 const { Op } = require('sequelize');
+const { transaction: deliveryTransaction } = require('../services/transactions');
+const { deleteWorkspace } = require('../services/deleteDelivery');
 
 // ==========================================
 // HELPER FUNCTIONS
@@ -235,8 +239,8 @@ router.post('/', async (req, res) => {
           priority: 'High',
           budget: starterBudget,
           spent: 0,
-          managerId: ['manager', 'Manager'].includes(req.user.role) ? req.user.id : null,
-          pmoId: ['pmo', 'PMO'].includes(req.user.role) ? req.user.id : null,
+          managerId: userRole === 'manager' ? req.user.id : null,
+          pmoId: userRole === 'pmo' ? req.user.id : null,
           teamIds: [req.user.id],
           workspace_id: workspace.id
         });
@@ -732,6 +736,7 @@ router.get('/:id', async (req, res) => {
     return res.json({
       ...wsData,
       memberCount: wsData.members ? wsData.members.length : 0,
+      projectCount: await Project.count({ where: { workspace_id: workspace.id } }),
       isAdmin
     });
   } catch (err) {
@@ -1479,7 +1484,7 @@ router.post('/:id/leave', async (req, res) => {
 
 /**
  * DELETE /api/workspaces/:id
- * Hard delete workspace (PMO only) - Prohibited if projects exist
+ * Hard delete workspace (PMO only), including its projects and workspace records.
  */
 router.delete('/:id', async (req, res) => {
   try {
@@ -1487,20 +1492,27 @@ router.delete('/:id', async (req, res) => {
       return res.status(403).json({ error: 'Access denied: Only PMO can delete workspaces.' });
     }
 
-    const workspace = await Workspace.findByPk(req.params.id);
-    if (!workspace) {
-      return res.status(404).json({ error: 'Workspace not found.' });
-    }
-
-    const projectCount = await Project.count({ where: { workspace_id: req.params.id } });
-    if (projectCount > 0) {
-      return res.status(400).json({
-        error: 'Cannot delete workspace with existing projects. Foreign key restriction: Transfer or delete projects first.'
-      });
-    }
-
-    await workspace.destroy();
-    return res.json({ success: true, message: 'Workspace deleted successfully.' });
+    const result = await deliveryTransaction(async transaction => {
+      const workspace = await Workspace.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!workspace) return { status: 404, error: 'Workspace not found.' };
+      if (req.body?.confirmName !== workspace.name) return { status: 400, error: 'Type the exact workspace name to confirm deletion.' };
+      if (await ProjectReview.count({ where: { workspace_id: workspace.id }, transaction })) {
+        return { status: 409, error: 'This workspace has immutable project reviews and cannot be deleted.' };
+      }
+      const removed = await deleteWorkspace(workspace, transaction);
+      await AuditLog.create({
+        id: `audit_${crypto.randomUUID()}`,
+        timestamp: new Date().toISOString(),
+        userId: req.user.id,
+        actionType: 'DELETE_WORKSPACE',
+        entity: `Workspace (${workspace.id})`,
+        detail: `Deleted workspace: "${workspace.name}" (${removed.projectCount} projects, ${removed.taskCount} tasks).`,
+        ipAddress: req.ip || req.connection.remoteAddress
+      }, { transaction });
+      return { success: true, ...removed };
+    });
+    if (result.status) return res.status(result.status).json({ error: result.error });
+    return res.json({ ...result, message: 'Workspace deleted successfully.' });
   } catch (err) {
     console.error('[Workspace API] Error deleting workspace:', err);
     return res.status(500).json({ error: 'Failed to delete workspace.', detail: err.message });

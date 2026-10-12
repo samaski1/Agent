@@ -330,7 +330,7 @@ function ManagerDashboard({ state, dispatch, navigate }) {
   const { showToast } = useToast();
 
   const openEscalations = escalations.filter(e => e.status !== 'Resolved');
-  const teamMembers = users.filter(u => u.role === 'Team Member');
+  const teamMembers = users.filter(u => u.role === 'user');
   const blockedTasks = tasks.filter(t => t.status === 'Blocked');
 
   const handleNotifyPendingWork = (member) => {

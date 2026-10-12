@@ -1,20 +1,23 @@
-import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { api } from '../services/api';
 import { 
   ShieldCheck, 
   Cpu, 
-  LogOut, 
-  ExternalLink
+  LogOut
 } from 'lucide-react';
 
 export default function AdminLayout({ children }) {
-  const { state, dispatch } = useApp();
+  const { state } = useApp();
   const { currentUser } = state;
-  const navigate = useNavigate();
 
-  const handleAdminLogout = () => {
-    dispatch({ type: 'LOGOUT' });
-    navigate('/admin/login');
+  const handleAdminLogout = async () => {
+    try {
+      await api.post('/auth/admin/logout');
+    } catch {
+      // A session may already have expired; leave the admin portal anyway.
+    } finally {
+      window.location.replace('/admin/login');
+    }
   };
 
   return (
@@ -86,31 +89,6 @@ export default function AdminLayout({ children }) {
 
         {/* Admin Actions & User Profile */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '11.5px',
-              fontWeight: 600,
-              padding: '5px 10px',
-              borderRadius: '6px',
-              backgroundColor: '#18181b',
-              border: '1px solid #27272a',
-              color: '#fafafa',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease'
-            }}
-            title="Switch to standard PMO project workspace"
-          >
-            <ExternalLink size={13} style={{ color: '#a1a1aa' }} />
-            <span>Open PMO Workspace</span>
-          </button>
-
-          <div style={{ width: '1px', height: '18px', backgroundColor: '#27272a' }} />
-
           {currentUser && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <div style={{

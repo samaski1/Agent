@@ -6,7 +6,7 @@ const { verifyToken } = require('../middleware/auth');
 // GET items for current user (or queried user for PMO/Managers)
 router.get('/', verifyToken, async (req, res) => {
   try {
-    const targetUserId = (['PMO', 'Manager', 'Leadership'].includes(req.user.role) && req.query.userId) ? req.query.userId : req.user.id;
+    const targetUserId = (['pmo', 'manager', 'leadership'].includes(req.user.role) && req.query.userId) ? req.query.userId : req.user.id;
     const items = await DailyPlanItem.findAll({
       where: { userId: targetUserId },
       order: [['createdAt', 'ASC']]

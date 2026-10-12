@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
@@ -155,8 +155,8 @@ export default function AccessPending() {
               : (
                 <span>
                   No access request yet. Please{' '}
-                  <Link to="/sign-up" style={{ color: '#86bc25', textDecoration: 'underline' }}>
-                    Sign up
+                  <Link to="/request-access" style={{ color: '#86bc25', textDecoration: 'underline' }}>
+                    request a role
                   </Link>{' '}
                   to request a role.
                 </span>
@@ -190,8 +190,8 @@ export default function AccessPending() {
             ) : !isDeclined ? (
               <div style={{ fontSize: '13px', color: '#a1a1aa', marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
                 <span>No access request yet. </span>
-                <Link to="/sign-up" style={{ color: '#86bc25', fontWeight: 600, textDecoration: 'underline' }}>
-                  Sign up
+                <Link to="/request-access" style={{ color: '#86bc25', fontWeight: 600, textDecoration: 'underline' }}>
+                  Request a role
                 </Link>
               </div>
             ) : null}

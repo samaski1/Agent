@@ -1,15 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const { User, sequelize } = require('../models/index');
-const { verifyToken, APP_ORIGIN } = require('../middleware/auth');
+const { verifyToken, isAllowedRequestOrigin } = require('../middleware/auth');
 const { recordAudit } = require('../services/audit');
 
 const ALLOWED_REQUEST_ROLES = ['user', 'manager', 'pmo', 'leadership'];
 
 router.post('/', verifyToken, async (req, res) => {
-  // 1. Origin must equal APP_ORIGIN if origin header is sent
+  // 1. Origin must be allowed for this deployment if an Origin header is sent.
   const origin = req.headers.origin;
-  if (origin && origin !== APP_ORIGIN) {
+  if (!isAllowedRequestOrigin(origin)) {
     return res.status(403).json({ error: 'Forbidden: Invalid request origin.' });
   }
 

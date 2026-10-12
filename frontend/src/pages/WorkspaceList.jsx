@@ -29,7 +29,7 @@ import { VgpuMesh } from '../components/ui/vgpu-mesh';
 
 
 export default function WorkspaceList() {
-  const { state } = useApp();
+  const { state, dispatch } = useApp();
   const { currentUser } = state;
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -43,7 +43,7 @@ export default function WorkspaceList() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [copiedCodeId, setCopiedCodeId] = useState(null);
 
-  const isPMO = currentUser?.role === 'PMO';
+  const isPMO = String(currentUser?.role || '').toLowerCase() === 'pmo';
   const canCreate = canCreateWorkspace(currentUser?.role);
   const canRequest = canRequestWorkspace(currentUser?.role);
 
@@ -94,6 +94,12 @@ export default function WorkspaceList() {
     setCopiedCodeId(wsId);
     showToast(`Workspace code ${code} copied to clipboard!`, 'success');
     setTimeout(() => setCopiedCodeId(null), 2000);
+  };
+
+  const openWorkspace = ws => {
+    const selected = workspaces.find(workspace => workspace.id === ws.id) || ws;
+    dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: selected });
+    navigate(`/workspaces/${ws.id}`);
   };
 
   const filteredWorkspaces = workspaces.filter(ws => {
@@ -193,7 +199,7 @@ export default function WorkspaceList() {
             onClick={() => setActiveTab('My Workspaces')}
             style={{ fontSize: '12.5px', padding: '6px 14px' }}
           >
-            My Workspaces ({workspaces.length})
+            {isPMO ? 'All Workspaces' : 'My Workspaces'} ({workspaces.length})
           </button>
           <button
             className={`btn ${activeTab === 'PMO Portfolio View' ? 'btn-primary' : 'btn-ghost'}`}
@@ -391,7 +397,7 @@ export default function WorkspaceList() {
                       <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                         <button
                           className="btn btn-ghost"
-                          onClick={() => navigate(`/workspaces/${ws.id}`)}
+                          onClick={() => openWorkspace(ws)}
                           style={{ fontSize: '11.5px', padding: '4px 10px', color: 'var(--accent)', border: '1px solid var(--border)' }}
                         >
                           Open ➔
@@ -486,7 +492,7 @@ export default function WorkspaceList() {
               <SpotlightCard
                 key={ws.id}
                 className="card"
-                onClick={() => navigate(`/workspaces/${ws.id}`)}
+                onClick={() => openWorkspace(ws)}
                 style={{
                   cursor: 'pointer',
                   display: 'flex',

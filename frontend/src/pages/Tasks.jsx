@@ -168,7 +168,7 @@ export default function Tasks() {
           <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>Task Board</h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>Track deliverables across workflow stages. Drag and drop cards to update status.</p>
         </div>
-        {currentUser?.role !== 'Team Member' && (
+        {currentUser?.role !== 'user' && (
           <button 
             onClick={() => setCreateModalOpen(true)}
             style={{

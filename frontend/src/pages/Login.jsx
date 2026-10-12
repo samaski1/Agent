@@ -7,10 +7,7 @@ import {
   Briefcase, 
   Code, 
   Crown, 
-  ArrowRight, 
-  CheckCircle2, 
   AlertCircle,
-  Sparkles,
   Check
 } from 'lucide-react';
 import { api } from '../services/api';
@@ -23,9 +20,10 @@ export default function Login() {
   const location = useLocation();
   const { users } = state;
 
-  const [selectedRoleId, setSelectedRoleId] = useState('u1');
+  const [selectedRoleId, setSelectedRoleId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
+  const [quickLoginEnabled, setQuickLoginEnabled] = useState(false);
 
   // The 4 Quick Role profiles (Development Only)
   const rolesConfig = [
@@ -93,6 +91,14 @@ export default function Login() {
     }
   }, [location.search]);
 
+  useEffect(() => {
+    let active = true;
+    api.get('/auth/config')
+      .then(config => { if (active) setQuickLoginEnabled(config?.devLoginEnabled === true); })
+      .catch(() => { if (active) setQuickLoginEnabled(false); });
+    return () => { active = false; };
+  }, []);
+
   // Primary Microsoft Sign-In
   const handleMicrosoftSignIn = () => {
     window.location.assign('/auth/microsoft');
@@ -123,7 +129,7 @@ export default function Login() {
 
   // Quick 1-Click Role Login Handler (Development Mode)
   const handleRoleLogin = async (roleIdToUse) => {
-    const targetId = roleIdToUse || selectedRoleId;
+    const targetId = roleIdToUse;
     if (!targetId || isSubmitting) return;
 
     setIsSubmitting(true);
@@ -135,8 +141,6 @@ export default function Login() {
     }
     setIsSubmitting(false);
   };
-
-  const selectedRole = rolesConfig.find(r => r.id === selectedRoleId) || rolesConfig[0];
 
   return (
     <div style={{
@@ -225,7 +229,7 @@ export default function Login() {
         )}
 
         {/* ── PROMINENT MICROSOFT SSO BUTTON ── */}
-        <div style={{ marginTop: '2px' }}>
+        <div style={{ marginTop: '2px', order: 3 }}>
           <button
             id="microsoft-signin-btn"
             type="button"
@@ -264,6 +268,7 @@ export default function Login() {
           fontSize: '12.5px',
           color: 'var(--text-secondary, #a1a1aa)',
           textAlign: 'center',
+          order: 4,
           margin: '0',
           lineHeight: '1.45'
         }}>
@@ -271,7 +276,7 @@ export default function Login() {
         </p>
 
         {/* Text link below the button */}
-        <div style={{ textAlign: 'center', marginTop: '-6px' }}>
+        <div style={{ textAlign: 'center', marginTop: '-6px', order: 5 }}>
           <Link
             to="/sign-up"
             style={{
@@ -289,8 +294,8 @@ export default function Login() {
 
 
         {/* ── QUICK ROLES (DEVELOPMENT ONLY - 4 BUTTONS) ── */}
-        {import.meta.env.DEV && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '4px' }}>
+        {quickLoginEnabled && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '4px', order: 2 }}>
             {/* Divider */}
             <div style={{
               display: 'flex',
@@ -311,21 +316,24 @@ export default function Login() {
                 const IconComponent = role.icon;
 
                 return (
-                  <div
+                  <button
                     key={role.id}
-                    onClick={() => setSelectedRoleId(role.id)}
-                    onDoubleClick={() => handleRoleLogin(role.id)}
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => { setSelectedRoleId(role.id); handleRoleLogin(role.id); }}
                     style={{
+                      width: '100%',
                       padding: '14px',
                       borderRadius: '10px',
                       backgroundColor: isSelected ? 'var(--brand-dim, rgba(134, 188, 37, 0.08))' : 'var(--bg-elevated)',
                       border: `1px solid ${isSelected ? '#86bc25' : 'var(--border)'}`,
-                      cursor: 'pointer',
+                      cursor: isSubmitting ? 'not-allowed' : 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '8px',
                       position: 'relative',
-                      transition: 'all 0.15s ease'
+                      transition: 'all 0.15s ease',
+                      textAlign: 'left'
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -366,41 +374,10 @@ export default function Login() {
                         {role.userName}
                       </div>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
-
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => handleRoleLogin()}
-              style={{
-                width: '100%',
-                padding: '12px',
-                backgroundColor: 'var(--text-primary)',
-                color: 'var(--bg-page)',
-                fontWeight: 700,
-                fontSize: '13.5px',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                marginTop: '4px'
-              }}
-            >
-              {isSubmitting ? (
-                'Authenticating Session...'
-              ) : (
-                <>
-                  <span>Sign In as {selectedRole?.name || 'Selected Role'}</span>
-                  <ArrowRight size={15} />
-                </>
-              )}
-            </button>
           </div>
         )}
       </div>

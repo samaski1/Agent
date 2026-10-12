@@ -35,6 +35,10 @@ const AccessRequest = require('./AccessRequest');
 const LoginTransaction = require('./LoginTransaction');
 const AuthSession = require('./AuthSession');
 const AuditLogRecord = require('./AuditLogRecord');
+const ProjectReview = require('./ProjectReview');
+const ReviewRecommendation = require('./ReviewRecommendation');
+const RecommendationStatusLog = require('./RecommendationStatusLog');
+const TaskReviewEvent = require('./TaskReviewEvent');
 
 // Workspace Management Models
 const Workspace = require('./Workspace');
@@ -46,6 +50,7 @@ const PmoAction = require('./PmoAction');
 const PmoActionEvent = require('./PmoActionEvent');
 const PmoPolicy = require('./PmoPolicy');
 const PmoReport = require('./PmoReport');
+const { Skill, TaskType, TaskSkill, TimeEntry, OrgLeave, OrgLeaveImport, TaskSuggestion, AssignmentDecision } = require('./ForecastData');
 
 PmoAction.hasMany(PmoActionEvent, { foreignKey: 'actionId', as: 'events', onDelete: 'CASCADE' });
 PmoActionEvent.belongsTo(PmoAction, { foreignKey: 'actionId' });
@@ -156,6 +161,12 @@ User.hasMany(Workspace, { foreignKey: 'created_by', as: 'createdWorkspaces' });
 // Workspace - Project
 Workspace.hasMany(Project, { foreignKey: 'workspace_id', as: 'projects', onDelete: 'RESTRICT' });
 Project.belongsTo(Workspace, { foreignKey: 'workspace_id', as: 'workspace', onDelete: 'RESTRICT' });
+Project.hasMany(ProjectReview, { foreignKey: 'project_id', as: 'postProjectReviews', onDelete: 'RESTRICT' });
+ProjectReview.belongsTo(Project, { foreignKey: 'project_id' });
+ProjectReview.hasMany(ReviewRecommendation, { foreignKey: 'review_id', as: 'recommendations', onDelete: 'RESTRICT' });
+ReviewRecommendation.belongsTo(ProjectReview, { foreignKey: 'review_id' });
+ReviewRecommendation.hasMany(RecommendationStatusLog, { foreignKey: 'recommendation_id', as: 'statusLog', onDelete: 'RESTRICT' });
+RecommendationStatusLog.belongsTo(ReviewRecommendation, { foreignKey: 'recommendation_id' });
 
 // Workspace - WorkspaceMember
 Workspace.hasMany(WorkspaceMember, { foreignKey: 'workspace_id', as: 'members', onDelete: 'CASCADE' });
@@ -234,6 +245,10 @@ module.exports = {
   LoginTransaction,
   AuthSession,
   AuditLogRecord,
+  ProjectReview,
+  ReviewRecommendation,
+  RecommendationStatusLog,
+  TaskReviewEvent,
   Workspace,
   WorkspaceMember,
   WorkspaceAccessRequest,
@@ -242,5 +257,13 @@ module.exports = {
   PmoAction,
   PmoActionEvent,
   PmoPolicy,
-  PmoReport
+  PmoReport,
+  Skill,
+  TaskType,
+  TaskSkill,
+  TimeEntry,
+  OrgLeave,
+  OrgLeaveImport,
+  TaskSuggestion,
+  AssignmentDecision
 };

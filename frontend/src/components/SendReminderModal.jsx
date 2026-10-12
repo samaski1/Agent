@@ -62,7 +62,7 @@ export default function SendReminderModal({ onClose }) {
   const [includeDueDate, setIncludeDueDate] = useState(false);
   const [dueDate, setDueDate] = useState('');
   const [sent, setSent] = useState(false);
-  if (!currentUser || currentUser.role !== 'Manager') return null;
+  if (!currentUser || currentUser.role !== 'manager') return null;
 
   const toggleMember = (id) => {
     setSelectedMembers(prev => {

@@ -2,10 +2,9 @@ import { formatRupees } from '../utils/currency.js';
 import { useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { getPortfolioMetrics } from '../utils/aiEngine';
-import { getProcessBottlenecks } from '../utils/learningEngine';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, 
-  PieChart, Pie, Cell, AreaChart, Area, Label
+  PieChart, Pie, Cell, Label
 } from 'recharts';
 import { 
   ChartContainer, ChartTooltip, ChartTooltipContent 
@@ -16,41 +15,71 @@ import {
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 
+const money = value => {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? Math.max(0, amount) : 0;
+};
+
+const isOpen = status => !['Resolved', 'Closed', 'Completed'].includes(status);
+
+function isOverdue(task) {
+  if (task.status === 'Completed') return false;
+  const deadline = task.due_date || task.deadline;
+  if (!deadline) return false;
+  const date = new Date(deadline);
+  if (Number.isNaN(date.getTime())) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return date < today;
+}
+
+function observedBottlenecks(tasks, escalations) {
+  const blocked = tasks.filter(task => task.status === 'Blocked');
+  const overdue = tasks.filter(isOverdue);
+  const openEscalations = escalations.filter(item => isOpen(item.status));
+  return [
+    { process: 'Blocked tasks', items: blocked, unit: 'tasks', severity: 'High', recommendation: 'Review the blocker and assign a resolution owner.' },
+    { process: 'Overdue tasks', items: overdue, unit: 'tasks', severity: 'High', recommendation: 'Agree a recovery date with the project owner.' },
+    { process: 'Open escalations', items: openEscalations, unit: 'escalations', severity: 'Critical', recommendation: 'Review the escalation owner and next action.' }
+  ].filter(item => item.items.length > 0).map(item => ({
+    ...item,
+    count: item.items.length,
+    impactedProjects: new Set(item.items.map(record => record.projectId).filter(Boolean)).size
+  }));
+}
+
 
 export default function Analytics() {
   const { state } = useApp();
-  const { projects, users, tasks, risks, escalations, budgetData, taskCompletionHistory = [] } = state;
+  const { projects, users, tasks, risks, escalations, budgetData } = state;
 
   // Compute portfolio-wide metrics
   const metrics = useMemo(() => {
     return getPortfolioMetrics(projects, tasks, risks, escalations, users);
   }, [projects, tasks, risks, escalations, users]);
 
-  // Compute totals
-  const totalAllocatedLakhs = useMemo(() => {
-    return Object.values(budgetData).reduce((sum, item) => sum + (item.total || 0), 0) / 100000;
-  }, [budgetData]);
+  const projectFinancials = useMemo(() => projects.map(project => {
+    const allocation = budgetData?.[project.id];
+    return {
+      name: project.code || project.name,
+      total: money(allocation?.total ?? project.budget),
+      spent: money(allocation?.spent ?? project.spent),
+      monthlyBurn: money(allocation?.monthlyBurn)
+    };
+  }), [projects, budgetData]);
 
-  const totalSpentLakhs = useMemo(() => {
-    return Object.values(budgetData).reduce((sum, item) => sum + (item.spent || 0), 0) / 100000;
-  }, [budgetData]);
+  const totalAllocated = projectFinancials.reduce((sum, item) => sum + item.total, 0);
+  const totalSpent = projectFinancials.reduce((sum, item) => sum + item.spent, 0);
+  const budgetPct = totalAllocated > 0 ? Math.round(totalSpent / totalAllocated * 100) : 0;
 
-  // AI Learning Engine - Process Bottlenecks
-  const bottlenecks = useMemo(() => {
-    return getProcessBottlenecks(taskCompletionHistory, tasks, escalations);
-  }, [taskCompletionHistory, tasks, escalations]);
+  const bottlenecks = useMemo(() => observedBottlenecks(tasks, escalations), [tasks, escalations]);
 
-  // 1. Budget vs Spend Data
-  const budgetSpendData = useMemo(() => {
-    return projects.map(p => {
-      const bData = budgetData[p.id] || { total: p.budget, spent: p.spent };
-      return {
-        name: p.code,
-        budget: Math.round(bData.total / 100000),
-        spent: Math.round(bData.spent / 100000),
-      };
-    });
-  }, [projects, budgetData]);
+  // Budget vs spend, in lakhs for the chart only.
+  const budgetSpendData = projectFinancials.map(item => ({
+    name: item.name,
+    budget: item.total / 100000,
+    spent: item.spent / 100000
+  }));
 
   const budgetConfig = {
     budget: {
@@ -66,13 +95,14 @@ export default function Analytics() {
   // 2. Resource Load Capacity Data
   const resourceLoadData = useMemo(() => {
     return users
-      .filter(u => u.role !== 'Leadership')
+      .filter(u => u.role !== 'leadership' && u.workload !== null && u.workload !== undefined && Number.isFinite(Number(u.workload)))
       .map(u => ({
         name: u.name,
-        workload: u.workload,
+        workload: Number(u.workload),
       }))
       .sort((a, b) => b.workload - a.workload);
   }, [users]);
+  const overloadedCount = resourceLoadData.filter(item => item.workload >= 85).length;
 
   const workloadConfig = {
     workload: {
@@ -83,7 +113,7 @@ export default function Analytics() {
 
   const getWorkloadColor = (val) => {
     if (val < 60) return "var(--success)";
-    if (val <= 85) return "var(--warning)";
+    if (val < 85) return "var(--warning)";
     return "var(--danger)";
   };
 
@@ -107,19 +137,14 @@ export default function Analytics() {
     "Delayed": { label: "Delayed", color: "var(--danger)" }
   };
 
-  // 4. Burn Velocity Area Data (Last 6 Months in Lakhs)
-  const burnVelocityData = [
-    { month: "Jan", burn: 28 },
-    { month: "Feb", burn: 36 },
-    { month: "Mar", burn: 45 },
-    { month: "Apr", burn: 52 },
-    { month: "May", burn: 58 },
-    { month: "Jun", burn: 59 }
-  ];
+  // Monthly burn is the recorded plan for each project, not historical spend.
+  const burnPlanData = projectFinancials
+    .filter(item => item.monthlyBurn > 0)
+    .map(item => ({ name: item.name, burn: item.monthlyBurn / 100000 }));
 
   const burnConfig = {
     burn: {
-      label: "Burn Velocity (L/M)",
+      label: "Monthly Burn Plan (L)",
       color: "var(--brand-primary)"
     }
   };
@@ -133,12 +158,12 @@ export default function Analytics() {
             Portfolio Intelligence & Analytics
           </h1>
           <p style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
-            Real-time delivery forecasting, resource allocation thresholds, and budget execution metrics.
+            Current project budgets, team workload, delivery health and open blockers.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center', backgroundColor: 'var(--bg-elevated)', padding: '6px 12px', borderRadius: '20px', border: '1px solid var(--border)' }}>
           <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--success)', display: 'inline-block' }}></span>
-          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>LIVE METRICS</span>
+          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>CURRENT DATA</span>
         </div>
       </div>
 
@@ -151,9 +176,9 @@ export default function Analytics() {
             <IndianRupee size={16} style={{ color: 'var(--brand-primary)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value">{formatRupees(totalAllocatedLakhs * 100000, { unit: 'lakh' })}</span>
+            <span className="metric-value">{formatRupees(totalAllocated, { unit: 'lakh' })}</span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              across {projects.length} programs
+              across {projects.length} projects
             </span>
           </div>
           <div className="metric-progress-track">
@@ -165,20 +190,20 @@ export default function Analytics() {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Actual Expenditure</span>
-            <Activity size={16} style={{ color: metrics.budgetPct > 90 ? 'var(--danger)' : 'var(--brand-primary)' }} />
+            <Activity size={16} style={{ color: budgetPct > 90 ? 'var(--danger)' : 'var(--brand-primary)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: metrics.budgetPct > 90 ? 'var(--danger)' : 'inherit' }}>
-              {formatRupees(totalSpentLakhs * 100000, { unit: 'lakh' })}
+            <span className="metric-value" style={{ color: budgetPct > 90 ? 'var(--danger)' : 'inherit' }}>
+              {formatRupees(totalSpent, { unit: 'lakh' })}
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              {metrics.budgetPct}% utilized
+              {budgetPct}% utilized
             </span>
           </div>
           <div className="metric-progress-track">
             <div className="metric-progress-fill" style={{ 
-              width: `${Math.min(100, metrics.budgetPct)}%`, 
-              background: metrics.budgetPct > 90 ? 'var(--danger)' : 'var(--brand-primary)' 
+              width: `${Math.min(100, budgetPct)}%`,
+              background: budgetPct > 90 ? 'var(--danger)' : 'var(--brand-primary)'
             }} />
           </div>
         </SpotlightCard>
@@ -187,20 +212,20 @@ export default function Analytics() {
         <SpotlightCard className="metric-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="metric-label">Overloaded Resources</span>
-            <Users size={16} style={{ color: metrics.overloaded > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
+            <Users size={16} style={{ color: overloadedCount > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: metrics.overloaded > 0 ? 'var(--danger)' : 'inherit' }}>
-              {metrics.overloaded}
+            <span className="metric-value" style={{ color: overloadedCount > 0 ? 'var(--danger)' : 'inherit' }}>
+              {overloadedCount}
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              {metrics.overloaded > 0 ? '>85% workload' : 'all nominal'}
+              {resourceLoadData.length === 0 ? 'no workload data' : overloadedCount > 0 ? '≥85% workload' : 'all nominal'}
             </span>
           </div>
           <div className="metric-progress-track">
             <div className="metric-progress-fill" style={{ 
-              width: `${users.length > 0 ? Math.min(100, Math.round((metrics.overloaded / users.length) * 100)) : 0}%`, 
-              background: metrics.overloaded > 0 ? 'var(--danger)' : 'var(--success)' 
+              width: `${resourceLoadData.length > 0 ? Math.min(100, Math.round((overloadedCount / resourceLoadData.length) * 100)) : 0}%`,
+              background: overloadedCount > 0 ? 'var(--danger)' : 'var(--success)'
             }} />
           </div>
         </SpotlightCard>
@@ -216,7 +241,7 @@ export default function Analytics() {
               {metrics.avgHealth}%
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              weighted delivery score
+              average delivery score
             </span>
           </div>
           <div className="metric-progress-track">
@@ -234,11 +259,14 @@ export default function Analytics() {
         {/* Chart 1: Budget vs Spend */}
         <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
-            <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>Budget Execution by Program</h2>
+            <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>Budget Execution by Project</h2>
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Allocated funds vs actual spend in ₹ lakh</p>
           </div>
           <div style={{ height: '240px', width: '100%' }}>
-            <ChartContainer id="budget-chart" config={budgetConfig} style={{ width: '100%', height: '100%' }} className="aspect-auto h-full w-full">
+            {budgetSpendData.length === 0 ? (
+              <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>No projects are available in this workspace.</div>
+            ) : (
+              <ChartContainer id="budget-chart" config={budgetConfig} style={{ width: '100%', height: '100%' }} className="aspect-auto h-full w-full">
               <BarChart data={budgetSpendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="name" />
@@ -247,7 +275,8 @@ export default function Analytics() {
                 <Bar dataKey="budget" fill="var(--brand-primary)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                 <Bar dataKey="spent" fill="#a3e635" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
-            </ChartContainer>
+              </ChartContainer>
+            )}
           </div>
         </SpotlightCard>
 
@@ -258,7 +287,10 @@ export default function Analytics() {
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Current allocation metrics against safety thresholds</p>
           </div>
           <div style={{ height: '240px', width: '100%' }}>
-            <ChartContainer id="workload-chart" config={workloadConfig} style={{ width: '100%', height: '100%' }} className="aspect-auto h-full w-full">
+            {resourceLoadData.length === 0 ? (
+              <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>No workload data is available for this workspace.</div>
+            ) : (
+              <ChartContainer id="workload-chart" config={workloadConfig} style={{ width: '100%', height: '100%' }} className="aspect-auto h-full w-full">
               <BarChart data={resourceLoadData} layout="vertical" margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} />
                 <XAxis type="number" domain={[0, 100]} unit="%" />
@@ -270,7 +302,8 @@ export default function Analytics() {
                   ))}
                 </Bar>
               </BarChart>
-            </ChartContainer>
+              </ChartContainer>
+            )}
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', fontSize: '11px', color: 'var(--text-secondary)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -279,11 +312,11 @@ export default function Analytics() {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--warning)' }}></span>
-              <span>Warning (60%-85%)</span>
+              <span>Warning (60%-84%)</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--danger)' }}></span>
-              <span>Overloaded (&gt;85%)</span>
+              <span>Overloaded (≥85%)</span>
             </div>
           </div>
         </SpotlightCard>
@@ -292,9 +325,12 @@ export default function Analytics() {
         <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>Portfolio Delivery Health</h2>
-            <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Breakdown of initiative statuses</p>
+            <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Breakdown of recorded project health</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', height: '240px' }}>
+            {healthData.length === 0 ? (
+              <div style={{ color: 'var(--text-muted)' }}>No project health data is available in this workspace.</div>
+            ) : (<>
             <div style={{ height: '100%', width: '60%' }}>
               <ChartContainer id="health-chart" config={healthConfig} style={{ width: '100%', height: '100%' }} className="aspect-auto h-full w-full">
                 <PieChart>
@@ -360,43 +396,42 @@ export default function Analytics() {
                 </div>
               ))}
             </div>
+            </>)}
           </div>
         </SpotlightCard>
 
-        {/* Chart 4: Burn Velocity */}
+        {/* Chart 4: Recorded monthly burn plans */}
         <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
-            <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>Portfolio Burn Velocity</h2>
-            <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Aggregated capital burn projections over the last 6 months</p>
+            <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>Monthly Burn Plan by Project</h2>
+            <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Recorded monthly budget plans in ₹ lakh</p>
           </div>
           <div style={{ height: '240px', width: '100%' }}>
-            <ChartContainer id="burn-chart" config={burnConfig} style={{ width: '100%', height: '100%' }} className="aspect-auto h-full w-full">
-              <AreaChart data={burnVelocityData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorBurn" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.4}/>
-                    <stop offset="95%" stopColor="var(--accent)" stopOpacity={0.01}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="month" />
-                <YAxis tickFormatter={value => formatRupees(value * 100000, { unit: 'lakh', decimals: 0 })} width={90} />
-                <ChartTooltip content={<ChartTooltipContent formatter={(value, name) => <><span>{name === 'budget' ? 'Allocated' : name === 'spent' ? 'Spent' : 'Burn'}</span><strong>{formatRupees(value * 100000, { unit: 'lakh' })}</strong></>} />} />
-                <Area type="monotone" dataKey="burn" stroke="var(--brand-primary)" strokeWidth={2} fillOpacity={1} fill="url(#colorBurn)" isAnimationActive={false} />
-              </AreaChart>
-            </ChartContainer>
+            {burnPlanData.length === 0 ? (
+              <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>No monthly burn plans have been recorded.</div>
+            ) : (
+              <ChartContainer id="burn-chart" config={burnConfig} style={{ width: '100%', height: '100%' }} className="aspect-auto h-full w-full">
+                <BarChart data={burnPlanData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="name" />
+                  <YAxis tickFormatter={value => formatRupees(value * 100000, { unit: 'lakh', decimals: 0 })} width={90} />
+                  <ChartTooltip content={<ChartTooltipContent formatter={value => formatRupees(value * 100000, { unit: 'lakh' })} />} />
+                  <Bar dataKey="burn" fill="var(--brand-primary)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                </BarChart>
+              </ChartContainer>
+            )}
           </div>
         </SpotlightCard>
       </div>
 
-      {/* AI Process Bottlenecks & Optimization Panel */}
+      {/* Observed delivery bottlenecks */}
       <SpotlightCard className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Sparkles size={16} style={{ color: 'var(--brand-primary)' }} />
-          <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>AI Process Optimization & Bottleneck Scan</h2>
+          <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Delivery Bottlenecks</h2>
         </div>
         <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '-8px' }}>
-          Continuous analysis of workflow states to isolate operational delays and approval blocks.
+          Current blocked tasks, overdue tasks and open escalations in this workspace.
         </p>
 
         {(!bottlenecks || bottlenecks.length === 0) ? (
@@ -409,7 +444,7 @@ export default function Analytics() {
             backgroundColor: 'var(--bg-elevated)',
             border: '1px dashed var(--border)'
           }}>
-            No operational bottlenecks detected across current workflows. All processes within nominal turnaround time.
+            No blocked or overdue tasks or open escalations were found.
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
@@ -440,15 +475,15 @@ export default function Analytics() {
                     </span>
                   </div>
                   <div style={{ display: 'flex', gap: '6px', alignItems: 'baseline' }}>
-                    <span style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>{b.avgWaitDays} days</span>
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>avg turnaround (impacts {b.impactedProjects} projects)</span>
+                    <span style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>{b.count} {b.unit}</span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>across {b.impactedProjects} projects</span>
                   </div>
                   <div style={{
                     fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4,
                     padding: '8px 12px', borderRadius: '6px', backgroundColor: 'var(--bg-card)',
                     border: '1px solid var(--border)'
                   }}>
-                    <strong style={{ color: 'var(--brand-primary)' }}>Mitigation Strategy:</strong> {b.recommendation}
+                    <strong style={{ color: 'var(--brand-primary)' }}>Next action:</strong> {b.recommendation}
                   </div>
                 </div>
               );

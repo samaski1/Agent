@@ -7,9 +7,7 @@ const helmet = require('helmet');
 const fs = require('fs');
 const getModels = () => require('./models/index');
 
-// Bypass corporate network SSL interceptors/proxies
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-const { verifyToken, requireRole } = require('./middleware/auth');
+const { verifyToken, requireRole, isAllowedRequestOrigin } = require('./middleware/auth');
 const rateLimit = require('express-rate-limit');
 
 const app = express();
@@ -18,15 +16,9 @@ const app = express();
 app.use(helmet({ contentSecurityPolicy: false }));
 
 // Configure CORS to support credentialed cookie exchange across ports
-const allowedOrigins = [process.env.FRONTEND_URL, process.env.APP_URL, ...(process.env.NODE_ENV !== 'production' ? ['http://localhost:5173', 'http://127.0.0.1:5173'] : [])].filter(Boolean);
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) === -1) {
-
-      return callback(null, false); // Block other domains in production
-    }
-    return callback(null, true);
+    return callback(null, isAllowedRequestOrigin(origin));
   },
   credentials: true
 }));
@@ -733,6 +725,8 @@ function mountRoutes() {
   app.use('/api/users', usersRoutes);
   app.use('/api/projects', projectsRoutes);
   app.use('/api/tasks', tasksRoutes);
+  app.use('/api/time-entries', require('./routes/time-entries'));
+  app.use('/api', require('./routes/task-catalog'));
   app.use('/api/dependencies', dependenciesRoutes);
   app.use('/api/risks', risksRoutes);
   app.use('/api/escalations', escalationsRoutes);
@@ -755,13 +749,17 @@ function mountRoutes() {
   app.use('/api/benefits', benefitsRoutes);
   app.use('/api/documents', documentsRoutes);
   app.use('/api/contracts', contractsRoutes);
+  const reviews = require('./routes/post-project-reviews');
+  app.use('/api/workspaces', reviews.router);
+  app.use('/api/recommendations', reviews.statusRouter);
+  app.use('/api/workspaces', require('./routes/task-suggestions'));
   app.use('/api/workspaces', workspacesRoutes);
   app.use('/api/account-requests', require('./routes/account-requests'));
   app.use('/api/access-request', require('./routes/access-request'));
   app.use('/api/sign-up', require('./routes/sign-up'));
   app.use('/api/pmo', require('./routes/pmo'));
 
-  // GET /api/me returns name, email, role, status. Never returns decision_reason or request_note.
+  // GET /api/me returns the current user's app profile. Never returns decision_reason or request_note.
   app.get('/api/me', verifyToken, (req, res) => {
     return res.json({
       id: req.user.id,
@@ -770,7 +768,13 @@ function mountRoutes() {
       role: req.user.role,
       status: req.user.status,
       requested_role: req.user.requested_role,
-      is_access_approver: req.user.is_access_approver === true
+      is_access_approver: req.user.is_access_approver === true,
+      avatar: req.user.avatar,
+      avatar_url: req.user.avatar_url,
+      department: req.user.department,
+      skills: req.user.skills,
+      workload: req.user.workload,
+      notificationPreferences: req.user.notificationPreferences || {}
     });
   });
 
@@ -881,6 +885,13 @@ function validateConfig() {
   const sessionSecret = process.env.SESSION_SECRET || process.env.JWT_SECRET || '';
   if (sessionSecret.length < 32) {
     throw new Error('Production configuration error: SESSION_SECRET must be at least 32 characters long');
+  }
+
+  const { getMicrosoftConfig, microsoftConfigIssues } = require('./config/microsoft');
+  const appOrigin = process.env.APP_ORIGIN || process.env.APP_URL || process.env.FRONTEND_URL || '';
+  const microsoftIssues = microsoftConfigIssues(getMicrosoftConfig(appOrigin));
+  if (microsoftIssues.length) {
+    throw new Error(`Production Microsoft configuration error: ${microsoftIssues.join('; ')}`);
   }
 }
 

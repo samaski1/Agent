@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { getProjectHealthScore, predictProjectDelay } from '../utils/aiEngine';
 import { getProjectPlanningInsights, predictProjectRisks } from '../utils/learningEngine';
 import TaskDetailModal from '../components/TaskDetailModal';
+import PostProjectReview from '../components/PostProjectReview';
 import EditProjectModal from '../components/EditProjectModal';
 import { 
   ArrowLeft, Calendar,
@@ -28,7 +29,7 @@ export default function ProjectDetail() {
   const activeTaskId = queryParams.get('taskId');
   const detailModalOpen = !!activeTaskId;
 
-  const canEdit = currentUser?.role === 'PMO' || currentUser?.role === 'Manager';
+  const canEdit = ['pmo', 'manager'].includes(String(currentUser?.role || '').toLowerCase());
 
   const projectTasks = useMemo(() => {
     return project ? tasks.filter(t => t.projectId === project.id) : [];
@@ -119,7 +120,7 @@ export default function ProjectDetail() {
       <div className="tabs-container">
         <div className="tabs">
           {['Overview', 'Tasks', 'Milestones', 'Risks', 'Budget', 'Team'].filter(tab => {
-            if (state.currentUser?.role === 'Team Member') {
+            if (state.currentUser?.role === 'user') {
               return tab !== 'Budget' && tab !== 'Risks';
             }
             return true;
@@ -138,6 +139,9 @@ export default function ProjectDetail() {
       {/* Tab Panels */}
       {activeTab === 'Overview' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {['Completed', 'Cancelled'].includes(project.status) && (
+            <PostProjectReview project={project} role={currentUser?.role} userId={currentUser?.id} />
+          )}
           <SpotlightCard className="card">
             <span className="card-title">Project Summary</span>
             <span className="card-body">{project.description}</span>
@@ -341,7 +345,7 @@ export default function ProjectDetail() {
       {activeTab === 'Budget' && projectBudget && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <div className="card">
-            <span className="card-title">Budget Allocation vs Outlay</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="card-title">Budget Allocation vs Outlay</span>{canEdit && <button className="btn" onClick={() => setEditModalOpen(true)}>Edit spent</button>}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', margin: '8px 0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
                 <span>Budget Spent Utilizations</span>
@@ -417,6 +421,7 @@ export default function ProjectDetail() {
       <EditProjectModal
         isOpen={editModalOpen}
         onClose={() => setEditModalOpen(false)}
+        onDeleted={() => navigate('/projects')}
         project={project}
       />
     </div>

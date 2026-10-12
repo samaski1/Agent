@@ -27,9 +27,9 @@ export default function ActivityRequests() {
 
   if (!currentUser) return null;
 
-  const isTeamMember = currentUser.role === 'Team Member';
-  const isApprover = ['Manager', 'PMO'].includes(currentUser.role);
-  currentUser.role === 'Leadership';
+  const isTeamMember = currentUser.role === 'user';
+  const isApprover = ['manager', 'pmo'].includes(currentUser.role);
+  currentUser.role === 'leadership';
 
   // Get tasks assigned to the current team member
   const myTasks = tasks.filter(t => t.assigneeId === currentUser.id && t.status !== 'Completed');
@@ -82,7 +82,7 @@ export default function ActivityRequests() {
 
       dispatch({ type: 'ADD_ACTIVITY_REQUEST', payload: newRequest });
 
-      const managers = users.filter(u => u.role === 'Manager' || u.role === 'PMO');
+      const managers = users.filter(u => u.role === 'manager' || u.role === 'pmo');
       managers.forEach(mgr => {
         dispatch({
           type: 'ADD_NOTIFICATION',

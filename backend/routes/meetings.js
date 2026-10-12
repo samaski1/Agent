@@ -12,7 +12,7 @@ router.use(verifyToken, async (req, res, next) => {
       if (!meeting || !req.workspaceIds.includes(meeting.workspace_id)) return res.status(404).json({ error: 'Meeting not found in an accessible workspace.' });
       if (req.body.workspace_id && req.body.workspace_id !== meeting.workspace_id) return res.status(400).json({ error: 'A meeting cannot move to a different workspace.' });
     }
-    if (req.method !== 'GET' && !['Manager', 'PMO'].includes(req.user.role)) return res.status(403).json({ error: 'A Manager or PMO must change recorded meetings.' });
+    if (req.method !== 'GET' && !['manager', 'pmo'].includes(req.user.role)) return res.status(403).json({ error: 'A Manager or PMO must change recorded meetings.' });
     if (req.method === 'POST') await requireWorkspace(req.user, req.body.workspace_id);
     for (const key of ['id', 'createdById', 'createdAt', 'updatedAt']) if (req.method === 'PUT') delete req.body[key];
     next();

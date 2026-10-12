@@ -9,7 +9,8 @@ import {
   Check, 
   UserPlus, 
   Layers, 
-  FolderPlus
+  FolderPlus,
+  Search
 } from 'lucide-react';
 
 export default function WorkspaceSwitcher() {
@@ -17,6 +18,7 @@ export default function WorkspaceSwitcher() {
   const { currentUser, workspaces = [], activeWorkspaceId, activeWorkspace } = state;
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [, setLoading] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -70,6 +72,7 @@ export default function WorkspaceSwitcher() {
   const handleSelectWorkspace = (ws) => {
     dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: ws });
     setIsOpen(false);
+    setSearchQuery('');
   };
 
   const handleNavigate = (path) => {
@@ -80,7 +83,11 @@ export default function WorkspaceSwitcher() {
   if (!currentUser) return null;
 
   const canCreate = canCreateWorkspace(currentUser?.role);
+  const isPMO = String(currentUser?.role || '').toLowerCase() === 'pmo';
   const currentWsName = activeWorkspace ? activeWorkspace.name : 'All Workspaces';
+  const visibleWorkspaces = workspaces.filter(ws =>
+    (ws.name || '').toLowerCase().includes(searchQuery.trim().toLowerCase())
+  );
 
   return (
     <div ref={dropdownRef} style={{ position: 'relative', display: 'inline-block', marginRight: '8px' }}>
@@ -162,11 +169,23 @@ export default function WorkspaceSwitcher() {
             textTransform: 'uppercase',
             letterSpacing: '0.07em'
           }}>
-            My Workspaces ({workspaces.length})
+            {isPMO ? 'All Workspaces' : 'My Workspaces'} ({workspaces.length})
           </div>
 
+          <label style={{ display: 'flex', alignItems: 'center', gap: '7px', padding: '6px 9px', border: '1px solid var(--border)', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-muted)' }}>
+            <Search size={13} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Find workspace"
+              placeholder="Find workspace..."
+              value={searchQuery}
+              onChange={event => setSearchQuery(event.target.value)}
+              style={{ width: '100%', minWidth: 0, border: 0, outline: 0, background: 'transparent', color: 'var(--text-primary)', fontSize: '12px' }}
+            />
+          </label>
+
           {/* List of active workspaces */}
-          <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <div style={{ maxHeight: 'min(55vh, 440px)', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
             {/* All Workspaces (Unfiltered) option */}
             <button
               type="button"
@@ -207,17 +226,17 @@ export default function WorkspaceSwitcher() {
               {!activeWorkspaceId && <Check size={14} style={{ color: 'var(--text-primary)', flexShrink: 0, marginLeft: '6px' }} />}
             </button>
 
-            {workspaces.length === 0 ? (
+            {visibleWorkspaces.length === 0 ? (
               <div style={{
                 padding: '12px 10px',
                 textAlign: 'center',
                 color: 'var(--text-muted)',
                 fontSize: '12px'
               }}>
-                No workspace memberships yet.
+                {searchQuery ? 'No matching workspaces.' : 'No workspaces available.'}
               </div>
             ) : (
-              workspaces.map(ws => {
+              visibleWorkspaces.map(ws => {
                 const isActive = (activeWorkspace?.id || activeWorkspaceId) === ws.id;
 
                 return (

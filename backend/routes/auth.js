@@ -6,20 +6,29 @@ const rateLimit = require('express-rate-limit');
 const jose = require('jose');
 const { User, LoginTransaction, AccessRequest, PasswordResetToken, sequelize } = require('../models/index');
 const bcrypt = require('bcrypt');
-const { verifyToken, APP_ORIGIN } = require('../middleware/auth');
-const { createSession, revokeSession, setSessionCookie, clearSessionCookie } = require('../services/session');
+const { verifyToken, APP_ORIGIN, isAllowedRequestOrigin } = require('../middleware/auth');
+const { createSession, revokeSession, setSessionCookie, clearSessionCookie, setAdminSessionCookie, clearAdminSessionCookie } = require('../services/session');
 const { recordAudit } = require('../services/audit');
+const { getMicrosoftConfig, microsoftConfigIssues } = require('../config/microsoft');
 const { generateToken, hashToken, verifyToken: verifySecureToken } = require('../utils/token');
 const { 
   sendResetEmail, 
-  sendAccessRequestReceivedEmail 
+  sendAccessRequestReceivedEmail
 } = require('../utils/email');
 
-const TENANT_ID = process.env.TENANT_ID || process.env.MICROSOFT_TENANT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
-const CLIENT_ID = process.env.CLIENT_ID || process.env.MICROSOFT_CLIENT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
-const CLIENT_SECRET = process.env.CLIENT_SECRET || process.env.MICROSOFT_CLIENT_SECRET || '';
-const REDIRECT_URI = process.env.REDIRECT_URI || process.env.MICROSOFT_REDIRECT_URI || `${APP_ORIGIN}/auth/microsoft/callback`;
+const { tenantId: TENANT_ID, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, redirectUri: REDIRECT_URI } = getMicrosoftConfig(APP_ORIGIN);
 const IS_PROD = process.env.NODE_ENV === 'production';
+// Browser cookie prefixes require Secure. Local HTTP development uses an
+// unprefixed name so the OAuth transaction survives the Microsoft redirect.
+const LOGIN_COOKIE_NAME = IS_PROD || process.env.NODE_ENV === 'test' ? '__Host-login' : 'pmo_login_tx';
+
+function isLoopbackRequest(req) {
+  const hostname = String(req.hostname || '').toLowerCase();
+  const remoteAddress = String(req.socket?.remoteAddress || '').toLowerCase();
+  const loopbackHosts = new Set(['localhost', '127.0.0.1', '::1']);
+  const loopbackAddresses = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+  return loopbackHosts.has(hostname) && loopbackAddresses.has(remoteAddress);
+}
 
 // Rate limiter for /auth/*: 20 requests per IP per minute, then 429
 const authLimiter = rateLimit({
@@ -51,7 +60,8 @@ function getJwks() {
 router.get('/config', (req, res) => {
   const devLoginEnabled = !IS_PROD && (process.env.DEV_LOGIN_ENABLED === 'true' || process.env.ENABLE_LOCAL_QUICK_LOGIN === 'true');
   const allowedEmailDomain = (process.env.ALLOWED_EMAIL_DOMAIN || 'deloitte.com').trim().toLowerCase();
-  res.json({ devLoginEnabled, allowedEmailDomain });
+  const microsoftConfigured = microsoftConfigIssues(getMicrosoftConfig(APP_ORIGIN), { requireSecret: process.env.NODE_ENV !== 'test' }).length === 0;
+  res.json({ devLoginEnabled, allowedEmailDomain, microsoftConfigured });
 });
 
 
@@ -60,6 +70,11 @@ router.get('/config', (req, res) => {
 // =========================================================================
 router.get('/microsoft', async (req, res) => {
   try {
+    const issues = microsoftConfigIssues(getMicrosoftConfig(APP_ORIGIN), { requireSecret: process.env.NODE_ENV !== 'test' });
+    if (issues.length) {
+      console.error('[Microsoft OAuth] Configuration incomplete:', issues.join('; '));
+      return res.redirect(`${APP_ORIGIN}/login?error=signin_failed`);
+    }
     // Generate 32-byte PKCE code_verifier and code_challenge (S256)
     const verifier = crypto.randomBytes(32).toString('base64url');
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
@@ -82,29 +97,34 @@ router.get('/microsoft', async (req, res) => {
       used_at: null
     });
 
-    // Set __Host-login cookie: HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age 600
-    res.cookie('__Host-login', txId, {
+    // Bind the callback to this browser's short-lived login transaction.
+    res.cookie(LOGIN_COOKIE_NAME, txId, {
       httpOnly: true,
-      secure: IS_PROD,
+      secure: IS_PROD || process.env.NODE_ENV === 'test',
       sameSite: 'lax',
       path: '/',
       maxAge: 600 * 1000
     });
 
-    const tenantId = process.env.TENANT_ID || process.env.MICROSOFT_TENANT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
-    const clientId = process.env.CLIENT_ID || process.env.MICROSOFT_CLIENT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
-    const redirectUri = process.env.REDIRECT_URI || process.env.MICROSOFT_REDIRECT_URI || `${APP_ORIGIN}/auth/microsoft/callback`;
-    const authorizeBaseUrl = process.env.AUTHORIZE_URL || `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize`;
+    const authorizeBaseUrl = process.env.AUTHORIZE_URL || `https://login.microsoftonline.com/${TENANT_ID}/oauth2/v2.0/authorize`;
+
+    const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN || 'deloitte.com').trim().toLowerCase();
+    const loginHint = typeof req.query.login_hint === 'string' ? req.query.login_hint.trim().toLowerCase() : '';
+    const validLoginHint = loginHint.length <= 254 &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginHint) &&
+      loginHint.split('@')[1] === allowedDomain;
 
     const authUrl = `${authorizeBaseUrl}?` +
-      `client_id=${encodeURIComponent(clientId)}&` +
+      `client_id=${encodeURIComponent(CLIENT_ID)}&` +
       `response_type=code&` +
-      `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+      `redirect_uri=${encodeURIComponent(REDIRECT_URI)}&` +
       `scope=${encodeURIComponent('openid profile email User.Read')}&` +
       `state=${encodeURIComponent(state)}&` +
       `nonce=${encodeURIComponent(nonce)}&` +
       `code_challenge=${encodeURIComponent(challenge)}&` +
-      `code_challenge_method=S256`;
+      `code_challenge_method=S256&` +
+      `prompt=select_account` +
+      (validLoginHint ? `&login_hint=${encodeURIComponent(loginHint)}` : '');
 
     return res.redirect(authUrl);
   } catch (err) {
@@ -117,14 +137,14 @@ router.get('/microsoft', async (req, res) => {
 // 3. GET & POST /auth/microsoft/callback — Microsoft Entra ID Callback
 // =========================================================================
 const handleCallback = async (req, res) => {
-  const isJson = req.xhr || req.headers.accept?.includes('application/json') || req.body?.is_test === true;
+  const isJson = req.xhr || req.headers.accept?.includes('application/json') || (process.env.NODE_ENV === 'test' && req.body?.is_test === true);
 
-  // 1. Read and clear __Host-login cookie in EVERY outcome
-  const txId = req.cookies?.['__Host-login'] || req.headers['x-test-login-tx'] || req.body?.test_tx_id;
-  res.clearCookie('__Host-login', {
+  // 1. Read and clear the transaction cookie in EVERY outcome.
+  const txId = req.cookies?.[LOGIN_COOKIE_NAME] || (process.env.NODE_ENV === 'test' && (req.headers['x-test-login-tx'] || req.body?.test_tx_id));
+  res.clearCookie(LOGIN_COOKIE_NAME, {
     path: '/',
     httpOnly: true,
-    secure: IS_PROD,
+    secure: IS_PROD || process.env.NODE_ENV === 'test',
     sameSite: 'lax'
   });
 
@@ -153,7 +173,7 @@ const handleCallback = async (req, res) => {
       return await fail('transaction_invalid');
     }
 
-    // 2. Load transaction named by __Host-login
+    // 2. Load the transaction named by the browser cookie.
     const transaction = await LoginTransaction.findByPk(txId);
     if (!transaction) {
       return await fail('transaction_invalid');
@@ -182,7 +202,7 @@ const handleCallback = async (req, res) => {
     let email = null;
 
     // Direct mock token / test simulation hook for automated unit tests
-    if (req.body?.mock_id_token || req.query?.mock_id_token) {
+    if (process.env.NODE_ENV === 'test' && (req.body?.mock_id_token || req.query?.mock_id_token)) {
       idToken = req.body?.mock_id_token || req.query?.mock_id_token;
     } else {
       // 4. Exchange code at token endpoint
@@ -191,17 +211,13 @@ const handleCallback = async (req, res) => {
         return await fail('token_exchange_failed');
       }
 
-      const tenantId = process.env.TENANT_ID || process.env.MICROSOFT_TENANT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
-      const clientId = process.env.CLIENT_ID || process.env.MICROSOFT_CLIENT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
-      const clientSecret = process.env.CLIENT_SECRET || process.env.MICROSOFT_CLIENT_SECRET || '';
-      const redirectUri = process.env.REDIRECT_URI || process.env.MICROSOFT_REDIRECT_URI || `${APP_ORIGIN}/auth/microsoft/callback`;
-      const tokenUrl = process.env.TOKEN_URL || `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
+      const tokenUrl = process.env.TOKEN_URL || `https://login.microsoftonline.com/${TENANT_ID}/oauth2/v2.0/token`;
 
       const tokenParams = new URLSearchParams({
-        client_id: clientId,
-        client_secret: clientSecret,
+        client_id: CLIENT_ID,
+        client_secret: CLIENT_SECRET,
         code,
-        redirect_uri: redirectUri,
+        redirect_uri: REDIRECT_URI,
         grant_type: 'authorization_code',
         code_verifier: transaction.code_verifier
       });
@@ -232,15 +248,13 @@ const handleCallback = async (req, res) => {
 
     // 5. Validate the ID token with jose:
     // signature against published keys, iss, aud, tid, nonce, exp/iat/nbf with 2 mins clock skew
-    const tenantId = process.env.TENANT_ID || process.env.MICROSOFT_TENANT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
-    const clientId = process.env.CLIENT_ID || process.env.MICROSOFT_CLIENT_ID || 'fade73ef-3892-478c-a3ba-7b0b6442375e';
-    const expectedIssuer = process.env.ISSUER || `https://login.microsoftonline.com/${tenantId}/v2.0`;
+    const expectedIssuer = process.env.ISSUER || `https://login.microsoftonline.com/${TENANT_ID}/v2.0`;
 
     let payload;
     try {
       const verifyResult = await jose.jwtVerify(idToken, getJwks(), {
         issuer: expectedIssuer,
-        audience: clientId,
+        audience: CLIENT_ID,
         clockTolerance: '2m'
       });
       payload = verifyResult.payload;
@@ -260,7 +274,7 @@ const handleCallback = async (req, res) => {
     }
 
     // Phase 3 Step 1: tid must equal TENANT_ID. Otherwise refuse, audit bad_tenant, create nothing.
-    if (payload.tid !== tenantId) {
+    if (payload.tid !== TENANT_ID) {
       return await fail('bad_tenant');
     }
 
@@ -413,7 +427,11 @@ const handleCallback = async (req, res) => {
     await user.save();
 
     const { rawToken } = await createSession(user.id);
-    setSessionCookie(res, rawToken);
+    if (user.role === 'access_admin' && user.status === 'active') {
+      setAdminSessionCookie(res, rawToken);
+    } else {
+      setSessionCookie(res, rawToken);
+    }
 
     let redirectPath = '/';
     if (user.status === 'pending') {
@@ -441,7 +459,7 @@ const handleCallback = async (req, res) => {
           requested_role: user.requested_role,
           is_access_approver: user.is_access_approver === true
         },
-        token: rawToken
+        ...(process.env.NODE_ENV === 'test' ? { token: rawToken } : {})
       });
     }
 
@@ -520,6 +538,55 @@ router.get('/dev-login', async (req, res) => {
 });
 
 // =========================================================================
+// 4a. GET /auth/dev-admin-login — Dedicated local access-admin portal
+// Development only, explicitly enabled, and restricted to loopback requests.
+// This never accepts a role or user ID from the browser.
+// =========================================================================
+router.get('/dev-admin-login', async (req, res) => {
+  const isDev = process.env.NODE_ENV === 'development';
+  const isEnabled = process.env.DEV_LOGIN_ENABLED === 'true' || process.env.ENABLE_LOCAL_QUICK_LOGIN === 'true';
+  const origin = req.headers.origin;
+
+  if (!isDev || !isEnabled || !isLoopbackRequest(req) || !isAllowedRequestOrigin(origin)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+
+  try {
+    const admin = await User.findOne({
+      where: {
+        status: 'active',
+        role: 'access_admin',
+        is_access_approver: true
+      }
+    });
+
+    if (!admin) {
+      return res.status(503).json({ error: 'The local access administrator is not configured.' });
+    }
+
+    admin.last_sign_in_attempt_at = new Date();
+    await admin.save();
+
+    const { rawToken } = await createSession(admin.id);
+    setAdminSessionCookie(res, rawToken);
+
+    await recordAudit({
+      actor: 'local-admin-portal',
+      user_id: admin.id,
+      event: 'local_admin_sign_in',
+      result: 'success',
+      request_id: req.headers['x-request-id'] || null,
+      metadata: { environment: 'development' }
+    });
+
+    return res.redirect(`${APP_ORIGIN}/admin/account-requests`);
+  } catch (err) {
+    console.error('[Local Admin Login] Failed:', err.message);
+    return res.status(503).json({ error: 'The local admin portal is unavailable.' });
+  }
+});
+
+// =========================================================================
 // 4b. POST /auth/login — Login with Email + Password OR Quick Role 1-Click Access
 // =========================================================================
 router.post('/login', async (req, res) => {
@@ -543,19 +610,6 @@ router.post('/login', async (req, res) => {
     let user = await User.findOne({
       where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
     });
-
-    // If quick login user in development/test and not found in DB, auto-seed user
-    if (!user && quickUsers[cleanEmail]) {
-      const targetUser = quickUsers[cleanEmail];
-      user = await User.create({
-        id: targetUser.id,
-        name: targetUser.name,
-        email: cleanEmail,
-        role: targetUser.role,
-        status: 'active',
-        is_access_approver: targetUser.is_access_approver
-      });
-    }
 
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password.' });
@@ -617,14 +671,19 @@ router.post('/login', async (req, res) => {
     await user.save();
 
     const { rawToken } = await createSession(user.id);
-    setSessionCookie(res, rawToken);
-    res.cookie('pmo_token', rawToken, { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/' });
-    res.cookie('token', rawToken, { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/' });
+    const isAccessAdmin = user.role === 'access_admin' && user.is_access_approver === true;
+    if (isAccessAdmin) {
+      setAdminSessionCookie(res, rawToken);
+    } else {
+      setSessionCookie(res, rawToken);
+      res.cookie('pmo_token', rawToken, { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/' });
+      res.cookie('token', rawToken, { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/' });
+    }
 
     return res.json({
       success: true,
-      redirect: '/',
-      token: rawToken,
+      redirect: isAccessAdmin ? '/admin/account-requests' : '/',
+      ...(isAccessAdmin ? {} : { token: rawToken }),
       user: {
         id: user.id,
         name: user.name,
@@ -662,8 +721,8 @@ router.post('/request-access', async (req, res) => {
     });
 
     if (existingUser && existingUser.status === 'active') {
-      return res.status(400).json({ 
-        error: 'An active user account is already registered with this email address. Please sign in.' 
+      return res.status(400).json({
+        error: 'An active user account is already registered with this email address. Please sign in.'
       });
     }
 
@@ -796,6 +855,34 @@ router.post('/reset-password', async (req, res) => {
 // 5. GET /auth/me & GET /api/me — Authenticated User Session Profile
 // Never returns decision_reason!
 // =========================================================================
+router.get('/admin/me', verifyToken, (req, res) => {
+  if (!req.originalUrl.startsWith('/api/auth/admin/me')) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  if (req.user.role !== 'access_admin' || req.user.status !== 'active' || req.user.is_access_approver !== true) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  return res.json({
+    id: req.user.id,
+    name: req.user.name,
+    email: req.user.email,
+    role: req.user.role,
+    status: req.user.status,
+    is_access_approver: true
+  });
+});
+
+router.post('/admin/logout', async (req, res) => {
+  if (!req.originalUrl.startsWith('/api/auth/admin/logout')) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  clearAdminSessionCookie(res);
+  return verifyToken(req, res, async () => {
+    if (req.session?.id) await revokeSession(req.session.id);
+    return res.json({ success: true, message: 'Logged out successfully.' });
+  });
+});
+
 router.get('/me', verifyToken, async (req, res) => {
   return res.json({
     id: req.user.id,
@@ -805,6 +892,11 @@ router.get('/me', verifyToken, async (req, res) => {
     status: req.user.status,
     requested_role: req.user.requested_role,
     is_access_approver: req.user.is_access_approver === true,
+    avatar: req.user.avatar,
+    avatar_url: req.user.avatar_url,
+    department: req.user.department,
+    skills: req.user.skills,
+    workload: req.user.workload,
     notificationPreferences: req.user.notificationPreferences || {}
   });
 });

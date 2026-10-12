@@ -14,7 +14,8 @@
     "test:resources": "node test-resources-render.mjs",
     "test:daily-plan": "node test-daily-plan-render.mjs",
     "test:budget": "node test-budget-render.mjs",
-    "test:planning": "node test-planning-controls.mjs"
+    "test:planning": "node test-planning-controls.mjs",
+    "test:task-forecast": "node test-task-forecast-modal.mjs"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.17.1",

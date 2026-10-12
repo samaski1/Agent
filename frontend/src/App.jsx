@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, lazy, Suspense } from 'react';
+import { Component, useEffect, useEffectEvent, useRef, lazy, Suspense } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from './context/AppContext';
 import Sidebar from './components/Sidebar';
@@ -31,6 +31,7 @@ const AccessPending = lazy(() => import('./pages/AccessPending'));
 const AccessDeclined = lazy(() => import('./pages/AccessDeclined'));
 const RequestAccess = lazy(() => import('./pages/RequestAccess'));
 const SignUp = lazy(() => import('./pages/SignUp'));
+const AdminLogin = lazy(() => import('./pages/AdminLogin'));
 const AccountRequests = lazy(() => import('./pages/AccountRequests'));
 const WorkspaceList = lazy(() => import('./pages/WorkspaceList'));
 const CreateWorkspace = lazy(() => import('./pages/CreateWorkspace'));
@@ -45,6 +46,46 @@ const RAIDRegister = lazy(() => import('./pages/RAIDRegister'));
 const ChangeControl = lazy(() => import('./pages/ChangeControl'));
 import { WorkflowErrorToast } from './components/pmo/PmoUI';
 import { useToast } from './components/Toast';
+import AdminLayout from './components/AdminLayout';
+
+class AppErrorBoundary extends Component {
+  state = { error: null };
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('[App] Page render failed:', error, info.componentStack);
+    const isChunkFailure = /Failed to fetch dynamically imported module|Importing a module script failed|Outdated Optimize Dep/i.test(String(error?.message || error));
+    if (!isChunkFailure) return;
+
+    // Vite can invalidate an optimized dependency while a tab is open. One reload
+    // obtains the new module URLs; a repeated failure stays on the recovery screen.
+    try {
+      const key = `pmo-chunk-retry:${window.location.pathname}`;
+      const lastRetry = Number(sessionStorage.getItem(key) || 0);
+      if (Date.now() - lastRetry > 30000) {
+        sessionStorage.setItem(key, String(Date.now()));
+        window.location.reload();
+      }
+    } catch {
+      // The recovery button still works if session storage is unavailable.
+    }
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div role="alert" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--bg-app, #090b10)', color: 'var(--text-primary, #fff)', padding: 24 }}>
+        <div style={{ textAlign: 'center' }}>
+          <h1 style={{ fontSize: 20, marginBottom: 12 }}>This page couldn’t load.</h1>
+          <button className="btn btn-primary" onClick={() => window.location.reload()}>Reload page</button>
+        </div>
+      </div>
+    );
+  }
+}
 
 const RouteGuard = ({ children, allowedRoles }) => {
   const { state } = useApp();
@@ -107,6 +148,8 @@ function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const loadedRoute = useRef(location.pathname);
+  const initialRoute = useRef(location.pathname);
+  const adminExitInProgress = useRef(false);
   const loadPage = useEffectEvent(() => { if (state.currentUser) void dispatch({ type: 'LOAD_PAGE_DATA' }); });
   useEffect(() => {
     if (loadedRoute.current === location.pathname) return;
@@ -129,7 +172,9 @@ function AppContent() {
   }, [currentUser, showToast]);
 
   const isStatusRoute = location.pathname === '/access-pending' || location.pathname === '/access-declined' || location.pathname === '/request-access';
-  const isAuthRoute = location.pathname === '/login' || location.pathname === '/sign-up' || location.pathname.startsWith('/auth') || isStatusRoute;
+  const isAdminLoginRoute = location.pathname === '/admin/login';
+  const isAdminRoute = location.pathname.startsWith('/admin');
+  const isAuthRoute = location.pathname === '/login' || location.pathname === '/sign-up' || location.pathname.startsWith('/auth') || isStatusRoute || isAdminLoginRoute;
 
   // Redirect to login or access status if user session requires
   useEffect(() => {
@@ -137,17 +182,36 @@ function AppContent() {
 
     if (currentUser) {
       if (currentUser.status === 'pending' || currentUser.status === 'declined') {
-        if (location.pathname !== '/access-pending') {
-          navigate('/access-pending');
+        const destination = currentUser.status === 'pending' && !currentUser.requested_role
+          ? '/request-access'
+          : '/access-pending';
+        if (location.pathname !== destination) {
+          navigate(destination);
         }
         return;
       }
       if (currentUser.status === 'active') {
         if (currentUser.role === 'access_admin') {
-          if (location.pathname !== '/admin/account-requests') {
+          if (!isAdminRoute) {
+            if (initialRoute.current.startsWith('/admin')) {
+              window.location.reload();
+              return;
+            }
+            if (!adminExitInProgress.current) {
+              adminExitInProgress.current = true;
+              void dispatch({ type: 'LOGOUT' }).finally(() => {
+                navigate('/login', { replace: true });
+                adminExitInProgress.current = false;
+              });
+            }
+          } else if (location.pathname !== '/admin/account-requests') {
             navigate('/admin/account-requests');
           }
         } else {
+          if (isAdminRoute && !isAdminLoginRoute) {
+            navigate('/admin/login', { replace: true });
+            return;
+          }
           if (isStatusRoute || location.pathname === '/login' || location.pathname === '/sign-up') {
             navigate('/');
           }
@@ -157,11 +221,11 @@ function AppContent() {
     }
 
     if (!currentUser && !isAuthRoute) {
-      navigate('/login');
+      navigate(isAdminRoute ? '/admin/login' : '/login');
     } else if (currentUser && (location.pathname === '/login' || location.pathname === '/sign-up')) {
       navigate(currentUser.role === 'access_admin' ? '/admin/account-requests' : '/');
     }
-  }, [currentUser, isLoading, location.pathname, isAuthRoute, isStatusRoute, navigate]);
+  }, [currentUser, dispatch, isLoading, location.pathname, isAdminLoginRoute, isAdminRoute, isAuthRoute, isStatusRoute, navigate]);
 
 
   // Show loading indicator while session check is processing
@@ -225,6 +289,14 @@ function AppContent() {
     );
   }
 
+  if (isAdminLoginRoute) {
+    return (
+      <Suspense fallback={<div />}>
+        <AdminLogin />
+      </Suspense>
+    );
+  }
+
   if (isAuthRoute) {
     return (
       <>
@@ -242,7 +314,15 @@ function AppContent() {
     return null; // Awaiting redirect
   }
 
-  const isAccessAdmin = currentUser?.role === 'access_admin';
+  if (currentUser.role === 'access_admin') {
+    return (
+      <AdminLayout>
+        <Suspense fallback={<div />}>
+          <AccountRequests />
+        </Suspense>
+      </AdminLayout>
+    );
+  }
 
   return (
     <div className="app-layout">
@@ -253,13 +333,12 @@ function AppContent() {
       {/* Main content viewport */}
       <div className="main-container">
         {/* Top Header Bar */}
-        {!isAccessAdmin && <TopBar />}
+        <TopBar />
 
         {/* Dynamic Content Canvas */}
         <div className="content-area">
           <Routes>
             <Route path="/" element={<Dashboard />} />
-            <Route path="/admin/account-requests" element={<AccountRequests />} />
             <Route path="/pmo-actions" element={<PMOActionInbox />} />
             <Route path="/planning" element={<RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}><Planning /></RouteGuard>} />
             <Route path="/raid" element={<RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}><RAIDRegister /></RouteGuard>} />
@@ -353,7 +432,7 @@ function AppContent() {
       </div>
 
       {/* Collapsible right-hand side AI Advisor drawer */}
-      {!isAccessAdmin && <AIAdvisorPanel />}
+      <AIAdvisorPanel />
 
       {/* Version Watermark */}
       <div className="version-watermark">build.sam,0.0.1</div>
@@ -361,4 +440,4 @@ function AppContent() {
   );
 }
 
-export default function App() { return <Suspense fallback={<div role="status" style={{ padding: 24 }}>Loading workspace…</div>}><AppContent /></Suspense>; }
+export default function App() { return <AppErrorBoundary><Suspense fallback={<div role="status" style={{ padding: 24 }}>Loading workspace…</div>}><AppContent /></Suspense></AppErrorBoundary>; }

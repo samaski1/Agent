@@ -1137,11 +1137,7 @@ export function AppProvider({ children }) {
     const page = window.location.pathname;
     const extra = endpoint => page.startsWith('/agent') || page.startsWith('/audit-log') || (endpoint === '/knowledge-base' && page.startsWith('/knowledge-base')) || (['/daily-plan','/activity-requests'].includes(page) && ['/activity-requests','/daily-plan','/meetings'].includes(endpoint)) || (page === '/calendar' && endpoint === '/meetings');
     const workspaceQuery = state.activeWorkspaceId ? '?workspaceId=' + encodeURIComponent(state.activeWorkspaceId) : '';
-    const safeGet = (endpoint, fallback = []) =>
-      api.get(endpoint).catch(err => {
-        console.warn('[fetchAllData] Endpoint safe fallback for ' + endpoint + ':', err.message);
-        return fallback;
-      });
+    const safeGet = endpoint => api.get(endpoint);
 
     try {
       const [
@@ -1301,7 +1297,7 @@ export function AppProvider({ children }) {
       if (request !== dataSequence.current) return { success: false, error: 'Session changed.' };
       console.error('[AppContext] Failed to synchronize PMO data:', err);
       setDataError('Workspace data could not be loaded: ' + err.message);
-      return { success: false, error: err.message };
+      return { success: false, error: err.message, status: err.status, code: err.data?.code };
     }
   }, [state.activeWorkspaceId]);
 
@@ -1348,7 +1344,8 @@ export function AppProvider({ children }) {
   // Browser storage is a UI cache; the server verifies every session.
   useEffect(() => {
     let active = true;
-    api.get('/me').then(user => { if (active && user) dispatch({ type: 'SET_USER_DIRECT', payload: user }); })
+    const profileEndpoint = window.location.pathname.startsWith('/admin') ? '/auth/admin/me' : '/me';
+    api.get(profileEndpoint).then(user => { if (active && user) dispatch({ type: 'SET_USER_DIRECT', payload: user }); })
       .catch(() => { if (active) { sessionStorage.removeItem(STORAGE_KEY_USER); localStorage.removeItem(STORAGE_KEY_USER); dispatch({ type: 'LOGOUT' }); } })
       .finally(() => { if (active) setSessionReady(true); });
     return () => { active = false; };
@@ -1361,13 +1358,17 @@ export function AppProvider({ children }) {
     if (!sessionReady) return;
 
     if (!state.currentUser) {
+      dataSequence.current++;
       fetchedUserRef.current = null;
+      setDataError('');
       setIsLoading(false);
       return;
     }
 
     if (state.currentUser.status !== 'active' || state.currentUser.role === 'access_admin') {
+      dataSequence.current++;
       fetchedUserRef.current = null;
+      setDataError('');
       setIsLoading(false);
       return;
     }
@@ -1448,8 +1449,10 @@ export function AppProvider({ children }) {
           break;
         }
         case 'DELETE_PROJECT': {
-          await api.delete(`/projects/${action.payload}`);
-          dispatch(action);
+          const { id, confirmName } = action.payload;
+          await api.delete(`/projects/${id}`, { confirmName });
+          dispatch({ type: 'DELETE_PROJECT', payload: id });
+          await fetchAllData();
           break;
         }
         case 'ADD_TASK': {
@@ -1800,7 +1803,7 @@ export function AppProvider({ children }) {
 
   return (
     <AppContext.Provider value={{ state, dispatch: customDispatch }}>
-      {dataError && <div role="alert" style={{ padding: 16, background: 'var(--bg-card)', color: 'var(--danger)' }}>{dataError} <button onClick={() => void fetchAllData()}>Retry loading</button></div>}
+      {dataError && state.currentUser?.status === 'active' && state.currentUser.role !== 'access_admin' && <div role="alert" style={{ padding: 16, background: 'var(--bg-card)', color: 'var(--danger)' }}>{dataError} <button onClick={() => void fetchAllData()}>Retry loading</button></div>}
       {children}
     </AppContext.Provider>
   );
@@ -1818,7 +1821,7 @@ export function selectProjects(state) {
 
   if (!currentUser) return safeProjects;
   
-  if (currentUser.role === 'Team Member') {
+  if (currentUser.role === 'user') {
     const userWsIds = new Set((workspaces || []).map(w => w.id));
     const safeTasks = Array.isArray(tasks) ? tasks : [];
     const taskProjectIds = new Set(safeTasks.filter(t => t.assigneeId === currentUser.id).map(t => t.projectId));
@@ -1828,7 +1831,7 @@ export function selectProjects(state) {
       taskProjectIds.has(p.id)
     );
   }
-  if (currentUser.role === 'Manager') {
+  if (currentUser.role === 'manager') {
     const userWsIds = new Set((workspaces || []).map(w => w.id));
     return safeProjects.filter(p =>
       (p.workspace_id && userWsIds.has(p.workspace_id)) ||
@@ -1856,10 +1859,10 @@ export function selectTasks(state) {
 
   if (!currentUser) return safeTasks;
   
-  if (currentUser.role === 'Team Member') {
+  if (currentUser.role === 'user') {
     return safeTasks.filter(t => t.assigneeId === currentUser.id);
   }
-  if (currentUser.role === 'Manager') {
+  if (currentUser.role === 'manager') {
     const managedProjectIds = safeProjects
       .filter(p => p.managerId === currentUser.id || p.pmoId === currentUser.id || p.teamIds?.includes(currentUser.id) || (activeWorkspaceId && p.workspace_id === activeWorkspaceId))
       .map(p => p.id);
@@ -1883,11 +1886,11 @@ export function selectRisks(state) {
 
   if (!currentUser) return safeRisks;
   
-  if (currentUser.role === 'Team Member') {
+  if (currentUser.role === 'user') {
     const assignedProjectIds = safeProjects.filter(p => p.teamIds?.includes(currentUser.id)).map(p => p.id);
     return safeRisks.filter(r => assignedProjectIds.includes(r.projectId) || r.ownerId === currentUser.id);
   }
-  if (currentUser.role === 'Manager') {
+  if (currentUser.role === 'manager') {
     const managedProjectIds = safeProjects.filter(p => p.managerId === currentUser.id || p.teamIds?.includes(currentUser.id)).map(p => p.id);
     return safeRisks.filter(r => managedProjectIds.includes(r.projectId) || r.ownerId === currentUser.id);
   }
@@ -1909,11 +1912,11 @@ export function selectEscalations(state) {
 
   if (!currentUser) return safeEscalations;
   
-  if (currentUser.role === 'Team Member') {
+  if (currentUser.role === 'user') {
     const assignedProjectIds = safeProjects.filter(p => p.teamIds?.includes(currentUser.id)).map(p => p.id);
     return safeEscalations.filter(e => assignedProjectIds.includes(e.projectId) || e.raisedById === currentUser.id || e.assignedToId === currentUser.id);
   }
-  if (currentUser.role === 'Manager') {
+  if (currentUser.role === 'manager') {
     const managedProjectIds = safeProjects.filter(p => p.managerId === currentUser.id || p.teamIds?.includes(currentUser.id)).map(p => p.id);
     return safeEscalations.filter(e => managedProjectIds.includes(e.projectId) || e.raisedById === currentUser.id || e.assignedToId === currentUser.id);
   }
@@ -2017,7 +2020,7 @@ export function selectUsers(state) {
     });
 
     // Apply role privacy: Team Members see co-members with masked workload for others
-    if (currentUser?.role === 'Team Member') {
+    if (currentUser?.role === 'user') {
       return scopedWorkspaceUsers.map(u => 
         u.id === currentUser.id ? u : { ...u, workload: null }
       );
@@ -2030,7 +2033,7 @@ export function selectUsers(state) {
   // --- CASE 2: NO ACTIVE WORKSPACE SELECTED (GLOBAL / CROSS-WORKSPACE VIEW) ---
   if (!currentUser) return Array.from(userMap.values());
 
-  if (currentUser.role === 'Team Member') {
+  if (currentUser.role === 'user') {
     // TM sees members of workspaces they belong to + co-workers on assigned projects + self
     const userWsIds = new Set((workspaces || []).map(w => w.id));
     const userProjects = safeProjects.filter(p => 
@@ -2060,7 +2063,7 @@ export function selectUsers(state) {
       .map(u => u.id === currentUser.id ? u : { ...u, workload: null });
   }
 
-  if (currentUser.role === 'Manager') {
+  if (currentUser.role === 'manager') {
     // Manager sees members of their managed/created workspaces & projects + self
     const managedWsIds = new Set(
       (workspaces || []).filter(w => w.created_by === currentUser.id || w.isAdmin).map(w => w.id)
@@ -2107,19 +2110,19 @@ export function selectNotifications(state) {
   const safeNotifications = Array.isArray(notifications) ? notifications : [];
   if (!currentUser) return safeNotifications;
 
-  if (currentUser.role === 'Team Member') {
+  if (currentUser.role === 'user') {
     return safeNotifications.filter(n =>
       !n.recipientId || n.recipientId === currentUser.id
     );
   }
 
-  if (currentUser.role === 'Manager') {
+  if (currentUser.role === 'manager') {
     return safeNotifications.filter(n =>
       !n.recipientId || n.recipientId === currentUser.id
     );
   }
 
-  if (currentUser.role === 'Leadership') {
+  if (currentUser.role === 'leadership') {
     return safeNotifications.filter(n =>
       !n.recipientId || 
       n.recipientId === currentUser.id || 
@@ -2256,7 +2259,7 @@ export function selectAuditLog(state) {
   const { currentUser, auditLog, activeWorkspaceId, projects } = state;
   const safeAudit = Array.isArray(auditLog) ? auditLog : [];
   if (!currentUser) return safeAudit;
-  if (currentUser.role === 'PMO') {
+  if (currentUser.role === 'pmo') {
     return safeAudit; // PMO retains cross-workspace audit logs
   }
   if (!activeWorkspaceId) return safeAudit;

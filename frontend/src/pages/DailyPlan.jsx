@@ -109,6 +109,9 @@ export default function DailyPlan() {
   },
   lastSyncTime
 } = state;
+  const workload = typeof currentUser?.workload === 'number' && Number.isFinite(currentUser.workload)
+    ? currentUser.workload
+    : null;
 
   const [requestedUserId, setSelectedUserId] = useState(currentUser?.id);
   const [taskControls, setTaskControls] = useState({});
@@ -223,7 +226,7 @@ export default function DailyPlan() {
 
     // If no specific manager, notify all managers and PMOs
     if (recipients.size === 0) {
-      allUsers.filter(u => u.role === 'Manager' || u.role === 'PMO').forEach(u => recipients.add(u.id));
+      allUsers.filter(u => u.role === 'manager' || u.role === 'pmo').forEach(u => recipients.add(u.id));
     }
 
     recipients.forEach(recipientId => {
@@ -329,7 +332,7 @@ export default function DailyPlan() {
     e.preventDefault();
     if (!newFocusTitle.trim() || !newFocusProject) return;
 
-    const isManagerOrPMO = ['Manager', 'PMO'].includes(currentUser.role);
+    const isManagerOrPMO = ['manager', 'pmo'].includes(currentUser.role);
     const newTaskId = `t_focus_${Date.now()}`;
     
     const newTask = {
@@ -377,7 +380,7 @@ export default function DailyPlan() {
       });
 
       // Notify managers
-      const managers = allUsers.filter(u => u.role === 'Manager' || u.role === 'PMO');
+      const managers = allUsers.filter(u => u.role === 'manager' || u.role === 'pmo');
       managers.forEach(mgr => {
         dispatch({
           type: 'ADD_NOTIFICATION',
@@ -671,7 +674,7 @@ export default function DailyPlan() {
               Smart Daily Plan
             </h1>
             {/* User Selector Dropdown for Managers/PMO */}
-            {['Manager', 'PMO'].includes(currentUser.role) && (
+            {['manager', 'pmo'].includes(currentUser.role) && (
               <div style={{
                 display: 'flex', alignItems: 'center', gap: '8px',
                 backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)',
@@ -748,7 +751,7 @@ export default function DailyPlan() {
           { label: 'Project Tasks', value: myTasks.length, sub: `${pendingTasks.length} pending`, icon: Target, color: 'var(--brand-primary)', fillPct: myTasks.length > 0 ? Math.round(((myTasks.length - pendingTasks.length) / myTasks.length) * 100) : 0 },
           { label: 'Custom Actions', value: dailyPlanItems.length, sub: `${pendingCustom.length} pending`, icon: ClipboardList, color: 'var(--accent)', fillPct: dailyPlanItems.length > 0 ? Math.round(((dailyPlanItems.length - pendingCustom.length) / dailyPlanItems.length) * 100) : 0 },
           { label: 'Escalations', value: plan.escalations.length, sub: plan.escalations.length > 0 ? 'needs attention' : 'all clear', icon: Zap, color: plan.escalations.length > 0 ? 'var(--danger)' : 'var(--success)', fillPct: plan.escalations.length > 0 ? 100 : 0 },
-          { label: 'Workload', value: `${currentUser.workload}%`, sub: currentUser.workload > 80 ? 'overloaded' : 'healthy', icon: TrendingUp, color: currentUser.workload > 80 ? 'var(--danger)' : 'var(--brand-primary)', fillPct: Math.min(100, currentUser.workload || 0) },
+          { label: 'Workload', value: workload === null ? '—' : `${workload}%`, sub: workload === null ? 'unavailable' : workload > 80 ? 'overloaded' : 'healthy', icon: TrendingUp, color: workload === null ? 'var(--text-muted)' : workload > 80 ? 'var(--danger)' : 'var(--brand-primary)', fillPct: workload === null ? 0 : Math.min(100, Math.max(0, workload)) },
         ].map((stat, i) => (
           <SpotlightCard key={i} className="metric-card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -773,7 +776,7 @@ export default function DailyPlan() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
           {/* Section: Pending Team Requests (Visible to Managers/PMO) */}
-          {['Manager', 'PMO'].includes(currentUser.role) && (
+          {['manager', 'pmo'].includes(currentUser.role) && (
             <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '22px' }}>
               <SectionHeader 
                 icon={HandMetal} 
@@ -1002,7 +1005,7 @@ export default function DailyPlan() {
           )}
 
           {/* Section: My Requested Activities (Visible to Team Members) */}
-          {currentUser.role === 'Team Member' && (
+          {currentUser.role === 'user' && (
             <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '22px' }}>
               <SectionHeader 
                 icon={HandMetal} 
@@ -1380,7 +1383,7 @@ export default function DailyPlan() {
                       </div>
 
                       {/* Manager Decision Console inside task card */}
-                      {['Manager', 'PMO'].includes(currentUser.role) && (isPendingApproval || isOnHold || isRejected) && (
+                      {['manager', 'pmo'].includes(currentUser.role) && (isPendingApproval || isOnHold || isRejected) && (
                         <div style={{
                           display: 'flex', alignItems: 'center', gap: '8px',
                           marginTop: '4px', paddingTop: '8px', borderTop: '1px solid var(--border)',
@@ -1465,7 +1468,7 @@ export default function DailyPlan() {
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      {currentUser.role === 'Team Member' ? 'Request Focus Task' : 'Add Focus Task'}
+                      {currentUser.role === 'user' ? 'Request Focus Task' : 'Add Focus Task'}
                     </span>
                     <button type="button" onClick={() => setIsAddingFocusTask(false)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
                       <X size={16} style={{ color: 'var(--text-muted)' }} />
@@ -1564,7 +1567,7 @@ export default function DailyPlan() {
                     fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
                     marginTop: '4px'
                   }}>
-                    {currentUser.role === 'Team Member' ? 'Submit for Approval' : 'Add Task'}
+                    {currentUser.role === 'user' ? 'Submit for Approval' : 'Add Task'}
                   </button>
                 </form>
               ) : (
@@ -1584,7 +1587,7 @@ export default function DailyPlan() {
                   }}
                 >
                   <Plus size={15} />
-                  {currentUser.role === 'Team Member' ? 'Request focus task...' : 'Add focus task to plan...'}
+                  {currentUser.role === 'user' ? 'Request focus task...' : 'Add focus task to plan...'}
                 </button>
               )}
             </div>
@@ -1798,14 +1801,14 @@ export default function DailyPlan() {
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', alignItems: 'center' }}>
                 <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Workload Capacity</span>
                 <span style={{ fontSize: '14px', fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--brand-primary)' }}>
-                  {currentUser.workload}%
+                  {workload === null ? '—' : `${workload}%`}
                 </span>
               </div>
               <div style={{ height: '8px', borderRadius: '4px', backgroundColor: 'var(--border)' }}>
                 <div style={{
                   height: '100%', borderRadius: '4px',
-                  width: `${currentUser.workload}%`,
-                  backgroundColor: currentUser.workload > 80 ? 'var(--danger)' : currentUser.workload > 60 ? 'var(--warning)' : 'var(--brand-primary)',
+                  width: `${workload === null ? 0 : Math.min(100, Math.max(0, workload))}%`,
+                  backgroundColor: workload > 80 ? 'var(--danger)' : workload > 60 ? 'var(--warning)' : 'var(--brand-primary)',
                   transition: 'width 0.6s ease',
                 }} />
               </div>

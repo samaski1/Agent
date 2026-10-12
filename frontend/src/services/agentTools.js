@@ -245,7 +245,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
       const proj = state.projects.find(p => p.id === projectId || p.code === projectId);
       if (!proj) return { error: `Project not found: ${projectId}` };
 
-      const isPMO = state.currentUser?.role === 'PMO';
+      const isPMO = state.currentUser?.role === 'pmo';
       const isManagerOfProject = state.currentUser?.id === proj.managerId;
 
       if (!isPMO && !isManagerOfProject) {
@@ -496,7 +496,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
       if (!proj) return { error: `Project not found: ${projectId || 'default'}` };
       
       const newTaskId = `t_${Date.now()}`;
-      const isManagerOrPMO = ['Manager', 'PMO'].includes(state.currentUser?.role);
+      const isManagerOrPMO = ['manager', 'pmo'].includes(state.currentUser?.role);
       const finalAssigneeId = assigneeId || (state.currentUser ? state.currentUser.id : '');
       const taskObj = {
         id: newTaskId,
@@ -538,7 +538,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
     },
 
     async create_project({ name, description, priority, startDate, endDate, budget, clientName }) {
-      if (state.currentUser?.role !== 'PMO' && state.currentUser?.role !== 'Manager') {
+      if (state.currentUser?.role !== 'pmo' && state.currentUser?.role !== 'manager') {
         return { error: 'Unauthorized: Only PMO and Manager roles are permitted to configure or create projects.' };
       }
 
@@ -566,8 +566,8 @@ export function buildToolHandlers(state, dispatch, navigate) {
         spent: 0,
         startDate: startDate || todayStr,
         endDate,
-        managerId: state.currentUser?.role === 'Manager' ? state.currentUser.id : null,
-        pmoId: state.currentUser?.role === 'PMO' ? state.currentUser.id : null,
+        managerId: state.currentUser?.role === 'manager' ? state.currentUser.id : null,
+        pmoId: state.currentUser?.role === 'pmo' ? state.currentUser.id : null,
         workspace_id: state.activeWorkspaceId,
         clientName: clientName || '',
         tags: ['New Project', 'AI Created'],
@@ -612,7 +612,7 @@ export function buildToolHandlers(state, dispatch, navigate) {
     },
 
     async update_project({ projectId, name, description, status, priority, budget, startDate, endDate, clientName }) {
-      if (state.currentUser?.role !== 'PMO' && state.currentUser?.role !== 'Manager') {
+      if (state.currentUser?.role !== 'pmo' && state.currentUser?.role !== 'manager') {
         return { error: 'Unauthorized: Only PMO and Manager roles are permitted to configure or update projects.' };
       }
 

@@ -9,7 +9,7 @@ export default function Resources() {
   const { users, currentUser, tasks, taskCompletionHistory = [] } = state;
   const { showToast } = useToast();
 
-  const isManager = currentUser && (currentUser.role === 'Manager' || currentUser.role === 'PMO');
+  const isManager = currentUser && (currentUser.role === 'manager' || currentUser.role === 'pmo');
 
   const handleNotifyPendingWork = async (member) => {
     const memberPendingTasks = tasks.filter(t => t.assigneeId === member.id && t.status !== 'Completed');
@@ -43,7 +43,7 @@ export default function Resources() {
     return 'var(--success)';
   };
 
-  const activeEngineeringCount = users.filter(u => u.available && u.role !== 'Leadership').length;
+  const activeEngineeringCount = users.filter(u => u.available && u.role !== 'leadership').length;
   const overloadedCount = users.filter(u => u.workload >= 85).length;
   const availableCount = users.filter(u => u.available).length;
 
@@ -188,7 +188,7 @@ export default function Resources() {
                 </div>
               )}
 
-              {isManager && user.role === 'Team Member' && (
+              {isManager && user.role === 'user' && (
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: '10px', display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
                   <button
                     className="btn btn-ghost"

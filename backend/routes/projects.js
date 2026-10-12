@@ -1,9 +1,10 @@
 const { transaction: deliveryTransaction } = require('../services/transactions');
 const express = require('express');
 const router = express.Router();
-const { Project, BudgetAllocation, AuditLog, Milestone, Notification, WorkspaceMember, sequelize } = require('../models/index');
+const { Project, ProjectReview, BudgetAllocation, AuditLog, Milestone, Notification, WorkspaceMember, sequelize } = require('../models/index');
 const { verifyToken, requireRole } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
+const { deleteProject } = require('../services/deleteDelivery');
 router.use(verifyToken, domainScope('Project'));
 
 // GET all projects
@@ -68,8 +69,9 @@ async function createProject(req, res) {
   }
 
   const creatorIsMember = !!await WorkspaceMember.findOne({ where: { workspace_id: req.body.workspace_id, user_id: req.user.id, status: 'active' } });
-  const assignedManagerId = managerId !== undefined ? managerId || null : (creatorIsMember && req.user.role === 'Manager' ? req.user.id : null);
-  const assignedPmoId = pmoId !== undefined ? pmoId || null : (creatorIsMember && req.user.role === 'PMO' ? req.user.id : null);
+  const assignedManagerId = managerId !== undefined ? managerId || null : (creatorIsMember && req.user.role === 'manager' ? req.user.id : null);
+  const assignedPmoId = pmoId !== undefined ? pmoId || null : (creatorIsMember && req.user.role === 'pmo' ? req.user.id : null);
+  const pmoJoiningAsOwner = assignedPmoId === req.user.id && String(req.user.role || '').toLowerCase() === 'pmo' && !creatorIsMember;
 
   // Build team IDs containing manager, PMO, and creator
   const uniqueTeamIds = Array.from(new Set([
@@ -82,6 +84,15 @@ async function createProject(req, res) {
   const t = await deliveryTransaction();
 
   try {
+    if (pmoJoiningAsOwner) {
+      const [member] = await WorkspaceMember.findOrCreate({
+        where: { workspace_id: req.body.workspace_id, user_id: req.user.id },
+        defaults: { status: 'active', joined_at: new Date() },
+        transaction: t
+      });
+      if (member.status !== 'active') await member.update({ status: 'active', joined_at: new Date() }, { transaction: t });
+    }
+
     // 1. Create Project
     const project = await Project.create({
       id: projectId,
@@ -89,6 +100,9 @@ async function createProject(req, res) {
       code: finalCode,
       description,
       status: status || 'Planning',
+      baseline_end_date: status === 'In Progress' ? endDate || null : null,
+      completed_at: status === 'Completed' ? new Date() : null,
+      cancelled_at: status === 'Cancelled' ? new Date() : null,
       health: health || 'On Track',
       priority: priority || 'Medium',
       progress: 0,
@@ -131,6 +145,17 @@ async function createProject(req, res) {
       detail: `Project "${name}" (${finalCode}) provisioned. Initial budget allocations set.`,
       ipAddress
     }, { transaction: t });
+    if (pmoJoiningAsOwner) {
+      await AuditLog.create({
+        id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+        timestamp: new Date().toISOString(),
+        userId: req.user.id,
+        actionType: 'JOIN_WORKSPACE_AS_PMO_OWNER',
+        entity: `Workspace (${req.body.workspace_id})`,
+        detail: `PMO joined the workspace as owner of project "${name}" (${finalCode}).`,
+        ipAddress
+      }, { transaction: t });
+    }
 
     // 4. Create Notifications for manager and PMO
     const recipients = new Set([assignedManagerId, assignedPmoId].filter(Boolean));
@@ -150,6 +175,10 @@ async function createProject(req, res) {
     }
 
     await t.commit();
+    if (['Completed', 'Cancelled'].includes(status)) {
+      try { await require('../services/postProjectReviewStore').generateDraft(projectId); }
+      catch (reviewError) { console.error('[Post-project review] Draft generation failed:', reviewError.message); }
+    }
     
     // Return project with empty milestones
     const projectJson = project.toJSON();
@@ -179,7 +208,7 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
       return res.status(404).json({ error: 'Project not found.' });
     }
 
-    for (const key of ['id', 'baselineEndDate', 'baselineStartDate', 'baselineCapturedAt']) {
+    for (const key of ['id', 'baselineEndDate', 'baselineStartDate', 'baselineCapturedAt', 'baseline_end_date', 'completed_at', 'cancelled_at']) {
       const same = key === 'baselineCapturedAt' ? new Date(req.body[key]).getTime() === new Date(project[key]).getTime() : String(req.body[key] ?? '') === String(project[key] ?? '');
       if (req.body[key] !== undefined && !same) { await t.rollback(); return res.status(400).json({ error: 'Record identity and baseline fields are managed by the workflow.' }); }
       delete req.body[key];
@@ -197,7 +226,16 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
     if (project.baselineCapturedAt && ((req.body.endDate !== undefined && req.body.endDate !== project.endDate) || (req.body.budget !== undefined && Number(req.body.budget) !== Number(project.budget)))) {
       await t.rollback(); return res.status(409).json({ error: 'Use Change Control to change the agreed project end date or budget.' });
     }
-    await project.update(req.body, { transaction: t });
+    const priorStatus = project.status;
+    const transitions = {};
+    if (priorStatus !== 'In Progress' && req.body.status === 'In Progress' && !project.baseline_end_date) {
+      transitions.baseline_end_date = req.body.endDate || project.endDate || null;
+    }
+    if (priorStatus !== 'Completed' && req.body.status === 'Completed') transitions.completed_at = new Date();
+    else if (priorStatus === 'Completed' && req.body.status && req.body.status !== 'Completed') transitions.completed_at = null;
+    if (priorStatus !== 'Cancelled' && req.body.status === 'Cancelled') transitions.cancelled_at = new Date();
+    else if (priorStatus === 'Cancelled' && req.body.status && req.body.status !== 'Cancelled') transitions.cancelled_at = null;
+    await project.update({ ...req.body, ...transitions }, { transaction: t });
 
     // Sync budget allocation if budget total changed
     if (req.body.budget !== undefined || req.body.spent !== undefined) {
@@ -220,6 +258,10 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
     }, { transaction: t });
 
     await t.commit();
+    if (['Completed', 'Cancelled'].includes(req.body.status) && priorStatus !== req.body.status) {
+      try { await require('../services/postProjectReviewStore').generateDraft(projectId); }
+      catch (reviewError) { console.error('[Post-project review] Draft generation failed:', reviewError.message); }
+    }
     res.json(project);
   } catch (err) {
     await t.rollback();
@@ -234,23 +276,27 @@ router.delete('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, 
   const ipAddress = req.ip || req.connection.remoteAddress;
 
   try {
-    const project = await Project.findByPk(projectId);
-    if (!project) return res.status(404).json({ error: 'Project not found.' });
-
-    const name = project.name;
-    await project.destroy();
-
-    await AuditLog.create({
-      id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      timestamp: new Date().toISOString(),
-      userId: req.user.id,
-      actionType: 'DELETE_PROJECT',
-      entity: `Project (${projectId})`,
-      detail: `Deleted project: "${name}".`,
-      ipAddress
+    const result = await deliveryTransaction(async transaction => {
+      const project = await Project.findByPk(projectId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!project) return { status: 404, error: 'Project not found.' };
+      if (req.body?.confirmName !== project.name) return { status: 400, error: 'Type the exact project name to confirm deletion.' };
+      if (await ProjectReview.count({ where: { project_id: projectId }, transaction })) {
+        return { status: 409, error: 'This project has an immutable review and cannot be deleted.' };
+      }
+      const removed = await deleteProject(project, transaction);
+      await AuditLog.create({
+        id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+        timestamp: new Date().toISOString(),
+        userId: req.user.id,
+        actionType: 'DELETE_PROJECT',
+        entity: `Project (${projectId})`,
+        detail: `Deleted project: "${project.name}" (${removed.taskCount} tasks).`,
+        ipAddress
+      }, { transaction });
+      return { success: true, ...removed };
     });
-
-    res.json({ success: true, message: 'Project deleted successfully.' });
+    if (result.status) return res.status(result.status).json({ error: result.error });
+    res.json({ ...result, message: 'Project deleted successfully.' });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to delete project.' });

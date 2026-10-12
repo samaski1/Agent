@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
 import { api } from '../services/api';
 import { canManageWorkspace } from '../utils/workspacePermissions';
+import TwoStepDeleteDialog from '../components/TwoStepDeleteDialog';
 import {
   ArrowLeft,
   Settings,
@@ -23,6 +24,7 @@ export default function WorkspaceSettings() {
   const navigate = useNavigate();
   const { state } = useApp();
   const { currentUser } = state;
+  const isPMO = String(currentUser?.role || '').toLowerCase() === 'pmo';
   const { showToast } = useToast();
 
   const [workspace, setWorkspace] = useState(null);
@@ -33,18 +35,21 @@ export default function WorkspaceSettings() {
   const [confirmRegenOpen, setConfirmRegenOpen] = useState(false);
   const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
   const [isArchiving, setIsArchiving] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [usersList, setUsersList] = useState([]);
   const [selectedNewOwnerId, setSelectedNewOwnerId] = useState('');
   const [isTransferring, setIsTransferring] = useState(false);
 
   useEffect(() => {
-    if (currentUser?.role === 'PMO') {
+    if (isPMO) {
       api.get('/users').then(data => {
-        const eligible = (Array.isArray(data) ? data : []).filter(u => u.role === 'Manager' || u.role === 'PMO');
+        const eligible = (Array.isArray(data) ? data : []).filter(u => ['manager', 'pmo'].includes(String(u.role || '').toLowerCase()));
         setUsersList(eligible);
       }).catch(() => {});
     }
-  }, [currentUser]);
+  }, [isPMO]);
 
   const handleTransferOwnership = async () => {
     if (!selectedNewOwnerId) {
@@ -131,6 +136,19 @@ export default function WorkspaceSettings() {
       showToast(err.message || 'Failed to archive workspace.', 'error');
     } finally {
       setIsArchiving(false);
+    }
+  };
+
+  const handleDeleteWorkspace = async confirmName => {
+    try {
+      setIsDeleting(true);
+      setDeleteError('');
+      await api.delete(`/workspaces/${workspaceId}`, { confirmName });
+      window.location.replace('/workspaces');
+    } catch (err) {
+      setDeleteError(err.message || 'Workspace could not be deleted.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -387,7 +405,7 @@ export default function WorkspaceSettings() {
       </div>
 
       {/* SECTION: OWNERSHIP SUCCESSION (PMO ONLY - Section 7.1) */}
-      {currentUser?.role === 'PMO' && (
+      {isPMO && (
         <div className="card" style={{
           padding: '24px',
           border: '1px solid var(--border)',
@@ -503,6 +521,13 @@ export default function WorkspaceSettings() {
             </button>
           )}
         </div>
+        {isPMO && <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
+          <div style={{ flex: 1, minWidth: 260 }}>
+            <div style={{ fontWeight: 600, fontSize: '13.5px', color: 'var(--text-primary)', marginBottom: 4 }}>Delete this Workspace</div>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>Permanently deletes {workspace.projectCount || 0} projects and their tasks, plus this workspace’s PMO records and membership data.</p>
+          </div>
+          <button type="button" className="btn btn-danger" onClick={() => { setDeleteError(''); setConfirmDeleteOpen(true); }}>Delete Workspace</button>
+        </div>}
       </div>
 
       {/* Confirmation Modal for Code Regeneration */}
@@ -617,6 +642,7 @@ export default function WorkspaceSettings() {
           </div>
         </div>
       )}
+      {confirmDeleteOpen && <TwoStepDeleteDialog itemType="workspace" itemName={workspace.name} impact={`This will also delete ${workspace.projectCount || 0} projects and their tasks, PMO records, members, and invitations.`} busy={isDeleting} error={deleteError} onClose={() => setConfirmDeleteOpen(false)} onConfirm={handleDeleteWorkspace} />}
     </div>
   );
 }

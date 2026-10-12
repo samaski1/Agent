@@ -1,9 +1,10 @@
 import { formatRupees } from '../utils/currency.js';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp, selectProjects } from '../context/AppContext';
 import { ENABLE_FINANCIAL_METRICS } from '../config/features';
 import CreateProjectModal from '../components/CreateProjectModal';
+import { api } from '../services/api';
 import { Plus, Calendar, IndianRupee, FolderKanban, Layers, Search, X } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import { ShimmerButton } from '../components/ui/shimmer-button';
@@ -17,12 +18,17 @@ export default function Projects() {
   const [activeTab, setActiveTab] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [reviewStatuses, setReviewStatuses] = useState({});
+  const [reviewThemes, setReviewThemes] = useState([]);
 
-  const canCreate = currentUser?.role === 'PMO' || currentUser?.role === 'Manager';
+  const canCreate = currentUser?.role === 'pmo' || currentUser?.role === 'manager';
 
   // Workspace-aware project filtering
   const currentWorkspace = activeWorkspace || workspaces?.find(w => w.id === activeWorkspaceId);
   const scopedProjects = selectProjects(state);
+  const reviewScopeKey = scopedProjects.map(project => `${project.id}:${project.status}:${project.workspace_id}`).join('|');
+  const completedWorkspaceKey = [...new Set(scopedProjects.filter(project => project.status === 'Completed')
+    .map(project => project.workspace_id).filter(Boolean))].join('|');
 
   const filteredProjects = scopedProjects.filter(p => {
     const matchesTab = activeTab === 'All' || p.status === activeTab;
@@ -33,6 +39,28 @@ export default function Projects() {
       p.description?.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesTab && matchesSearch;
   });
+
+  useEffect(() => {
+    if (activeTab !== 'Completed' || !['pmo', 'manager', 'leadership'].includes(currentUser?.role)) {
+      setReviewStatuses({});
+      setReviewThemes([]);
+      return;
+    }
+    let active = true;
+    const ids = completedWorkspaceKey.split('|').filter(Boolean);
+    Promise.all(ids.map(async id => {
+      const base = `/workspaces/${encodeURIComponent(id)}/reviews`;
+      const [summary, themes] = await Promise.allSettled([api.get(`${base}/summary`), api.get(`${base}/themes`)]);
+      return { id, summary, themes };
+    })).then(results => {
+      if (!active) return;
+      setReviewStatuses(Object.fromEntries(results.flatMap(({ summary }) => summary.status === 'fulfilled'
+        ? summary.value.projects.map(row => [row.project_id, row.status]) : [])));
+      setReviewThemes(results.filter(({ themes }) => themes.status === 'fulfilled' && themes.value.available)
+        .map(({ id, themes }) => ({ id, ...themes.value })));
+    });
+    return () => { active = false; };
+  }, [activeTab, activeWorkspaceId, currentUser?.role, currentUser?.id, reviewScopeKey, completedWorkspaceKey]);
 
   const getHealthBadge = (health) => {
     switch (health) {
@@ -185,6 +213,23 @@ export default function Projects() {
         </div>
       </div>
 
+      {activeTab === 'Completed' && reviewThemes.map(theme => (
+        <section key={theme.id} className="card" aria-label="Recurring improvements" style={{ padding: 16 }}>
+          <h2 style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>Recurring improvements</h2>
+          {!activeWorkspaceId && <p style={{ color: 'var(--text-secondary)', fontSize: 12, marginBottom: 8 }}>
+            {workspaces?.find(workspace => workspace.id === theme.id)?.name || 'Workspace'}
+          </p>}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {theme.categories.map(item => (
+              <div key={item.category} style={{ padding: 10, border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}>
+                <strong>{item.category}</strong><div>{item.projects_affected} projects affected</div>
+                <div>{item.open_recommendations} open · {item.accepted_recommendations} accepted</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+
       {/* Grid of Projects with Aceternity SpotlightCard */}
       {filteredProjects.length === 0 ? (
         <SpotlightCard className="p-12 text-center flex flex-col items-center justify-center gap-3 border border-dashed border-[var(--border)] rounded-2xl bg-[var(--bg-card)]">
@@ -231,6 +276,12 @@ export default function Projects() {
                   </div>
                   {getHealthBadge(p.health)}
                 </div>
+                {activeTab === 'Completed' && Object.prototype.hasOwnProperty.call(reviewStatuses, p.id) && (
+                  <span className="badge" style={{ width: 'fit-content' }}>
+                    {reviewStatuses[p.id] === 'published' || reviewStatuses[p.id] === 'superseded' ? 'Reviewed'
+                      : reviewStatuses[p.id] === 'draft' || reviewStatuses[p.id] === 'note' ? 'Draft' : 'No review'}
+                  </span>
+                )}
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span className="card-title group-hover:text-zinc-100 transition-colors">{p.name}</span>

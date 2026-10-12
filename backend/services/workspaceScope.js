@@ -71,6 +71,7 @@ function domainScope(modelName) {
       if (req.body?.assigneeId || req.body?.ownerId || req.body?.assignedToId || req.body?.candidateId || req.body?.candidate_id || req.body?.managerId || req.body?.pmoId) {
         const project = projects.find(p => p.id === (targetId || projectId));
         if (project) for (const userId of [req.body.assigneeId, req.body.ownerId, req.body.assignedToId, req.body.candidateId, req.body.candidate_id, req.body.managerId, req.body.pmoId].filter(Boolean)) {
+          if (modelName === 'Task' && req.method === 'POST' && userId === req.body.assigneeId) continue;
           const member = await WorkspaceMember.findOne({ where: { workspace_id: project.workspace_id, user_id: userId, status: 'active' } });
           if (!member) throw httpError(400, 'The owner must be an active member of the project workspace.');
         }
@@ -81,7 +82,12 @@ function domainScope(modelName) {
         if (!program || program.workspace_id !== workspaceId) throw httpError(400, 'The program must belong to the project workspace.');
       }
       if (modelName === 'Project' && req.method === 'POST') {
+        // A PMO may claim the PMO owner slot for themselves. Project creation
+        // adds their workspace membership in the same transaction as the project.
+        const selfAssignedPmoId = normRole(req.user.role) === 'pmo' && req.body.pmoId === req.user.id && req.body.managerId !== req.user.id
+          ? req.user.id : null;
         for (const userId of [...(Array.isArray(req.body.teamIds) ? req.body.teamIds : []), req.body.managerId, req.body.pmoId].filter(Boolean)) {
+          if (userId === selfAssignedPmoId) continue;
           if (!await WorkspaceMember.findOne({ where: { workspace_id: req.body.workspace_id, user_id: userId, status: 'active' } })) throw httpError(400, 'Project owners and team must be active workspace members.');
         }
       }

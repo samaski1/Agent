@@ -17,7 +17,7 @@ const check = (condition, message) => { assert.ok(condition, message); assertion
 
 async function main() {
   await m.sequelize.sync({ force: true });
-  await m.User.bulkCreate(['manager', 'employee', 'outsider', 'pmo', 'leader'].map(id => ({ id, name: id, email: id + '@example.test', password_hash: 'test-only', role: id === 'pmo' ? 'PMO' : id === 'leader' ? 'Leadership' : id === 'employee' ? 'Team Member' : 'Manager' })));
+  await m.User.bulkCreate(['manager', 'employee', 'outsider', 'pmo', 'leader'].map(id => ({ id, name: id, email: id + '@example.test', password_hash: 'test-only', role: id === 'pmo' ? 'pmo' : id === 'leader' ? 'leadership' : id === 'employee' ? 'user' : 'manager' })));
   const w1 = await m.Workspace.create({ id: randomUUID(), name: 'Delivery', workspace_code: 'TEST-AAAA', status: 'active', created_by: 'manager' });
   const w2 = await m.Workspace.create({ id: randomUUID(), name: 'Private', workspace_code: 'TEST-BBBB', status: 'active', created_by: 'outsider' });
   await m.WorkspaceMember.bulkCreate(['manager', 'employee', 'leader'].map(user_id => ({ workspace_id: w1.id, user_id, status: 'active' })).concat([{ workspace_id: w2.id, user_id: 'outsider', status: 'active' }]));

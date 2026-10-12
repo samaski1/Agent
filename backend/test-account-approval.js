@@ -17,8 +17,18 @@
 process.env.NODE_ENV = 'test';
 process.env.USE_POSTGRES = 'true';
 process.env.APP_ORIGIN = 'http://localhost:5173';
+process.env.REDIRECT_URI = 'http://localhost:5173/auth/microsoft/callback';
 process.env.ALLOWED_EMAIL_DOMAIN = 'deloitte.com';
 process.env.SIGNUP_EXPIRY_DAYS = '14';
+
+require('dotenv').config({ path: require('node:path').join(__dirname, '.env') });
+let testDatabaseName = '';
+try { testDatabaseName = decodeURIComponent(new URL(process.env.DATABASE_URL || '').pathname.slice(1)); } catch (_) { /* rejected below */ }
+if (!/test/i.test(testDatabaseName)) {
+  throw new Error('Verification stopped: DATABASE_URL must name a PostgreSQL test database (database name containing "test").');
+}
+require('./test-forecast-pure')();
+require('./test-post-project-review')();
 
 
 const assert = require('node:assert/strict');
@@ -241,6 +251,7 @@ async function runTests() {
   // Verify PostgreSQL dialect
   const dialect = sequelize.getDialect();
   check(dialect === 'postgres', `Running test suite against PostgreSQL database (dialect: ${dialect})`);
+  await require('./scripts/migrate').migrate();
 
   await setupFakeIdp();
   await cleanupTestUsers();
@@ -1157,6 +1168,9 @@ async function runTests() {
     is_access_approver: false
   });
   const { rawToken: concSubToken } = await createSession(concSubUser.id);
+  const priorConcAudits = await AuditLogRecord.count({
+    where: { user_id: concSubUser.id, event: { [Op.in]: ['access_requested', 'access_request_changed'] } }
+  });
 
   const [concSubA, concSubB] = await Promise.all([
     request('/api/access-request', {
@@ -1177,7 +1191,7 @@ async function runTests() {
   const concAudits = await AuditLogRecord.findAll({
     where: { user_id: concSubUser.id, event: { [Op.in]: ['access_requested', 'access_request_changed'] } }
   });
-  check(concAudits.length === 2, 'Both submissions audited');
+  check(concAudits.length - priorConcAudits === 2, 'Both submissions audited');
 
   // -----------------------------------------------------------------------
   // Section 6: Approval Routes, Invariants & Concurrent Transitions
@@ -1340,6 +1354,7 @@ async function runTests() {
     entra_oid: 'oid_double_cand',
     is_access_approver: false
   });
+  const priorDoubleAudits = await AuditLogRecord.count({ where: { user_id: doubleCand.id, event: 'account_approved' } });
   const [resA, resB] = await Promise.all([
     request(`/api/account-requests/${doubleCand.id}/approve`, {
       method: 'POST',
@@ -1357,7 +1372,7 @@ async function runTests() {
   const doubleAudits = await AuditLogRecord.findAll({
     where: { user_id: doubleCand.id, event: 'account_approved' }
   });
-  check(doubleAudits.length === 1, 'Exactly one audit row created for double-click approve');
+  check(doubleAudits.length - priorDoubleAudits === 1, 'Exactly one audit row created for double-click approve');
 
   // 7. Concurrent double-click decline produces one 200 and one 409
   const doubleDecCand = await User.create({
@@ -1369,6 +1384,7 @@ async function runTests() {
     requested_role: 'manager',
     is_access_approver: false
   });
+  const priorDoubleDecAudits = await AuditLogRecord.count({ where: { user_id: doubleDecCand.id, event: 'account_declined' } });
   const [decA, decB] = await Promise.all([
     request(`/api/account-requests/${doubleDecCand.id}/decline`, {
       method: 'POST',
@@ -1386,7 +1402,7 @@ async function runTests() {
   const doubleDecAudits = await AuditLogRecord.findAll({
     where: { user_id: doubleDecCand.id, event: 'account_declined' }
   });
-  check(doubleDecAudits.length === 1, 'Exactly one audit row created for double-click decline');
+  check(doubleDecAudits.length - priorDoubleDecAudits === 1, 'Exactly one audit row created for double-click decline');
 
   // Racing approve and decline produces consistent active outcome
   const raceCand = await User.create({
@@ -2335,6 +2351,20 @@ async function runTests() {
   check(approveLinkedRes.status === 200, 'Linked candidate approved successfully');
   const approvedUserRow = await User.findByPk(linkedAfterSignIn.id);
   check(approvedUserRow.status === 'active' && approvedUserRow.role === 'manager', 'Approved candidate becomes active with manager role');
+
+  const approvedTabRes = await request('/api/account-requests?status=approved', {
+    headers: { Cookie: `__Host-session=${section10AdminToken}` }
+  });
+  check(approvedTabRes.status === 200, 'Access approver can list approved requests');
+  const approvedIds = (approvedTabRes.data.requests || []).map(r => r.id);
+  check(approvedIds.includes(linkedAfterSignIn.id), 'Previously approved Microsoft account appears in Approved');
+  check(!approvedIds.includes(unlinkedCandidateRow.id), 'Unverified sign-up does not appear in Approved');
+  check(!approvedIds.includes('u_active_corp'), 'Pre-existing active account without an approval is not mislabeled Approved');
+
+  const pendingAfterApprovalRes = await request('/api/account-requests?status=pending', {
+    headers: { Cookie: `__Host-session=${section10AdminToken}` }
+  });
+  check(!pendingAfterApprovalRes.data.requests.some(r => r.id === linkedAfterSignIn.id), 'Approved account leaves Pending');
 
   // After approval, Check again opens the app with the granted role
   const checkAgainRes = await request('/api/me', {

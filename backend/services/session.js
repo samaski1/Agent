@@ -90,28 +90,56 @@ async function revokeAllUserSessions(userId, transaction = null) {
 
 function setSessionCookie(res, rawToken) {
   const isProd = process.env.NODE_ENV === 'production';
+  const cookieName = isProd || process.env.NODE_ENV === 'test' ? '__Host-session' : 'pmo_session';
   const cookieOptions = {
     httpOnly: true,
-    secure: isProd,
+    secure: isProd || process.env.NODE_ENV === 'test',
     sameSite: 'lax',
     path: '/',
     maxAge: ABSOLUTE_LIFETIME_MS
   };
-  res.cookie('__Host-session', rawToken, cookieOptions);
+  res.cookie(cookieName, rawToken, cookieOptions);
 }
 
 function clearSessionCookie(res) {
   const isProd = process.env.NODE_ENV === 'production';
-  res.clearCookie('__Host-session', {
+  const cookieName = isProd || process.env.NODE_ENV === 'test' ? '__Host-session' : 'pmo_session';
+  res.clearCookie(cookieName, {
     path: '/',
     httpOnly: true,
-    secure: isProd,
+    secure: isProd || process.env.NODE_ENV === 'test',
     sameSite: 'lax'
   });
   res.clearCookie('pmo_token', {
     path: '/',
     httpOnly: true,
     sameSite: 'lax'
+  });
+  res.clearCookie('token', {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax'
+  });
+}
+
+// The access console has its own browser session so a Microsoft sign-in in
+// another tab cannot replace the administrator reviewing that request.
+function setAdminSessionCookie(res, rawToken) {
+  res.cookie('pmo_admin_session', rawToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'test',
+    sameSite: 'lax',
+    path: '/api',
+    maxAge: ABSOLUTE_LIFETIME_MS
+  });
+}
+
+function clearAdminSessionCookie(res) {
+  res.clearCookie('pmo_admin_session', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'test',
+    sameSite: 'lax',
+    path: '/api'
   });
 }
 
@@ -122,6 +150,8 @@ module.exports = {
   revokeAllUserSessions,
   setSessionCookie,
   clearSessionCookie,
+  setAdminSessionCookie,
+  clearAdminSessionCookie,
   hashToken,
   setCustomClock,
   getNow

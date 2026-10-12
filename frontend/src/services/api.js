@@ -65,12 +65,13 @@ export const api = {
     return handleResponse(response);
   },
 
-  post: async (endpoint, data) => {
+  post: async (endpoint, data, options = {}) => {
     const response = await resilientFetch(endpoint, {
       method: 'POST',
       headers: getAuthHeaders(),
       credentials: 'include',
-      body: JSON.stringify(data)
+      body: JSON.stringify(data),
+      signal: options.signal
     });
     return handleResponse(response);
   },
@@ -85,11 +86,22 @@ export const api = {
     return handleResponse(response);
   },
 
-  delete: async (endpoint) => {
+  patch: async (endpoint, data) => {
+    const response = await resilientFetch(endpoint, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      credentials: 'include',
+      body: JSON.stringify(data)
+    });
+    return handleResponse(response);
+  },
+
+  delete: async (endpoint, data) => {
     const response = await resilientFetch(endpoint, {
       method: 'DELETE',
       headers: getAuthHeaders(),
-      credentials: 'include'
+      credentials: 'include',
+      ...(data === undefined ? {} : { body: JSON.stringify(data) })
     });
     return handleResponse(response);
   }

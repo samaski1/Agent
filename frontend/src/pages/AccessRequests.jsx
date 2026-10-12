@@ -56,7 +56,7 @@ export default function AccessRequests() {
 
   const openApproveModal = (req) => {
     setSelectedRequest(req);
-    setAssignedRole(req.roleRequested || 'Team Member');
+    setAssignedRole(req.roleRequested || 'user');
     setActionType('approve');
     setActionResult(null);
   };

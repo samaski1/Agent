@@ -8,7 +8,7 @@ const person = { id:'u', name:'Member', weeklyCapacityHours:37.5, availableHours
 const plan = { projects:[project], tasks:[task], capacity:[person], milestones:[], cycles:[], today:'2026-10-08', timezone:'Asia/Kolkata', assumptions:'Recorded capacity' };
 let checks = 0;
 const check = (value, message) => { assert.ok(value, message); checks++; };
-const runtime = globalThis[key] = { slots:[], refs:[], index:0, refIndex:0, role:'Manager', calls:[], mutation:null, fail:false, refreshFail:false };
+const runtime = globalThis[key] = { slots:[], refs:[], index:0, refIndex:0, role:'manager', calls:[], mutation:null, fail:false, refreshFail:false };
 const query = runtime.query = { data:plan, workspaceId:'w', base:'/pmo/workspaces/w', loading:false, error:'', reload:async () => { runtime.calls.push(['refresh']); return runtime.refreshFail ? { success:false, error:'Offline refresh' } : {success:true}; } };
 runtime.send = async (method, path, body) => { runtime.calls.push([method,path,body]); if (runtime.mutation) await runtime.mutation; if (runtime.fail) throw new Error('Server refused save'); return {}; };
 runtime.dispatch = async action => { runtime.calls.push(['dispatch',action]); return {success:true}; };
@@ -65,7 +65,7 @@ try {
   const oldWorkspaceTree=render([null,{...person,leave:''}]); let finishOld; runtime.mutation=new Promise(resolve=>finishOld=resolve); form(oldWorkspaceTree,'Capacity for').props.onSubmit({preventDefault(){}});
   query.workspaceId='new-workspace'; runtime.slots[1]={...person,id:'new-member'}; render([],false); finishOld(); await flush(); check(runtime.slots[1].id==='new-member' && !runtime.calls.some(c=>c[0]==='refresh'),'Old workspace save cannot close or refresh a new workspace editor'); query.workspaceId='w';
   query.data={...plan,projects:[{...project,baselineCapturedAt:'2026-10-08'}]}; check(!form(render(),'Capture initial baseline'),'Captured projects cannot be selected for a replacement baseline'); query.data=plan;
-  runtime.role='Leadership'; const readOnly=render(); check(!flatten(readOnly).some(n=>n.type==='button' && /Edit capacity|Update plan|Add milestone/.test(text(n))) && !flatten(readOnly).some(n=>n.type==='form'),'Leadership sees no mutation controls');
+  runtime.role='leadership'; const readOnly=render(); check(!flatten(readOnly).some(n=>n.type==='button' && /Edit capacity|Update plan|Add milestone/.test(text(n))) && !flatten(readOnly).some(n=>n.type==='form'),'Leadership sees no mutation controls');
   query.workspaceId=null; check(renderToString(render()).includes('Choose workspace'),'No workspace state');
   console.log('PASS: '+checks+' planning component and save-control assertions.');
 } finally { delete globalThis[key]; await server.close(); }
