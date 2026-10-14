@@ -99,7 +99,7 @@ export default function TaskAssignmentForecast({ workspaceId, draftKey, localMem
         {error && <p role="alert">Suggestions couldn't load. {error} You can still choose from All members. <button type="button" className="task-inline-retry" onClick={onRetry}>Retry</button></p>}
         {response?.offline && <p>Based on skills and availability only. The estimate model is offline.</p>}
         {response?.leave_status === 'stale' && <p>Leave data last synced {String(response.leave_last_synced).slice(0, 10)}. Availability may be out of date.</p>}
-        {response?.leave_status === 'unknown' && <p>Leave data not available.</p>}
+        {response?.leave_status === 'unknown' && <p>{response.forecast?.sample_data ? 'Workspace leave data is unavailable. The forecast below uses sample leave.' : 'Leave data not available.'}</p>}
         {response?.dates_missing && <p>Add a due date to check availability. Ranking uses skills and current load only.</p>}
         {response && !recommended.length && <p>No one in this workspace holds all required skills. Adjust the skills or choose manually.</p>}
         <h4>Recommended for this task</h4>
@@ -115,10 +115,11 @@ export default function TaskAssignmentForecast({ workspaceId, draftKey, localMem
       <header className="task-forecast-header"><div><span className="task-forecast-eyebrow">SKILL CAPACITY</span><h3>Forecast for this task</h3></div>{weeks.length > 0 && <span className="task-forecast-count">{weeks.length} week{weeks.length === 1 ? '' : 's'}</span>}</header>
       {draft.primary_skill_id && draft.start_date && draft.due_date && draft.estimated_hours == null && <p className="task-forecast-notice">No estimate entered. This task is not counted in the forecast.</p>}
       {!draft.primary_skill_id || !draft.start_date || !draft.due_date ? <p className="task-forecast-state">Set a primary skill and dates to see the forecast.</p> : error ? <p className="task-forecast-state" role="alert">Forecast couldn't load. {error} <button type="button" className="task-inline-retry" onClick={onRetry}>Retry forecast</button></p> : loading || !response ? <p className="task-forecast-state">Loading forecast…</p> : <>
-        <p className="task-forecast-leave">{response.forecast?.leave_status === 'current' ? `Leave last synced ${String(response.forecast.leave_last_synced).slice(0, 10)}.` : response.forecast?.leave_status === 'stale' ? 'Leave data may be out of date.' : 'Leave data not available.'}</p>
+        {response.forecast?.sample_data && <p className="task-forecast-notice" role="note">Sample forecast for illustration. The workspace does not yet have enough recent time entries for this skill; these figures use sample work and leave data.</p>}
+        <p className="task-forecast-leave">{response.forecast?.sample_data ? 'Sample leave: one day in the first forecast week.' : response.forecast?.leave_status === 'current' ? `Leave last synced ${String(response.forecast.leave_last_synced).slice(0, 10)}.` : response.forecast?.leave_status === 'stale' ? 'Leave data may be out of date.' : 'Leave data not available.'}</p>
         {weeks.length === 0 && <p className="task-forecast-state">No upcoming weeks fall in this task window.</p>}
         <div className="task-forecast-weeks">{weeks.map(week => <article key={week.week_start} className="task-forecast-week">
-          <div className="task-forecast-week-head"><strong>Week of {week.week_start}</strong>{week.status !== 'Not shown' && <span>Confidence: {week.confidence}</span>}</div>
+          <div className="task-forecast-week-head"><strong>Week of {week.week_start}</strong>{week.status !== 'Not shown' && <span>{response.forecast?.sample_data ? 'Sample data' : `Confidence: ${week.confidence}`}</span>}</div>
           {week.status === 'Not shown' ? <p>Not shown</p> : <div className="task-forecast-metrics">
             <div><span>Demand (P50)</span><strong>{week.demand_p50} h</strong><small>{week.demand_range ? `Range ${week.demand_range[0]}–${week.demand_range[1]} h` : 'Range unavailable'}</small></div>
             <div><span>Supply</span><strong>{week.supply} h</strong>{week.supply_provisional && <small>Leave unverified</small>}</div>

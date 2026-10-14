@@ -5,6 +5,7 @@ const { Op } = require('sequelize');
 const { verifyToken } = require('../middleware/auth');
 const { Workspace, WorkspaceMember, Project, Task, User, Skill, TaskType, TaskSkill, TimeEntry, OrgLeave, OrgLeaveImport, TaskSuggestion, TaskCompletionHistory } = require('../models/index');
 const { forecastV1 } = require('../services/forecastV1');
+const { forecastSampleInput } = require('../services/forecastSample');
 const ROLE_LABELS = require('../../shared/role-labels.json');
 
 const router = express.Router();
@@ -146,9 +147,12 @@ router.post('/:workspaceId/task-suggestions', verifyToken, async (req, res) => {
       const allSkills = await Skill.findAll();
       const timeEntries = await TimeEntry.findAll({ where: { workspace_id: workspace.id } });
       const forecastInput = { as_of: requestedAt, timezone: workspace.timezone || 'Asia/Kolkata', start_date: start, due_date: due, primary_skill_id: draft.primary_skill_id, projects: projects.map(item => item.toJSON()), tasks: tasks.map(item => item.toJSON()), task_skills: taskSkills.map(item => item.toJSON()), time_entries: timeEntries.map(item => item.toJSON()), members: activeMembers.map(item => item.toJSON()), users: members.map(item => item.toJSON()), skills: allSkills.map(item => item.toJSON()), org_leave: leaveRows.map(item => item.toJSON()), org_leave_imports: imports.map(item => item.toJSON()) };
-      const currentForecast = forecastV1(forecastInput);
-      const addedForecast = forecastV1({ ...forecastInput, draft: { primary_skill_id: draft.primary_skill_id, start_date: start, due_date: due, estimated_hours: draft.estimated_hours } });
-      forecast = { weeks: currentForecast.weeks.map((week, index) => week.status === 'Not shown' ? week : { ...week, if_added_gap: addedForecast.weeks[index]?.if_added_gap ?? week.gap, becomes_deficit: addedForecast.weeks[index]?.becomes_deficit || false }), leave_status: currentForecast.leave_status, leave_last_synced: currentForecast.leave_last_synced };
+      const liveForecast = forecastV1(forecastInput);
+      const sampleData = liveForecast.weeks.some(week => week.status === 'Not shown');
+      const displayInput = sampleData ? forecastSampleInput(forecastInput, skills.find(skill => skill.id === draft.primary_skill_id).name) : forecastInput;
+      const currentForecast = sampleData ? forecastV1(displayInput) : liveForecast;
+      const addedForecast = forecastV1({ ...displayInput, draft: { primary_skill_id: draft.primary_skill_id, start_date: start, due_date: due, estimated_hours: draft.estimated_hours } });
+      forecast = { weeks: currentForecast.weeks.map((week, index) => week.status === 'Not shown' ? week : { ...week, if_added_gap: addedForecast.weeks[index]?.if_added_gap ?? week.gap, becomes_deficit: addedForecast.weeks[index]?.becomes_deficit || false }), leave_status: currentForecast.leave_status, leave_last_synced: currentForecast.leave_last_synced, sample_data: sampleData };
     }
     const suggestion = await TaskSuggestion.create({ workspace_id: workspace.id, requested_by: req.user.id, shown_user_ids: cards.map(card => card.id), top_user_id: cards[0]?.id || null, top_estimate_hours: cards[0]?.model_estimate_hours ?? null, mode: datesMissing || leaveStatus === 'unknown' ? 'current_load' : 'availability', offline, created_at: requestedAt });
     res.json({ suggestion_id: suggestion.id, recommended: cards.slice(0, 3), alternatives: cards.slice(3, 5), all_members: allMembers, not_qualified_count: unqualifiedCount, dates_missing: datesMissing, leave_status: leaveStatus, leave_last_synced: imports[0]?.imported_at || null, offline, forecast });

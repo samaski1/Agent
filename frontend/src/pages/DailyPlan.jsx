@@ -6,7 +6,7 @@ import {
   Zap, Target, TrendingUp, AlertTriangle, Info, XCircle,
   HandMetal, CheckCircle2, PauseCircle, Sparkles, Trash2, Plus,
   Edit2, Check, X, Calendar, ClipboardList, Video, Link2,
-  Clock, Loader2, RefreshCw, MessageSquare, Play,
+  Clock, RefreshCw, MessageSquare, Play,
   ChevronDown, ChevronRight
 } from 'lucide-react';
 import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
@@ -130,7 +130,6 @@ export default function DailyPlan() {
   const [editingTitleText, setEditingTitleText] = useState('');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authPlatform, setAuthPlatform] = useState('both');
-  const [isSyncing, setIsSyncing] = useState(false);
   const [expandedMeetingId, setExpandedMeetingId] = useState(null);
 
   // States for Adding Focus Task
@@ -216,80 +215,32 @@ export default function DailyPlan() {
   };
   const handleDeleteCustomItem = (id) => dispatch({ type: 'DELETE_PLAN_ITEM', payload: id });
 
-  const notifyManagerAndPMO = (task, actionType, details = '') => {
-    const proj = projects.find(p => p.id === task.projectId);
-    if (!proj) return;
-
-    const recipients = new Set();
-    if (proj.managerId) recipients.add(proj.managerId);
-    if (proj.pmoId) recipients.add(proj.pmoId);
-
-    // If no specific manager, notify all managers and PMOs
-    if (recipients.size === 0) {
-      allUsers.filter(u => u.role === 'manager' || u.role === 'pmo').forEach(u => recipients.add(u.id));
-    }
-
-    recipients.forEach(recipientId => {
-      dispatch({
-        type: 'ADD_NOTIFICATION',
-        payload: {
-          id: `n_act_${Date.now()}_${recipientId}_${Math.random()}`,
-          type: 'task_update',
-          priority: 'Normal',
-          title: `Task Update: ${task.title}`,
-          message: `${currentUser.name} ${actionType} on task "${task.title}" under ${proj.code}.${details ? ` Details: ${details}` : ''}`,
-          timestamp: new Date().toISOString(),
-          read: false,
-          recipientId,
-          projectId: proj.id,
-          navigateTo: '/daily-plan'
-        }
-      });
-    });
-  };
-
   const handleStartTask = (taskId) => {
-    const task = (rawState.tasks || []).find(t => t.id === taskId);
     dispatch({
       type: 'START_TASK',
       payload: { taskId, assigneeName: currentUser.name }
     });
-    if (task) {
-      notifyManagerAndPMO(task, 'started work');
-    }
   };
 
   const handlePauseTask = (taskId) => {
-    const task = (rawState.tasks || []).find(t => t.id === taskId);
     dispatch({
       type: 'PAUSE_TASK',
       payload: { taskId, assigneeName: currentUser.name }
     });
-    if (task) {
-      notifyManagerAndPMO(task, 'paused work');
-    }
   };
 
   const handleResumeTask = (taskId) => {
-    const task = (rawState.tasks || []).find(t => t.id === taskId);
     dispatch({
       type: 'RESUME_TASK',
       payload: { taskId, assigneeName: currentUser.name }
     });
-    if (task) {
-      notifyManagerAndPMO(task, 'resumed work');
-    }
   };
 
   const handleUpdateProgress = (taskId, progress, note) => {
-    const task = (rawState.tasks || []).find(t => t.id === taskId);
     dispatch({
       type: 'UPDATE_TASK_PROGRESS_WITH_NOTE',
       payload: { taskId, progress, note, assigneeName: currentUser.name }
     });
-    if (task) {
-      notifyManagerAndPMO(task, 'updated progress', `reached ${progress}% with note: "${note}"`);
-    }
     // Clear note text and hide slider after update
     setTaskControls(prev => ({
       ...prev,
@@ -298,14 +249,10 @@ export default function DailyPlan() {
   };
 
   const handleCompleteTask = (taskId) => {
-    const task = (rawState.tasks || []).find(t => t.id === taskId);
     dispatch({
       type: 'COMPLETE_TASK',
       payload: { taskId, assigneeName: currentUser.name }
     });
-    if (task) {
-      notifyManagerAndPMO(task, 'completed task');
-    }
   };
 
   const handleToggleTask = (task) => {
@@ -313,22 +260,16 @@ export default function DailyPlan() {
   };
 
   const handleSyncClick = () => {
-    setIsSyncing(true);
-    setTimeout(() => {
-      dispatch({ type: 'SYNC_EXTERNAL_CALENDAR' });
-      setIsSyncing(false);
-      dispatch({ type: 'ADD_NOTIFICATION', payload: { id: `notif_${Date.now()}`, type: 'task_update', priority: 'Normal', title: 'Calendar Synchronized', message: 'Retrieved latest Microsoft meetings.', timestamp: new Date().toISOString(), read: false } });
-    }, 1200);
+    showToast('Microsoft calendar sync is not configured for this workspace.', 'info');
   };
 
   const handleConnectClick = (platform) => { setAuthPlatform(platform); setIsAuthOpen(true); };
-  const handleAuthAccept = (platform) => dispatch({ type: 'CONNECT_INTEGRATION', payload: platform });
 
   const handleImportActionItem = (meeting, actionItem) => {
     dispatch({ type: 'ADD_PLAN_ITEM', payload: { id: `pi_${Date.now()}`, userId: selectedUserId, title: `[${meeting.platform}] ${actionItem.title}`, priority: 'High', status: 'To Do' } });
   };
 
-  const handleAddFocusTask = (e) => {
+  const handleAddFocusTask = async (e) => {
     e.preventDefault();
     if (!newFocusTitle.trim() || !newFocusProject) return;
 
@@ -350,13 +291,10 @@ export default function DailyPlan() {
       approvalStatus: isManagerOrPMO ? 'Approved' : 'Pending'
     };
 
-    dispatch({ type: 'ADD_TASK', payload: newTask });
-
-    // Send notification/audit log
+    let saved;
     if (!isManagerOrPMO) {
-      // Create an Activity Request so it appears in Activity Requests page for manager review
       const proj = projects.find(p => p.id === newFocusProject);
-      dispatch({
+      saved = await dispatch({
         type: 'ADD_ACTIVITY_REQUEST',
         payload: {
           id: `ar_${Date.now()}`,
@@ -375,69 +313,14 @@ export default function DailyPlan() {
           reviewedByName: null,
           reviewedAt: null,
           rejectReason: null,
-          convertedTaskId: newTaskId
+          convertedTaskId: null
         }
       });
-
-      // Notify managers
-      const managers = allUsers.filter(u => u.role === 'manager' || u.role === 'pmo');
-      managers.forEach(mgr => {
-        dispatch({
-          type: 'ADD_NOTIFICATION',
-          payload: {
-            id: `n_${Date.now()}_${mgr.id}`,
-            type: 'task_update',
-            priority: 'Normal',
-            title: 'Focus Task Approval Required',
-            message: `${currentUser.name} requested focus task: "${newFocusTitle.trim()}"`,
-            timestamp: new Date().toISOString(),
-            read: false,
-            projectId: newFocusProject,
-            navigateTo: '/activity-requests'
-          }
-        });
-      });
-
-      dispatch({
-        type: 'ADD_AUDIT_LOG',
-        payload: {
-          actionType: 'FOCUS_TASK_REQUESTED',
-          entity: `Task (${newTaskId})`,
-          detail: `${currentUser.name} requested focus task: "${newFocusTitle.trim()}"`,
-          ipAddress: '127.0.0.1'
-        }
-      });
-      
+      if (!saved?.success) return;
       showToast('Focus task submitted to manager for approval.', 'info');
     } else {
-      // Auto-approved since manager added it
-      dispatch({
-        type: 'ADD_AUDIT_LOG',
-        payload: {
-          actionType: 'FOCUS_TASK_ADDED_BY_MANAGER',
-          entity: `Task (${newTaskId})`,
-          detail: `Manager ${currentUser.name} added focus task: "${newFocusTitle.trim()}" directly for user ${selectedUser.name}`,
-          ipAddress: '127.0.0.1'
-        }
-      });
-
-      if (selectedUserId !== currentUser.id) {
-        dispatch({
-          type: 'ADD_NOTIFICATION',
-          payload: {
-            id: `n_${Date.now()}_assigned`,
-            type: 'task_update',
-            priority: 'Normal',
-            title: 'New Focus Task Assigned',
-            message: `Manager ${currentUser.name} added task "${newFocusTitle.trim()}" directly to your focus list.`,
-            timestamp: new Date().toISOString(),
-            read: false,
-            projectId: newFocusProject,
-            navigateTo: '/daily-plan'
-          }
-        });
-      }
-      
+      saved = await dispatch({ type: 'ADD_TASK', payload: newTask });
+      if (!saved?.success) return;
       showToast('Focus task added to plan.', 'success');
     }
 
@@ -504,6 +387,7 @@ export default function DailyPlan() {
           message: `Your activity request "${request.title}" was approved by ${currentUser.name}. It's now a task in your queue.`,
           timestamp: new Date().toISOString(),
           read: false,
+          recipientId: request.requestedBy,
           projectId: request.projectId,
           navigateTo: '/daily-plan'
         }
@@ -567,6 +451,7 @@ export default function DailyPlan() {
           message: `Your activity request "${request.title}" has been placed on hold by ${currentUser.name}. It will be reviewed later.`,
           timestamp: new Date().toISOString(),
           read: false,
+          recipientId: request.requestedBy,
           projectId: request.projectId,
           navigateTo: '/daily-plan'
         }
@@ -619,6 +504,7 @@ export default function DailyPlan() {
           message: `Your activity request "${request.title}" was declined by ${currentUser.name}. Reason: ${rejectReason.trim()}`,
           timestamp: new Date().toISOString(),
           read: false,
+          recipientId: request.requestedBy,
           projectId: request.projectId,
           navigateTo: '/daily-plan'
         }
@@ -1846,10 +1732,10 @@ export default function DailyPlan() {
                 {!isConnected ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6, textAlign: 'center' }}>
-                  Sync Microsoft Outlook & Teams meetings with your daily workspace checklist.
+                  Microsoft Outlook and Teams syncing is not set up for this app yet.
                 </p>
                 <button className="btn btn-primary" onClick={() => handleConnectClick('both')} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px', fontSize: '13px' }}>
-                  <Link2 size={15} /> Connect Microsoft Suite
+                  <Link2 size={15} /> Microsoft Suite setup
                 </button>
               </div>
             ) : (
@@ -1858,8 +1744,8 @@ export default function DailyPlan() {
                   <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                     Last sync: {lastSyncTime ? new Date(lastSyncTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Never'}
                   </span>
-                  <button className="btn btn-ghost" onClick={handleSyncClick} disabled={isSyncing} style={{ padding: '5px 12px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    {isSyncing ? <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> : <RefreshCw size={13} />}
+                  <button className="btn btn-ghost" onClick={handleSyncClick} style={{ padding: '5px 12px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <RefreshCw size={13} />
                     Sync Now
                   </button>
                 </div>
@@ -2083,7 +1969,7 @@ export default function DailyPlan() {
         </div>
       )}
 
-      <MicrosoftLoginModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} onAccept={handleAuthAccept} platform={authPlatform} />
+      <MicrosoftLoginModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} platform={authPlatform} />
     </div>
   );
 }

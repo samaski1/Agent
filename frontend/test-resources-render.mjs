@@ -10,6 +10,7 @@ const users = [
   { id: 'valid', name: 'Recorded skills', role: 'Team Member', skills: ['Frontend'], workload: 30 }
 ];
 const server = await createServer({
+  cacheDir: 'node_modules/.vite-tests/resources',
   server: { middlewareMode: true },
   plugins: [{
     name: 'resource-render-fixtures',

@@ -32,9 +32,9 @@ async function requireProject(user, id, manage = false) {
   await requireWorkspace(user, project.workspace_id, manage);
   return project;
 }
-async function memberUsers(workspaceId) {
-  const members = await WorkspaceMember.findAll({ where: { workspace_id: workspaceId, status: 'active' } });
-  return User.findAll({ where: { id: { [Op.in]: members.map(m => m.user_id) } }, attributes: ['id', 'name', 'role', 'weeklyCapacityHours', 'unavailableDates', 'available', 'skills'] });
+async function memberUsers(workspaceId, transaction) {
+  const members = await WorkspaceMember.findAll({ where: { workspace_id: workspaceId, status: 'active' }, transaction });
+  return User.findAll({ where: { id: { [Op.in]: members.map(m => m.user_id) } }, attributes: ['id', 'name', 'role', 'weeklyCapacityHours', 'unavailableDates', 'available', 'skills'], transaction });
 }
 // Apply the same workspace boundary to existing project-domain routers. Authentication
 // is unchanged; list responses and direct reads/writes are scoped to accessible projects.

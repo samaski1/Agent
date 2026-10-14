@@ -141,7 +141,7 @@ function forecastV1(input) {
   const members = (input.members || []).filter(member => member.status === 'active' && known(member));
   const memberIds = new Set(members.map(member => member.user_id));
   const users = (input.users || []).filter(user => memberIds.has(user.id) && user.status === 'active' && DELIVERY_ROLES.has(String(user.role || '').toLowerCase()) && known(user));
-  const skillById = new Map((input.skills || []).map(skill => [skill.id, skill.name]));
+  const skillById = new Map((input.skills || []).map(skill => [skill.id, String(skill.name || '').trim().toLowerCase()]));
   const selectedSkill = input.primary_skill_id;
   const entries = (input.time_entries || []).filter(entry => memberIds.has(entry.user_id) && known(entry) && dateOk(entry.entry_date) && entry.entry_date <= today);
   const observed = [...new Set(entries.map(entry => monday(entry.entry_date)))].sort();

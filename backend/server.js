@@ -27,6 +27,45 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+// Notify signed-in browsers after a successful API change. Clients load their own
+// workspace-scoped data; the stream never sends records or bypasses permissions.
+const dataSubscribers = new Set();
+let dataRevision = 0;
+app.use('/api', (req, res, next) => {
+  const isDataWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)
+    && req.path !== '/logs'
+    && !req.path.startsWith('/auth/')
+    && !req.path.startsWith('/ai/');
+  if (isDataWrite) {
+    res.on('finish', () => {
+      if (res.statusCode < 200 || res.statusCode >= 300) return;
+      dataRevision += 1;
+      for (const subscriber of dataSubscribers) {
+        try { subscriber.write(`data: ${dataRevision}\n\n`); }
+        catch { dataSubscribers.delete(subscriber); }
+      }
+    });
+  }
+  next();
+});
+
+app.get('/api/data/events', verifyToken, (req, res) => {
+  res.set({
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache, no-transform',
+    'X-Accel-Buffering': 'no'
+  });
+  res.flushHeaders();
+  res.write('retry: 3000\n\n');
+  dataSubscribers.add(res);
+  const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 25000);
+  heartbeat.unref?.();
+  res.on('close', () => {
+    clearInterval(heartbeat);
+    dataSubscribers.delete(res);
+  });
+});
+
 const PORT = parseInt(process.env.PORT || '5000', 10);
 
 const multer = require('multer');
@@ -810,6 +849,11 @@ async function initDatabase() {
   }
 
   await db.authenticate();
+  if (dialect === 'sqlite') {
+    // Readers such as report pages should not block the PMO scan's writes.
+    await db.query('PRAGMA journal_mode = WAL');
+    await db.query('PRAGMA busy_timeout = 5000');
+  }
   if (dialect === 'postgres') {
     console.log('[Database] Connected to Supabase PostgreSQL database successfully!');
   } else {

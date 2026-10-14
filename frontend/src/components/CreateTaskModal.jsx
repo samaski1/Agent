@@ -51,14 +51,15 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
   });
 
   useEffect(() => {
-    if (defaultProjectId && projects.some(p => p.id === defaultProjectId)) {
-      setFormData(prev => ({ ...prev, projectId: defaultProjectId }));
-    } else if (projects.length > 0 && (!formData.projectId || !projects.some(p => p.id === formData.projectId))) {
-      setFormData(prev => ({ ...prev, projectId: projects[0].id }));
-    } else if (projects.length === 0) {
-      setFormData(prev => ({ ...prev, projectId: '' }));
-    }
-  }, [projects, defaultProjectId, formData.projectId]);
+    setFormData(prev => {
+      const projectId = defaultProjectId && projects.some(project => project.id === defaultProjectId)
+        ? defaultProjectId
+        : projects.some(project => project.id === prev.projectId)
+          ? prev.projectId
+          : projects[0]?.id || '';
+      return prev.projectId === projectId ? prev : { ...prev, projectId };
+    });
+  }, [projects, defaultProjectId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -249,7 +250,7 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
               />
             </div>
 
-            <div className="grid-2">
+            <div className="grid-2 create-task-taxonomy-grid">
               <div className="form-group">
                 <label className="form-label" htmlFor="create-task-type">Task type</label>
                 <select id="create-task-type" className="form-select" required value={formData.taskTypeCode} onChange={event => { selectedTypeManually.current = true; setFormData(previous => ({ ...previous, taskTypeCode: event.target.value })); }}>

@@ -17,7 +17,11 @@ if (!databaseUrl && !isTest && !useLocalDb) {
 if (!isTest && !useLocalDb && /YOUR_|\[YOUR|<project_ref>|<db_password>/.test(databaseUrl)) throw new Error('Replace the DATABASE_URL placeholder with private database configuration.');
 const isPlaceholder = useLocalDb;
 
-const sqlitePath = isTest ? (process.env.PMO_TEST_DB_PATH || ':memory:') : path.join(__dirname, '../database.sqlite');
+const sqlitePath = isTest
+  ? (process.env.PMO_TEST_DB_PATH || ':memory:')
+  : (process.env.LOCAL_DB_PATH
+      ? path.resolve(__dirname, '..', process.env.LOCAL_DB_PATH)
+      : path.join(__dirname, '../database.sqlite'));
 
 if (isPlaceholder && !isTest) {
   const dbDir = path.dirname(sqlitePath);
@@ -56,5 +60,21 @@ const sequelize = !usePostgres
         evict: 10000
       }
     });
+
+if (!usePostgres) {
+  // Sequelize opens a separate SQLite connection for each transaction. Apply
+  // the wait period to every connection, including those opened after startup.
+  const manager = sequelize.connectionManager;
+  const getConnection = manager.getConnection.bind(manager);
+  const configured = new WeakSet();
+  manager.getConnection = async options => {
+    const connection = await getConnection(options);
+    if (!configured.has(connection)) {
+      connection.configure('busyTimeout', 10000);
+      configured.add(connection);
+    }
+    return connection;
+  };
+}
 
 module.exports = sequelize;

@@ -5,7 +5,6 @@ import {
   User, Shield, Bell, Link2, Calendar, Video, RefreshCw,
   Moon, Sun, Database, Check, Save, Sparkles, Sliders
 } from 'lucide-react';
-import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
 
 export default function Settings() {
   const { state, dispatch } = useApp();
@@ -41,10 +40,6 @@ export default function Settings() {
       showToast(result?.success ? 'Notification preference saved.' : result?.error || 'Preference could not be saved.', result?.success ? 'success' : 'error');
     } finally { setSavingPreferences(false); }
   };
-
-  // Microsoft OAuth modal state
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const [authPlatform] = useState('both');
 
   useEffect(() => {
     if (currentUser) {
@@ -101,7 +96,7 @@ export default function Settings() {
   };
 
   const handleConnectClick = () => {
-    showToast('Organization integrations will be configured when credentials are available. In-app workflows are ready to use.', 'info');
+    showToast('Microsoft calendar and Teams sync is not set up in this app. Contact your app administrator.', 'info');
   };
 
   const handleDisconnectClick = (platform) => {
@@ -116,33 +111,6 @@ export default function Settings() {
       }
     });
     showToast(`Disconnected Microsoft ${platform === 'teams' ? 'Teams' : 'Outlook'}`, 'warning');
-  };
-
-  const handleAuthAccept = (platform) => {
-    dispatch({ type: 'CONNECT_INTEGRATION', payload: platform });
-    dispatch({
-      type: 'ADD_AUDIT_LOG',
-      payload: {
-        action: 'INTEGRATION_CONNECT',
-        entity: 'USER',
-        entityId: currentUser.id,
-        detail: `User connected Microsoft ${platform} integration.`
-      }
-    });
-    dispatch({
-      type: 'ADD_NOTIFICATION',
-      payload: {
-        type: 'ai_insight',
-        priority: 'Normal',
-        title: `Microsoft ${platform === 'teams' ? 'Teams' : 'Outlook'} Connected`,
-        message: `Organization synchronization is awaiting credentials.`,
-        timestamp: new Date().toISOString(),
-        read: false,
-        recipientId: currentUser.id,
-        navigateTo: '/settings'
-      }
-    });
-    showToast('Organization synchronization is awaiting credentials.', 'info');
   };
 
   const handleSyncNow = () => {
@@ -603,13 +571,6 @@ export default function Settings() {
         </div>
       )}
 
-      {/* Microsoft OAuth Modal */}
-      <MicrosoftLoginModal 
-        isOpen={isAuthOpen} 
-        onClose={() => setIsAuthOpen(false)}
-        onAccept={handleAuthAccept}
-        platform={authPlatform}
-      />
     </div>
   );
 }

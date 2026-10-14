@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { forecastV1, naive4, wmape, holtDamped, chooseMethod, percentile7 } = require('./services/forecastV1');
+const { forecastSampleInput } = require('./services/forecastSample');
 const { parseSkillValues } = require('./migrations/20261012_task_forecast_data');
 const { readLeaveCsv } = require('./scripts/import-leave');
 
@@ -61,6 +62,11 @@ function run() {
   assert.equal(forecastV1(oneSkill).weeks[0].supply, 18);
   assert.equal(forecastV1(fixture(7)).weeks[0].status, 'Not shown');
   assert.deepEqual(Object.keys(forecastV1(fixture(7)).weeks[0]).sort(), ['status', 'week_start']);
+  const sample = forecastV1(forecastSampleInput(fixture(7), 'Alpha'));
+  assert.equal(sample.observed_weeks, 12);
+  assert.equal(sample.weeks[0].status, 'Shown');
+  assert.equal(sample.weeks[0].supply, 26);
+  assert.equal(sample.leave_status, 'current');
   const missingWeek = fixture();
   missingWeek.time_entries[3].entry_date = missingWeek.time_entries[2].entry_date;
   assert.equal(forecastV1(missingWeek).observed_weeks, 7);

@@ -144,7 +144,7 @@ export default function ProjectDetail() {
           )}
           <SpotlightCard className="card">
             <span className="card-title">Project Summary</span>
-            <span className="card-body">{project.description}</span>
+            <span className="card-body" style={{ whiteSpace: 'pre-line' }}>{project.description}</span>
           </SpotlightCard>
 
           {/* AI Forecast & Planning Audit Panel */}

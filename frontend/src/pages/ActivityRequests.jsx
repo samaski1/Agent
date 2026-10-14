@@ -15,9 +15,11 @@ export default function ActivityRequests() {
   const [formTitle, setFormTitle] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formRelatedTask, setFormRelatedTask] = useState('');
+  const [formProject, setFormProject] = useState('');
   const [formEstimate, setFormEstimate] = useState('');
   const [formCategory, setFormCategory] = useState('Bug Fix');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
   // Manager review state
   const [filterStatus, setFilterStatus] = useState('All');
@@ -50,13 +52,13 @@ export default function ActivityRequests() {
   const idleCount = visibleRequests.filter(r => r.status === 'Idle').length;
   const rejectedCount = visibleRequests.filter(r => r.status === 'Rejected').length;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formTitle.trim()) return;
+    if (!formTitle.trim() || !formProject) return;
 
     setIsSubmitting(true);
-
-    setTimeout(() => {
+    setFormError('');
+    try {
       const requestId = `ar_${Date.now()}`;
       const relatedTask = tasks.find(t => t.id === formRelatedTask);
 
@@ -67,7 +69,7 @@ export default function ActivityRequests() {
         category: formCategory,
         relatedTaskId: formRelatedTask || null,
         relatedTaskTitle: relatedTask?.title || null,
-        projectId: relatedTask?.projectId || null,
+        projectId: formProject,
         estimatedHours: parseFloat(formEstimate) || 0,
         requestedBy: currentUser.id,
         requestedByName: currentUser.name,
@@ -80,45 +82,23 @@ export default function ActivityRequests() {
         convertedTaskId: null
       };
 
-      dispatch({ type: 'ADD_ACTIVITY_REQUEST', payload: newRequest });
-
-      const managers = users.filter(u => u.role === 'manager' || u.role === 'pmo');
-      managers.forEach(mgr => {
-        dispatch({
-          type: 'ADD_NOTIFICATION',
-          payload: {
-            id: `n_${Date.now()}_${mgr.id}`,
-            type: 'task_update',
-            title: 'New Activity Request',
-            message: `${currentUser.name} logged extra work: "${formTitle.trim()}" (${formCategory}, ~${formEstimate || '?'}h)`,
-            timestamp: new Date().toISOString(),
-            read: false,
-            recipientId: mgr.id,
-            projectId: relatedTask?.projectId || null,
-            navigateTo: '/activity-requests'
-          }
-        });
-      });
-
-      dispatch({
-        type: 'ADD_AUDIT_LOG',
-        payload: {
-          actionType: 'ACTIVITY_REQUEST_SUBMITTED',
-          entity: `Activity Request (${requestId})`,
-          detail: `${currentUser.name} submitted activity request: "${formTitle.trim()}" [${formCategory}]`,
-          ipAddress: '127.0.0.1'
-        }
-      });
+      const saved = await dispatch({ type: 'ADD_ACTIVITY_REQUEST', payload: newRequest });
+      if (!saved?.success) {
+        setFormError(saved?.error || 'Unable to submit the request.');
+        return;
+      }
 
       // Reset form
       setFormTitle('');
       setFormDescription('');
       setFormRelatedTask('');
+      setFormProject('');
       setFormEstimate('');
       setFormCategory('Bug Fix');
       setIsFormOpen(false);
+    } finally {
       setIsSubmitting(false);
-    }, 800);
+    }
   };
 
   const handleApprove = (request) => {
@@ -735,6 +715,22 @@ export default function ActivityRequests() {
                 </div>
 
                 <div className="form-group">
+                  <label className="form-label">Project *</label>
+                  <select
+                    className="form-select"
+                    value={formProject}
+                    onChange={e => {
+                      setFormProject(e.target.value);
+                      setFormRelatedTask('');
+                    }}
+                    required
+                  >
+                    <option value="">Select project</option>
+                    {projects.map(project => <option key={project.id} value={project.id}>{project.code} - {project.name}</option>)}
+                  </select>
+                </div>
+
+                <div className="form-group">
                   <label className="form-label">Related Task (optional)</label>
                   <select
                     className="form-select"
@@ -742,13 +738,14 @@ export default function ActivityRequests() {
                     onChange={e => setFormRelatedTask(e.target.value)}
                   >
                     <option value="">— None —</option>
-                    {myTasks.map(t => (
+                    {myTasks.filter(task => task.projectId === formProject).map(t => (
                       <option key={t.id} value={t.id}>
                         {t.title} ({t.status})
                       </option>
                     ))}
                   </select>
                 </div>
+                {formError && <p role="alert" style={{ color: 'var(--danger)', fontSize: '12px' }}>{formError}</p>}
               </div>
 
               <div className="modal-footer">
@@ -756,7 +753,7 @@ export default function ActivityRequests() {
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={isSubmitting || !formTitle.trim()}
+                  disabled={isSubmitting || !formTitle.trim() || !formProject}
                   style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
                   {isSubmitting ? (

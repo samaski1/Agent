@@ -1240,8 +1240,19 @@ export function AppProvider({ children }) {
       let activeWsId = state.activeWorkspaceId;
       if (safeWorkspaces.length > 0) {
         if (!activeWsId || !safeWorkspaces.some(w => w.id === activeWsId)) {
-          activeWs = safeWorkspaces[0];
-          activeWsId = safeWorkspaces[0].id;
+          let visibleProjects = safeProjects;
+          if (workspaceQuery) {
+            try { visibleProjects = await api.get('/projects'); }
+            catch { visibleProjects = safeProjects; }
+          }
+          const projectCounts = new Map();
+          for (const project of Array.isArray(visibleProjects) ? visibleProjects : []) {
+            projectCounts.set(project.workspace_id, (projectCounts.get(project.workspace_id) || 0) + 1);
+          }
+          activeWs = safeWorkspaces.reduce((best, workspace) =>
+            (projectCounts.get(workspace.id) || 0) > (projectCounts.get(best.id) || 0) ? workspace : best
+          , safeWorkspaces[0]);
+          activeWsId = activeWs.id;
           localStorage.setItem('pmo_active_workspace_id', activeWsId);
         } else {
           activeWs = safeWorkspaces.find(w => w.id === activeWsId) || safeWorkspaces[0];
@@ -1385,6 +1396,38 @@ export function AppProvider({ children }) {
       setIsLoading(false);
     });
   }, [sessionReady, state.currentUser, state.activeWorkspaceId, fetchAllData]);
+
+  // Keep open sessions current when another user changes workspace data.
+  useEffect(() => {
+    if (!sessionReady || state.currentUser?.status !== 'active' || state.currentUser?.role === 'access_admin') return;
+
+    let refreshTimer;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { void fetchAllData(); }, 200);
+    };
+    const refreshOnReturn = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    const apiBase = import.meta.env.VITE_API_URL || '/api';
+    const events = typeof EventSource === 'function'
+      ? new EventSource(`${apiBase}/data/events`, { withCredentials: true })
+      : null;
+    if (events) {
+      events.onmessage = refresh;
+      events.onopen = refresh;
+    }
+    document.addEventListener('visibilitychange', refreshOnReturn);
+    const fallback = setInterval(refresh, 60000);
+
+    return () => {
+      clearTimeout(refreshTimer);
+      clearInterval(fallback);
+      document.removeEventListener('visibilitychange', refreshOnReturn);
+      events?.close();
+    };
+  }, [sessionReady, state.currentUser?.id, state.currentUser?.status, state.currentUser?.role, fetchAllData]);
 
   // Background interval polling for real-time notification updates from backend
   useEffect(() => {

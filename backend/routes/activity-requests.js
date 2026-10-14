@@ -1,9 +1,11 @@
 const express = require('express');
 const router = express.Router();
-const { ActivityRequest, AuditLog } = require('../models/index');
+const { randomUUID } = require('crypto');
+const { ActivityRequest, AuditLog, Notification } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 
-const { accessibleProjects, requireProject, httpError } = require('../services/workspaceScope');
+const { accessibleProjects, requireProject, memberUsers, httpError } = require('../services/workspaceScope');
+const { transaction } = require('../services/transactions');
 const { Op } = require('sequelize');
 router.use(verifyToken, async (req, res, next) => {
   try {
@@ -32,30 +34,51 @@ router.post('/', verifyToken, async (req, res) => {
   const ipAddress = req.ip || req.connection.remoteAddress;
 
   try {
-    const reqObj = await ActivityRequest.create({
-      id: arId,
-      title,
-      description,
-      category: category || 'Small Enhancement',
-      relatedTaskId,
-      relatedTaskTitle,
-      projectId,
-      estimatedHours: estimatedHours || 0,
-      requestedBy: req.user.id,
-      requestedByName: req.user.name,
-      requestedAt: new Date().toISOString(),
-      status: 'Pending',
-      convertedTaskId
-    });
+    const project = await requireProject(req.user, projectId);
+    const approvers = (await memberUsers(project.workspace_id))
+      .filter(user => ['manager', 'pmo'].includes(user.role) && user.id !== req.user.id);
+    const reqObj = await transaction(async tx => {
+      const created = await ActivityRequest.create({
+        id: arId,
+        title,
+        description,
+        category: category || 'Small Enhancement',
+        relatedTaskId,
+        relatedTaskTitle,
+        projectId,
+        estimatedHours: estimatedHours || 0,
+        requestedBy: req.user.id,
+        requestedByName: req.user.name,
+        requestedAt: new Date().toISOString(),
+        status: 'Pending',
+        convertedTaskId
+      }, { transaction: tx });
 
-    await AuditLog.create({
-      id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      timestamp: new Date().toISOString(),
-      userId: req.user.id,
-      actionType: 'ADD_ACTIVITY_REQUEST',
-      entity: `ActivityRequest (${arId})`,
-      detail: `Submitted activity request: "${title}" for project ${projectId}.`,
-      ipAddress
+      await AuditLog.create({
+        id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+        timestamp: new Date().toISOString(),
+        userId: req.user.id,
+        actionType: 'ADD_ACTIVITY_REQUEST',
+        entity: `ActivityRequest (${arId})`,
+        detail: `Submitted activity request: "${title}" for project ${projectId}.`,
+        ipAddress
+      }, { transaction: tx });
+
+      for (const approver of approvers) await Notification.create({
+        id: 'notif_' + randomUUID(),
+        type: 'task_update',
+        title: 'New Activity Request',
+        message: `${req.user.name} requested: "${title}"`,
+        projectId,
+        workspace_id: project.workspace_id,
+        recipientId: approver.id,
+        senderId: req.user.id,
+        senderName: req.user.name,
+        timestamp: new Date().toISOString(),
+        priority: 'Normal',
+        navigateTo: '/activity-requests'
+      }, { transaction: tx });
+      return created;
     });
 
     res.status(201).json(reqObj);

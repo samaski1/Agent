@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { 
   LayoutGrid, LayoutDashboard, FolderKanban, CheckSquare, Users, 
-  MessageSquare, GitMerge, ShieldAlert, AlertOctagon, Bell, 
+  MessageSquare, ShieldAlert, AlertOctagon, Bell,
   IndianRupee, FileSpreadsheet, Database, BookOpen, Sparkles,
   Settings, LogOut, ChevronLeft, ChevronRight, Bot, Calendar,
   BarChart3, Eye, Building2, UserCheck
@@ -72,8 +72,6 @@ export default function Sidebar() {
         { path: '/raid', label: 'RAID Register', icon: ShieldAlert },
         { path: '/governance', label: 'Change Control', icon: CheckSquare },
         { path: '/resources', label: 'Resources', icon: Users },
-        { path: '/dependencies', label: 'Dependencies', icon: GitMerge },
-        { path: '/risks', label: 'Risks', icon: ShieldAlert },
         { path: '/escalations', label: 'Escalations', icon: AlertOctagon, dot: openEscalationsCount > 0 ? '#ef4444' : null, badge: openEscalationsCount },
         { path: '/notifications', label: 'Notifications', icon: Bell, dot: unreadNotificationsCount > 0 ? '#86bc25' : null, badge: unreadNotificationsCount },
       ]

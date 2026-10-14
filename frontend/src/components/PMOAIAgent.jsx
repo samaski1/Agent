@@ -740,7 +740,7 @@ export default function PMOAIAgent({ embedded = false }) {
     const historyForAI = updatedMessages.filter(m => m.id !== 'welcome');
 
     const result = await callGeminiAgent(API_KEY, historyForAI, state, toolHandlers);
-    if (result.mode) {
+    if (result.mode === 'live' || result.mode === 'heuristic') {
       setAiEngineMode(result.mode);
     }
 

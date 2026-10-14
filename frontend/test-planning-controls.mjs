@@ -12,7 +12,7 @@ const runtime = globalThis[key] = { slots:[], refs:[], index:0, refIndex:0, role
 const query = runtime.query = { data:plan, workspaceId:'w', base:'/pmo/workspaces/w', loading:false, error:'', reload:async () => { runtime.calls.push(['refresh']); return runtime.refreshFail ? { success:false, error:'Offline refresh' } : {success:true}; } };
 runtime.send = async (method, path, body) => { runtime.calls.push([method,path,body]); if (runtime.mutation) await runtime.mutation; if (runtime.fail) throw new Error('Server refused save'); return {}; };
 runtime.dispatch = async action => { runtime.calls.push(['dispatch',action]); return {success:true}; };
-const server = await createServer({ server:{middlewareMode:true}, optimizeDeps:{ noDiscovery:true, entries:[], include:[] }, plugins:[{
+const server = await createServer({ cacheDir:'node_modules/.vite-tests/planning', server:{middlewareMode:true}, optimizeDeps:{ noDiscovery:true, entries:[], include:[] }, plugins:[{
   name:'planning-control-fixtures', enforce:'pre',
   transform(code, id) {
     if (id.replaceAll('\\','/').endsWith('/pages/Planning.jsx')) return code.replace("from 'react';", "from 'planning-test-hooks';");

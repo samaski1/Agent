@@ -1,4 +1,4 @@
-const { Op } = require('sequelize');
+const { Op, Transaction } = require('sequelize');
 const { randomUUID } = require('crypto');
 const models = require('../models/index');
 const { sequelize, Workspace, Project, Task, Milestone, Risk, Issue, Assumption, Dependency, ChangeRequest, BudgetAllocation, PmoAction, PmoActionEvent, PmoPolicy, PmoReport, Escalation, Notification, AuditLog } = models;
@@ -11,7 +11,7 @@ async function loadWorkspaceData(workspaceId, transaction) {
   const where = { projectId: { [Op.in]: projects.map(p => p.id) } };
   const [tasks, milestones, risks, issues, assumptions, changes, budgets, allEdges, users, escalations] = await Promise.all([
     Task.findAll({ where, transaction }), Milestone.findAll({ where, transaction }), Risk.findAll({ where, transaction }),
-    Issue.findAll({ where, transaction }), Assumption.findAll({ where, transaction }), ChangeRequest.findAll({ where, transaction }), BudgetAllocation.findAll({ where, transaction }), Dependency.findAll({ transaction }), memberUsers(workspaceId), Escalation.findAll({ where, transaction })
+    Issue.findAll({ where, transaction }), Assumption.findAll({ where, transaction }), ChangeRequest.findAll({ where, transaction }), BudgetAllocation.findAll({ where, transaction }), Dependency.findAll({ transaction }), memberUsers(workspaceId, transaction), Escalation.findAll({ where, transaction })
   ]);
   const ids = new Set(tasks.map(t => t.id));
   const plain = rows => rows.map(r => r.toJSON ? r.toJSON() : r);
@@ -59,7 +59,7 @@ async function event(action, type, note, now, transaction, userId = null, data =
 const { serialized } = require('./transactions');
 
 async function runWorkspaceCycle(workspaceId, now = new Date()) {
-  return serialized(() => sequelize.transaction(async transaction => {
+  return serialized(() => sequelize.transaction({ type: Transaction.TYPES.IMMEDIATE }, async transaction => {
     const workspace = await Workspace.findByPk(workspaceId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!workspace || workspace.status !== 'active') return { skipped: true };
     const [policy] = await PmoPolicy.findOrCreate({ where: { workspace_id: workspaceId }, transaction });
@@ -116,7 +116,7 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
 }
 
 async function createReport(workspaceId, userId = null, now = new Date(), automated = false) {
-  return serialized(() => sequelize.transaction(async transaction => {
+  return serialized(() => sequelize.transaction({ type: Transaction.TYPES.IMMEDIATE }, async transaction => {
     const workspace = await Workspace.findByPk(workspaceId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!workspace || workspace.status !== 'active') return null;
     const policy = await PmoPolicy.findByPk(workspaceId, { transaction });

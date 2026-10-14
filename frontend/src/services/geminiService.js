@@ -1,4 +1,4 @@
-import { runEnterpriseHeuristicEngine } from './pmoKnowledgeEngine.js';
+import { getGreetingReply, runEnterpriseHeuristicEngine } from './pmoKnowledgeEngine.js';
 
 // Deloitte Organisation AI Agent Orchestrator Integration
 // Multi-layered enterprise resilient architecture:
@@ -624,6 +624,16 @@ async function executeUpstreamRequest(url, headers, body, timeoutMs = 6500) {
 }
 
 export async function callGeminiAgent(apiKey, chatHistory, appState, toolHandlers) {
+  const latestUserMessage = Array.isArray(chatHistory)
+    ? [...chatHistory].reverse().find(message => message?.sender === 'user' || message?.role === 'user')
+    : null;
+  const greetingReply = latestUserMessage?.attachment
+    ? null
+    : getGreetingReply(latestUserMessage?.text || latestUserMessage?.content);
+  if (greetingReply) {
+    return { text: greetingReply, toolLogs: [], mode: 'local', isOffline: false };
+  }
+
   const effectiveApiKey = apiKey || 'backend-proxy';
 
   // Format context data

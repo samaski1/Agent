@@ -23,6 +23,9 @@ backend/db_fallback.json
 *.sqlite
 *.sqlite3
 *.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite.backup-*
 backend/database.sqlite
 
 # Scratch & Subagents

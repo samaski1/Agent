@@ -12,7 +12,7 @@ async function renderFor(role) {
     currentUser: { id: 'viewer', role, status: 'active' },
     activeWorkspaceId: 'w', tasks: [], taskCompletionHistory: []
   };
-  const server = await createServer({ server: { middlewareMode: true }, plugins: [{
+  const server = await createServer({ cacheDir: 'node_modules/.vite-tests/task-forecast', server: { middlewareMode: true }, plugins: [{
     name: 'task-forecast-context', enforce: 'pre',
     resolveId(source, importer) {
       if (importer?.replaceAll('\\', '/').endsWith('/components/CreateTaskModal.jsx') && source === '../context/AppContext') return '\0forecast-test-context';

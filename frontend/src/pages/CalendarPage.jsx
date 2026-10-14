@@ -4,7 +4,6 @@ import {
   Calendar as CalendarIcon, Video, RefreshCw, Plus, X, Info, User, Loader2,
   ChevronLeft, ChevronRight
 } from 'lucide-react';
-import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
 
 export default function CalendarPage() {
   const { state, dispatch } = useApp();
@@ -20,7 +19,6 @@ export default function CalendarPage() {
   const [isSyncing] = useState(false);
   const [selectedMeeting, setSelectedMeeting] = useState(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
 
   // Calendar view states
   const [viewMode, setViewMode] = useState('month'); // 'month' | 'week' | 'day'
@@ -952,13 +950,6 @@ export default function CalendarPage() {
         </div>
       )}
 
-      {/* OAuth Login Simulation Modal */}
-      <MicrosoftLoginModal 
-        isOpen={isAuthOpen} 
-        onClose={() => setIsAuthOpen(false)}
-        onAccept={(platform) => dispatch({ type: 'CONNECT_INTEGRATION', payload: platform })}
-        platform="both"
-      />
     </div>
   );
 }

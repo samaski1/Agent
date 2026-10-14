@@ -69,6 +69,17 @@ function formatLakhs(amount) {
   return formatRupees(amount, { unit: 'lakh' });
 }
 
+export function getGreetingReply(query) {
+  const normalized = String(query || '').toLowerCase().replace(/[’']/g, '').replace(/[?!.,]/g, '').replace(/\s+/g, ' ').trim();
+  if (/^(?:hi|hello|hey|namaste)(?: there)?$/.test(normalized)) {
+    return 'Hi! What can I help you with today?';
+  }
+  if (/^(?:(?:hi|hello|hey)(?: there)? )?(?:what can you do|how can you help(?: me)?|who are you|help)$/.test(normalized)) {
+    return 'I can help with project status, overdue tasks, risk scans, and status summaries. What would you like to do?';
+  }
+  return null;
+}
+
 /**
  * Main Autonomous PMO Knowledge Engine
  */
@@ -90,7 +101,21 @@ export async function runEnterpriseHeuristicEngine(chatHistory, appState, toolHa
   const attachment = lastUserMsg?.attachment || null;
   const q = rawQuery.toLowerCase();
 
-  const disclaimerBanner = `> 🛡️ **Enterprise Offline / Smart Heuristic Mode Active**\n> *Deloitte AI Gateway unreachable due to organizational network security boundaries. Report synthesized programmatically via Built-in PMO Knowledge Engine from live workspace state.*\n\n`;
+  const greetingReply = attachment ? null : getGreetingReply(rawQuery);
+  if (greetingReply) {
+    return { text: greetingReply, toolLogs, mode: 'heuristic', isOffline: true };
+  }
+
+  const normalizedQuestion = q.replace(/[’']/g, '').replace(/[?!.]/g, '').replace(/\s+/g, ' ').trim();
+  const asksCurrentDate = /^(?:(?:what is|whats|tell me|show me) )?(?:the )?(?:today|todays|current) date$|^(?:what date is it|what day is it|what day is today|(?:what is|whats) (?:the )?date(?: today)?)$/.test(normalizedQuestion);
+  if (asksCurrentDate) {
+    const date = new Date().toLocaleDateString('en-US', {
+      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+    });
+    return { text: `Today is **${date}**.`, toolLogs, mode: 'heuristic', isOffline: true };
+  }
+
+  const disclaimerBanner = `> **Local PMO mode**\n> *The AI gateway was unavailable for this reply. This response uses the workspace data currently loaded in the app.*\n\n`;
 
   // -------------------------------------------------------------------------
   // 1. MUTATION: UPDATE TASK STATUS & CLOSE TASK
@@ -1005,34 +1030,11 @@ export async function runEnterpriseHeuristicEngine(chatHistory, appState, toolHa
     };
   }
 
-  // -------------------------------------------------------------------------
-  // 17. GENERAL PMO GOVERNANCE & GREETING FALLBACK
-  // -------------------------------------------------------------------------
-  let markdown = disclaimerBanner;
-  markdown += `### Greetings! I am the Master PMO Orchestrator\n`;
-  markdown += `*Operating in High-Security Enterprise Isolated Mode*\n\n`;
-  markdown += `I have active programmatic command over your commercial banking portfolios and coordinate 8 specialized PMO disciplines:\n\n`;
-
-  markdown += `1. 📊 **Portfolio Analyst**: Real-time status audits, health scoring, and ML delay forecasting.\n`;
-  markdown += `2. 🛡️ **Risk Auditor**: Automated threat scans, risk registers, and RBI IT compliance checks.\n`;
-  markdown += `3. 👥 **Resource Planner**: Workload leveling, skill matching, and burnout prevention.\n`;
-  markdown += `4. ⏱️ **Task Optimizer**: Self-learning ETA predictions calibrated against historical sprint velocity.\n`;
-  markdown += `5. 💰 **Budget Comptroller**: Capital expenditure auditing and burn rate thresholds.\n`;
-  markdown += `6. ⚡ **Escalation Handler**: Blockade clearances and SLA governance.\n`;
-  markdown += `7. ⚙️ **Operations Coordinator**: Direct task mutations, task creation, and backlog updates.\n`;
-  markdown += `8. 📅 **Schedule Sync**: Outlook/Teams calendar integration and meeting coordination.\n\n`;
-
-  markdown += `### 💡 Suggested Actions to Try:\n`;
-  markdown += `- *"Run a portfolio risk scan and list flagged insights"*\n`;
-  markdown += `- *"Generate an async status summary"*\n`;
-  markdown += `- *"Show me the portfolio health metrics"*\n`;
-  markdown += `- *"List all overdue tasks in the portfolio"*\n`;
-  markdown += `- *"What is the status of IND-LMS?"*\n`;
-  markdown += `- *"Update task t2 status to Completed"*\n`;
-  markdown += `- *"Provide a resource capacity forecast"*\n`;
-
+  // Give a clear limitation for questions outside the built-in PMO commands.
   return {
-    text: markdown,
+    text: rawQuery
+      ? disclaimerBanner + 'I could not answer that question with the built-in PMO commands. Try asking for overdue tasks, a portfolio risk scan, or a status summary.'
+      : getGreetingReply('hi'),
     toolLogs,
     mode: 'heuristic',
     isOffline: true

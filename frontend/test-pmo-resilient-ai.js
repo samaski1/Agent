@@ -373,7 +373,7 @@ async function runAllTests() {
     const history = [{ sender: 'user', text: 'What is our portfolio budget status and burn rate?' }];
     const res = await runEnterpriseHeuristicEngine(history, mockState, mockToolHandlers);
     assert(res.text.includes('Budget Comptroller'), 'Expected budget comptroller title');
-    assert(res.text.includes('Lakhs'), 'Expected budget figures');
+    assert(/₹[\d,.]+ lakh/.test(res.text), 'Expected formatted budget figures in lakh');
     assert(res.toolLogs.some(l => l.toolName === 'get_budget_status'), 'Expected budget tool log');
   });
 
@@ -403,12 +403,33 @@ async function runAllTests() {
     assert(res.text.length > 50, 'Must produce meaningful response even with empty state');
   });
 
-  // 17. Test General PMO Governance & Greeting
-  await asyncTest('Heuristic Engine returns PMO capabilities overview on general greeting', async () => {
+  // 17. Test simple greeting and explicit capabilities request
+  await asyncTest('Heuristic Engine gives a short answer when asked what it can do', async () => {
     const history = [{ sender: 'user', text: 'Hello, what can you do?' }];
     const res = await runEnterpriseHeuristicEngine(history, mockState, mockToolHandlers);
-    assert(res.text.includes('Master PMO Orchestrator'), 'Expected orchestrator greeting');
-    assert(res.text.includes('Portfolio Analyst'), 'Expected specialist mention');
+    assert(res.text.includes('project status'), 'Expected a short capabilities answer');
+    assert(!res.text.includes('AI gateway'), 'A greeting must not show a gateway warning');
+  });
+
+  await asyncTest('Copilot replies to Hi immediately without invoking the AI fallback', async () => {
+    const res = await callGeminiAgent('backend-proxy', [{ sender: 'user', text: 'Hi' }], mockState, mockToolHandlers);
+    assert.strictEqual(res.text, 'Hi! What can I help you with today?');
+    assert.strictEqual(res.mode, 'local');
+    assert.strictEqual(res.isOffline, false);
+  });
+
+  await asyncTest('Heuristic Engine answers the current date instead of returning its introduction', async () => {
+    const before = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const res = await runEnterpriseHeuristicEngine([{ sender: 'user', text: 'what is todays date?' }], mockState, mockToolHandlers);
+    const after = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    assert([`Today is **${before}**.`, `Today is **${after}**.`].includes(res.text), 'Expected the current local date');
+    assert(!res.text.includes('Master PMO Orchestrator'), 'Date question must not return the generic introduction');
+  });
+
+  await asyncTest('Heuristic Engine explains unsupported questions instead of returning its introduction', async () => {
+    const res = await runEnterpriseHeuristicEngine([{ sender: 'user', text: 'Explain quantum entanglement' }], mockState, mockToolHandlers);
+    assert(res.text.includes('could not answer that question'), 'Expected a clear limitation');
+    assert(!res.text.includes('Master PMO Orchestrator'), 'Unsupported question must not return the generic introduction');
   });
 
   // 18. Test Page Navigation Intent with Absolute Path Schema
@@ -511,6 +532,12 @@ async function runAllTests() {
     assert(res.mode === 'heuristic', 'Must return heuristic mode');
     assert(res.isOffline === true, 'Must flag isOffline as true');
     assert(res.text.includes('Portfolio Risk Audit'), 'Must deliver full risk audit');
+  });
+
+  await asyncTest('callGeminiAgent answers a date question when the AI gateway fails', async () => {
+    const res = await callGeminiAgent('backend-proxy', [{ sender: 'user', text: "What is today's date?" }], mockState, mockToolHandlers);
+    assert(res.text.startsWith('Today is **'), 'Expected the date response from the fallback engine');
+    assert(!res.text.includes('Master PMO Orchestrator'), 'Must not return the generic introduction');
   });
 
   // 28. Test Multi-Layer Fallback: Pre-executed tools preservation on mid-loop failure

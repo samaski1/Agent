@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 // Reproduce PMO accessing an empty workspace where they are not an enrolled member.
 const currentUser = { id: 'pmo', name: 'PMO Account', role: 'PMO' };
 const state = { currentUser, users: [], projects: [], tasks: [], escalations: [], dailyPlanItems: [], activityRequests: [], meetings: [], integrations: {} };
-const server = await createServer({ server: { middlewareMode: true }, plugins: [{
+const server = await createServer({ cacheDir: 'node_modules/.vite-tests/daily-plan', server: { middlewareMode: true }, plugins: [{
   name: 'daily-plan-fixtures', enforce: 'pre',
   resolveId(source, importer) {
     if (!importer?.replaceAll('\\', '/').endsWith('/pages/DailyPlan.jsx')) return;

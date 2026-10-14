@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Search, Plus, X } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
@@ -11,6 +11,14 @@ export default function KnowledgeBase() {
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const [createOpen, setCreateOpen] = useState(false);
+  const [openArticle, setOpenArticle] = useState(null);
+  useEffect(() => { setOpenArticle(null); }, [state.activeWorkspaceId]);
+  useEffect(() => {
+    if (!openArticle) return;
+    const closeOnEscape = event => { if (event.key === 'Escape') setOpenArticle(null); };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [openArticle]);
   const [formData, setFormData] = useState({
     title: '',
     category: 'Technical',
@@ -222,6 +230,10 @@ export default function KnowledgeBase() {
               {article.preview}
             </span>
 
+            <button type="button" className="btn btn-ghost" onClick={() => setOpenArticle(article)}>
+              Read article
+            </button>
+
             {/* Tags & Views */}
             <div style={{ 
               display: 'flex', 
@@ -238,6 +250,24 @@ export default function KnowledgeBase() {
           </SpotlightCard>
         ))}
       </div>
+      {openArticle && (
+        <div className="modal-overlay" role="presentation" onClick={() => setOpenArticle(null)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label={openArticle.title}
+            style={{ width: '720px' }} onClick={event => event.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <span className="badge">{openArticle.category}</span>
+                <h2 className="modal-title" style={{ marginTop: '8px' }}>{openArticle.title}</h2>
+              </div>
+              <button type="button" className="btn btn-ghost btn-icon" aria-label="Close article"
+                onClick={() => setOpenArticle(null)}><X size={16} /></button>
+            </div>
+            <div className="modal-body" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>
+              {openArticle.content || openArticle.preview}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

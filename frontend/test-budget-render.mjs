@@ -12,7 +12,7 @@ const fixtures = { projects: [
   zero: { total: 0, spent: 0, monthlyBurn: 0, categories: {} },
   totalBudget: 15000000, totalSpent: 2500000, variance: 12500000
 }, users: [], currentUser: { id: 'pmo', role: 'PMO' } };
-const server = await createServer({ server: { middlewareMode: true }, plugins: [{
+const server = await createServer({ cacheDir: 'node_modules/.vite-tests/budget', server: { middlewareMode: true }, plugins: [{
   name: 'budget-render-fixtures', enforce: 'pre',
   resolveId(source, importer) {
     if (!importer?.replaceAll('\\', '/').match(/\/(pages\/Budget|components\/EditProjectModal)\.jsx$/)) return;
