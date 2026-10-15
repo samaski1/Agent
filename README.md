@@ -1,12 +1,12 @@
 # PMO Application
 
-React 19/Vite frontend and Express/Sequelize backend for project delivery, governance and automated PMO follow-up. Normal operation uses Supabase PostgreSQL; application records and uploaded attachment bytes are stored in the database. There is no local database fallback.
+React 19/Vite frontend and Express/Sequelize backend for project delivery, governance and automated PMO follow-up. The checked-in local configuration uses `backend/database.shared.sqlite`, a point-in-time copy of the PMO database. Set `USE_LOCAL_DB=false` with a valid `DATABASE_URL` to use PostgreSQL instead.
 
 See [PMO operating workflows](PMO_WORKFLOWS.md) for the action inbox, planning, RAID, change approvals, baselines, status reports and verification.
 
 ## Set up on your organization PC (Windows)
 
-Install Git and Node.js 22.12 or later. The PC must be able to reach GitHub, Microsoft's sign-in service and the configured Supabase PostgreSQL host. Clone the private repository with your authorized GitHub account, then run these commands in PowerShell:
+Install Git and Node.js 22.12 or later. The PC must be able to reach GitHub and Microsoft's sign-in service. PostgreSQL access is needed only if you switch from the included SQLite database. Clone the private repository with your authorized GitHub account, then run these commands in PowerShell:
 
 ```powershell
 git clone https://github.com/samaski1/Agent.git
@@ -18,7 +18,7 @@ npm.cmd ci --prefix frontend
 
 The private repository includes `backend/.env` and `frontend/.env`. Confirm both files exist after cloning. `backend/.env` contains the Supabase connection, the application session secret and the Microsoft confidential-client credential; only the backend reads those values. `frontend/.env` contains browser settings, including `VITE_API_URL=/api`. Do not copy the Microsoft client secret or `DATABASE_URL` into a `VITE_` variable. Limit access to the repository and to the organization PC accordingly.
 
-For the **current personal Microsoft preview**, keep the committed `backend/.env` values and sign in with the same eligible personal Microsoft account. Open **`http://localhost:5173/login`** exactly: the configured `APP_URL` and Web callback use `localhost`, not `127.0.0.1`. Leave `PORT=5099` and `USE_LOCAL_DB=false`. Both computers use the same Supabase database, so saved workspaces and tasks appear on either PC for accounts with access.
+For the **current personal Microsoft preview**, keep the committed `backend/.env` values and sign in with the same eligible personal Microsoft account. Open **`http://localhost:5173/login`** exactly: the configured `APP_URL` and Web callback use `localhost`, not `127.0.0.1`. Leave `PORT=5099`, `USE_LOCAL_DB=true` and `LOCAL_DB_PATH=database.shared.sqlite`. Each clone receives the committed snapshot; changes made on one PC do not sync to another PC through Git automatically.
 
 To sign in with an **organization work account**, first register a confidential **Web** app in the organization's Entra tenant and add `http://localhost:5173/auth/microsoft/callback` as its redirect URI. Then change these keys in `backend/.env` on the PC running the backend: `MICROSOFT_TENANT_ID`, `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` and `ALLOWED_EMAIL_DOMAIN`. Keep `APP_URL=http://localhost:5173` and `MICROSOFT_REDIRECT_URI=http://localhost:5173/auth/microsoft/callback` if you keep the documented ports and hostname. The personal preview registration will not authenticate the organization's work accounts. New work accounts must request access and be approved in the app. See [Microsoft sign-in setup](AZURE_SSO_SETUP_GUIDE.md) for registration details.
 
@@ -29,7 +29,7 @@ npm.cmd run auth:check --prefix backend
 npm.cmd run db:migrate --prefix backend
 ```
 
-Already-applied migrations are skipped. The database is shared; do not run seed or reset scripts on it. If the PC's network is IPv4-only and the configured direct Supabase connection cannot connect, use the project's **Session pooler** connection string from Supabase's Connect dialog for `DATABASE_URL`. Keep TLS verification enabled; see [Supabase connection options](https://supabase.com/docs/guides/database/connecting-to-postgres).
+Already-applied migrations are skipped. Do not run seed or reset scripts on the included database. If you switch to Supabase and the PC's network is IPv4-only, use the project's **Session pooler** connection string from Supabase's Connect dialog for `DATABASE_URL`. Keep TLS verification enabled; see [Supabase connection options](https://supabase.com/docs/guides/database/connecting-to-postgres).
 
 ### Run locally with frontend development updates
 
@@ -61,24 +61,25 @@ npm.cmd run db:migrate --prefix backend
 npm.cmd run build --prefix frontend
 ```
 
-Restart the backend after updating. `git pull` also updates the tracked environment files; compare any PC-specific credential or URL changes before pulling. Do not replace the shared Supabase connection with a local SQLite configuration.
+Restart the backend after updating. `git pull` also updates the tracked environment files and SQLite snapshots; compare any PC-specific credentials, URLs or local database changes before pulling.
 
 ## Database and configuration
 
-Preserve the organization's existing `DATABASE_URL`. Normal development configuration:
+The checked-in local configuration uses this SQLite snapshot:
 
 ```env
 PORT=5099
-USE_LOCAL_DB=false
+USE_LOCAL_DB=true
+LOCAL_DB_PATH=database.shared.sqlite
 NODE_ENV=development
 ENABLE_LOCAL_QUICK_LOGIN=true
 PMO_AUTOMATION_ENABLED=true
 PMO_SCAN_INTERVAL_MS=60000
 ```
 
-Normal application startup requires PostgreSQL and refuses an outdated or unavailable database. SQLite is reserved for isolated tests; a PostgreSQL failure never switches to a local database. The reviewed migration secures only this application's listed tables, enables RLS and removes browser API grants. The backend authorizes access through Express; the browser does not call Supabase tables directly.
+The backend uses SQLite only when `USE_LOCAL_DB=true`; a PostgreSQL failure never silently switches databases. To use PostgreSQL, set `USE_LOCAL_DB=false` and configure `DATABASE_URL`. The backend authorizes access through Express; the browser does not call database tables directly.
 
-A JWT secret of at least 32 characters is required. TLS certificate verification is enabled; the Supabase CA is included in `backend/certs`. Set `DB_SSL_CA_FILE` only when a different trusted CA is required. Uploads are private by default, limited to 10 MB, stored in PostgreSQL, and can be shared through an accessible project. Workspaces, projects, tasks, chat records and notification preferences also persist in PostgreSQL. Git contains the code and configuration; existing application data stays in Supabase.
+A JWT secret of at least 32 characters is required. TLS certificate verification is enabled for PostgreSQL; the Supabase CA is included in `backend/certs`. Set `DB_SSL_CA_FILE` only when a different trusted CA is required. Uploads are private by default, limited to 10 MB, stored in the configured database, and can be shared through an accessible project. The committed SQLite file is a snapshot, not a live multi-PC database.
 
 Production supports Microsoft sign-in and server-verified sessions; the existing password sign-in endpoint also remains available. Optional local quick access requires development mode, the explicit flag above, a loopback client and a trusted local host/origin; it uses the four existing database accounts. It is never enabled in production. The separate local access-admin portal is available at `http://localhost:5173/admin/login`; it creates a server-backed session only for the active designated access approver. New users submit an access request and that access admin approves their role. The authorized Supabase migrations are applied; see [audit fix status](AUDIT_FIXES.md) for verification and remaining credential rotation.
 
