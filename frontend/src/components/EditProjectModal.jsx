@@ -6,6 +6,7 @@ import TwoStepDeleteDialog from './TwoStepDeleteDialog';
 export default function EditProjectModal({ isOpen, onClose, onDeleted, project }) {
   const { state, dispatch } = useApp();
   const canEdit = ['pmo', 'manager'].includes(String(state.currentUser?.role || '').toLowerCase());
+  const canEditFinancials = String(state.currentUser?.role || '').toLowerCase() === 'manager';
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -53,7 +54,7 @@ export default function EditProjectModal({ isOpen, onClose, onDeleted, project }
     if (formData.progress === '' || !Number.isInteger(Number(formData.progress)) || Number(formData.progress) < 0 || Number(formData.progress) > 100) {
       setError('Project progress must be a whole percentage from 0 to 100.'); return;
     }
-    if ([formData.budget, formData.spent].some(value => value === '' || !Number.isSafeInteger(Number(value)) || Number(value) < 0)) {
+    if (canEditFinancials && [formData.budget, formData.spent].some(value => value === '' || !Number.isSafeInteger(Number(value)) || Number(value) < 0)) {
       setError('Budget and spent must be non-negative whole rupee amounts.');
       return;
     }
@@ -64,8 +65,7 @@ export default function EditProjectModal({ isOpen, onClose, onDeleted, project }
       description: formData.description,
       status: formData.status,
       priority: formData.priority,
-      budget: Number(formData.budget),
-      spent: Number(formData.spent),
+      ...(canEditFinancials ? { budget: Number(formData.budget), spent: Number(formData.spent) } : {}),
       progress: Number(formData.progress),
       startDate: formData.startDate,
       endDate: formData.endDate,
@@ -170,7 +170,7 @@ export default function EditProjectModal({ isOpen, onClose, onDeleted, project }
               </div>
             </div>
 
-            <div className="grid-2">
+            {canEditFinancials && <div className="grid-2">
               <div className="form-group">
                 <label className="form-label">Budget (₹)</label>
                 <input 
@@ -190,7 +190,7 @@ export default function EditProjectModal({ isOpen, onClose, onDeleted, project }
                 <label className="form-label">Spent (₹)</label>
                 <input type="number" className="form-input" required min="0" step="1" value={formData.spent} onChange={e => setFormData({ ...formData, spent: e.target.value })} />
               </div>
-            </div>
+            </div>}
 
             <div className="grid-2">
 

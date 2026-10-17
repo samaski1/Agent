@@ -73,8 +73,9 @@ async function main() {
     const captured = await m.Task.findByPk('a');
     check(captured.baselineDeadline === '2026-10-20' && captured.baselineStart === '2026-10-10', 'Task commitments persisted in baseline');
     check((await request(scope + '/baselines/p', 'POST', { note: 'Replacement' })).status === 409, 'Cannot replace original baseline');
-    check((await request('/tasks/a', 'PUT', { plannedStart: '2026-10-13', remainingHours: 12.5, deadline: '2026-10-22' })).status === 200, 'Task plan editor saves dates and fractional effort');
-    check((await m.Task.findByPk('a')).baselineDeadline === '2026-10-20', 'Changing current task target preserves original baseline');
+    check((await request('/tasks/a', 'PUT', { plannedStart: '2026-10-13', remainingHours: 12.5, deadline: '2026-10-22' })).status === 409, 'Direct edits cannot bypass a baselined task date approval');
+    check((await request('/tasks/a', 'PUT', { plannedStart: '2026-10-13', remainingHours: 12.5, deadline: '2026-10-20' })).status === 200, 'Task plan editor saves start date and fractional effort');
+    check((await m.Task.findByPk('a')).baselineDeadline === '2026-10-20', 'Original task baseline is preserved');
     check((await request('/tasks/a', 'PUT', { remainingHours: -1 })).status === 400, 'Invalid task effort rejected');
     const checkpoint = await request(scope + '/milestones', 'POST', { projectId: 'p', title: 'Acceptance', dueDate: '2026-10-22', taskIds: ['a'], status: 'Planned' });
     check(checkpoint.status === 201, 'Add milestone and link task');

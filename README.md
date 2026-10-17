@@ -18,7 +18,7 @@ npm.cmd ci --prefix frontend
 
 The private repository includes `backend/.env` and `frontend/.env`. Confirm both files exist after cloning. `backend/.env` contains the Supabase connection, the application session secret and the Microsoft confidential-client credential; only the backend reads those values. `frontend/.env` contains browser settings, including `VITE_API_URL=/api`. Do not copy the Microsoft client secret or `DATABASE_URL` into a `VITE_` variable. Limit access to the repository and to the organization PC accordingly.
 
-For the **current personal Microsoft preview**, keep the committed `backend/.env` values and sign in with the same eligible personal Microsoft account. Open **`http://localhost:5173/login`** exactly: the configured `APP_URL` and Web callback use `localhost`, not `127.0.0.1`. Leave `PORT=5099`, `USE_LOCAL_DB=true` and `LOCAL_DB_PATH=database.shared.sqlite`. Each clone receives the committed snapshot; changes made on one PC do not sync to another PC through Git automatically.
+For the **current personal Microsoft preview**, keep the committed `backend/.env` values and sign in with the same eligible personal Microsoft account. Open **`http://localhost:5173/login`** exactly: the configured `APP_URL` and Web callback use `localhost`, not `127.0.0.1`. Leave `PORT=5102`, `USE_LOCAL_DB=true` and `LOCAL_DB_PATH=database.shared.sqlite`. Each clone receives the committed snapshot; changes made on one PC do not sync to another PC through Git automatically.
 
 To sign in with an **organization work account**, first register a confidential **Web** app in the organization's Entra tenant and add `http://localhost:5173/auth/microsoft/callback` as its redirect URI. Then change these keys in `backend/.env` on the PC running the backend: `MICROSOFT_TENANT_ID`, `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` and `ALLOWED_EMAIL_DOMAIN`. Keep `APP_URL=http://localhost:5173` and `MICROSOFT_REDIRECT_URI=http://localhost:5173/auth/microsoft/callback` if you keep the documented ports and hostname. The personal preview registration will not authenticate the organization's work accounts. New work accounts must request access and be approved in the app. See [Microsoft sign-in setup](AZURE_SSO_SETUP_GUIDE.md) for registration details.
 
@@ -37,18 +37,18 @@ Already-applied migrations are skipped. Do not run seed or reset scripts on the 
 npm.cmd run dev
 ```
 
-Open [the development frontend](http://localhost:5173/login). Vite serves port 5173 and proxies `/auth`, `/api` and `/uploads` to the backend on port 5099. Keep the terminal running and run only one backend instance on that port. If port 5173 is occupied, stop the older Vite instance rather than letting Vite choose a new port: the Microsoft callback is registered for 5173.
+Open [the development frontend](http://localhost:5173/login). Vite serves port 5173 and proxies `/auth`, `/api` and `/uploads` to the backend on port 5102. The development backend watches source changes and reloads its routes automatically. Keep the terminal running and run only one backend instance on that port. If port 5173 is occupied, stop the older Vite instance rather than letting Vite choose a new port: the Microsoft callback is registered for 5173.
 
 ### Run the built app from one server
 
-For this mode, first register `http://localhost:5099/auth/microsoft/callback` as another **Web** redirect URI in Entra, then set `APP_URL=http://localhost:5099` and `MICROSOFT_REDIRECT_URI=http://localhost:5099/auth/microsoft/callback` in `backend/.env`:
+For this mode, first register `http://localhost:5102/auth/microsoft/callback` as another **Web** redirect URI in Entra, then set `APP_URL=http://localhost:5102` and `MICROSOFT_REDIRECT_URI=http://localhost:5102/auth/microsoft/callback` in `backend/.env`:
 
 ```powershell
 npm.cmd run build --prefix frontend
 npm.cmd start --prefix backend
 ```
 
-Open `http://localhost:5099/login`. Keep the backend terminal running. Build the frontend again after pulling frontend changes. For an organization-hosted deployment, use an HTTPS origin and register that exact HTTPS callback instead of a localhost URL.
+Open `http://localhost:5102/login`. Keep the backend terminal running. Build the frontend again after pulling frontend changes. For an organization-hosted deployment, use an HTTPS origin and register that exact HTTPS callback instead of a localhost URL.
 
 ### Update an existing checkout
 
@@ -68,7 +68,7 @@ Restart the backend after updating. `git pull` also updates the tracked environm
 The checked-in local configuration uses this SQLite snapshot:
 
 ```env
-PORT=5099
+PORT=5102
 USE_LOCAL_DB=true
 LOCAL_DB_PATH=database.shared.sqlite
 NODE_ENV=development
@@ -89,7 +89,7 @@ Core PMO workflows work without Microsoft Graph change-notification subscription
 
 ### Complete Microsoft sign-in setup
 
-Register a **Web** application in the organization's Microsoft Entra tenant. The backend uses authorization code flow with PKCE and a server-side client secret. Add the exact redirect URI for the origin users open in their browser. For Vite development at `http://localhost:5173`, register `http://localhost:5173/auth/microsoft/callback`; Vite proxies `/auth` to the backend. For the single-server build at `http://127.0.0.1:5099`, register `http://127.0.0.1:5099/auth/microsoft/callback` and set `APP_URL` to that origin. Use the same hostname throughout a sign-in attempt so the login transaction cookie reaches the callback. Production needs HTTPS.
+Register a **Web** application in the organization's Microsoft Entra tenant. The backend uses authorization code flow with PKCE and a server-side client secret. Add the exact redirect URI for the origin users open in their browser. For Vite development at `http://localhost:5173`, register `http://localhost:5173/auth/microsoft/callback`; Vite proxies `/auth` to the backend. For the single-server build at `http://127.0.0.1:5102`, register `http://127.0.0.1:5102/auth/microsoft/callback` and set `APP_URL` to that origin. Use the same hostname throughout a sign-in attempt so the login transaction cookie reaches the callback. Production needs HTTPS.
 
 Set these values in `backend/.env` (or server environment), using the actual app registration values:
 
@@ -108,14 +108,21 @@ The redirect must be registered as **Web**, not SPA, because the backend exchang
 
 - **Database connection or certificate error:** check network access and the configured database host/credentials. Keep TLS verification enabled. Startup will not create a replacement local database.
 - **Database schema is outdated:** run `npm run db:migrate --prefix backend`, then restart the backend.
-- **Port 5099 is occupied:** stop the previous backend instance before starting another one.
+- **Port 5102 is occupied:** stop the previous backend instance before starting another one.
 - **Not logged in:** sign in again to establish a server-verified session. Quick access requires development mode and a local browser connection.
 - **Project owner membership error:** select an active member of the current workspace, or leave the owner unassigned and assign them after membership is approved.
 - **Missing older attachment:** legacy attachment metadata may exist without the original file bytes. Re-upload the original file; metadata alone cannot restore it.
 
+## Project expenses
+
+Every work login has **Project Expenses** and a header action to raise a claim against an open project in an active workspace they belong to, including projects in Planning. Team members and PMO submit to the project's active manager; a project without one must have a manager assigned before submission. Manager claims go to Leadership to prevent self-approval; Leadership claims need a peer approver. PMO can set workspace policy and project T&E allocations from the expense page. Receipts are stored privately in the database and served only through scoped authenticated routes. Approved claims post once to a separate expense ledger; the Budget page and PMO reports include that ledger alongside recorded delivery spend.
+
+SQLite startup creates the expense schema and approval/audit triggers. For PostgreSQL, run `npm run db:migrate --prefix backend` before restarting the backend. Test the isolated expense workflow with `npm run test:expenses --prefix backend`.
+
 ## Verify
 
 ```sh
+npm run test:expenses --prefix backend
 npm run test:pmo --prefix backend
 npm run test:security --prefix backend
 npm run test:pmo --prefix frontend

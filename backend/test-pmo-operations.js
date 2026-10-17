@@ -74,7 +74,7 @@ async function main() {
     check((await m.Task.findByPk('t2')).status === 'To Do' && await m.TaskCompletionHistory.count() === 1, 'Failed completion rolls back task and history');
     await runWorkspaceCycle(w1.id, new Date());
     check(await m.PmoAction.count({ where: { workspace_id: w1.id, status: 'Resolved' } }) === 2, 'Cleared conditions close inbox actions automatically');
-    check(await m.Escalation.count({ where: { status: 'Resolved' } }) === 2, 'Related automated escalations close with their source');
+    check(await m.Escalation.count({ where: { status: 'Resolved' } }) === escCount, 'Related automated escalations close with their source');
     const dep = await request('/dependencies', 'POST', { fromTaskId: 't1', toTaskId: 't2' });
     check(dep.status === 201, 'Dependency link is saved');
     check((await request('/dependencies', 'POST', { fromTaskId: 't2', toTaskId: 't1' })).status === 400, 'Cycle creation is rejected');
@@ -97,7 +97,8 @@ async function main() {
     const changed = await m.Project.findByPk('p1');
     check(Number(changed.budget) === 1100 && changed.endDate === '2026-11-01' && changed.baselineEndDate === '2026-10-30', 'Approval applies target changes while preserving original baseline');
     check((await request('/change-requests/' + cr.data.id + '/approve', 'POST', { rationale: 'Retry approval' })).status === 409 && Number((await m.Project.findByPk('p1')).budget) === 1100, 'Approval cannot apply the same impact twice');
-    check((await request('/budget/p1', 'PUT', { spent: 250 }, 'pmo')).status === 200 && Number((await m.Project.findByPk('p1')).spent) === 250, 'Budget and report spending remain synchronized');
+    check((await request('/budget/p1', 'PUT', { spent: 250 }, 'pmo')).status === 403, 'PMO cannot change financial allocations');
+    check((await request('/budget/p1', 'PUT', { spent: 250 }, 'manager')).status === 200 && Number((await m.Project.findByPk('p1')).spent) === 250, 'Manager budget and report spending remain synchronized');
     const risk = await request('/risks', 'POST', { projectId: 'p1', title: 'Delivery dependency', probability: 1, impact: 1, ownerId: 'manager', mitigation: 'Track the dependency.', reviewDate: '2026-10-09' });
     check(risk.data.score === 10, 'Risk scores consistently use the 0–10 scale');
     check((await request('/projects/p1', 'PUT', { progress: 37 })).status === 200, 'Manager sets manual progress for reports');
@@ -108,6 +109,8 @@ async function main() {
     check(report.snapshot.projects.find(p => p.id === 'p1').progress === 37, 'New report uses manual project progress rather than task averages');
     const snapshot = JSON.stringify(report.snapshot);
     check(report.snapshot.totals.spent === 250 && report.snapshot.projects.every(p => p.id === 'p1'), 'Saved report reflects actual scoped delivery and spending');
+    const safeReports = await request(ws + '/reports');
+    check(typeof safeReports.data[0].generatedAt === 'string' && !JSON.stringify(safeReports.data).includes('"budget"') && !JSON.stringify(safeReports.data).includes('"spent"'), 'PMO report API keeps dates while removing finance fields');
     check((await createReport(w1.id, null, new Date(), true)).id === report.id, 'Weekly automation produces only one draft per week');
     await m.Project.update({ name: 'Changed later' }, { where: { id: 'p1' } });
     check(JSON.stringify((await m.PmoReport.findByPk(report.id)).snapshot) === snapshot, 'Saved report is stable after live project edits');
@@ -138,7 +141,8 @@ async function main() {
     check(zero.status === 201 && zero.data.estimatedHours === 0 && zero.data.taskType === 'QA' && zero.data.complexity === 'High', 'Task creation preserves supplied effort and classification');
     await Promise.all([runWorkspaceCycle(w1.id), request('/tasks/t2/progress', 'POST', { progress: 100, note: 'Tests passed and ready for acceptance.' }, 'employee')]);
     check((await m.Task.findByPk('t2')).status === 'Completed', '100% progress completes through the same transaction while automation runs');
-    check((await request(ws + '/milestones/' + milestone.data.id, 'PUT', { status: 'Completed', dueDate: '2026-10-21', completionEvidence: 'Sponsor accepted the verified release.' })).status === 200 && (await m.Milestone.findByPk(milestone.data.id)).baselineDueDate === '2026-10-20', 'Milestone acceptance preserves its initial baseline');
+    check((await request(ws + '/milestones/' + milestone.data.id, 'PUT', { status: 'Completed', dueDate: '2026-10-21', completionEvidence: 'Sponsor accepted the verified release.' })).status === 409, 'Baselined milestone date cannot change outside Change Control');
+    check((await request(ws + '/milestones/' + milestone.data.id, 'PUT', { status: 'Completed', completionEvidence: 'Sponsor accepted the verified release.' })).status === 200 && (await m.Milestone.findByPk(milestone.data.id)).baselineDueDate === '2026-10-20', 'Milestone acceptance preserves its initial baseline');
     const meeting = await request('/meetings', 'POST', { workspace_id: w1.id, subject: 'Delivery review', date: '2026-10-09', startTime: '10:00', endTime: '11:00', synced: true });
     check(meeting.status === 201 && meeting.data.workspace_id === w1.id && meeting.data.synced === false, 'Meetings are saved in the workspace without claiming external booking');
     check((await request('/meetings/' + meeting.data.id, 'PUT', { subject: 'tampered' }, 'outsider')).status === 404, 'Meeting mutation enforces workspace access');
@@ -150,13 +154,15 @@ async function main() {
     await m.PmoPolicy.create({ workspace_id: slaWs.id, reminderHours: 48, escalationHours: 72 });
     await runWorkspaceCycle(slaWs.id, now);
     await runWorkspaceCycle(slaWs.id, new Date(now.getTime() + 48 * 3600000));
-    const sla = await runWorkspaceCycle(slaWs.id, new Date(now.getTime() + 72 * 3600000));
-    check(sla.escalated === 1 && sla.reminded === 0, 'Escalation follows its own SLA even between reminder intervals');
+    const sla = await runWorkspaceCycle(slaWs.id, new Date(now.getTime() + 4 * 86400000));
+    check(sla.escalated === 1 && (await m.PmoAction.findOne({ where: { taskId: 'sla-task', rule: 'overdue' } })).escalationStage === 1, 'Day-five task reminder is recorded separately from routine follow-ups');
+    await runWorkspaceCycle(slaWs.id, new Date(now.getTime() + 6 * 86400000));
+    check((await m.PmoAction.findOne({ where: { taskId: 'sla-task', rule: 'overdue' } })).escalationStage === 2, 'Day-seven task escalation reaches the manager');
     const file = path.join(os.tmpdir(), 'pmo-restart-' + randomUUID() + '.sqlite');
     try {
       for (const phase of ['seed', 'verify']) {
         const child = spawnSync(process.execPath, [path.join(__dirname, 'test-pmo-restart.js'), phase], { env: { ...process.env, NODE_ENV: 'test', DATABASE_URL: '', PMO_TEST_DB_PATH: file }, encoding: 'utf8' });
-        check(child.status === 0, 'Persistent state survives an actual process restart: ' + phase + '\n' + child.stderr);
+        check(child.status === 0, 'Persistent state survives an actual process restart: ' + phase + '\n' + (child.error?.message || child.stderr || child.stdout || 'No child output'));
       }
     } finally { if (fs.existsSync(file)) fs.unlinkSync(file); }
     console.log('PASS: ' + assertions + ' PMO integration assertions.');

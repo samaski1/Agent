@@ -304,13 +304,16 @@ export function buildToolHandlers(state, dispatch, navigate) {
       };
     },
 
-    async update_task_status({ taskId, status }) {
+    async update_task_status({ taskId, status, reason }) {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return { error: `Task not found: ${taskId}` };
+      if (status !== task.status && ['Blocked', 'Paused', 'On Hold'].includes(status) && (typeof reason !== 'string' || reason.trim().length < 10 || reason.trim().length > 1000)) {
+        return { error: `Give a reason of 10 to 1000 characters before marking this task ${status}.` };
+      }
 
       await commit({
         type: 'UPDATE_TASK_STATUS',
-        payload: { id: taskId, status }
+        payload: { id: taskId, status, reason }
       });
 
       await commit({
@@ -326,14 +329,18 @@ export function buildToolHandlers(state, dispatch, navigate) {
       return { success: true, message: `Task "${task.title}" (${taskId}) status updated to "${status}".` };
     },
 
-    async update_task({ taskId, title, description, status, progress, priority, deadline, assigneeId, estimatedHours, loggedHours }) {
+    async update_task({ taskId, title, description, status, reason, progress, priority, deadline, assigneeId, estimatedHours, loggedHours }) {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return { error: `Task not found: ${taskId}` };
+      if (status !== task.status && ['Blocked', 'Paused', 'On Hold'].includes(status) && (typeof reason !== 'string' || reason.trim().length < 10 || reason.trim().length > 1000)) {
+        return { error: `Give a reason of 10 to 1000 characters before marking this task ${status}.` };
+      }
 
       const updates = {};
       if (title !== undefined) updates.title = title;
       if (description !== undefined) updates.description = description;
       if (status !== undefined) updates.status = status;
+      if (status !== task.status && ['Blocked', 'Paused', 'On Hold'].includes(status)) updates.delayReason = reason.trim();
       if (progress !== undefined) {
         const val = parseInt(progress);
         updates.progress = isNaN(val) ? task.progress : val;

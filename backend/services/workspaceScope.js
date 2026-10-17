@@ -34,7 +34,7 @@ async function requireProject(user, id, manage = false) {
 }
 async function memberUsers(workspaceId, transaction) {
   const members = await WorkspaceMember.findAll({ where: { workspace_id: workspaceId, status: 'active' }, transaction });
-  return User.findAll({ where: { id: { [Op.in]: members.map(m => m.user_id) } }, attributes: ['id', 'name', 'role', 'weeklyCapacityHours', 'unavailableDates', 'available', 'skills'], transaction });
+  return User.findAll({ where: { id: { [Op.in]: members.map(m => m.user_id) } }, attributes: ['id', 'name', 'role', 'status', 'weeklyCapacityHours', 'unavailableDates', 'available', 'skills'], transaction });
 }
 // Apply the same workspace boundary to existing project-domain routers. Authentication
 // is unchanged; list responses and direct reads/writes are scoped to accessible projects.
@@ -59,7 +59,7 @@ function domainScope(modelName) {
         if (normRole(req.user.role) === 'user') {
           const ownTask = modelName === 'Task' && entity?.assigneeId === req.user.id && !req.body?.assigneeId && !req.body?.projectId && req.method !== 'DELETE';
           if (!ownTask && modelName !== 'ActivityFeed') throw httpError(403, 'A Manager or PMO must change this delivery record.');
-          if (ownTask && Object.keys(req.body || {}).some(key => !['status', 'progress', 'note', 'loggedHours', 'remainingHours', 'delayReason', 'progressNotes'].includes(key))) throw httpError(403, 'Task owners can update progress, effort and blockers.');
+          if (ownTask && Object.keys(req.body || {}).some(key => !['status', 'progress', 'note', 'loggedHours', 'remainingHours', 'delayReason', 'blocked_cause', 'progressNotes'].includes(key))) throw httpError(403, 'Task owners can update progress, effort and blockers.');
         }
       }
       if (projectId && !ids.has(projectId)) throw httpError(403, 'Project is outside your accessible workspaces.');

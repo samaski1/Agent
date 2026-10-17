@@ -2,10 +2,15 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
+import fs from 'fs'
 import { fileURLToPath } from 'url'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+const backendEnvPath = path.resolve(__dirname, '../backend/.env')
+const backendEnv = fs.existsSync(backendEnvPath) ? fs.readFileSync(backendEnvPath, 'utf8') : ''
+const backendPort = backendEnv.match(/^PORT=(\d+)[ \t]*$/m)?.[1] || '5102'
+const backendTarget = process.env.PMO_BACKEND_URL || `http://127.0.0.1:${backendPort}`
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -18,7 +23,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/auth': {
-        target: 'http://127.0.0.1:5099',
+        target: backendTarget,
         changeOrigin: true,
         secure: false,
         configure: (proxy) => {
@@ -34,7 +39,7 @@ export default defineConfig({
         }
       },
       '/api': {
-        target: 'http://127.0.0.1:5099',
+        target: backendTarget,
         changeOrigin: true,
         secure: false,
         configure: (proxy) => {
@@ -50,7 +55,7 @@ export default defineConfig({
         }
       },
       '/uploads': {
-        target: 'http://127.0.0.1:5099',
+        target: backendTarget,
         changeOrigin: true,
         secure: false,
         configure: (proxy) => {

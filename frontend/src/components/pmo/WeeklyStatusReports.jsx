@@ -1,14 +1,11 @@
-import { formatRupees } from '../../utils/currency.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
-import { ENABLE_FINANCIAL_METRICS } from '../../config/features';
 import { useWorkspaceData, WorkspaceRequired, PmoError, PmoLoading, Badge, Metric, DateTime } from './PmoUI';
 
-function reportText(report, focus, financials) {
+function reportText(report, focus) {
   const s = report.snapshot;
   const lines = ['# ' + s.workspace.name + ' — Weekly PMO Status', '', 'Period: ' + report.periodStart + ' to ' + report.periodEnd, 'Snapshot: ' + s.asOf, 'Review: ' + report.status, '', focus ? 'Discussion focus: ' + focus : '', '## Delivery', '', ...s.projects.map(p => '- ' + p.code + ': ' + p.health + ', progress ' + p.progress + '%, forecast ' + (p.forecastFinish || 'Needs planning inputs') + ', baseline ' + (p.baselineEndDate || 'Not captured') + (p.progressChange == null ? '' : ', progress change ' + p.progressChange + ' points') + '. ' + p.healthReasons.join('; ')), '', '## Milestones', '', ...s.milestones.map(m => '- ' + m.title + ': ' + (m.dueDate || 'No due date') + ', ' + m.status), '', '## Risks', '', ...s.risks.map(r => '- ' + r.title + ': score ' + r.score + '/10, mitigation: ' + (r.mitigation || 'Missing')), '', '## Actions and decisions', '', ...s.actions.map(a => '- ' + a.title + ': ' + a.nextAction + ' Owner: ' + (a.ownerId || 'Unassigned') + '. Source: ' + a.sourceType + ' ' + a.sourceId), ...s.decisions.map(d => '- Decision: ' + d.title + ', authority: ' + d.authorityLevelRequired + ', due: ' + (d.reviewDueDate || 'Not recorded')), '', '## Planning assumptions', s.assumptions];
-  if (financials) lines.push('', '## Financial position', 'Approved budget: ' + formatRupees(s.totals.budget), 'Recorded spend: ' + formatRupees(s.totals.spent));
   if (report.reviewNote) lines.push('', 'Review note: ' + report.reviewNote, 'Signed off by: ' + report.signedOffBy, 'Signed off at: ' + report.signedOffAt);
   return lines.filter(line => line !== null).join('\n');
 }
@@ -32,7 +29,7 @@ export default function WeeklyStatusReports({ board = false }) {
     finally { setBusy(false); }
   };
   const exportReport = format => {
-    const value = format === 'json' ? JSON.stringify(report, null, 2) : reportText(report, focus, ENABLE_FINANCIAL_METRICS);
+    const value = format === 'json' ? JSON.stringify(report, null, 2) : reportText(report, focus);
     const url = URL.createObjectURL(new Blob([value], { type: format === 'json' ? 'application/json' : 'text/markdown;charset=utf-8' }));
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'PMO_Status_' + report.periodStart + '.' + format; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -50,7 +47,6 @@ export default function WeeklyStatusReports({ board = false }) {
       <div className="pmo-card"><h2>Risks ranked by recorded severity</h2>{snapshot.risks.length ? <ul className="pmo-events">{snapshot.risks.map(r => <li key={r.id}><strong>{r.title}</strong> · {r.score}/10 · {r.mitigation || 'Mitigation missing'} · Owner {r.ownerId || 'not assigned'}</li>)}</ul> : <p className="pmo-muted">No open risks recorded.</p>}</div>
       <div className="pmo-card"><h2>Decisions needed</h2>{snapshot.decisions.length ? <ul className="pmo-events">{snapshot.decisions.map(d => <li key={d.id}><Link to="/governance">{d.title}</Link> · {d.authorityLevelRequired} approval · Due {d.reviewDueDate || 'not recorded'}</li>)}</ul> : <p className="pmo-muted">No pending change decisions.</p>}</div>
       <div className="pmo-card"><h2>Follow-up actions and source evidence</h2>{snapshot.actions.length ? <ul className="pmo-events">{snapshot.actions.map(a => <li key={a.id}><Link to="/pmo-actions">{a.title}</Link> · Owner {a.ownerId || 'unassigned'} · {a.status}<br />{a.nextAction}<br /><small>Source: {a.sourceType} {a.sourceId} · Recorded {a.evidence.sourceUpdatedAt ? new Date(a.evidence.sourceUpdatedAt).toLocaleString('en-IN') : 'date unavailable'}</small></li>)}</ul> : <p className="pmo-muted">No active follow-up actions.</p>}</div>
-      {ENABLE_FINANCIAL_METRICS && <div className="pmo-grid"><Metric label="Recorded approved budget (₹)" value={formatRupees(snapshot.totals.budget)} /><Metric label="Recorded spend (₹)" value={formatRupees(snapshot.totals.spent)} /></div>}
       <div className="pmo-card"><h2>Planning assumptions</h2><p className="pmo-muted">{snapshot.assumptions}</p><p className="pmo-muted">Missing dates or owners are shown as missing inputs. RAG reflects recorded delivery exceptions; it is not a calibrated statistical prediction.</p></div>
       <div className="pmo-card">{report.status === 'Approved' ? <><h2>Review recorded</h2><p>{report.reviewNote}</p><p className="pmo-muted">Signed off by {report.signedOffBy} · <DateTime value={report.signedOffAt} /></p></> : <form className="pmo-no-print" onSubmit={e => { e.preventDefault(); void perform(() => api.post(query.base + '/reports/' + report.id + '/sign-off', { note: reviewNote })); }}><h2>Review and sign off</h2><textarea aria-label="Report review note" required maxLength={4000} value={reviewNote} onChange={e => setReviewNote(e.target.value)} placeholder="Record your review and decisions for this reporting period." /><button className="btn btn-primary" disabled={busy || !reviewNote.trim()}>Sign off this snapshot</button></form>}</div>
     </div>}

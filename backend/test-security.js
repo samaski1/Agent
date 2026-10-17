@@ -177,6 +177,8 @@ async function main() {
     const pmoOwnedProject = await request('/api/projects', 'POST', { name: 'PMO owned', workspace_id: workspace.id, pmoId: 'pmo' }, 'pmo');
     check(pmoOwnedProject.status === 201 && pmoOwnedProject.data.pmoId === 'pmo', 'A PMO may explicitly claim project ownership');
     check(!!await m.WorkspaceMember.findOne({ where: { workspace_id: workspace.id, user_id: 'pmo', status: 'active' } }), 'Claiming PMO ownership enrolls the PMO in the workspace');
+    check((await request('/api/projects', 'GET', undefined, 'pmo')).data.every(project => !Object.hasOwn(project, 'budget') && !Object.hasOwn(project, 'spent')), 'PMO project responses omit financial fields');
+    check((await request('/api/budget', 'GET', undefined, 'pmo')).status === 403, 'PMO cannot read the budget API');
     check((await request('/api/projects', 'POST', { name: 'Invalid owner', workspace_id: workspace.id, managerId: 'outsider' }, 'pmo')).status === 400, 'Other nonmember project assignments still fail validation');
     await m.Project.update({ managerId: 'manager' }, { where: { id: 'delivery' } });
     const budgetSave = await request('/api/budget/delivery', 'PUT', { total: 1000, spent: 200, monthlyBurn: 50, categories: { development: 1000 } });
@@ -184,15 +186,16 @@ async function main() {
     check(Number((await m.Project.findByPk('delivery')).spent) === 200, 'Budget updates synchronize recorded project spend');
     check((await request('/api/budget/delivery', 'PUT', { spent: 300 }, 'peer')).status === 403, 'A peer manager cannot change another managers budget');
     check((await request('/api/budget/delivery', 'PUT', { monthlyBurn: -1 })).status === 400, 'Negative monthly burn is rejected');
-    check((await request('/api/budget/delivery', 'PUT', { projectId: 'private' }, 'pmo')).status === 400, 'Budget updates cannot replace project identity');
+    check((await request('/api/budget/delivery', 'PUT', { spent: 300 }, 'pmo')).status === 403, 'PMO cannot change financial records');
+    check([400, 403].includes((await request('/api/budget/delivery', 'PUT', { projectId: 'private' }, 'manager')).status), 'Budget updates cannot replace project identity');
     await m.Project.update({ baselineCapturedAt: new Date() }, { where: { id: 'delivery' } });
-    check((await request('/api/budget/delivery', 'PUT', { total: 1200 }, 'pmo')).status === 409, 'Approved budget increases require Change Control');
-    check((await request('/api/budget/delivery', 'PUT', { spent: 300 }, 'pmo')).status === 200, 'Baseline protection still allows recording actual spend');
+    check((await request('/api/budget/delivery', 'PUT', { total: 1200 }, 'manager')).status === 409, 'Approved budget increases require Change Control');
+    check((await request('/api/budget/delivery', 'PUT', { spent: 300 }, 'manager')).status === 200, 'Baseline protection still allows recording actual spend');
     check((await request('/api/projects/delivery', 'PUT', { spent: 400 })).status === 200, 'Project editing can save spent independently of its approved budget');
     check(Number((await m.BudgetAllocation.findOne({ where: { projectId: 'delivery' } })).spent) === 400, 'Project spent is synchronized back to its ledger');
     const originalBudgetAudit = m.AuditLog.create;
     m.AuditLog.create = async () => { throw new Error('Simulated budget audit failure'); };
-    try { check((await request('/api/budget/delivery', 'PUT', { spent: 500 }, 'pmo')).status === 500, 'An audit failure rejects the budget save'); }
+    try { check((await request('/api/budget/delivery', 'PUT', { spent: 500 }, 'manager')).status === 500, 'An audit failure rejects the budget save'); }
     finally { m.AuditLog.create = originalBudgetAudit; }
     check(Number((await m.Project.findByPk('delivery')).spent) === 400 && Number((await m.BudgetAllocation.findOne({ where: { projectId: 'delivery' } })).spent) === 400, 'Failed saves roll back both project and ledger spend');
     check((await request('/api/projects/delivery', 'PUT', { progress: 35 }, 'pmo')).status === 200, 'PMO can manually set project progress');

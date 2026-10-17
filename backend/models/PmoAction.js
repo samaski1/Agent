@@ -17,6 +17,8 @@ module.exports = sequelize.define('PmoAction', {
   evidence: { type: DataTypes.JSON, defaultValue: {} },
   status: { type: DataTypes.STRING, defaultValue: 'Open' },
   generation: { type: DataTypes.INTEGER, defaultValue: 1 },
+  escalationStage: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  stageChangedAt: DataTypes.DATE,
   firstDetectedAt: { type: DataTypes.DATE, allowNull: false },
   lastDetectedAt: DataTypes.DATE,
   nextFollowUpAt: DataTypes.DATE,

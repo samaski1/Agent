@@ -5,6 +5,8 @@ import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import AIAdvisorPanel from './components/AIAdvisorPanel';
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const PMOOperationalDashboard = lazy(() => import('./pages/PMOOperationalDashboard'));
+const PMOOperationalAnalytics = lazy(() => import('./pages/PMOOperationalAnalytics'));
 const Analytics = lazy(() => import('./pages/Analytics'));
 const Projects = lazy(() => import('./pages/Projects'));
 const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
@@ -16,6 +18,7 @@ const Risks = lazy(() => import('./pages/Risks'));
 const Escalations = lazy(() => import('./pages/Escalations'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const Budget = lazy(() => import('./pages/Budget'));
+const Expenses = lazy(() => import('./pages/Expenses'));
 const Reports = lazy(() => import('./pages/Reports'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
 const KnowledgeBase = lazy(() => import('./pages/KnowledgeBase'));
@@ -339,6 +342,7 @@ function AppContent() {
         <div className="content-area">
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/dashboard/pmo" element={<RouteGuard allowedRoles={['PMO']}><PMOOperationalDashboard /></RouteGuard>} />
             <Route path="/pmo-actions" element={<PMOActionInbox />} />
             <Route path="/planning" element={<RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}><Planning /></RouteGuard>} />
             <Route path="/raid" element={<RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}><RAIDRegister /></RouteGuard>} />
@@ -359,14 +363,14 @@ function AppContent() {
             <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettings />} />
 
             <Route path="/analytics" element={
-              <RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}>
-                <Analytics />
+              <RouteGuard allowedRoles={['Manager', 'Leadership', 'PMO']}>
+                {String(currentUser.role).toLowerCase() === 'pmo' ? <PMOOperationalAnalytics /> : <Analytics />}
               </RouteGuard>
             } />
             <Route path="/projects" element={<Projects />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="/tasks" element={
-              <RouteGuard allowedRoles={['Team Member', 'Manager', 'PMO']}>
+              <RouteGuard allowedRoles={['Team Member', 'Manager', 'PMO', 'Leadership']}>
                 <Tasks />
               </RouteGuard>
             } />
@@ -396,8 +400,9 @@ function AppContent() {
               </RouteGuard>
             } />
             <Route path="/notifications" element={<Notifications />} />
+            <Route path="/expenses" element={<Expenses />} />
             <Route path="/budget" element={
-              <RouteGuard allowedRoles={['PMO', 'Leadership', 'Manager']}>
+              <RouteGuard allowedRoles={['Leadership', 'Manager']}>
                 <Budget />
               </RouteGuard>
             } />

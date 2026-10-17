@@ -4,6 +4,8 @@ const sequelize = require('../config/database');
 const ChangeRequest = sequelize.define('ChangeRequest', {
   reviewDueDate: DataTypes.STRING,
   proposedEndDate: DataTypes.STRING,
+  linkedDelayReportId: { type: DataTypes.UUID, allowNull: true },
+  milestoneChanges: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
   id: {
     type: DataTypes.STRING,
     primaryKey: true,

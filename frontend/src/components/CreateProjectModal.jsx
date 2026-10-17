@@ -69,8 +69,7 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
         health: 'On Track',
         priority: formData.priority,
         progress: 0,
-        budget: formData.budget === '' ? 0 : Number(formData.budget),
-        spent: 0,
+        ...(!currentUserIsPmo ? { budget: formData.budget === '' ? 0 : Number(formData.budget), spent: 0 } : {}),
         startDate: formData.startDate,
         endDate: formData.endDate,
         managerId,
@@ -209,7 +208,7 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
                 </select>
               </div>
               
-              <div className="form-group">
+              {!currentUserIsPmo && <div className="form-group">
                 <label className="form-label">Budget (₹)</label>
                 <input 
                   type="number" 
@@ -219,7 +218,7 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
                   onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
                   placeholder="e.g. 5000000"
                 />
-              </div>
+              </div>}
             </div>
 
             <div className="grid-2">

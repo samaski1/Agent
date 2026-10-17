@@ -30,6 +30,7 @@ export default function ProjectDetail() {
   const detailModalOpen = !!activeTaskId;
 
   const canEdit = ['pmo', 'manager'].includes(String(currentUser?.role || '').toLowerCase());
+  const canViewFinancials = ['manager', 'leadership'].includes(String(currentUser?.role || '').toLowerCase());
 
   const projectTasks = useMemo(() => {
     return project ? tasks.filter(t => t.projectId === project.id) : [];
@@ -120,6 +121,7 @@ export default function ProjectDetail() {
       <div className="tabs-container">
         <div className="tabs">
           {['Overview', 'Tasks', 'Milestones', 'Risks', 'Budget', 'Team'].filter(tab => {
+            if (tab === 'Budget' && !canViewFinancials) return false;
             if (state.currentUser?.role === 'user') {
               return tab !== 'Budget' && tab !== 'Risks';
             }
@@ -342,7 +344,7 @@ export default function ProjectDetail() {
         </div>
       )}
 
-      {activeTab === 'Budget' && projectBudget && (
+      {activeTab === 'Budget' && canViewFinancials && projectBudget && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="card-title">Budget Allocation vs Outlay</span>{canEdit && <button className="btn" onClick={() => setEditModalOpen(true)}>Edit spent</button>}</div>

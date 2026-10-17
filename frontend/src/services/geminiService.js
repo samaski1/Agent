@@ -168,7 +168,8 @@ export const AGENT_TOOLS = [
         type: 'object',
         properties: {
           taskId: { type: 'string', description: 'The task ID to update (e.g., t3).' },
-          status: { type: 'string', enum: ['To Do', 'In Progress', 'Blocked', 'Review', 'Completed'], description: 'The new status.' }
+          status: { type: 'string', enum: ['To Do', 'In Progress', 'Blocked', 'Paused', 'On Hold', 'Review', 'Completed'], description: 'The new status.' },
+          reason: { type: 'string', description: 'Required when changing status to Blocked, Paused or On Hold; explain why in 10 to 1000 characters.' }
         },
         required: ['taskId', 'status']
       }
@@ -185,7 +186,8 @@ export const AGENT_TOOLS = [
           taskId: { type: 'string', description: 'The task ID to update (e.g., t2).' },
           title: { type: 'string', description: 'Optional new title.' },
           description: { type: 'string', description: 'Optional new description.' },
-          status: { type: 'string', enum: ['To Do', 'In Progress', 'Blocked', 'Review', 'Completed'], description: 'Optional new status.' },
+          status: { type: 'string', enum: ['To Do', 'In Progress', 'Blocked', 'Paused', 'On Hold', 'Review', 'Completed'], description: 'Optional new status.' },
+          reason: { type: 'string', description: 'Required when changing status to Blocked, Paused or On Hold; explain why in 10 to 1000 characters.' },
           progress: { type: 'integer', description: 'Optional progress percentage (0 to 100).' },
           priority: { type: 'string', enum: ['Critical', 'High', 'Medium', 'Low'], description: 'Optional new priority level.' },
           deadline: { type: 'string', description: 'Optional new due date in YYYY-MM-DD format.' },

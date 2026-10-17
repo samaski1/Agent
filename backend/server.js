@@ -34,6 +34,7 @@ let dataRevision = 0;
 app.use('/api', (req, res, next) => {
   const isDataWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)
     && req.path !== '/logs'
+    && req.path !== '/predict-eta'
     && !req.path.startsWith('/auth/')
     && !req.path.startsWith('/ai/');
   if (isDataWrite) {
@@ -764,6 +765,7 @@ function mountRoutes() {
   app.use('/api/users', usersRoutes);
   app.use('/api/projects', projectsRoutes);
   app.use('/api/tasks', tasksRoutes);
+  app.use('/api/task-delay-reports', require('./routes/task-delay-reports'));
   app.use('/api/time-entries', require('./routes/time-entries'));
   app.use('/api', require('./routes/task-catalog'));
   app.use('/api/dependencies', dependenciesRoutes);
@@ -771,6 +773,7 @@ function mountRoutes() {
   app.use('/api/escalations', escalationsRoutes);
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/budget', budgetRoutes);
+  app.use('/api/expenses', require('./routes/expenses'));
   app.use('/api/audit-logs', auditLogsRoutes);
   app.use('/api/knowledge-base', knowledgeBaseRoutes);
   app.use('/api/vendors', vendorsRoutes);
@@ -796,6 +799,7 @@ function mountRoutes() {
   app.use('/api/account-requests', require('./routes/account-requests'));
   app.use('/api/access-request', require('./routes/access-request'));
   app.use('/api/sign-up', require('./routes/sign-up'));
+  app.use('/api/pmo', require('./routes/pmo-dashboard'));
   app.use('/api/pmo', require('./routes/pmo'));
 
   // GET /api/me returns the current user's app profile. Never returns decision_reason or request_note.
@@ -869,6 +873,8 @@ async function initDatabase() {
 
   if (dialect === 'sqlite') {
     await sequelize.sync();
+    await require('./migrations/20261020_expenses').up(sequelize);
+    await require('./migrations/20261022_pmo_dashboard').up(sequelize);
     if (await User.count() === 0) await require('./seeders/seed').seedDatabase({ force: false });
   } else {
     const drift = await require('./services/schema').schemaDrift();
@@ -878,7 +884,7 @@ async function initDatabase() {
   return true;
 }
 
-// Start listening with automatic port fallback if port is in use
+// Listen on the configured backend port; keep the Vite proxy on the same port.
 function startServer(portToTry) {
   const server = app.listen(portToTry, process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1', () => {
     console.log(`[Server] Backend microservice running on port ${portToTry} (http://127.0.0.1:${portToTry})`);

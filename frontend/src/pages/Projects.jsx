@@ -250,7 +250,7 @@ export default function Projects() {
       ) : (
         <div className="grid-2">
           {filteredProjects.map(p => {
-            const spentPct = Math.round((p.spent / p.budget) * 100);
+            const spentPct = p.budget ? Math.round((p.spent / p.budget) * 100) : 0;
             return (
               <SpotlightCard 
                 key={p.id} 
@@ -322,7 +322,7 @@ export default function Projects() {
                   <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <Calendar size={12} /> {p.endDate}
                   </span>
-                  {ENABLE_FINANCIAL_METRICS ? (
+                  {ENABLE_FINANCIAL_METRICS && ['manager', 'leadership'].includes(currentUser?.role) ? (
                     <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                       <IndianRupee size={12} /> {formatRupees(p.spent, { unit: 'lakh' })} spent ({spentPct}%)
                     </span>

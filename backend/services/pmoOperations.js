@@ -1,7 +1,7 @@
 const { Op, Transaction } = require('sequelize');
 const { randomUUID } = require('crypto');
 const models = require('../models/index');
-const { sequelize, Workspace, Project, Task, Milestone, Risk, Issue, Assumption, Dependency, ChangeRequest, BudgetAllocation, PmoAction, PmoActionEvent, PmoPolicy, PmoReport, Escalation, Notification, AuditLog } = models;
+const { sequelize, Workspace, Project, Task, Milestone, Risk, Issue, Assumption, Dependency, ChangeRequest, BudgetAllocation, ExpenseBudget, PmoAction, PmoActionEvent, PmoPolicy, PmoReport, Escalation, Notification, AuditLog, OrgLeave, TaskReviewEvent } = models;
 const { dateKey, addDays, weekStart, complete, DAY } = require('./pmoDates');
 const { memberUsers } = require('./workspaceScope');
 const { buildPlan } = require('./pmoPlanning');
@@ -9,13 +9,13 @@ const { buildPlan } = require('./pmoPlanning');
 async function loadWorkspaceData(workspaceId, transaction) {
   const projects = await Project.findAll({ where: { workspace_id: workspaceId }, transaction });
   const where = { projectId: { [Op.in]: projects.map(p => p.id) } };
-  const [tasks, milestones, risks, issues, assumptions, changes, budgets, allEdges, users, escalations] = await Promise.all([
+  const [tasks, milestones, risks, issues, assumptions, changes, budgets, expenseBudgets, allEdges, users, escalations] = await Promise.all([
     Task.findAll({ where, transaction }), Milestone.findAll({ where, transaction }), Risk.findAll({ where, transaction }),
-    Issue.findAll({ where, transaction }), Assumption.findAll({ where, transaction }), ChangeRequest.findAll({ where, transaction }), BudgetAllocation.findAll({ where, transaction }), Dependency.findAll({ transaction }), memberUsers(workspaceId, transaction), Escalation.findAll({ where, transaction })
+    Issue.findAll({ where, transaction }), Assumption.findAll({ where, transaction }), ChangeRequest.findAll({ where, transaction }), BudgetAllocation.findAll({ where, transaction }), ExpenseBudget.findAll({ where: { projectId: { [Op.in]: projects.map(p => p.id) } }, transaction }), Dependency.findAll({ transaction }), memberUsers(workspaceId, transaction), Escalation.findAll({ where, transaction })
   ]);
   const ids = new Set(tasks.map(t => t.id));
   const plain = rows => rows.map(r => r.toJSON ? r.toJSON() : r);
-  return { projects: plain(projects), tasks: plain(tasks), milestones: plain(milestones), risks: plain(risks), issues: plain(issues), assumptions: plain(assumptions), changes: plain(changes), budgets: plain(budgets), dependencies: plain(allEdges.filter(d => ids.has(d.toTaskId))), users: plain(users), escalations: plain(escalations) };
+  return { projects: plain(projects), tasks: plain(tasks), milestones: plain(milestones), risks: plain(risks), issues: plain(issues), assumptions: plain(assumptions), changes: plain(changes), budgets: plain(budgets), expenseBudgets: plain(expenseBudgets), dependencies: plain(allEdges.filter(d => ids.has(d.toTaskId))), users: plain(users), escalations: plain(escalations) };
 }
 
 function detectActions(data, policy, now = new Date(), workspace) {
@@ -65,6 +65,18 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
     const [policy] = await PmoPolicy.findOrCreate({ where: { workspace_id: workspaceId }, transaction });
     if (!policy.enabled) return { skipped: true, reason: 'Automation paused' };
     const data = await loadWorkspaceData(workspaceId, transaction);
+    const taskById = new Map(data.tasks.map(task => [task.id, task]));
+    for (const task of data.tasks.filter(item => item.status === 'Blocked' && item.blocked_cause === 'dependency')) {
+      const parentIds = [...new Set([...(task.dependsOn || []), ...data.dependencies.filter(edge => edge.toTaskId === task.id && edge.status === 'Active').map(edge => edge.fromTaskId)])];
+      if (!parentIds.length || !parentIds.every(id => taskById.has(id) && complete(taskById.get(id).status))) continue;
+      const started = dateKey(now, policy.timezone);
+      const [changed] = await Task.update({ status: 'To Do', blocked_cause: null, delayReason: null, plannedStart: started, lastActivityAt: now.toISOString() }, { where: { id: task.id, status: 'Blocked', blocked_cause: 'dependency' }, transaction });
+      if (!changed) continue;
+      await TaskReviewEvent.create({ task_id: task.id, project_id: task.projectId, event_type: 'status_change', from_status: 'Blocked', to_status: 'To Do', blocked_cause: 'dependency', reason: 'All recorded prerequisites completed; forecast can be recalculated.', changed_by: null, occurred_at: now }, { transaction });
+      await AuditLog.create({ id: 'audit_' + randomUUID(), timestamp: now.toISOString(), userId: 'pmo-automation', actionType: 'AUTO_RESOLVED_UPSTREAM_CLEARED', entity: 'Task (' + task.id + ')', detail: 'Recorded prerequisites completed. Task is ready to start; working deadline remains subject to date approval.' }, { transaction });
+      if (task.assigneeId) await Notification.findOrCreate({ where: { id: 'pmo_ready_' + task.id + '_' + started }, defaults: { type: 'dependency_cleared', title: 'Task is ready to start', message: task.title, projectId: task.projectId, taskId: task.id, workspace_id: workspaceId, recipientId: task.assigneeId, timestamp: now.toISOString(), navigateTo: '/tasks?taskId=' + encodeURIComponent(task.id) }, transaction });
+      task.status = 'To Do'; task.blocked_cause = null; task.plannedStart = started; task.lastActivityAt = now.toISOString();
+    }
     const detected = detectActions(data, policy, now, workspace);
     const stored = await PmoAction.findAll({ where: { workspace_id: workspaceId }, transaction, lock: transaction.LOCK.UPDATE });
     const byKey = new Map(stored.map(a => [a.fingerprint, a]));
@@ -77,9 +89,40 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
         await event(action, 'detected', source.title, now, transaction);
         stats.created++;
       } else if (action.status === 'Resolved') {
-        await action.update({ ...source, status: 'Open', generation: action.generation + 1, firstDetectedAt: now, lastDetectedAt: now, nextFollowUpAt: now, reminderCount: 0, lastReminderAt: null, escalatedAt: null, escalationId: null, resolvedAt: null, resolutionNote: null }, { transaction });
+        await action.update({ ...source, status: 'Open', generation: action.generation + 1, firstDetectedAt: now, lastDetectedAt: now, nextFollowUpAt: now, reminderCount: 0, lastReminderAt: null, escalatedAt: null, escalationId: null, escalationStage: 0, stageChangedAt: null, resolvedAt: null, resolutionNote: null }, { transaction });
         await event(action, 'reopened', 'The source condition has recurred.', now, transaction);
-      } else await action.update({ ...source, lastDetectedAt: now }, { transaction });
+      } else await action.update({ ...source, evidence: { ...source.evidence, fastTrackedManagerUnavailable: action.evidence?.fastTrackedManagerUnavailable || false }, lastDetectedAt: now }, { transaction });
+      if (source.sourceType === 'task' && source.rule === 'overdue' && policy.autoEscalate) {
+        const task = data.tasks.find(item => item.id === source.taskId);
+        const project = data.projects.find(item => item.id === source.projectId);
+        const age = Math.max(0, Math.floor((new Date(dateKey(now, policy.timezone)) - new Date(task?.deadline || dateKey(action.firstDetectedAt, policy.timezone))) / DAY));
+        const memberIds = new Set(data.users.filter(user => user.status === 'active').map(user => user.id));
+        const manager = data.users.find(user => user.id === project?.managerId);
+        const managerLeave = manager && await OrgLeave.findOne({ where: { user_id: manager.id, start_date: { [Op.lte]: dateKey(now, policy.timezone) }, end_date: { [Op.gte]: dateKey(now, policy.timezone) } }, transaction });
+        const managerUnavailable = !manager || manager.status !== 'active' || !memberIds.has(manager.id) || manager.available === false || (manager.unavailableDates || []).includes(dateKey(now, policy.timezone)) || !!managerLeave;
+        const targetStage = age >= 9 ? 3 : age >= 7 ? managerUnavailable ? 3 : 2 : age >= 5 ? 1 : 0;
+        if (targetStage > Number(action.escalationStage || 0)) {
+          const nextStage = targetStage;
+          const recipient = nextStage === 1 ? task?.assigneeId : nextStage === 2 ? manager?.id : project?.pmoId;
+          const fallbackPmo = nextStage === 3 && !memberIds.has(recipient) ? data.users.find(user => user.status === 'active' && String(user.role).toLowerCase() === 'pmo')?.id : null;
+          const assignee = memberIds.has(recipient) ? recipient : fallbackPmo;
+          if (assignee) {
+            const label = nextStage === 1 ? 'Assignee reminder' : nextStage === 2 ? 'Manager escalation' : 'PMO escalation';
+            const notificationId = 'pmo_stage_' + action.id + '_' + action.generation + '_' + nextStage;
+            await Notification.findOrCreate({ where: { id: notificationId }, defaults: { type: 'escalation', title: label + ': ' + action.title, message: action.nextAction, projectId: action.projectId, taskId: action.taskId, recipientId: assignee, workspace_id: workspaceId, priority: action.severity, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
+            if (nextStage >= 2) {
+              const escalationId = action.escalationId || 'pmo_esc_' + action.id + '_' + action.generation;
+              const [escalation] = await Escalation.findOrCreate({ where: { id: escalationId }, defaults: { projectId: action.projectId, title: action.title, detail: action.nextAction, level: nextStage === 2 ? 'Manager' : 'PMO', status: 'Open', raisedById: workspace.created_by, assignedToId: assignee, priority: action.severity, raisedDate: dateKey(now, policy.timezone), dueDate: addDays(dateKey(now, policy.timezone), 2) }, transaction });
+              await escalation.update({ level: nextStage === 2 ? 'Manager' : 'PMO', assignedToId: assignee }, { transaction });
+              action.escalationId = escalationId;
+            }
+            const fastTracked = nextStage === 3 && age < 9 && managerUnavailable;
+            await action.update({ escalationStage: nextStage, stageChangedAt: now, escalatedAt: nextStage >= 2 ? now : action.escalatedAt, escalationId: action.escalationId, evidence: { ...action.evidence, fastTrackedManagerUnavailable: fastTracked || action.evidence?.fastTrackedManagerUnavailable } }, { transaction });
+            await event(action, 'escalated', fastTracked ? 'FAST_TRACKED_MANAGER_UNAVAILABLE' : label, now, transaction, null, { recipientId: assignee, stage: nextStage });
+            stats.escalated++;
+          }
+        }
+      }
       const followUpDue = !action.nextFollowUpAt || new Date(action.nextFollowUpAt) <= now;
       if (['Snoozed', 'Acknowledged'].includes(action.status) && !followUpDue) continue;
       if (['Snoozed', 'Acknowledged'].includes(action.status)) await action.update({ status: 'Open' }, { transaction });
@@ -90,7 +133,7 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
         await event(action, 'reminder', 'In-app follow-up delivered to the action owner.', now, transaction, null, { recipientId: action.ownerId });
         stats.reminded++;
       }
-      if (policy.autoEscalate && !action.escalatedAt && now - new Date(action.firstDetectedAt) >= policy.escalationHours * 3600000) {
+      if (!(source.sourceType === 'task' && source.rule === 'overdue') && policy.autoEscalate && !action.escalatedAt && now - new Date(action.firstDetectedAt) >= policy.escalationHours * 3600000) {
         const project = data.projects.find(p => p.id === action.projectId);
         const ids = new Set(data.users.map(u => u.id));
         const recipient = [project?.managerId, project?.pmoId, workspace.created_by].find(id => ids.has(id));
@@ -138,8 +181,10 @@ async function createReport(workspaceId, userId = null, now = new Date(), automa
       const projectActions = actions.filter(a => a.projectId === project.id);
       const health = blocked || (project.varianceDays || 0) > 7 ? 'Delayed' : overdue || projectActions.length || project.incompleteForecast || (project.varianceDays || 0) > 0 ? 'At Risk' : 'On Track';
       const budget = data.budgets.find(b => b.projectId === project.id);
+      const expenseSpent = Number(data.expenseBudgets.find(b => b.projectId === project.id)?.postedPaise || 0) / 100;
+      const recordedSpent = Number(budget?.spent ?? project.spent ?? 0);
       const previousProject = previous?.snapshot?.projects?.find(p => p.id === project.id);
-      return { id: project.id, name: project.name, code: project.code, status: project.status, progress, health, healthReasons: [blocked ? blocked + ' blocked tasks' : null, overdue ? overdue + ' overdue tasks' : null, project.incompleteForecast ? 'Forecast needs owner or capacity data' : null, project.varianceDays > 0 ? project.varianceDays + ' days beyond baseline' : null].filter(Boolean), endDate: project.endDate, baselineEndDate: project.baselineEndDate, forecastFinish: project.forecastFinish, varianceDays: project.varianceDays, taskCount: tasks.length, completedTasks: tasks.filter(t => complete(t.status)).length, blockedTasks: blocked, overdueTasks: overdue, completedThisWeek: tasks.filter(t => complete(t.status) && t.completedAt && dateKey(t.completedAt, timezone) >= periodStart && dateKey(t.completedAt, timezone) <= today).length, progressChange: previousProject ? progress - previousProject.progress : null, previousHealth: previousProject?.health || null, budget: Number(budget?.total ?? project.budget ?? 0), spent: Number(budget?.spent ?? project.spent ?? 0), sourceUpdatedAt: project.updatedAt };
+      return { id: project.id, name: project.name, code: project.code, status: project.status, progress, health, healthReasons: [blocked ? blocked + ' blocked tasks' : null, overdue ? overdue + ' overdue tasks' : null, project.incompleteForecast ? 'Forecast needs owner or capacity data' : null, project.varianceDays > 0 ? project.varianceDays + ' days beyond baseline' : null].filter(Boolean), endDate: project.endDate, baselineEndDate: project.baselineEndDate, forecastFinish: project.forecastFinish, varianceDays: project.varianceDays, taskCount: tasks.length, completedTasks: tasks.filter(t => complete(t.status)).length, blockedTasks: blocked, overdueTasks: overdue, completedThisWeek: tasks.filter(t => complete(t.status) && t.completedAt && dateKey(t.completedAt, timezone) >= periodStart && dateKey(t.completedAt, timezone) <= today).length, progressChange: previousProject ? progress - previousProject.progress : null, previousHealth: previousProject?.health || null, budget: Number(budget?.total ?? project.budget ?? 0), recordedSpent, expenseSpent, spent: recordedSpent + expenseSpent, sourceUpdatedAt: project.updatedAt };
     });
     const snapshot = { workspace: { id: workspace.id, name: workspace.name }, timezone, asOf: now.toISOString(), previousReportId: previous?.id || null, previousPeriodStart: previous?.periodStart || null, assumptions: plan.assumptions, projects, tasks: data.tasks, milestones: data.milestones, risks: data.risks.filter(r => !['Closed', 'Resolved', 'Mitigated'].includes(r.status)).sort((a, b) => Number(b.score) - Number(a.score)), issues: data.issues.filter(i => i.status !== 'Resolved'), assumptionsRegister: data.assumptions, decisions: data.changes.filter(c => c.status === 'Pending Review'), actions, capacity: plan.capacity, totals: { projects: projects.length, completedThisWeek: projects.reduce((s, p) => s + p.completedThisWeek, 0), overdueTasks: projects.reduce((s, p) => s + p.overdueTasks, 0), blockedTasks: projects.reduce((s, p) => s + p.blockedTasks, 0), openActions: actions.length, budget: projects.reduce((s, p) => s + p.budget, 0), spent: projects.reduce((s, p) => s + p.spent, 0) } };
     const report = await PmoReport.create({ id, workspace_id: workspaceId, periodStart, periodEnd: addDays(periodStart, 6), generatedAt: now, generatedBy: userId || 'pmo-automation', snapshot }, { transaction });
@@ -164,6 +209,8 @@ async function runAutomationTick(now = new Date()) {
         if (!result.skipped) await createReport(workspace.id, null, now, true);
       } catch (err) { console.error('[PMO Automation] Workspace ' + workspace.id + ': ' + err.message); }
     }
+    try { await require('./expenses').processExpenseEscalations(now); }
+    catch (error) { console.error('[Expense Automation]', error.message); }
   } catch (outerErr) {
     console.warn('[PMO Automation Tick Error]:', outerErr.message);
   } finally {

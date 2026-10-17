@@ -6,6 +6,16 @@ from datetime import datetime
 # Edge Case 14: Retraining cadence defined per AI Estimation Engine spec (Weekly = 7 days)
 RETRAINING_CADENCE_DAYS = 7
 
+def normalize_priority(value):
+    if isinstance(value, str):
+        named = {"critical": 1, "high": 2, "medium": 3, "low": 4}
+        if value.strip().lower() in named:
+            return named[value.strip().lower()]
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 3
+
 def calculate_median(values):
     if not values:
         return 0.0
@@ -53,7 +63,7 @@ def predict_eta():
 
     task_type = task.get("taskType") or task.get("task_type") or "Backend"
     complexity = task.get("complexity", "Medium")
-    priority = int(task.get("priority", 3))
+    priority = normalize_priority(task.get("priority", 3))
     assignee_id = task.get("assigneeId") or task.get("assignee_id")
     task_manual_est = float(task.get("estimatedHours") or task.get("estimated_hours") or 0.0)
 
@@ -85,7 +95,7 @@ def predict_eta():
             similarity_score += 40
         if item.get("complexity") == complexity:
             similarity_score += 30
-        if int(item.get("priority", 3)) == priority:
+        if normalize_priority(item.get("priority", 3)) == priority:
             similarity_score += 10
         if assignee_id and (item.get("assigneeId") == assignee_id or item.get("assignee_id") == assignee_id):
             similarity_score += 20

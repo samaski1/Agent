@@ -8,6 +8,7 @@ const { loadWorkspaceData, runWorkspaceCycle, createReport, event, serialized } 
 const { buildPlan } = require('../services/pmoPlanning');
 const { validDate, complete } = require('../services/pmoDates');
 const { transaction: withTransaction } = require('../services/transactions');
+const { stripFinancialFields } = require('../services/operationalSerialization');
 
 const route = handler => async (req, res) => {
   try { await handler(req, res); }
@@ -21,6 +22,11 @@ const note = value => {
   return value.trim();
 };
 router.use(verifyToken);
+router.use((req, res, next) => {
+  const sendJson = res.json.bind(res);
+  res.json = payload => sendJson(stripFinancialFields(payload));
+  next();
+});
 router.param('workspaceId', async (req, res, next, id) => {
   try { req.workspace = await requireWorkspace(req.user, id); next(); }
   catch (err) { res.status(err.status || 500).json({ error: err.message }); }
@@ -137,6 +143,7 @@ for (const method of ['post', 'put']) router[method]('/workspaces/:workspaceId/m
     const project = await Project.findOne({ where: { id: existing?.projectId || body.projectId, workspace_id: req.workspace.id }, transaction });
     if (!project) throw httpError(404, 'Project not found in this workspace.');
     if (existing && body.projectId !== existing.projectId) throw httpError(400, 'A milestone cannot move to a different project.');
+    if (existing && body.dueDate !== existing.dueDate && (existing.baselineDueDate || project.baselineCapturedAt)) throw httpError(409, 'Use Change Control to revise a baselined milestone date.');
     if (typeof body.title !== 'string' || !body.title.trim() || body.title.length > 200 || !validDate(body.dueDate)) throw httpError(400, 'Enter a milestone title and valid due date.');
     if (!['Planned', 'In Progress', 'Completed'].includes(body.status || 'Planned')) throw httpError(400, 'Invalid milestone status.');
     if (!Array.isArray(body.taskIds || []) || (body.taskIds || []).length > 100) throw httpError(400, 'Select up to 100 linked tasks.');
@@ -148,7 +155,8 @@ for (const method of ['post', 'put']) router[method]('/workspaces/:workspaceId/m
       note(body.completionEvidence);
       if (tasks.some(task => !['completed', 'done'].includes(String(task.status).toLowerCase()))) throw httpError(409, 'Complete the linked tasks before accepting this milestone.');
     }
-    const fields = { projectId: project.id, title: body.title.trim(), dueDate: body.dueDate, status: body.status || 'Planned', taskIds, completionEvidence: body.completionEvidence || '', completedAt: body.status === 'Completed' ? (existing?.completedAt || new Date()) : null };
+    const fields = { projectId: project.id, title: body.title.trim(), dueDate: body.dueDate, status: body.status || 'Planned', taskIds, completionEvidence: body.completionEvidence || '', completedAt: body.status === 'Completed' ? (existing?.completedAt || new Date()) : null,
+      ...(!existing && project.baselineCapturedAt ? { baselineDueDate: body.dueDate } : {}) };
     const milestone = existing ? await existing.update(fields, { transaction }) : await Milestone.create({ ...fields, id: 'milestone_' + randomUUID() }, { transaction });
     await AuditLog.create({ id: 'audit_' + randomUUID(), timestamp: new Date().toISOString(), userId: req.user.id, actionType: existing ? 'UPDATE_MILESTONE' : 'CREATE_MILESTONE', entity: 'Milestone (' + milestone.id + ')', detail: fields.title + ': ' + fields.status + '. Evidence: ' + fields.completionEvidence }, { transaction });
     return milestone;

@@ -11,16 +11,16 @@ export default function Reports() {
   const { projects, tasks, risks, users } = state;
 
   const handleExportProjects = (format) => {
-    const headers = ['id', 'name', 'code', 'status', 'health', 'priority', 'progress', 'budget', 'spent', 'startDate', 'endDate', 'clientName'];
+    const headers = ['id', 'name', 'code', 'status', 'health', 'priority', 'progress', 'startDate', 'endDate', 'clientName'];
     const rows = projects;
     if (format === 'csv') {
       downloadCSV('IND_Project_Health_Report', headers, rows);
       showToast('Project Health Report exported as CSV', 'success');
     } else if (format === 'word') {
-      downloadWord('IND_Project_Health_Report', 'Project Deliverables Health Report', headers, rows, 'Status, budgets, deadlines, and RAG health.');
+      downloadWord('IND_Project_Health_Report', 'Project Deliverables Health Report', headers, rows, 'Status, deadlines, and RAG health.');
       showToast('Project Health Report exported as Word Document', 'success');
     } else if (format === 'pdf') {
-      downloadPDF('Project Deliverables Health Report', headers, rows, 'Status, budgets, deadlines, and RAG health.');
+      downloadPDF('Project Deliverables Health Report', headers, rows, 'Status, deadlines, and RAG health.');
       showToast('Project Health Report exported as PDF', 'success');
     }
   };
@@ -102,7 +102,7 @@ export default function Reports() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Project Deliverables Report</span>
               <span style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
-                Status, budgets, deadlines, and RAG health.
+                Status, deadlines, and RAG health.
               </span>
             </div>
           </div>

@@ -45,9 +45,10 @@ export default function Sidebar() {
       return !blocked.includes(path);
     }
     if (normalizedRole === 'leadership') {
-      const blocked = ['/tasks', '/dependencies'];
+      const blocked = ['/dependencies'];
       return !blocked.includes(path);
     }
+    if (normalizedRole === 'pmo' && path === '/budget') return false;
     return true; // PMO and Manager access
   };
 
@@ -55,7 +56,7 @@ export default function Sidebar() {
     {
       title: 'Core',
       links: [
-        { path: '/', label: 'Overview', icon: LayoutDashboard },
+        { path: currentUser?.role === 'pmo' ? '/dashboard/pmo' : '/', label: currentUser?.role === 'pmo' ? 'PMO Dashboard' : 'Overview', icon: LayoutDashboard },
         { path: '/pmo-actions', label: 'PMO Actions', icon: CheckSquare, dot: '#86bc25' },
         { path: '/workspaces', label: 'Workspaces', icon: Building2, dot: '#86bc25' },
         { path: '/projects', label: 'Projects', icon: FolderKanban },
@@ -80,6 +81,7 @@ export default function Sidebar() {
       title: 'Enterprise',
       links: [
         { path: '/budget', label: 'Budget', icon: IndianRupee },
+        { path: '/expenses', label: 'Project Expenses', icon: IndianRupee },
         { path: '/analytics', label: 'Analytics', icon: BarChart3 },
         { path: '/reports', label: 'Reports', icon: FileSpreadsheet },
         { path: '/silent-monitor', label: 'Silent Monitor', icon: Eye, dot: '#86bc25' },

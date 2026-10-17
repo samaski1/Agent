@@ -47,7 +47,7 @@ async function executeTool(toolHandlers, toolLogs, toolName, args = {}) {
     const result = await toolHandlers[toolName](args);
     const idx = toolLogs.findIndex(l => l.id === logId);
     if (idx !== -1) {
-      toolLogs[idx].status = 'success';
+      toolLogs[idx].status = result?.error || result?.success === false ? 'error' : 'success';
       toolLogs[idx].result = result;
     }
     return result;
@@ -121,9 +121,9 @@ export async function runEnterpriseHeuristicEngine(chatHistory, appState, toolHa
   // 1. MUTATION: UPDATE TASK STATUS & CLOSE TASK
   // -------------------------------------------------------------------------
   const isUpdateTaskStatus = (
-    (q.includes('update') || q.includes('set') || q.includes('mark') || q.includes('change') || q.includes('close') || q.includes('complete')) &&
+    (q.includes('update') || q.includes('set') || q.includes('mark') || q.includes('change') || q.includes('pause') || q.includes('put') || q.includes('close') || q.includes('complete')) &&
     q.includes('task') &&
-    (q.includes('status') || q.includes('completed') || q.includes('blocked') || q.includes('in progress') || q.includes('to do') || q.includes('todo') || q.includes('review') || q.includes('close') || q.includes('complete'))
+    (q.includes('status') || q.includes('completed') || q.includes('blocked') || q.includes('pause') || q.includes('on hold') || q.includes('in progress') || q.includes('to do') || q.includes('todo') || q.includes('review') || q.includes('close') || q.includes('complete'))
   );
 
   if (isUpdateTaskStatus) {
@@ -137,18 +137,32 @@ export async function runEnterpriseHeuristicEngine(chatHistory, appState, toolHa
       targetTask = tasks.find(t => t.title && (q.includes(t.title.toLowerCase()) || (t.tags && t.tags.some(tag => q.includes(tag.toLowerCase())))));
     }
 
+    const statusQuery = q.split(/\b(?:because|reason:|due to)(?:\s|$)/)[0];
     let targetStatus = null;
-    if (q.includes('completed') || q.includes('done') || q.includes('complete') || q.includes('close')) targetStatus = 'Completed';
-    else if (q.includes('in progress') || q.includes('in-progress') || q.includes('wip') || q.includes('working')) targetStatus = 'In Progress';
-    else if (q.includes('blocked') || q.includes('block') || q.includes('stuck')) targetStatus = 'Blocked';
-    else if (q.includes('review') || q.includes('testing') || q.includes('qa')) targetStatus = 'Review';
-    else if (q.includes('to do') || q.includes('todo') || q.includes('backlog')) targetStatus = 'To Do';
+    if (statusQuery.includes('completed') || statusQuery.includes('done') || statusQuery.includes('complete') || statusQuery.includes('close')) targetStatus = 'Completed';
+    else if (statusQuery.includes('in progress') || statusQuery.includes('in-progress') || statusQuery.includes('wip') || statusQuery.includes('working')) targetStatus = 'In Progress';
+    else if (statusQuery.includes('blocked') || statusQuery.includes('block') || statusQuery.includes('stuck')) targetStatus = 'Blocked';
+    else if (statusQuery.includes('paused') || statusQuery.includes('pause')) targetStatus = 'Paused';
+    else if (statusQuery.includes('on hold')) targetStatus = 'On Hold';
+    else if (statusQuery.includes('review') || statusQuery.includes('testing') || statusQuery.includes('qa')) targetStatus = 'Review';
+    else if (statusQuery.includes('to do') || statusQuery.includes('todo') || statusQuery.includes('backlog')) targetStatus = 'To Do';
 
     if (targetTask && targetStatus) {
-      await executeTool(toolHandlers, toolLogs, 'update_task_status', {
-  taskId: targetTask.id,
-  status: targetStatus
-});
+      const updateResult = await executeTool(toolHandlers, toolLogs, 'update_task_status', {
+        taskId: targetTask.id,
+        status: targetStatus,
+        reason: ['Blocked', 'Paused', 'On Hold'].includes(targetStatus)
+          ? (rawQuery.match(/\b(?:because|reason:|due to)\s+(.+)$/i)?.[1] || '').trim()
+          : undefined
+      });
+      if (updateResult?.error || updateResult?.success === false) {
+        return {
+          text: disclaimerBanner + `I couldn't update **${targetTask.title}**: ${updateResult.error || 'The change could not be saved.'}`,
+          toolLogs,
+          mode: 'heuristic',
+          isOffline: true
+        };
+      }
 
       return {
         text: disclaimerBanner +

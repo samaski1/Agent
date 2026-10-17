@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
-import { Search, Bell, Bot, HelpCircle, Sun, Moon, Sparkles, X, User, FolderKanban, CheckSquare, BookOpen, CornerDownLeft, Layers } from 'lucide-react';
+import { Search, Bell, Bot, HelpCircle, Sun, Moon, Sparkles, X, User, FolderKanban, CheckSquare, BookOpen, CornerDownLeft, Layers, ReceiptText } from 'lucide-react';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 import { Spotlight } from './ui/spotlight';
 
@@ -276,6 +276,9 @@ export default function TopBar() {
         {currentUser && (
           <>
             <WorkspaceSwitcher />
+            <button className="btn btn-primary" onClick={() => navigate('/expenses?new=1')} title="Raise a project expense" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, padding: '5px 10px', whiteSpace: 'nowrap' }}>
+              <ReceiptText size={14} /> Raise Expense
+            </button>
 
             <button 
               className="btn hover:border-zinc-700 transition-all duration-200" 

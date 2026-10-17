@@ -1,6 +1,7 @@
 import { formatRupees } from '../utils/currency.js';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { api } from '../services/api';
 import { IndianRupee, TrendingUp, AlertTriangle, Edit2, Flame, Activity } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import {
@@ -17,6 +18,14 @@ export default function Budget() {
   const { projects, budgetData, users, currentUser } = state;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [expensePosted, setExpensePosted] = useState({});
+  useEffect(() => {
+    let live = true;
+    api.get(`/expenses/budget-summary${state.activeWorkspaceId ? `?workspaceId=${encodeURIComponent(state.activeWorkspaceId)}` : ''}`)
+      .then(rows => { if (live) setExpensePosted(Object.fromEntries(rows.map(row => [row.id, Number(row.postedPaise || 0) / 100]))); })
+      .catch(() => { if (live) setExpensePosted({}); });
+    return () => { live = false; };
+  }, [state.activeWorkspaceId]);
   const ledgers = projects.map(project => ({
     project,
     budget: budgetData[project.id] || { total: project.budget ?? 0, spent: project.spent ?? 0, monthlyBurn: 0, categories: {} }
@@ -39,9 +48,9 @@ export default function Budget() {
   let totalSpent = 0;
   let totalMonthlyBurn = 0;
 
-  ledgers.forEach(({ budget }) => {
+  ledgers.forEach(({ project, budget }) => {
     totalAllocated += Number(budget.total) || 0;
-    totalSpent += Number(budget.spent) || 0;
+    totalSpent += (Number(budget.spent) || 0) + (expensePosted[project.id] || 0);
     totalMonthlyBurn += Number(budget.monthlyBurn) || 0;
   });
   const budgetPct = totalAllocated > 0 ? Math.round(totalSpent / totalAllocated * 100) : 0;
@@ -171,8 +180,9 @@ export default function Budget() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {ledgers.map(({ project: p, budget }) => {
           
-          const spentPct = Number(budget.total) > 0 ? Math.round((Number(budget.spent) / Number(budget.total)) * 100) : 0;
-          const isOverrunRisk = Number(budget.total) === 0 ? Number(budget.spent) > 0 : spentPct > (p.progress || 0);
+          const actualSpent = Number(budget.spent || 0) + Number(expensePosted[p.id] || 0);
+          const spentPct = Number(budget.total) > 0 ? Math.round(actualSpent / Number(budget.total) * 100) : 0;
+          const isOverrunRisk = Number(budget.total) === 0 ? actualSpent > 0 : spentPct > (p.progress || 0);
           const manager = users.find(u => u.id === p.managerId);
 
           return (
@@ -210,9 +220,10 @@ export default function Budget() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
                   <span style={{ color: 'var(--text-secondary)' }}>Budget Outlay</span>
                   <span style={{ fontFamily: 'var(--font-mono)' }}>
-                    {formatRupees(budget.spent, { unit: 'lakh' })} spent / {formatRupees(budget.total, { unit: 'lakh' })} ({spentPct}%)
+                    {formatRupees(actualSpent, { unit: 'lakh' })} spent / {formatRupees(budget.total, { unit: 'lakh' })} ({spentPct}%)
                   </span>
                 </div>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Includes {formatRupees(expensePosted[p.id] || 0, { unit: 'lakh' })} in approved project expenses</span>
                 <div className="progress-bar" style={{ height: '6px' }}>
                   <div 
                     className="progress-fill" 

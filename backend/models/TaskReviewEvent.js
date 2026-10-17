@@ -9,5 +9,7 @@ module.exports = sequelize.define('TaskReviewEvent', {
   from_status: { type: DataTypes.STRING(30), allowNull: true },
   to_status: { type: DataTypes.STRING(30), allowNull: true },
   blocked_cause: { type: DataTypes.STRING(20), allowNull: true },
+  reason: { type: DataTypes.TEXT, allowNull: true },
+  changed_by: { type: DataTypes.STRING, allowNull: true },
   occurred_at: { type: DataTypes.DATE, allowNull: false }
 }, { tableName: 'task_review_events', timestamps: false, indexes: [{ fields: ['project_id', 'occurred_at'] }, { fields: ['task_id', 'occurred_at'] }] });

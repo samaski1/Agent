@@ -1,5 +1,5 @@
 import { formatRupees } from '../utils/currency.js';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import PMOAIAgent from '../components/PMOAIAgent';
@@ -20,6 +20,45 @@ import {
   HelpCircle, ThumbsUp, Bell
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
+import { api } from '../services/api';
+import PMOOperationalDashboard from './PMOOperationalDashboard';
+
+function DailyAgendaSummary({ workspaceId, currentUser, navigate }) {
+  const [overview, setOverview] = useState(null);
+  const [teamOverview, setTeamOverview] = useState(null);
+  const canViewTeam = ['manager', 'pmo', 'leadership'].includes(String(currentUser?.role || '').toLowerCase());
+  useEffect(() => {
+    if (!workspaceId || !currentUser) { setOverview(null); setTeamOverview(null); return; }
+    let cancelled = false;
+    api.get(`/daily-plan/overview?workspaceId=${encodeURIComponent(workspaceId)}`)
+      .then(data => { if (!cancelled) setOverview(data); })
+      .catch(() => { if (!cancelled) setOverview(null); });
+    if (canViewTeam) api.get(`/daily-plan/overview?workspaceId=${encodeURIComponent(workspaceId)}&scope=team`)
+      .then(data => { if (!cancelled) setTeamOverview(data); })
+      .catch(() => { if (!cancelled) setTeamOverview(null); });
+    return () => { cancelled = true; };
+  }, [workspaceId, currentUser, canViewTeam]);
+  if (!overview) return null;
+  return <section style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 16, marginBottom: 18, background: 'var(--bg-surface)' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+      <div><strong>My daily task agenda</strong><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{overview.today} · {overview.timezone}</div></div>
+      <button type="button" className="btn btn-ghost" onClick={() => navigate('/tasks?scope=mine')}>View my tasks</button>
+    </div>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 12, fontSize: 13 }}>
+      <span>Today: <strong>{overview.counts.today}</strong></span>
+      <span>Next 2 days: <strong>{overview.counts.nextTwoDays}</strong></span>
+      <span>Overdue: <strong>{overview.counts.overdue}</strong></span>
+      <span>Blocked / paused: <strong>{overview.counts.blocked}</strong></span>
+      <span>Upcoming: <strong>{overview.counts.upcoming}</strong></span>
+    </div>
+    {teamOverview && <div style={{ display: 'flex', gap: 15, alignItems: 'center', flexWrap: 'wrap', marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12 }}>
+      <strong>Team workload</strong><span>{teamOverview.teamSummary?.length || 0} members</span>
+      <span>{teamOverview.counts.pending} pending</span><span>{teamOverview.counts.overdue} overdue</span>
+      <span>{teamOverview.counts.blocked} blocked / paused</span>
+      <button type="button" className="btn btn-ghost" onClick={() => navigate('/tasks?scope=team')}>View team</button>
+    </div>}
+  </section>;
+}
 
 
 // ==========================================
@@ -176,7 +215,7 @@ function EmployeeDashboard({ state, navigate }) {
                 color: 'var(--text-secondary)'
               }}>
                 <ThumbsUp size={24} style={{ color: 'var(--success)', marginBottom: '8px' }} />
-                <p style={{ fontSize: '13px' }}>All caught up! You have no pending tasks today.</p>
+                <p style={{ fontSize: '13px' }}>All caught up! You have no pending tasks.</p>
               </div>
             ) : (
               pendingTasks.map(t => {
@@ -1463,16 +1502,20 @@ export default function Dashboard() {
   const { currentUser } = state;
 
   if (!currentUser) return null;
+  if (String(currentUser.role || '').toLowerCase() === 'pmo') return <PMOOperationalDashboard />;
 
-  switch (currentUser.role) {
-    case 'Team Member':
-      return <EmployeeDashboard state={state} dispatch={dispatch} navigate={navigate} />;
-    case 'Manager':
-      return <ManagerDashboard state={state} dispatch={dispatch} navigate={navigate} />;
-    case 'Leadership':
-      return <LeadershipDashboard state={state} navigate={navigate} />;
-    case 'PMO':
+  let dashboard;
+  switch (String(currentUser.role || '').toLowerCase()) {
+    case 'team member':
+    case 'user':
+      dashboard = <EmployeeDashboard state={state} dispatch={dispatch} navigate={navigate} />; break;
+    case 'manager':
+      dashboard = <ManagerDashboard state={state} dispatch={dispatch} navigate={navigate} />; break;
+    case 'leadership':
+      dashboard = <LeadershipDashboard state={state} navigate={navigate} />; break;
+    case 'pmo':
     default:
-      return <PmoDashboard state={state} navigate={navigate} />;
+      dashboard = <PmoDashboard state={state} navigate={navigate} />;
   }
+  return <><DailyAgendaSummary workspaceId={state.activeWorkspaceId} currentUser={currentUser} navigate={navigate} />{dashboard}</>;
 }

@@ -264,7 +264,8 @@ async function runAllRolesComponentTests() {
     // 6c. Team member pauses task
     const { req: tPauseReq, res: tPauseRes } = mockReqRes({
       user: actors.teamMember,
-      params: { id: createdTaskId }
+      params: { id: createdTaskId },
+      body: { reason: 'Waiting for access to the test environment.' }
     });
     await pauseTaskHandler(tPauseReq, tPauseRes);
     if (tPauseRes.statusCode !== 200 || tPauseRes.body.status !== 'Paused') throw new Error('PAUSE_TASK failed');

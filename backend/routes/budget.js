@@ -6,8 +6,8 @@ const { verifyToken, requireRole } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
 router.use(verifyToken, domainScope('BudgetAllocation'));
 
-// GET all budgets (PMO, Leadership, Manager, Team Member)
-router.get('/', verifyToken, requireRole(['PMO', 'Leadership', 'Manager', 'Team Member']), async (req, res) => {
+// Financial allocations are visible only to delivery managers and leadership.
+router.get('/', verifyToken, requireRole(['Leadership', 'Manager']), async (req, res) => {
   try {
     const budgets = await BudgetAllocation.findAll({ where: req.scopeWhere });
     res.json(budgets);
@@ -17,8 +17,7 @@ router.get('/', verifyToken, requireRole(['PMO', 'Leadership', 'Manager', 'Team 
   }
 });
 
-// PMO or the assigned project manager can record financial updates.
-router.put('/:projectId', verifyToken, requireRole(['PMO', 'Manager']), async (req, res) => {
+router.put('/:projectId', verifyToken, requireRole('Manager'), async (req, res) => {
   const { projectId } = req.params;
   const ipAddress = req.ip || req.connection.remoteAddress;
 
@@ -38,7 +37,7 @@ router.put('/:projectId', verifyToken, requireRole(['PMO', 'Manager']), async (r
     t = await deliveryTransaction();
     const project = await Project.findByPk(projectId, { transaction: t, lock: t.LOCK.UPDATE });
     if (!project) { await t.rollback(); return res.status(404).json({ error: 'Project not found.' }); }
-    if (String(req.user.role || '').toLowerCase() === 'manager' && project.managerId !== req.user.id) { await t.rollback(); return res.status(403).json({ error: 'Only the assigned project manager or PMO can update this budget.' }); }
+    if (project.managerId !== req.user.id) { await t.rollback(); return res.status(403).json({ error: 'Only the assigned project manager can update this budget.' }); }
     if (project.baselineCapturedAt && updates.total !== undefined && updates.total !== Number(project.budget)) {
       await t.rollback(); return res.status(409).json({ error: 'Use Change Control to change the approved budget.' });
     }

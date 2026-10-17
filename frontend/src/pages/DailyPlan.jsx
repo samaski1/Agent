@@ -12,12 +12,30 @@ import {
 import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
 import { useToast } from '../components/Toast';
 import { SpotlightCard } from '../components/ui/spotlight';
+import TaskAgenda from '../components/daily/TaskAgenda';
+import FocusDeadlineCalendar from '../components/daily/FocusDeadlineCalendar';
+import TaskStatusReasonDialog from '../components/TaskStatusReasonDialog';
+import { filterFocusTasks, taskDeadline } from '../components/daily/focusTaskDates';
 
 const PRIORITY_CONFIG = {
   Critical: { color: 'var(--text-primary)', bg: 'var(--bg-subtle)', border: 'var(--border-focus)', label: 'CRITICAL' },
   High:     { color: 'var(--text-secondary)', bg: 'var(--bg-elevated)', border: 'var(--border)', label: 'HIGH' },
   Medium:   { color: 'var(--text-secondary)', bg: 'var(--bg-surface)', border: 'var(--border)', label: 'MEDIUM' },
   Low:      { color: 'var(--text-muted)', bg: 'var(--bg-surface)', border: 'var(--border)', label: 'LOW' },
+};
+
+const dateKeyInZone = (value, timezone) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(date).filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+};
+const nextDateKey = value => {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
 };
 
 function PriorityPill({ priority }) {
@@ -115,10 +133,15 @@ export default function DailyPlan() {
 
   const [requestedUserId, setSelectedUserId] = useState(currentUser?.id);
   const [taskControls, setTaskControls] = useState({});
+  const [focusPeriod, setFocusPeriod] = useState('all');
+  const [focusProject, setFocusProject] = useState('all');
+  const [focusView, setFocusView] = useState('list');
+  const [focusMonth, setFocusMonth] = useState(null);
+  const [focusDate, setFocusDate] = useState(null);
   const [sectionsCollapsed, setSectionsCollapsed] = useState({
     pendingRequests: false,
     myRequests: false,
-    focusTasks: false,
+    focusTasks: true,
     customChecklist: false,
     calendar: false,
     escalations: false
@@ -147,6 +170,19 @@ export default function DailyPlan() {
   const [commentingId, setCommentingId] = useState(null);
   const [commentText, setCommentText] = useState('');
   const [selectedTask, setSelectedTask] = useState(null);
+  const [pauseTask, setPauseTask] = useState(null);
+
+  React.useEffect(() => {
+    setFocusProject('all');
+    setFocusPeriod('all');
+    setFocusView('list');
+    setFocusMonth(null);
+    setFocusDate(null);
+  }, [state.activeWorkspaceId, currentUser?.id, requestedUserId]);
+
+  React.useEffect(() => {
+    setSelectedUserId(currentUser?.id);
+  }, [currentUser?.id]);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -184,13 +220,42 @@ export default function DailyPlan() {
 
   const pendingTasks = myTasks.filter(t => t.status !== 'Completed' && t.approvalStatus !== 'Rejected');
   const pendingCustom = dailyPlanItems.filter(i => i.status !== 'Completed');
-  const isToday = value => value && new Date(value).toLocaleDateString('en-CA') === new Date().toLocaleDateString('en-CA');
+  const workspaceTimezone = (state.workspaces || []).find(workspace => workspace.id === state.activeWorkspaceId)?.timezone || 'Asia/Kolkata';
+  const workspaceToday = dateKeyInZone(new Date(), workspaceTimezone);
+  const focusTodayLabel = new Date(`${workspaceToday}T00:00:00Z`).toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
+  });
+  const focusProjects = projects.filter(project => myTasks.some(task => task.projectId === project.id));
+  const activeFocusProject = focusProject === 'all' || focusProjects.some(project => project.id === focusProject) ? focusProject : 'all';
+  const filteredFocusTasks = filterFocusTasks(myTasks, activeFocusProject, focusPeriod, workspaceToday);
+  const visibleFocusTasks = focusView === 'calendar' && focusDate
+    ? filteredFocusTasks.filter(task => taskDeadline(task) === focusDate)
+    : focusView === 'calendar' ? [] : filteredFocusTasks;
+  const currentFocusMonth = focusMonth || workspaceToday.slice(0, 7);
+  const monthForFocusTasks = tasks => {
+    const currentMonth = workspaceToday.slice(0, 7);
+    const datedTasks = tasks.map(taskDeadline).filter(Boolean).sort();
+    return datedTasks.some(date => date.startsWith(currentMonth)) ? currentMonth : datedTasks.at(-1)?.slice(0, 7) || currentMonth;
+  };
+  const updateFocusFilter = (period, projectId) => {
+    setFocusPeriod(period);
+    setFocusProject(projectId);
+    setFocusDate(null);
+    setFocusMonth(monthForFocusTasks(filterFocusTasks(myTasks, projectId, period, workspaceToday)));
+  };
+  const showFocusCalendar = () => {
+    if (focusView === 'calendar') return;
+    setFocusMonth(monthForFocusTasks(filteredFocusTasks));
+    setFocusDate(null);
+    setFocusView('calendar');
+  };
+  const isToday = value => value && dateKeyInZone(value, workspaceTimezone) === workspaceToday;
   const completedToday = myTasks.filter(t => t.status === 'Completed' && isToday(t.completedAt)).length + dailyPlanItems.filter(i => i.status === 'Completed' && isToday(i.completedAt)).length;
   const totalItems = myTasks.length + dailyPlanItems.length;
   const completionPct = totalItems > 0 ? Math.round((completedToday / totalItems) * 100) : 0;
 
   const todayStr = new Date().toLocaleDateString('en-IN', {
-    weekday: 'long', day: '2-digit', month: 'long', year: 'numeric'
+    weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', timeZone: workspaceTimezone
   });
 
   const handleAddCustomItem = async (e) => {
@@ -223,10 +288,7 @@ export default function DailyPlan() {
   };
 
   const handlePauseTask = (taskId) => {
-    dispatch({
-      type: 'PAUSE_TASK',
-      payload: { taskId, assigneeName: currentUser.name }
-    });
+    setPauseTask(state.tasks.find(task => task.id === taskId) || null);
   };
 
   const handleResumeTask = (taskId) => {
@@ -632,6 +694,7 @@ export default function DailyPlan() {
       </div>
 
       {/* ── Stat Cards ── */}
+      <TaskAgenda workspaceId={state.activeWorkspaceId} currentUser={currentUser} selectedUserId={selectedUserId} revision={state.tasks} initialTeam={new URLSearchParams(location.search).get('view') === 'team'} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
         {[
           { label: 'Project Tasks', value: myTasks.length, sub: `${pendingTasks.length} pending`, icon: Target, color: 'var(--brand-primary)', fillPct: myTasks.length > 0 ? Math.round(((myTasks.length - pendingTasks.length) / myTasks.length) * 100) : 0 },
@@ -998,18 +1061,68 @@ export default function DailyPlan() {
 
             {!sectionsCollapsed.focusTasks && (
               <>
+                <div className="focus-task-toolbar">
+                  <div className="focus-task-periods" role="group" aria-label="Filter tasks by deadline">
+                    {[
+                      ['all', 'All'],
+                      ['today', `Today (${focusTodayLabel})`],
+                      ['tomorrow', 'Tomorrow'],
+                      ['pending', 'Pending'],
+                      ['overdue', 'Overdue'],
+                      ['upcoming', 'Upcoming'],
+                    ].map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={focusPeriod === value ? 'is-active' : ''}
+                        aria-pressed={focusPeriod === value}
+                        onClick={() => updateFocusFilter(value, activeFocusProject)}
+                      >{label}</button>
+                    ))}
+                  </div>
+                  <div className="focus-task-options">
+                    <select
+                      aria-label="Filter focus tasks by project"
+                      value={activeFocusProject}
+                      onChange={event => updateFocusFilter(focusPeriod, event.target.value)}
+                    >
+                      <option value="all">All projects</option>
+                      {focusProjects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+                    </select>
+                    <div className="focus-view-switch" role="group" aria-label="Focus task view">
+                      <button type="button" className={focusView === 'list' ? 'is-active' : ''} aria-pressed={focusView === 'list'} onClick={() => { setFocusView('list'); setFocusDate(null); }}>List</button>
+                      <button type="button" className={focusView === 'calendar' ? 'is-active' : ''} aria-pressed={focusView === 'calendar'} onClick={showFocusCalendar}>Calendar</button>
+                    </div>
+                  </div>
+                </div>
+                {focusView === 'calendar' && (
+                  <FocusDeadlineCalendar
+                    tasks={filteredFocusTasks}
+                    month={currentFocusMonth}
+                    onMonthChange={month => { setFocusMonth(month); setFocusDate(null); }}
+                    selectedDate={focusDate}
+                    onDateChange={setFocusDate}
+                    today={workspaceToday}
+                  />
+                )}
+                <div className="focus-task-results-label">
+                  <span>{focusView === 'calendar' && !focusDate ? 'Select a deadline to see its tasks' : `${focusDate ? `Due ${focusDate}` : 'Tasks'} (${visibleFocusTasks.length})`}</span>
+                  {focusDate && <button type="button" onClick={() => setFocusDate(null)}>Clear date</button>}
+                </div>
+                {(focusView === 'list' || focusDate) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '14px' }}>
-              {myTasks.length === 0 ? (
+              {visibleFocusTasks.length === 0 ? (
                 <div style={{ padding: '28px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', borderRadius: '8px', border: '1px dashed var(--border)' }}>
-                  No active project tasks allocated for today.
+                  {myTasks.length === 0 ? 'No project tasks assigned.' : focusDate ? 'No deadlines on this date.' : 'No tasks match these filters.'}
                 </div>
               ) : (
-                myTasks.map(t => {
+                visibleFocusTasks.map(t => {
                   const proj = projects.find(p => p.id === t.projectId);
                   const isDone = t.status === 'Completed';
                   const isBlocked = t.status === 'Blocked';
                   const isPendingApproval = t.approvalStatus === 'Pending';
-                  const isOnHold = t.approvalStatus === 'Hold';
+                  const isApprovalOnHold = t.approvalStatus === 'Hold';
+                  const isOnHold = isApprovalOnHold || t.status === 'On Hold';
                   const isRejected = t.approvalStatus === 'Rejected';
                   
                   // Disable checking off unless approved
@@ -1119,7 +1232,7 @@ export default function DailyPlan() {
                             </span>
                             <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
                               <Clock size={12} style={{ flexShrink: 0 }} />
-                              {t.deadline}
+                              {taskDeadline(t) || 'No deadline'}
                             </span>
                             {t.estimatedHours > 0 && (
                               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -1269,7 +1382,7 @@ export default function DailyPlan() {
                       </div>
 
                       {/* Manager Decision Console inside task card */}
-                      {['manager', 'pmo'].includes(currentUser.role) && (isPendingApproval || isOnHold || isRejected) && (
+                      {['manager', 'pmo'].includes(currentUser.role) && (isPendingApproval || isApprovalOnHold || isRejected) && (
                         <div style={{
                           display: 'flex', alignItems: 'center', gap: '8px',
                           marginTop: '4px', paddingTop: '8px', borderTop: '1px solid var(--border)',
@@ -1343,6 +1456,7 @@ export default function DailyPlan() {
                 })
               )}
             </div>
+                )}
 
             {/* Request/Add Focus Task Form inside Section 1 */}
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: '16px', marginTop: '16px' }}>
@@ -1462,7 +1576,7 @@ export default function DailyPlan() {
                   onClick={() => {
                     setIsAddingFocusTask(true);
                     if (projects.length > 0) setNewFocusProject(projects[0].id);
-                    setNewFocusDeadline(new Date(Date.now() + 86400000).toISOString().substring(0, 10)); // tomorrow
+                    setNewFocusDeadline(nextDateKey(workspaceToday));
                   }}
                   style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
@@ -1913,18 +2027,16 @@ export default function DailyPlan() {
               <div>
                 <span style={{ color: 'var(--text-secondary)' }}>Deadline:</span>
                 <div style={{ fontWeight: 500, color: '#fff', marginTop: '2px' }}>
-                  {selectedTask.deadline}
+                  {selectedTask.due_date || selectedTask.deadline || 'No deadline'}
                 </div>
               </div>
               <div>
                 <span style={{ color: 'var(--text-secondary)' }}>Remaining Time:</span>
                 <div style={{ fontWeight: 500, color: 'var(--accent)', marginTop: '2px' }}>
                   {(() => {
-                    if (!selectedTask.deadline) return 'No deadline';
-                    const deadline = new Date(selectedTask.deadline);
-                    const now = new Date();
-                    const diffTime = deadline - now;
-                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    const dueDate = selectedTask.due_date || selectedTask.deadline;
+                    if (!dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return 'No deadline';
+                    const diffDays = Math.round((Date.parse(`${dueDate}T00:00:00Z`) - Date.parse(`${workspaceToday}T00:00:00Z`)) / 86400000);
                     if (diffDays < 0) return `${Math.abs(diffDays)} days overdue`;
                     if (diffDays === 0) return 'Due today';
                     return `${diffDays} days remaining`;
@@ -1970,6 +2082,12 @@ export default function DailyPlan() {
       )}
 
       <MicrosoftLoginModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} platform={authPlatform} />
+      <TaskStatusReasonDialog
+        task={pauseTask}
+        status={pauseTask ? 'Paused' : null}
+        onClose={() => setPauseTask(null)}
+        onConfirm={({ reason }) => dispatch({ type: 'PAUSE_TASK', payload: { taskId: pauseTask.id, reason } })}
+      />
     </div>
   );
 }

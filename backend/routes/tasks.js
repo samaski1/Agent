@@ -463,7 +463,12 @@ router.post('/:id/start', verifyToken, async (req, res) => {
       await t.rollback();
       return res.status(404).json({ error: 'Task not found.' });
     }
+    if (task.status === 'On Hold' && !['manager', 'pmo'].includes(String(req.user.role || '').toLowerCase())) {
+      await t.rollback();
+      return res.status(403).json({ error: 'Only a Manager or PMO can release a task On Hold.' });
+    }
 
+    const previousStatus = task.status;
     const startNote = {
       timestamp: timeNow,
       note: `${req.user.name} started working on the task.`,
@@ -474,10 +479,13 @@ router.post('/:id/start', verifyToken, async (req, res) => {
 
     await task.update({
       status: 'In Progress',
+      delayReason: null,
+      blocked_cause: null,
       startedAt: timeNow,
       lastUpdated: timeNow,
       progressNotes: updatedNotes
     }, { transaction: t });
+    if (previousStatus !== 'In Progress') await TaskReviewEvent.create({ id: randomUUID(), task_id: task.id, project_id: task.projectId, event_type: 'status', from_status: previousStatus, to_status: 'In Progress', changed_by: req.user.id, occurred_at: timeNow }, { transaction: t });
 
     // Notify Managers
     await notifyManagers(
@@ -511,61 +519,22 @@ router.post('/:id/start', verifyToken, async (req, res) => {
 
 // POST pause task (TRANSACTION RULE)
 router.post('/:id/pause', verifyToken, async (req, res) => {
-  const taskId = req.params.id;
-  const ipAddress = req.ip || req.connection.remoteAddress;
-  const timeNow = new Date().toISOString();
-
-  const t = await deliveryTransaction();
-
   try {
-    const task = await Task.findByPk(taskId, { transaction: t });
-    if (!task) {
-      await t.rollback();
-      return res.status(404).json({ error: 'Task not found.' });
-    }
-
-    const pauseNote = {
-      timestamp: timeNow,
-      note: `${req.user.name} paused the task.`,
-      progress: task.progress || 0
-    };
-
-    const updatedNotes = [pauseNote, ...(task.progressNotes || [])];
-
-    await task.update({
-      status: 'Paused',
-      lastUpdated: timeNow,
-      progressNotes: updatedNotes
-    }, { transaction: t });
-
-    // Notify Managers
-    await notifyManagers(
-      task.projectId,
-      task.id,
-      'Task Paused',
-      `${req.user.name} paused working on '${task.title}'.`,
-      'Normal',
-      '/daily-plan',
-      t
-    );
-
-    // Audit Log
-    await logAudit(
-      req.user.id,
-      'PAUSE_TASK',
-      `Task (${task.id})`,
-      `Status set to Paused.`,
-      ipAddress,
-      t
-    );
-
-    await t.commit();
-    res.json(task);
+    res.json(await require('../services/taskUpdate').updateTask(req.params.id, req.user, {
+      status: 'Paused', delayReason: req.body?.reason
+    }, req.ip));
   } catch (err) {
-    await t.rollback();
-    console.error('[Transaction Failed] PAUSE_TASK failed, rolled back:', err);
-    res.status(500).json({ error: 'Failed to pause task. Transaction rolled back.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Failed to pause task.' });
   }
+});
+
+router.get('/:id/status-history', verifyToken, async (req, res) => {
+  try {
+    const task = await Task.findByPk(req.params.id);
+    if (!task) return res.status(404).json({ error: 'Task not found.' });
+    const events = await TaskReviewEvent.findAll({ where: { task_id: task.id, event_type: 'status' }, order: [['occurred_at', 'DESC']], limit: 50 });
+    res.json(events);
+  } catch (error) { res.status(500).json({ error: 'Could not load task status history.' }); }
 });
 
 // POST resume task (TRANSACTION RULE)
@@ -582,7 +551,12 @@ router.post('/:id/resume', verifyToken, async (req, res) => {
       await t.rollback();
       return res.status(404).json({ error: 'Task not found.' });
     }
+    if (task.status === 'On Hold' && !['manager', 'pmo'].includes(String(req.user.role || '').toLowerCase())) {
+      await t.rollback();
+      return res.status(403).json({ error: 'Only a Manager or PMO can release a task On Hold.' });
+    }
 
+    const previousStatus = task.status;
     const resumeNote = {
       timestamp: timeNow,
       note: `${req.user.name} resumed working on the task.`,
@@ -593,9 +567,12 @@ router.post('/:id/resume', verifyToken, async (req, res) => {
 
     await task.update({
       status: 'In Progress',
+      delayReason: null,
+      blocked_cause: null,
       lastUpdated: timeNow,
       progressNotes: updatedNotes
     }, { transaction: t });
+    if (previousStatus !== 'In Progress') await TaskReviewEvent.create({ id: randomUUID(), task_id: task.id, project_id: task.projectId, event_type: 'status', from_status: previousStatus, to_status: 'In Progress', changed_by: req.user.id, occurred_at: timeNow }, { transaction: t });
 
     // Notify Managers
     await notifyManagers(

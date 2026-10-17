@@ -1176,7 +1176,7 @@ export function AppProvider({ children }) {
         (extra('/activity-feed') ? safeGet('/activity-feed' + workspaceQuery) : Promise.resolve([])),
         (extra('/audit-logs') ? safeGet('/audit-logs') : Promise.resolve([])),
         (extra('/knowledge-base') ? safeGet('/knowledge-base') : Promise.resolve([])),
-        safeGet('/budget' + workspaceQuery),
+        (['manager', 'leadership'].includes(String(state.currentUser?.role || '').toLowerCase()) ? safeGet('/budget' + workspaceQuery) : Promise.resolve([])),
         (extra('/vendors') ? safeGet('/vendors') : Promise.resolve([])),
         safeGet('/change-requests' + workspaceQuery),
         (extra('/meetings') ? safeGet('/meetings') : Promise.resolve([])),
@@ -1310,7 +1310,7 @@ export function AppProvider({ children }) {
       setDataError('Workspace data could not be loaded: ' + err.message);
       return { success: false, error: err.message, status: err.status, code: err.data?.code };
     }
-  }, [state.activeWorkspaceId]);
+  }, [state.activeWorkspaceId, state.currentUser?.role]);
 
   // Sync state modifications for UI-only variables to localStorage
   useEffect(() => {
@@ -1404,6 +1404,7 @@ export function AppProvider({ children }) {
     let refreshTimer;
     const refresh = () => {
       if (document.visibilityState !== 'visible') return;
+      window.dispatchEvent(new Event('pmo-data-revision'));
       clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => { void fetchAllData(); }, 200);
     };
@@ -1506,10 +1507,13 @@ export function AppProvider({ children }) {
         case 'UPDATE_TASK': {
           const { id } = action.payload;
           const existing = state.tasks.find(task => task.id === id) || {};
-          const editable = ['title','description','status','priority','assigneeId','deadline','plannedStart','progress','estimatedHours','loggedHours','remainingHours','tags','complexity','taskType','delayReason','progressNotes','approvalStatus'];
+          const editable = ['title','description','status','priority','assigneeId','deadline','plannedStart','progress','estimatedHours','loggedHours','remainingHours','tags','complexity','taskType','delayReason','blocked_cause','progressNotes','approvalStatus'];
           const updates = Object.fromEntries(Object.entries(action.payload).filter(([key, value]) => editable.includes(key) && JSON.stringify(value) !== JSON.stringify(existing[key])));
           const updated = await api.put(`/tasks/${id}`, updates);
           dispatch({ type: 'UPDATE_TASK', payload: updated });
+          if (['Blocked', 'Paused', 'On Hold'].includes(updates.status)) {
+            api.get('/notifications').then(notifs => dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs } })).catch(() => {});
+          }
           break;
         }
         case 'START_TASK': {
@@ -1541,10 +1545,13 @@ export function AppProvider({ children }) {
           break;
         }
         case 'PAUSE_TASK': {
-          const updated = await api.post(`/tasks/${action.payload.taskId}/pause`);
+          const updated = await api.post(`/tasks/${action.payload.taskId}/pause`, { reason: action.payload.reason });
           dispatch({ type: 'UPDATE_TASK', payload: updated });
-          const [notifs, logs] = await Promise.all([api.get('/notifications'), api.get('/audit-logs')]);
-          dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs, auditLog: logs } });
+          const [notifs, logs] = await Promise.allSettled([api.get('/notifications'), api.get('/audit-logs')]);
+          dispatch({ type: 'INITIALIZE_DATA', payload: {
+            ...(notifs.status === 'fulfilled' ? { notifications: notifs.value } : {}),
+            ...(logs.status === 'fulfilled' ? { auditLog: logs.value } : {})
+          } });
           break;
         }
         case 'RESUME_TASK': {
@@ -1555,8 +1562,16 @@ export function AppProvider({ children }) {
           break;
         }
         case 'UPDATE_TASK_STATUS': {
-          const updated = await api.put(`/tasks/${action.payload.id}`, { status: action.payload.status });
+          const updated = await api.put(`/tasks/${action.payload.id}`, {
+            status: action.payload.status,
+            ...(['Blocked', 'Paused', 'On Hold'].includes(action.payload.status)
+              ? { delayReason: action.payload.reason, blocked_cause: action.payload.blocked_cause || null }
+              : {})
+          });
           dispatch({ type: 'UPDATE_TASK', payload: updated });
+          if (['Blocked', 'Paused', 'On Hold'].includes(action.payload.status)) {
+            api.get('/notifications').then(notifs => dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs } })).catch(() => {});
+          }
           if (action.payload.status === 'Completed') {
             const history = await api.get('/task-history');
             dispatch({ type: 'INITIALIZE_DATA', payload: { taskCompletionHistory: history } });
@@ -1637,7 +1652,7 @@ export function AppProvider({ children }) {
           break;
         }
         case 'ADD_PLAN_ITEM': {
-          const newItem = await api.post('/daily-plan', action.payload);
+          const newItem = await api.post('/daily-plan', { ...action.payload, workspaceId: state.activeWorkspaceId });
           dispatch({ type: 'ADD_PLAN_ITEM', payload: newItem });
           break;
         }

@@ -1,9 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import CreateTaskModal from '../components/CreateTaskModal';
 import TaskDetailModal from '../components/TaskDetailModal';
-import { Plus, AlertCircle, GripVertical, Search, X, Calendar } from 'lucide-react';
+import TaskDelayReportModal from '../components/TaskDelayReportModal';
+import TaskStatusReasonDialog from '../components/TaskStatusReasonDialog';
+import { requiresStatusReason } from '../utils/taskStatus';
+import { api } from '../services/api';
+import { taskDueDate, taskDelayAction, taskDelayActionLabel } from '../utils/taskDelay';
+import { Plus, AlertCircle, GripVertical, Search, X, Calendar, ListFilter } from 'lucide-react';
 
 export default function Tasks() {
   const { state, dispatch } = useApp();
@@ -14,20 +19,71 @@ export default function Tasks() {
   currentUser
 } = state;
 
+  const location = useLocation();
+  const navigate = useNavigate();
+  const queryParams = new URLSearchParams(location.search);
   const [selectedProject, setSelectedProject] = useState('All');
   const [selectedPriority, setSelectedPriority] = useState('All');
   const [selectedAssignee, setSelectedAssignee] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [selectedDate, setSelectedDate] = useState(() => new URLSearchParams(window.location.search).get('filter') || 'pending');
+  const defaultScope = String(currentUser?.role || '').toLowerCase() === 'pmo' ? 'team' : 'mine';
+  const [selectedScope, setSelectedScope] = useState(() => new URLSearchParams(window.location.search).get('scope') || defaultScope);
+  const [page, setPage] = useState(1);
+  const [reportTask, setReportTask] = useState(null);
+  const [statusChange, setStatusChange] = useState(null);
+  const [activeReports, setActiveReports] = useState([]);
+  const [view, setView] = useState('list');
   const [dragOverCol, setDragOverCol] = useState(null);
   
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const location = useLocation();
-  const navigate = useNavigate();
-  const queryParams = new URLSearchParams(location.search);
   const activeTaskId = queryParams.get('taskId');
   const detailModalOpen = !!activeTaskId;
 
-  const columns = ['To Do', 'In Progress', 'Blocked', 'Review', 'Completed'];
+  const columns = ['Backlog', 'To Do', 'In Progress', 'Blocked', 'Paused', 'On Hold', 'Review', 'Completed'];
+  const canViewTeam = ['manager', 'pmo', 'leadership'].includes(String(currentUser?.role || '').toLowerCase());
+  const effectiveScope = canViewTeam && selectedScope === 'team' ? 'team' : 'mine';
+  const activeReportByTask = new Map(activeReports.map(report => [report.taskId, report]));
+  useEffect(() => {
+    if (!state.activeWorkspaceId || !currentUser?.id) { setActiveReports([]); return; }
+    let active = true;
+    const load = () => api.get('/task-delay-reports/mine?workspaceId=' + encodeURIComponent(state.activeWorkspaceId))
+      .then(data => { if (active) setActiveReports(data); })
+      .catch(() => { if (active) setActiveReports([]); });
+    void load();
+    const timer = setInterval(load, 30000);
+    return () => { active = false; clearInterval(timer); };
+  }, [state.activeWorkspaceId, currentUser?.id, reportTask]);
+  useEffect(() => {
+    const linkedWorkspaceId = new URLSearchParams(location.search).get('workspaceId');
+    if (!linkedWorkspaceId || linkedWorkspaceId === state.activeWorkspaceId) return;
+    const workspace = state.workspaces?.find(item => item.id === linkedWorkspaceId);
+    if (workspace) dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: workspace });
+  }, [location.search, state.activeWorkspaceId, state.workspaces, dispatch]);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const filter = params.get('filter');
+    if (['pending', 'today', 'tomorrow', 'nextTwoDays', 'overdue', 'blocked', 'upcoming', 'all'].includes(filter)) { setSelectedDate(filter); setPage(1); }
+    if (['mine', 'team'].includes(params.get('scope'))) { setSelectedScope(params.get('scope')); setPage(1); }
+  }, [location.search]);
+  const timezone = state.activeWorkspace?.timezone || state.workspaces?.find(workspace => workspace.id === state.activeWorkspaceId)?.timezone || 'Asia/Kolkata';
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
+  const today = `${parts.year}-${parts.month}-${parts.day}`;
+  const nextDate = days => { const date = new Date(`${today}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); };
+  const taskDue = taskDueDate;
+  const isPending = task => task.status !== 'Completed' && task.approvalStatus !== 'Rejected';
+  const isOverdue = task => isPending(task) && taskDue(task) && taskDue(task) < today;
+  const delayActionFor = task => taskDelayAction(task, currentUser?.id, today, activeReportByTask.get(task.id));
+  const taskById = new Map(tasks.map(task => [task.id, task]));
+  const blockerByTask = new Map();
+  for (const link of state.dependencies || []) {
+    const prerequisite = taskById.get(link.fromTaskId);
+    if (link.status === 'Active' && prerequisite && isPending(prerequisite) && taskById.has(link.toTaskId)) {
+      if (!blockerByTask.has(link.toTaskId)) blockerByTask.set(link.toTaskId, []);
+      blockerByTask.get(link.toTaskId).push(prerequisite);
+    }
+  }
 
   // Handle HTML5 Drag and Drop
   const handleDragStart = (e, taskId) => {
@@ -50,11 +106,15 @@ export default function Tasks() {
   const handleDrop = (e, targetStatus) => {
     e.preventDefault();
     setDragOverCol(null);
+    if (String(currentUser?.role || '').toLowerCase() === 'leadership') return;
     const taskId = e.dataTransfer.getData('text/plain');
     if (!taskId) return;
 
     const task = tasks.find(t => t.id === taskId);
     if (task && task.status !== targetStatus) {
+      if (targetStatus === 'On Hold' && !['manager', 'pmo'].includes(String(currentUser?.role || '').toLowerCase())) return;
+      if (task.status === 'On Hold' && !['manager', 'pmo'].includes(String(currentUser?.role || '').toLowerCase())) return;
+      if (requiresStatusReason(targetStatus)) { setStatusChange({ task, status: targetStatus }); return; }
       dispatch({
         type: 'UPDATE_TASK_STATUS',
         payload: { id: taskId, status: targetStatus }
@@ -66,14 +126,30 @@ export default function Tasks() {
 
   // Filter Tasks
   const filteredTasks = tasks.filter(t => {
+    const project = projects.find(p => p.id === t.projectId);
+    if (state.activeWorkspaceId && project?.workspace_id !== state.activeWorkspaceId) return false;
+    if (effectiveScope === 'mine' && t.assigneeId !== currentUser?.id) return false;
+    const due = taskDue(t);
+    const planned = t.plannedWorkDate;
+    const matchesDate = selectedDate === 'all' ||
+      (selectedDate === 'today' && isPending(t) && (due === today || planned === today)) ||
+      (selectedDate === 'tomorrow' && isPending(t) && (due === nextDate(1) || planned === nextDate(1))) ||
+      (selectedDate === 'nextTwoDays' && isPending(t) && ([nextDate(1), nextDate(2)].includes(due) || [nextDate(1), nextDate(2)].includes(planned))) ||
+      (selectedDate === 'overdue' && isOverdue(t)) ||
+      (selectedDate === 'blocked' && isPending(t) && (['Blocked', 'Paused', 'On Hold'].includes(t.status) || blockerByTask.has(t.id))) ||
+      (selectedDate === 'upcoming' && isPending(t) && due > nextDate(2)) ||
+      (selectedDate === 'pending' && isPending(t));
     const matchesProj = selectedProject === 'All' || t.projectId === selectedProject;
     const matchesPrio = selectedPriority === 'All' || t.priority === selectedPriority;
     const matchesUser = selectedAssignee === 'All' || t.assigneeId === selectedAssignee;
     const matchesSearch = !searchQuery || 
       t.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
       (projects.find(p => p.id === t.projectId)?.code || '').toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesProj && matchesPrio && matchesUser && matchesSearch;
-  });
+    return matchesDate && matchesProj && matchesPrio && matchesUser && matchesSearch;
+  }).sort((a, b) => (taskDue(a) || '9999-12-31').localeCompare(taskDue(b) || '9999-12-31') || ({ Critical: 0, High: 1, Medium: 2, Low: 3 }[a.priority] ?? 4) - ({ Critical: 0, High: 1, Medium: 2, Low: 3 }[b.priority] ?? 4));
+  const pageCount = Math.max(1, Math.ceil(filteredTasks.length / 20));
+  const currentPage = Math.min(page, pageCount);
+  const pagedTasks = filteredTasks.slice((currentPage - 1) * 20, currentPage * 20);
 
   const handleOpenDetail = (taskId) => {
     navigate(`${location.pathname}?taskId=${taskId}`);
@@ -168,7 +244,7 @@ export default function Tasks() {
           <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>Task Board</h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>Track deliverables across workflow stages. Drag and drop cards to update status.</p>
         </div>
-        {currentUser?.role !== 'user' && (
+        {['manager', 'pmo'].includes(String(currentUser?.role || '').toLowerCase()) && (
           <button 
             onClick={() => setCreateModalOpen(true)}
             style={{
@@ -202,8 +278,14 @@ export default function Tasks() {
         )}
       </div>
 
-      {/* Sleek Minimalist Filter Bar */}
-      <div style={{
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <button type="button" className="btn btn-ghost" aria-expanded={filterOpen} onClick={() => setFilterOpen(value => !value)}><ListFilter size={15} /> Filters</button>
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{filteredTasks.length} tasks · {effectiveScope === 'mine' ? 'My tasks' : 'Team'} · {selectedDate}</span>
+        </div>
+        <button type="button" className="btn btn-ghost" onClick={() => setView(value => value === 'list' ? 'board' : 'list')}>{view === 'list' ? 'Board view' : 'List view'}</button>
+      </div>
+      {filterOpen && <div style={{
         display: 'flex',
         flexWrap: 'wrap',
         gap: '10px',
@@ -217,6 +299,12 @@ export default function Tasks() {
         WebkitBackdropFilter: 'blur(16px)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: 1 }}>
+          <label style={{ fontSize: 12 }}>Show <select value={effectiveScope} onChange={event => { setSelectedScope(event.target.value); setPage(1); }}>
+            <option value="mine">My tasks</option>{canViewTeam && <option value="team">Team tasks</option>}
+          </select></label>
+          <label style={{ fontSize: 12 }}>When <select value={selectedDate} onChange={event => { setSelectedDate(event.target.value); setPage(1); }}>
+            {[['pending', 'Pending'], ['today', 'Today'], ['tomorrow', 'Tomorrow'], ['nextTwoDays', 'Next 2 days'], ['overdue', 'Overdue'], ['blocked', 'Blocked / paused'], ['upcoming', 'Upcoming'], ['all', 'All']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
           {/* Quick Search */}
           <div style={{
             display: 'flex',
@@ -320,13 +408,16 @@ export default function Tasks() {
             </select>
           </div>
 
-          {(selectedProject !== 'All' || selectedPriority !== 'All' || selectedAssignee !== 'All' || searchQuery) && (
+          {(selectedProject !== 'All' || selectedPriority !== 'All' || selectedAssignee !== 'All' || searchQuery || selectedDate !== 'pending' || selectedScope !== 'mine') && (
             <button
               onClick={() => {
                 setSelectedProject('All');
                 setSelectedPriority('All');
                 setSelectedAssignee('All');
                 setSearchQuery('');
+                setSelectedDate('pending');
+                setSelectedScope('mine');
+                setPage(1);
               }}
               style={{
                 background: 'transparent',
@@ -349,12 +440,36 @@ export default function Tasks() {
         <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
           {filteredTasks.length} task{filteredTasks.length === 1 ? '' : 's'}
         </div>
-      </div>
+      </div>}
+
+      {pageCount > 1 && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+        <button type="button" className="btn btn-ghost" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
+        <span style={{ fontSize: 12 }}>Page {currentPage} of {pageCount}</span>
+        <button type="button" className="btn btn-ghost" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
+      </div>}
+
+      {view === 'list' && <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 10 }}>
+        <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', minWidth: 680 }}>
+          <thead><tr><th style={{ padding: 10 }}>Task</th><th>Project</th><th>Owner</th><th>Due</th><th>Status</th><th>Priority</th><th>Action</th></tr></thead>
+          <tbody>{pagedTasks.map(task => {
+            const project = projects.find(item => item.id === task.projectId);
+            const owner = users.find(item => item.id === task.assigneeId);
+            return <tr key={task.id} style={{ borderTop: '1px solid var(--border)' }}>
+              <td style={{ padding: 10, maxWidth: 300 }}><button type="button" onClick={() => handleOpenDetail(task.id)} style={{ border: 0, background: 'none', color: 'var(--text-primary)', cursor: 'pointer', textAlign: 'left', fontWeight: 600 }}>{task.title}</button></td>
+              <td>{project?.code || '—'}</td><td>{owner?.name || 'Unassigned'}</td>
+              <td style={{ color: isOverdue(task) ? 'var(--danger)' : undefined }}>{taskDue(task) || 'No date'}</td>
+              <td>{task.status}{blockerByTask.has(task.id) && <small style={{ display: 'block', color: 'var(--danger)' }}>Blocked by {blockerByTask.get(task.id).map(item => item.title).join(', ')}</small>}</td><td>{task.priority || 'Medium'}</td>
+              <td>{delayActionFor(task) && <button type="button" className="btn btn-ghost" onClick={() => setReportTask(task)}>{taskDelayActionLabel[delayActionFor(task)]}</button>}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+        {!pagedTasks.length && <p style={{ padding: 18, color: 'var(--text-muted)' }}>No tasks match these filters.</p>}
+      </div>}
 
       {/* Kanban Board Container */}
-      <div className="kanban-board">
+      {view === 'board' && <div className="kanban-board">
         {columns.map(col => {
-          const colTasks = filteredTasks.filter(t => t.status === col);
+          const colTasks = pagedTasks.filter(t => t.status === col);
           const isTarget = dragOverCol === col;
           return (
             <div 
@@ -406,13 +521,13 @@ export default function Tasks() {
                 {colTasks.map(task => {
                   const proj = projects.find(p => p.id === task.projectId);
                   const user = users.find(u => u.id === task.assigneeId);
-                  const isOverdue = col !== 'Completed' && new Date(task.deadline) < new Date();
+                  const overdue = isOverdue(task);
                   
                   return (
                     <div 
                       key={task.id} 
                       className="kanban-card group cursor-grab active:cursor-grabbing hover:border-[rgba(134,188,37,0.45)] transition-all duration-200"
-                      draggable
+                      draggable={String(currentUser?.role || '').toLowerCase() !== 'leadership' && (task.status !== 'On Hold' || ['manager', 'pmo'].includes(String(currentUser?.role || '').toLowerCase()))}
                       onDragStart={(e) => handleDragStart(e, task.id)}
                       onClick={() => handleOpenDetail(task.id)}
                     >
@@ -426,6 +541,7 @@ export default function Tasks() {
                       <div className="kanban-card-title group-hover:text-white transition-colors">
                         {task.title}
                       </div>
+                      {blockerByTask.has(task.id) && <div style={{ color: 'var(--danger)', fontSize: 10, marginBottom: 6 }}>Blocked by {blockerByTask.get(task.id).map(item => item.title).join(', ')}</div>}
                       
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
                         <span style={{
@@ -475,18 +591,19 @@ export default function Tasks() {
                         <span style={{ 
                           fontSize: '10px', 
                           fontFamily: 'var(--font-mono)',
-                          color: isOverdue ? 'var(--danger)' : 'var(--text-muted)',
-                          backgroundColor: isOverdue ? 'var(--danger-dim)' : 'transparent',
-                          padding: isOverdue ? '1px 5px' : '0',
+                          color: overdue ? 'var(--danger)' : 'var(--text-muted)',
+                          backgroundColor: overdue ? 'var(--danger-dim)' : 'transparent',
+                          padding: overdue ? '1px 5px' : '0',
                           borderRadius: '4px',
                           display: 'flex',
                           alignItems: 'center',
                           gap: '3px'
                         }}>
-                          {isOverdue ? <AlertCircle size={10} /> : <Calendar size={10} style={{ opacity: 0.7 }} />}
-                          {task.deadline}
+                          {overdue ? <AlertCircle size={10} /> : <Calendar size={10} style={{ opacity: 0.7 }} />}
+                          {taskDue(task)}
                         </span>
                       </div>
+                      {delayActionFor(task) && <button type="button" className="btn btn-ghost" onClick={event => { event.stopPropagation(); setReportTask(task); }}>{taskDelayActionLabel[delayActionFor(task)]}</button>}
                     </div>
                   );
                 })}
@@ -494,7 +611,23 @@ export default function Tasks() {
             </div>
           );
         })}
-      </div>
+      </div>}
+
+      <TaskStatusReasonDialog
+        task={statusChange?.task}
+        status={statusChange?.status}
+        onClose={() => setStatusChange(null)}
+        onConfirm={({ reason, blocked_cause }) => dispatch({ type: 'UPDATE_TASK_STATUS', payload: { id: statusChange.task.id, status: statusChange.status, reason, blocked_cause } })}
+      />
+
+      <TaskDelayReportModal
+        key={reportTask?.id || 'empty'}
+        task={reportTask}
+        project={projects.find(project => project.id === reportTask?.projectId)}
+        timezone={timezone}
+        onSaved={report => setActiveReports(previous => [report, ...previous.filter(item => item.id !== report.id && item.taskId !== report.taskId)])}
+        onClose={() => setReportTask(null)}
+      />
 
       <CreateTaskModal 
         isOpen={createModalOpen} 
@@ -503,7 +636,10 @@ export default function Tasks() {
       />
 
       <TaskDetailModal 
-        isOpen={detailModalOpen} 
+        isOpen={detailModalOpen && !reportTask}
+        readOnly={String(currentUser?.role || '').toLowerCase() === 'leadership'}
+        activeDelayReport={activeReportByTask.get(activeTaskId)}
+        onDelayReport={setReportTask}
         onClose={() => {
           navigate(location.pathname, { replace: true });
         }}

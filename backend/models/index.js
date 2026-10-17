@@ -39,6 +39,8 @@ const ProjectReview = require('./ProjectReview');
 const ReviewRecommendation = require('./ReviewRecommendation');
 const RecommendationStatusLog = require('./RecommendationStatusLog');
 const TaskReviewEvent = require('./TaskReviewEvent');
+const TaskDelayReport = require('./TaskDelayReport');
+const { ExpenseClaim, ExpenseAuditEvent, ExpenseReceipt, ExpenseBudget, ExpensePolicy, ExpenseDelegation, ExpenseCounter } = require('./Expense');
 
 // Workspace Management Models
 const Workspace = require('./Workspace');
@@ -249,6 +251,14 @@ module.exports = {
   ReviewRecommendation,
   RecommendationStatusLog,
   TaskReviewEvent,
+  TaskDelayReport,
+  ExpenseClaim,
+  ExpenseAuditEvent,
+  ExpenseReceipt,
+  ExpenseBudget,
+  ExpensePolicy,
+  ExpenseDelegation,
+  ExpenseCounter,
   Workspace,
   WorkspaceMember,
   WorkspaceAccessRequest,

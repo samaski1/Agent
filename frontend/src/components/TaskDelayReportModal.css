@@ -1,0 +1,68 @@
+.delay-report-modal {
+  width: min(560px, 94vw);
+  max-height: min(720px, 92vh);
+}
+
+.delay-report-header,
+.delay-report-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px;
+  flex: none;
+}
+
+.delay-report-header { border-bottom: 1px solid var(--border); }
+.delay-report-footer { border-top: 1px solid var(--border); justify-content: flex-end; }
+.delay-report-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.delay-report-heading h2 { margin: 0; font-size: 18px; color: var(--text-primary); }
+.delay-report-heading p { margin: 3px 0 0; color: var(--text-muted); font-size: 12px; }
+.delay-report-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 9px; background: var(--bg-subtle); color: var(--brand-primary); }
+.delay-report-close { display: grid; place-items: center; border: 0; background: transparent; color: var(--text-muted); padding: 6px; cursor: pointer; }
+
+.delay-report-body { padding: 20px; min-height: 0; overflow-y: auto; }
+.delay-report-task { padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); margin-bottom: 16px; }
+.delay-report-task > strong { display: block; color: var(--text-primary); font-size: 14px; line-height: 1.4; }
+.delay-report-dates { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 10px; }
+.delay-report-dates span { display: flex; flex-direction: column; gap: 2px; color: var(--text-muted); font-size: 11px; }
+.delay-report-dates b { color: var(--text-primary); font-size: 12px; font-weight: 600; }
+
+.delay-report-modal .delay-report-form { display: grid; gap: 14px; flex: none; overflow: visible; }
+.delay-report-mode { display: flex; flex-wrap: wrap; gap: 8px; }
+.delay-report-mode button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
+.delay-report-mode button.is-active { border-color: var(--brand-primary); background: var(--bg-subtle); color: var(--brand-primary); }
+.delay-report-field { display: grid; gap: 6px; }
+.delay-report-field label,
+.delay-report-form > label { color: var(--text-primary); font-size: 12px; font-weight: 600; }
+.delay-report-field label span { color: var(--text-muted); font-size: 11px; font-weight: 400; }
+.delay-report-field input,
+.delay-report-field select,
+.delay-report-field textarea,
+.delay-report-form > textarea { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); color: var(--text-primary); font: inherit; font-size: 13px; }
+.delay-report-field textarea,
+.delay-report-form > textarea { resize: vertical; }
+.delay-report-field small,
+.delay-report-form > small { color: var(--text-muted); font-size: 11px; }
+
+.delay-report-notice { display: flex; align-items: flex-start; gap: 9px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.delay-report-notice svg { flex: none; margin-top: 1px; color: var(--brand-primary); }
+.delay-report-notice p { margin: 0; }
+.delay-report-notice.is-success { border-color: var(--brand-primary); }
+.delay-report-notice.is-neutral { background: var(--bg-subtle); }
+.delay-report-error { margin: 12px 0 0; color: var(--danger); font-size: 12px; }
+.delay-report-muted { color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+.delay-report-existing { display: grid; gap: 13px; }
+.delay-report-existing-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--text-primary); font-size: 12px; }
+.delay-report-existing-head span { border: 1px solid var(--border); border-radius: 999px; padding: 4px 9px; color: var(--brand-primary); }
+.delay-report-existing-description,
+.delay-report-manager-note { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.delay-report-manager-note { padding: 11px 12px; border-left: 3px solid var(--brand-primary); background: var(--bg-elevated); }
+
+@media (max-width: 520px) {
+  .delay-report-header,
+  .delay-report-footer { padding: 13px 14px; }
+  .delay-report-body { padding: 14px; }
+  .delay-report-heading h2 { font-size: 16px; }
+  .delay-report-mode button { flex: 1; }
+}

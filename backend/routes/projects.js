@@ -4,6 +4,7 @@ const router = express.Router();
 const { Project, ProjectReview, BudgetAllocation, AuditLog, Milestone, Notification, WorkspaceMember, sequelize } = require('../models/index');
 const { verifyToken, requireRole } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
+const { stripFinancialFields } = require('../services/operationalSerialization');
 const { deleteProject } = require('../services/deleteDelivery');
 router.use(verifyToken, domainScope('Project'));
 
@@ -21,7 +22,7 @@ router.get('/', verifyToken, async (req, res) => {
       const data = p.toJSON();
       data.milestones = data.milestoneList || [];
       delete data.milestoneList;
-      return data;
+      return ['manager', 'leadership'].includes(String(req.user.role || '').toLowerCase()) ? data : stripFinancialFields(data);
     });
     
     res.json(formatted);
@@ -43,7 +44,7 @@ router.get('/:id', verifyToken, async (req, res) => {
     formatted.milestones = formatted.milestoneList || [];
     delete formatted.milestoneList;
     
-    res.json(formatted);
+    res.json(['manager', 'leadership'].includes(String(req.user.role || '').toLowerCase()) ? formatted : stripFinancialFields(formatted));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to fetch project.' });
@@ -53,6 +54,7 @@ router.get('/:id', verifyToken, async (req, res) => {
 // POST create project (PMO / Manager / Leadership) (TRANSACTION RULE)
 async function createProject(req, res) {
   const { id, name, code, description, status, health, priority, budget, spent, startDate, endDate, managerId, pmoId, clientName, tags, teamIds } = req.body;
+  if (String(req.user.role || '').toLowerCase() === 'pmo' && (Number(budget || 0) > 0 || Number(spent || 0) > 0)) return res.status(403).json({ error: 'Project financials are managed by the project manager.' });
   const projectId = id || `p_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const ipAddress = req.ip || req.connection.remoteAddress;
 
@@ -183,7 +185,7 @@ async function createProject(req, res) {
     // Return project with empty milestones
     const projectJson = project.toJSON();
     projectJson.milestones = (await Milestone.findAll({ where: { projectId } })).map(item => item.toJSON());
-    res.status(201).json(projectJson);
+    res.status(201).json(['manager', 'leadership'].includes(String(req.user.role || '').toLowerCase()) ? projectJson : stripFinancialFields(projectJson));
   } catch (err) {
     await t.rollback();
     console.error('[Transaction Failed] CREATE_PROJECT failed, rolled back:', err);
@@ -196,6 +198,7 @@ router.createProject = createProject;
 
 // PUT update project (PMO / Manager only)
 router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res) => {
+  if (String(req.user.role || '').toLowerCase() === 'pmo' && (req.body.budget !== undefined || req.body.spent !== undefined)) return res.status(403).json({ error: 'Project financials are managed by the project manager.' });
   const projectId = req.params.id;
   const ipAddress = req.ip || req.connection.remoteAddress;
 
@@ -262,7 +265,7 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
       try { await require('../services/postProjectReviewStore').generateDraft(projectId); }
       catch (reviewError) { console.error('[Post-project review] Draft generation failed:', reviewError.message); }
     }
-    res.json(project);
+    res.json(String(req.user.role || '').toLowerCase() === 'manager' ? project : stripFinancialFields(project));
   } catch (err) {
     await t.rollback();
     console.error('[Transaction Failed] UPDATE_PROJECT failed, rolled back:', err);

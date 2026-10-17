@@ -8,6 +8,13 @@ const taskForecastMigration = require('../migrations/20261012_task_forecast_data
 const masterDataSkillsMigration = require('../migrations/20261013_master_data_skills');
 const masterDataCapabilitiesMigration = require('../migrations/20261014_master_data_capabilities');
 const postProjectReviewMigration = require('../migrations/20261015_post_project_reviews');
+const dailyTaskPlanMigration = require('../migrations/20261016_daily_task_plan');
+const taskDelayReportsMigration = require('../migrations/20261017_task_delay_reports');
+const taskDateChangeControlMigration = require('../migrations/20261018_task_date_change_control');
+const taskStatusReasonsMigration = require('../migrations/20261019_task_status_reasons');
+const expenseMigration = require('../migrations/20261020_expenses');
+const expenseManagerRoutingMigration = require('../migrations/20261021_expense_manager_routing');
+const pmoDashboardMigration = require('../migrations/20261022_pmo_dashboard');
 
 const BASE_VERSION = '20261006_pmo_cloud_preferences';
 
@@ -45,6 +52,13 @@ async function runUp() {
     await masterDataSkillsMigration.up(db);
     await masterDataCapabilitiesMigration.up(db);
     await postProjectReviewMigration.up(db);
+    await dailyTaskPlanMigration.up(db);
+    await taskDelayReportsMigration.up(db);
+    await taskDateChangeControlMigration.up(db);
+    await taskStatusReasonsMigration.up(db);
+    await expenseMigration.up(db);
+    await expenseManagerRoutingMigration.up(db);
+    await pmoDashboardMigration.up(db);
     return;
   }
 
@@ -120,11 +134,52 @@ async function runUp() {
     if (!appliedMasterDataCapabilities.length) await masterDataCapabilitiesMigration.up(db, transaction);
     const appliedPostProjectReview = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: postProjectReviewMigration.VERSION }, type: QueryTypes.SELECT, transaction });
     if (!appliedPostProjectReview.length) await postProjectReviewMigration.up(db, transaction);
+    const appliedDailyTaskPlan = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: dailyTaskPlanMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedDailyTaskPlan.length) {
+      await dailyTaskPlanMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: dailyTaskPlanMigration.VERSION }, transaction });
+    }
+    const appliedDelayReports = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskDelayReportsMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedDelayReports.length) {
+      await taskDelayReportsMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: taskDelayReportsMigration.VERSION }, transaction });
+    }
+    const appliedTaskDateChange = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskDateChangeControlMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedTaskDateChange.length) {
+      await taskDateChangeControlMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: taskDateChangeControlMigration.VERSION }, transaction });
+    }
+    const appliedTaskStatusReasons = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskStatusReasonsMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedTaskStatusReasons.length) {
+      await taskStatusReasonsMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: taskStatusReasonsMigration.VERSION }, transaction });
+    }
+    const appliedExpenses = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: expenseMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedExpenses.length) {
+      await expenseMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: expenseMigration.VERSION }, transaction });
+    }
+    const appliedExpenseManagerRouting = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: expenseManagerRoutingMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedExpenseManagerRouting.length) {
+      await expenseManagerRoutingMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: expenseManagerRoutingMigration.VERSION }, transaction });
+    }
+    const appliedPmoDashboard = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: pmoDashboardMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedPmoDashboard.length) {
+      await pmoDashboardMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: pmoDashboardMigration.VERSION }, transaction });
+    }
   });
 }
 
 async function runDown() {
   if (db.getDialect() !== 'postgres') {
+    await pmoDashboardMigration.down(db);
+    await expenseMigration.down(db);
+    await taskStatusReasonsMigration.down(db);
+    await taskDateChangeControlMigration.down(db);
+    await taskDelayReportsMigration.down(db);
+    await dailyTaskPlanMigration.down(db);
     await postProjectReviewMigration.down(db);
     await masterDataCapabilitiesMigration.down(db);
     await masterDataSkillsMigration.down(db);
@@ -136,6 +191,37 @@ async function runDown() {
 
   await db.transaction(async transaction => {
     await db.query('SELECT pg_advisory_xact_lock(710062026)', { transaction });
+    const appliedPmoDashboard = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: pmoDashboardMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedPmoDashboard.length) {
+      await pmoDashboardMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: pmoDashboardMigration.VERSION }, transaction });
+    }
+    await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: expenseManagerRoutingMigration.VERSION }, transaction });
+    const appliedExpenses = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: expenseMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedExpenses.length) {
+      await expenseMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: expenseMigration.VERSION }, transaction });
+    }
+    const appliedTaskStatusReasons = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskStatusReasonsMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedTaskStatusReasons.length) {
+      await taskStatusReasonsMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskStatusReasonsMigration.VERSION }, transaction });
+    }
+    const appliedTaskDateChange = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskDateChangeControlMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedTaskDateChange.length) {
+      await taskDateChangeControlMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskDateChangeControlMigration.VERSION }, transaction });
+    }
+    const appliedDelayReports = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskDelayReportsMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedDelayReports.length) {
+      await taskDelayReportsMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskDelayReportsMigration.VERSION }, transaction });
+    }
+    const appliedDailyTaskPlan = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: dailyTaskPlanMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedDailyTaskPlan.length) {
+      await dailyTaskPlanMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: dailyTaskPlanMigration.VERSION }, transaction });
+    }
     const appliedPostProjectReview = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: postProjectReviewMigration.VERSION }, type: QueryTypes.SELECT, transaction });
     if (appliedPostProjectReview.length) await postProjectReviewMigration.down(db, transaction);
     const masterDataCapabilitiesApplied = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: masterDataCapabilitiesMigration.VERSION }, type: QueryTypes.SELECT, transaction });

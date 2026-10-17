@@ -32,7 +32,7 @@ function buildPlan(projects, tasks, dependencies, users, now = new Date(), timez
     let start = !invalidStart && task.plannedStart && task.plannedStart > today ? task.plannedStart : today;
     const blockers = [...parents.get(id)].filter(key => taskMap.has(key) && !complete(taskMap.get(key).status));
     const missingPrerequisites = [...parents.get(id)].filter(key => !taskMap.has(key));
-    const needsUnblockDate = ['Blocked', 'Paused'].includes(task.status) && (!task.plannedStart || task.plannedStart < today);
+    const needsUnblockDate = ['Blocked', 'Paused', 'On Hold'].includes(task.status) && (!task.plannedStart || task.plannedStart < today);
     const closedProject = complete(projectMap.get(task.projectId)?.status);
     const user = userMap.get(task.assigneeId);
     if (complete(task.status)) finish = task.completedAt && Number.isFinite(new Date(task.completedAt).getTime()) ? dateKey(task.completedAt, timezone) : null;
@@ -60,7 +60,7 @@ function buildPlan(projects, tasks, dependencies, users, now = new Date(), timez
       }
     }
     const reference = task.baselineDeadline || task.deadline;
-    const warning = cycleIds.has(id) ? 'Dependency cycle' : closedProject && !complete(task.status) ? 'Project is closed; no future capacity allocated' : invalidStart ? 'Planned start date is invalid' : hours == null ? 'Record remaining effort or an effort estimate' : missingPrerequisites.length ? 'Missing prerequisite records: ' + missingPrerequisites.join(', ') : needsUnblockDate ? 'Record an expected unblock/resume date to forecast this task' : complete(task.status) && !finish ? 'Completion date not recorded' : !finish ? 'Missing available owner, dependency forecast, or capacity within planning horizon' : ['Blocked', 'Paused'].includes(task.status) ? 'Assumes work can resume by the planned start date' : null;
+    const warning = cycleIds.has(id) ? 'Dependency cycle' : closedProject && !complete(task.status) ? 'Project is closed; no future capacity allocated' : invalidStart ? 'Planned start date is invalid' : hours == null ? 'Record remaining effort or an effort estimate' : missingPrerequisites.length ? 'Missing prerequisite records: ' + missingPrerequisites.join(', ') : needsUnblockDate ? 'Record an expected unblock/resume date to forecast this task' : complete(task.status) && !finish ? 'Completion date not recorded' : !finish ? 'Missing available owner, dependency forecast, or capacity within planning horizon' : ['Blocked', 'Paused', 'On Hold'].includes(task.status) ? 'Assumes work can resume by the planned start date' : null;
     const result = { id, projectId: task.projectId, title: task.title, status: task.status, assigneeId: task.assigneeId, plannedStart: task.plannedStart, deadline: task.deadline, baselineDeadline: task.baselineDeadline, remainingHours: hours, forecastFinish: finish, varianceDays: finish && validDate(reference) ? daysBetween(reference, finish) : null, blockedBy: [...blockers, ...missingPrerequisites], warning };
     results.set(id, result);
     return result;
