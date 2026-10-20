@@ -39,6 +39,7 @@ const Issue = sequelize.define('Issue', {
     type: DataTypes.TEXT,
     allowNull: true
   },
+  resolutionNote: { type: DataTypes.TEXT, allowNull: true },
   dateRaised: {
     type: DataTypes.STRING,
     allowNull: true

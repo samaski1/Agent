@@ -1,5 +1,6 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
+const { publishCreatedAfterCommit } = require('../services/notificationEvents');
 
 const Notification = sequelize.define('Notification', {
   id: {
@@ -61,3 +62,7 @@ const Notification = sequelize.define('Notification', {
 });
 
 module.exports = Notification;
+
+Notification.addHook('afterCreate', (record, options) => {
+  publishCreatedAfterCommit(record, options.transaction);
+});

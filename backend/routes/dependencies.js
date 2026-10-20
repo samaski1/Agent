@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const { randomUUID } = require('crypto');
-const { Dependency, AuditLog, Task, Project, Workspace, sequelize } = require('../models/index');
+const { Dependency, AuditLog, Task, Project, Workspace, WorkspaceMember, sequelize } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 const { domainScope, httpError } = require('../services/workspaceScope');
 const { validateDependency } = require('../services/dependencyGraph');
@@ -21,13 +21,55 @@ router.post('/', handle(async (req, res) => {
     if (!task) throw httpError(400, 'Prerequisite task not found.');
     const project = await Project.findByPk(task.projectId, { transaction });
     await Workspace.findByPk(project.workspace_id, { transaction, lock: transaction.LOCK.UPDATE });
-    await validateDependency(fromTaskId, toTaskId, transaction);
+    const linked = await validateDependency(fromTaskId, toTaskId, transaction);
     if (req.body.type && req.body.type !== 'Finish-to-Start') throw httpError(400, 'Only finish-to-start dependencies are supported.');
-    const [record, created] = await Dependency.findOrCreate({ where: { fromTaskId, toTaskId, status: 'Active' }, defaults: { id: 'dep_' + randomUUID(), type: 'Finish-to-Start', impact: req.body.impact || 'Medium' }, transaction });
+    if (req.body.impact && !['Low', 'Medium', 'High', 'Critical'].includes(req.body.impact)) throw httpError(400, 'Invalid dependency impact.');
+    const ownerId = req.body.ownerId || linked.to.assigneeId || null;
+    if (ownerId && !await WorkspaceMember.findOne({ where: { workspace_id: linked.workspaceId, user_id: ownerId, status: 'active' }, transaction })) throw httpError(400, 'The owner must be an active workspace member.');
+    const [record, created] = await Dependency.findOrCreate({ where: { fromTaskId, toTaskId, status: 'Active' }, defaults: { id: 'dep_' + randomUUID(), type: 'Finish-to-Start', impact: req.body.impact || 'Medium', ownerId }, transaction });
     if (created) await audit(req, record.id, 'Linked ' + fromTaskId + ' to ' + toTaskId, transaction);
     return record;
   }));
   res.status(201).json(dep);
+}));
+router.put('/:id', handle(async (req, res) => {
+  const dep = await serialized(() => sequelize.transaction(async transaction => {
+    const record = await Dependency.findByPk(req.params.id, { transaction });
+    if (!record) throw httpError(404, 'Dependency not found.');
+    const to = await Task.findByPk(record.toTaskId, { transaction });
+    const project = await Project.findByPk(to.projectId, { transaction });
+    const fields = {};
+    if (req.body.ownerId !== undefined) {
+      if (req.body.ownerId && !await WorkspaceMember.findOne({ where: { workspace_id: project.workspace_id, user_id: req.body.ownerId, status: 'active' }, transaction })) throw httpError(400, 'The owner must be an active workspace member.');
+      fields.ownerId = req.body.ownerId || null;
+    }
+    if (req.body.impact !== undefined) {
+      if (!['Low', 'Medium', 'High', 'Critical'].includes(req.body.impact)) throw httpError(400, 'Invalid dependency impact.');
+      fields.impact = req.body.impact;
+    }
+    if (req.body.status !== undefined) {
+      if (!['Active', 'Resolved'].includes(req.body.status)) throw httpError(400, 'Invalid dependency status.');
+      if (req.body.status === 'Resolved') {
+        const reason = req.body.resolutionNote ?? record.resolutionNote;
+        if (typeof reason !== 'string' || !reason.trim() || reason.length > 4000) throw httpError(400, 'Record why this dependency is resolved (up to 4000 characters).');
+        fields.resolutionNote = reason.trim();
+        fields.resolvedAt = record.status === 'Resolved' ? record.resolvedAt : new Date();
+        await to.update({ dependsOn: (to.dependsOn || []).filter(id => id !== record.fromTaskId) }, { transaction });
+      } else {
+        fields.resolvedAt = null;
+        if (record.status === 'Resolved') await validateDependency(record.fromTaskId, record.toTaskId, transaction);
+      }
+      fields.status = req.body.status;
+    }
+    if (req.body.resolutionNote !== undefined && req.body.status !== 'Resolved') {
+      if (typeof req.body.resolutionNote !== 'string' || req.body.resolutionNote.length > 4000) throw httpError(400, 'Resolution note must be at most 4000 characters.');
+      fields.resolutionNote = req.body.resolutionNote;
+    }
+    await record.update(fields, { transaction });
+    await audit(req, record.id, 'Updated dependency ' + record.fromTaskId + ' to ' + record.toTaskId + ': ' + record.status + (fields.resolutionNote ? '. ' + fields.resolutionNote : ''), transaction);
+    return record;
+  }));
+  res.json(dep);
 }));
 router.delete('/:id', handle(async (req, res) => {
   await serialized(() => sequelize.transaction(async transaction => {

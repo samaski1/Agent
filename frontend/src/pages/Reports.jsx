@@ -1,227 +1,91 @@
+import { useState } from 'react';
+import { Activity, ArrowUpRight, ClipboardList, Download, FileBarChart2, FileText, FolderKanban, ShieldAlert, UsersRound } from 'lucide-react';
 import WeeklyStatusReports from '../components/pmo/WeeklyStatusReports';
 import { useApp } from '../context/AppContext';
 import { downloadCSV, downloadWord, downloadPDF } from '../utils/exportUtils';
-import { FileText, Download } from 'lucide-react';
 import { useToast } from '../components/Toast';
-import { SpotlightCard } from '../components/ui/spotlight';
+import './Reports.css';
 
 export default function Reports() {
   const { state } = useApp();
   const { showToast } = useToast();
-  const { projects, tasks, risks, users } = state;
+  const [view, setView] = useState('status');
 
-  const handleExportProjects = (format) => {
-    const headers = ['id', 'name', 'code', 'status', 'health', 'priority', 'progress', 'startDate', 'endDate', 'clientName'];
-    const rows = projects;
-    if (format === 'csv') {
-      downloadCSV('IND_Project_Health_Report', headers, rows);
-      showToast('Project Health Report exported as CSV', 'success');
-    } else if (format === 'word') {
-      downloadWord('IND_Project_Health_Report', 'Project Deliverables Health Report', headers, rows, 'Status, deadlines, and RAG health.');
-      showToast('Project Health Report exported as Word Document', 'success');
-    } else if (format === 'pdf') {
-      downloadPDF('Project Deliverables Health Report', headers, rows, 'Status, deadlines, and RAG health.');
-      showToast('Project Health Report exported as PDF', 'success');
+  const reports = [
+    {
+      key: 'projects', icon: FolderKanban, category: 'Delivery', title: 'Project deliverables',
+      description: 'Status, deadlines, and RAG health across projects.',
+      filename: 'IND_Project_Health_Report', documentTitle: 'Project Deliverables Health Report',
+      exportDescription: 'Status, deadlines, and RAG health.', toastTitle: 'Project Health Report',
+      headers: ['id', 'name', 'code', 'status', 'health', 'priority', 'progress', 'startDate', 'endDate', 'clientName'],
+      rows: state.projects || []
+    },
+    {
+      key: 'resources', icon: UsersRound, category: 'Capacity', title: 'Resource capacity',
+      description: 'Workload, availability, and team contact details.',
+      filename: 'IND_Resource_Utilization_Report', documentTitle: 'Resource Capacity & Utilization Report',
+      exportDescription: 'Workload percentages, contact emails, and active lists.', toastTitle: 'Resource Utilization Report',
+      headers: ['id', 'name', 'role', 'email', 'workload', 'available', 'department'],
+      rows: state.users || []
+    },
+    {
+      key: 'tasks', icon: ClipboardList, category: 'Execution', title: 'Task outlay',
+      description: 'Task status, progress, assignees, and recorded effort.',
+      filename: 'IND_Task_Status_Report', documentTitle: 'Task Outlay & Status Report',
+      exportDescription: 'Completion rates, estimates vs logged hours, assignees.', toastTitle: 'Task Status Report',
+      headers: ['id', 'projectId', 'title', 'status', 'priority', 'assigneeId', 'deadline', 'progress', 'estimatedHours', 'loggedHours'],
+      rows: state.tasks || []
+    },
+    {
+      key: 'risks', icon: ShieldAlert, category: 'Governance', title: 'Risk register',
+      description: 'Severity, probability, impact, and mitigation plans.',
+      filename: 'IND_Risk_Register_Report', documentTitle: 'Risk Threat Register Report',
+      exportDescription: 'Probability, impacts, severity score, mitigation plans.', toastTitle: 'Risk Register Report',
+      headers: ['id', 'projectId', 'title', 'category', 'probability', 'impact', 'score', 'status', 'mitigation'],
+      rows: state.risks || []
     }
+  ];
+
+  const exportReport = (report, format) => {
+    if (!report.rows.length) return;
+    if (format === 'csv') downloadCSV(report.filename, report.headers, report.rows);
+    if (format === 'word') downloadWord(report.filename, report.documentTitle, report.headers, report.rows, report.exportDescription);
+    if (format === 'pdf') downloadPDF(report.documentTitle, report.headers, report.rows, report.exportDescription);
+    showToast(`${report.toastTitle} exported as ${format === 'word' ? 'Word Document' : format.toUpperCase()}`, 'success');
   };
 
-  const handleExportResources = (format) => {
-    const headers = ['id', 'name', 'role', 'email', 'workload', 'available', 'department'];
-    const rows = users;
-    if (format === 'csv') {
-      downloadCSV('IND_Resource_Utilization_Report', headers, rows);
-      showToast('Resource Utilization Report exported as CSV', 'success');
-    } else if (format === 'word') {
-      downloadWord('IND_Resource_Utilization_Report', 'Resource Capacity & Utilization Report', headers, rows, 'Workload percentages, contact emails, and active lists.');
-      showToast('Resource Utilization Report exported as Word Document', 'success');
-    } else if (format === 'pdf') {
-      downloadPDF('Resource Capacity & Utilization Report', headers, rows, 'Workload percentages, contact emails, and active lists.');
-      showToast('Resource Utilization Report exported as PDF', 'success');
-    }
-  };
-
-  const handleExportTasks = (format) => {
-    const headers = ['id', 'projectId', 'title', 'status', 'priority', 'assigneeId', 'deadline', 'progress', 'estimatedHours', 'loggedHours'];
-    const rows = tasks;
-    if (format === 'csv') {
-      downloadCSV('IND_Task_Status_Report', headers, rows);
-      showToast('Task Status Report exported as CSV', 'success');
-    } else if (format === 'word') {
-      downloadWord('IND_Task_Status_Report', 'Task Outlay & Status Report', headers, rows, 'Completion rates, estimates vs logged hours, assignees.');
-      showToast('Task Status Report exported as Word Document', 'success');
-    } else if (format === 'pdf') {
-      downloadPDF('Task Outlay & Status Report', headers, rows, 'Completion rates, estimates vs logged hours, assignees.');
-      showToast('Task Status Report exported as PDF', 'success');
-    }
-  };
-
-  const handleExportRisks = (format) => {
-    const headers = ['id', 'projectId', 'title', 'category', 'probability', 'impact', 'score', 'status', 'mitigation'];
-    const rows = risks;
-    if (format === 'csv') {
-      downloadCSV('IND_Risk_Register_Report', headers, rows);
-      showToast('Risk Register Report exported as CSV', 'success');
-    } else if (format === 'word') {
-      downloadWord('IND_Risk_Register_Report', 'Risk Threat Register Report', headers, rows, 'Probability, impacts, severity score, mitigation plans.');
-      showToast('Risk Register Report exported as Word Document', 'success');
-    } else if (format === 'pdf') {
-      downloadPDF('Risk Threat Register Report', headers, rows, 'Probability, impacts, severity score, mitigation plans.');
-      showToast('Risk Register Report exported as PDF', 'success');
-    }
-  };
-
-
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <WeeklyStatusReports />
-
-      <div>
-        <h1 style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.02em' }}>Export Reports</h1>
-        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-          Download spreadsheets, documents, or high-fidelity print layouts of live workspace metrics.
-        </p>
+  return <main className="reports-page">
+    <header className="reports-hero pmo-no-print">
+      <div className="reports-hero-copy">
+        <span className="reports-eyebrow"><Activity size={13} aria-hidden="true" /> PMO / REPORTING</span>
+        <h1>Reports & status packs</h1>
+        <p>Review saved delivery snapshots and download the records behind your PMO decisions.</p>
       </div>
+      <div className="reports-hero-mark" aria-hidden="true"><FileBarChart2 size={38} strokeWidth={1.35} /></div>
+    </header>
 
-      <div className="grid-2 pmo-no-print" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-        
-        {/* Project Health Report Card */}
-        <SpotlightCard className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-            <div style={{
-              padding: '10px',
-              borderRadius: '8px',
-              backgroundColor: 'var(--bg-elevated)',
-              border: '1px solid var(--border)',
-              display: 'flex',
-              color: 'var(--text-primary)',
-              flexShrink: 0
-            }}>
-              <FileText size={18} />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Project Deliverables Report</span>
-              <span style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
-                Status, deadlines, and RAG health.
-              </span>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-            <button className="btn btn-primary" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }} onClick={() => handleExportProjects('csv')}>
-              <Download size={12} /> CSV
-            </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportProjects('word')}>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>W</span> Word
-            </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportProjects('pdf')}>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>PDF</span> PDF
-            </button>
-          </div>
-        </SpotlightCard>
+    <nav className="reports-view-tabs pmo-no-print" aria-label="Report views">
+      <button type="button" className={view === 'status' ? 'active' : ''} aria-pressed={view === 'status'} onClick={() => setView('status')}><FileText size={16} /> Weekly status packs <ArrowUpRight size={14} className="reports-tab-arrow" /></button>
+      <button type="button" className={view === 'exports' ? 'active' : ''} aria-pressed={view === 'exports'} onClick={() => setView('exports')}><Download size={16} /> Export library <span className="reports-tab-count">4</span></button>
+    </nav>
 
-        {/* Resource Capacity Report Card */}
-        <SpotlightCard className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-            <div style={{
-              padding: '10px',
-              borderRadius: '8px',
-              backgroundColor: 'var(--bg-elevated)',
-              border: '1px solid var(--border)',
-              display: 'flex',
-              color: 'var(--text-primary)',
-              flexShrink: 0
-            }}>
-              <FileText size={18} />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Resource Capacity Report</span>
-              <span style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
-                Workload percentages, contact emails, and active lists.
-              </span>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-            <button className="btn btn-primary" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }} onClick={() => handleExportResources('csv')}>
-              <Download size={12} /> CSV
-            </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportResources('word')}>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>W</span> Word
-            </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportResources('pdf')}>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>PDF</span> PDF
-            </button>
-          </div>
-        </SpotlightCard>
-
-        {/* Task Audit Report Card */}
-        <SpotlightCard className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-            <div style={{
-              padding: '10px',
-              borderRadius: '8px',
-              backgroundColor: 'var(--bg-elevated)',
-              border: '1px solid var(--border)',
-              display: 'flex',
-              color: 'var(--text-primary)',
-              flexShrink: 0
-            }}>
-              <FileText size={18} />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Task Outlay Report</span>
-              <span style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
-                Completion rates, estimates vs logged hours, assignees.
-              </span>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-            <button className="btn btn-primary" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }} onClick={() => handleExportTasks('csv')}>
-              <Download size={12} /> CSV
-            </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportTasks('word')}>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>W</span> Word
-            </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportTasks('pdf')}>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>PDF</span> PDF
-            </button>
-          </div>
-        </SpotlightCard>
-
-        {/* Risk Register Report Card */}
-        <SpotlightCard className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-            <div style={{
-              padding: '10px',
-              borderRadius: '8px',
-              backgroundColor: 'var(--bg-elevated)',
-              border: '1px solid var(--border)',
-              display: 'flex',
-              color: 'var(--text-primary)',
-              flexShrink: 0
-            }}>
-              <FileText size={18} />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Risk Threat Register</span>
-              <span style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
-                Probability, impacts, severity score, mitigation plans.
-              </span>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-            <button className="btn btn-primary" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }} onClick={() => handleExportRisks('csv')}>
-              <Download size={12} /> CSV
-            </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportRisks('word')}>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>W</span> Word
-            </button>
-            <button className="btn" style={{ flex: 1, fontSize: '12px', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }} onClick={() => handleExportRisks('pdf')}>
-              <span style={{ color: 'var(--text-primary)', fontWeight: 'bold' }}>PDF</span> PDF
-            </button>
-          </div>
-        </SpotlightCard>
-
+    <WeeklyStatusReports hidden={view !== 'status'} />
+    {view === 'exports' && <section className="reports-library pmo-no-print">
+      <div className="reports-section-head">
+        <div><span className="reports-eyebrow">DOWNLOAD CENTER</span><h2>Choose a report</h2><p>Export the latest records in the format you need.</p></div>
+        <span className="reports-library-count">{reports.length} report types</span>
       </div>
-    </div>
-  );
+      <div className="reports-library-grid">
+        {reports.map(report => {
+          const Icon = report.icon;
+          return <article className="reports-export-card" key={report.key}>
+            <div className="reports-export-card-head"><span className="reports-export-icon"><Icon size={19} strokeWidth={1.8} aria-hidden="true" /></span><span className="reports-export-category">{report.category}</span></div>
+            <div className="reports-export-copy"><h3>{report.title}</h3><p>{report.description}</p></div>
+            <div className="reports-export-bottom"><span><strong>{report.rows.length}</strong> {report.rows.length === 1 ? 'record' : 'records'} available</span><div className="reports-export-actions" aria-label={`Download ${report.title}`}><button type="button" disabled={!report.rows.length} onClick={() => exportReport(report, 'csv')} aria-label={`Download ${report.title} as CSV`}>CSV</button><button type="button" disabled={!report.rows.length} onClick={() => exportReport(report, 'word')} aria-label={`Download ${report.title} as Word`}>Word</button><button type="button" disabled={!report.rows.length} onClick={() => exportReport(report, 'pdf')} aria-label={`Download ${report.title} as PDF`}>PDF</button></div></div>
+          </article>;
+        })}
+      </div>
+      <p className="reports-library-note">Downloads reflect the records currently available to your account. Weekly status packs are saved snapshots.</p>
+    </section>}
+  </main>;
 }

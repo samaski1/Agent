@@ -26,7 +26,8 @@ const handleResponse = async (response) => {
 
 const getAuthHeaders = () => {
   const headers = {
-    'Content-Type': 'application/json'
+    'Content-Type': 'application/json',
+    'Accept': 'application/json'
   };
   return headers;
 };
@@ -56,6 +57,12 @@ const resilientFetch = async (endpoint, options, retries = 2, delayMs = 600) => 
 };
 
 export const api = {
+  upload: async (endpoint, formData) => {
+    const response = await resilientFetch(endpoint, {
+      method: 'POST', credentials: 'include', body: formData
+    });
+    return handleResponse(response);
+  },
   get: async (endpoint) => {
     const response = await resilientFetch(endpoint, {
       method: 'GET',

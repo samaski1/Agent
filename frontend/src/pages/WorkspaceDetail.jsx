@@ -799,7 +799,7 @@ export default function WorkspaceDetail() {
                         {t.project?.code || t.project?.name || '-'}
                       </td>
                       <td style={{ padding: '12px' }}>
-                        <span className={`badge badge-${t.status === 'Done' ? 'success' : t.status === 'In Progress' ? 'info' : 'warning'}`} style={{ fontSize: '10.5px' }}>
+                        <span className={`badge badge-${t.status === 'Completed' ? 'success' : t.status === 'In Progress' ? 'info' : 'warning'}`} style={{ fontSize: '10.5px' }}>
                           {t.status}
                         </span>
                       </td>

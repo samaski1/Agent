@@ -5,6 +5,7 @@ const { verifyToken } = require('../middleware/auth');
 const { Task, TaskDelayReport, Project, Milestone, ChangeRequest, WorkspaceMember, User, Notification, AuditLog } = require('../models/index');
 const { requireProject, requireWorkspace, httpError } = require('../services/workspaceScope');
 const { validDateOnly, workspaceDate } = require('../services/dailyPlanOverview');
+const { addDays } = require('../services/pmoDates');
 const { transaction } = require('../services/transactions');
 
 const REASONS = new Set(['dependency', 'resource', 'approval', 'client', 'scope', 'other']);
@@ -115,6 +116,17 @@ router.post('/:id/decision', route(async (req, res) => {
       if (linkedMilestones.some(milestone => milestone.status === 'Completed')) throw httpError(409, 'A completed milestone cannot be rescheduled. Review it in Change Control first.');
       const affectsProjectEnd = Boolean(project.baselineCapturedAt && project.endDate && current.proposedDate > project.endDate);
       if (linkedMilestones.length || affectsProjectEnd) {
+        const activeMembers = await WorkspaceMember.findAll({ where: { workspace_id: project.workspace_id, status: 'active' }, attributes: ['user_id'], transaction: tx });
+        const eligible = await User.findAll({ where: { id: { [Op.in]: activeMembers.map(member => member.user_id) }, status: 'active' }, attributes: ['id', 'role'], transaction: tx });
+        const managerReviewer = eligible.find(user => user.id === project.managerId && String(user.role).toLowerCase() === 'manager');
+        if (!managerReviewer) throw httpError(409, 'Assign an active project manager before sending this proposal to Change Control.');
+        const reviewer = req.user.id === managerReviewer.id
+          ? eligible.find(user => user.id === project.pmoId && String(user.role).toLowerCase() === 'pmo')
+            || eligible.find(user => user.id !== req.user.id && String(user.role).toLowerCase() === 'pmo')
+            || eligible.find(user => user.id !== req.user.id && String(user.role).toLowerCase() === 'manager')
+          : managerReviewer;
+        if (!reviewer || reviewer.id === req.user.id) throw httpError(409, 'Assign another active Manager or PMO member to review this change.');
+        const reviewerRole = String(reviewer.role).toLowerCase() === 'pmo' ? 'PMO' : 'Manager';
         const changes = linkedMilestones.map(milestone => ({ milestoneId: milestone.id, previousDueDate: milestone.dueDate, proposedDueDate: current.proposedDate }));
         const changeRequest = await ChangeRequest.create({ id: 'cr_' + randomUUID(), projectId: project.id,
           title: `Revise task completion date: ${task.title}`.slice(0, 200), description: current.description,
@@ -122,7 +134,11 @@ router.post('/:id/decision', route(async (req, res) => {
           costImpact: 0, proposedEndDate: affectsProjectEnd ? current.proposedDate : null,
           linkedDelayReportId: current.id, milestoneChanges: changes, status: 'Pending Review',
           raisedDate: workspaceDate(new Date(), workspace.timezone || 'Asia/Kolkata'),
-          authorityLevelRequired: 'Manager', approvalChain: [{ role: 'Manager', approved: false, note: '' }] }, { transaction: tx });
+          reviewDueDate: addDays(workspaceDate(new Date(), workspace.timezone || 'Asia/Kolkata'), 3),
+          submittedById: req.user.id, reviewerId: reviewer.id, reviewerRole,
+          reviewHistory: [{ type: 'submitted', byId: req.user.id, note: 'Linked task date proposal sent to Change Control.', reviewerId: reviewer.id, reviewerRole, at: new Date().toISOString() }],
+          projectEndDateAtSubmission: project.endDate || null,
+          authorityLevelRequired: 'Manager', approvalChain: [{ role: reviewerRole, userId: reviewer.id, status: 'Pending', approved: false }] }, { transaction: tx });
         nextStatus = 'Change Control Pending';
         changeRequestId = changeRequest.id;
       } else {
@@ -139,11 +155,12 @@ router.post('/:id/decision', route(async (req, res) => {
       senderId: req.user.id, senderName: req.user.name, timestamp: new Date().toISOString(), priority: 'Normal', navigateTo: '/tasks?workspaceId=' + encodeURIComponent(current.workspace_id) + '&taskId=' + encodeURIComponent(current.taskId) }, { transaction: tx });
     if (changeRequestId) {
       const project = await Project.findByPk(current.projectId, { transaction: tx });
-      for (const recipientId of new Set([project?.managerId, project?.pmoId].filter(id => id && id !== req.user.id))) {
+      const changeRequest = await ChangeRequest.findByPk(changeRequestId, { transaction: tx });
+      for (const recipientId of [changeRequest?.reviewerId].filter(Boolean)) {
         await Notification.create({ id: 'notif_' + randomUUID(), type: 'change_request', title: 'Date change needs approval',
           message: `A proposed task date affects a project milestone or project end date: ${current.taskId}.`,
           workspace_id: current.workspace_id, projectId: current.projectId, taskId: current.taskId, recipientId,
-          senderId: req.user.id, senderName: req.user.name, timestamp: at.toISOString(), priority: 'High', navigateTo: '/governance' }, { transaction: tx });
+          senderId: req.user.id, senderName: req.user.name, timestamp: at.toISOString(), priority: 'High', navigateTo: '/governance?workspaceId=' + encodeURIComponent(current.workspace_id) + '&changeRequestId=' + encodeURIComponent(changeRequestId) }, { transaction: tx });
       }
     }
     await AuditLog.create({ id: 'audit_' + randomUUID(), timestamp: new Date().toISOString(), userId: req.user.id,

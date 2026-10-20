@@ -3,6 +3,7 @@ const router = express.Router();
 const { Assumption, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
+const { transaction } = require('../services/transactions');
 router.use(verifyToken, domainScope('Assumption'));
 router.use((req, res, next) => {
   const { validDate } = require('../services/pmoDates');
@@ -30,7 +31,8 @@ router.post('/', verifyToken, async (req, res) => {
   const ipAddress = req.ip || req.connection.remoteAddress;
 
   try {
-    const item = await Assumption.create({
+    const item = await transaction(async tx => {
+      const created = await Assumption.create({
       id,
       projectId,
       text,
@@ -38,9 +40,9 @@ router.post('/', verifyToken, async (req, res) => {
       status: 'Draft',
       ownerId,
       targetValidationDate
-    });
+      }, { transaction: tx });
 
-    await AuditLog.create({
+      await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       timestamp: new Date().toISOString(),
       userId: req.user.id,
@@ -48,6 +50,8 @@ router.post('/', verifyToken, async (req, res) => {
       entity: `Assumption (${id})`,
       detail: `Added assumption: "${text.substring(0, 50)}..." for project ${projectId}.`,
       ipAddress
+      }, { transaction: tx });
+      return created;
     });
 
     res.status(201).json(item);
@@ -66,17 +70,22 @@ router.put('/:id', verifyToken, async (req, res) => {
     const item = await Assumption.findByPk(id);
     if (!item) return res.status(404).json({ error: 'Assumption not found.' });
 
-    if (['Validated', 'Rejected'].includes(req.body.status) && !(req.body.validationEvidence || item.validationEvidence)?.trim()) return res.status(400).json({ error: 'Record the evidence for validating or rejecting this assumption.' });
-    await item.update(req.body);
-
-    await AuditLog.create({
+    const status = req.body.status || item.status;
+    if (['Validated', 'Rejected'].includes(status) && status !== item.status && !req.body.validationEvidence?.trim()) return res.status(400).json({ error: 'Record the evidence for validating or rejecting this assumption.' });
+    const fields = Object.fromEntries(['text', 'category', 'status', 'ownerId', 'targetValidationDate', 'validationEvidence'].filter(key => req.body[key] !== undefined).map(key => [key, req.body[key]]));
+    const previousStatus = item.status;
+    await transaction(async tx => {
+      await item.update({ ...fields, resolvedAt: ['Validated', 'Rejected'].includes(status) ?
+        (['Validated', 'Rejected'].includes(previousStatus) ? item.resolvedAt : new Date()) : null }, { transaction: tx });
+      await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       timestamp: new Date().toISOString(),
       userId: req.user.id,
       actionType: 'UPDATE_ASSUMPTION',
       entity: `Assumption (${id})`,
-      detail: `Updated assumption. Status: ${item.status}`,
+      detail: `Updated assumption. ${previousStatus} to ${item.status}. ${['Validated', 'Rejected'].includes(item.status) ? 'Evidence: ' + item.validationEvidence : ''}`,
       ipAddress
+      }, { transaction: tx });
     });
 
     res.json(item);

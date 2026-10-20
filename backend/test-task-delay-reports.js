@@ -143,17 +143,20 @@ async function run() {
   assert.equal(change.status, 'Pending Review');
   assert.equal(change.linkedDelayReportId, proposal.body.id);
   assert.equal(change.milestoneChanges.length, 1);
+  assert.equal(change.submittedById, 'manager');
+  assert.equal(change.reviewerId, 'pmo');
   assert.equal((await call(decision, { user: people[2], params: { id: proposal.body.id }, body: { status: 'Date Approved', note: 'Duplicate decision must fail.' } })).statusCode, 409);
   assert.equal((await call(changeEdit, { user: people[2], params: { id: change.id }, body: { title: 'Bypass', description: 'Bypass' } })).statusCode, 409);
   assert.equal((await call(changeDecision, { user: people[0], params: { id: change.id }, body: { approved: true, rationale: 'Not authorized.' } })).statusCode, 403);
-  assert.equal((await call(changeDecision, { user: people[2], params: { id: change.id }, body: { approved: true, rationale: 'Reviewed the milestone impact and approved the recovery plan.' } })).statusCode, 200);
+  assert.equal((await call(changeDecision, { user: people[2], params: { id: change.id }, body: { approved: true, rationale: 'Reviewing my own request is not allowed.' } })).statusCode, 403);
+  assert.equal((await call(changeDecision, { user: people[3], params: { id: change.id }, body: { approved: true, rationale: 'Reviewed the milestone impact and approved the recovery plan.' } })).statusCode, 200);
   assert.equal((await Task.findByPk('milestone-task')).deadline, future);
   assert.equal((await Task.findByPk('milestone-task')).due_date, future);
   assert.equal((await Task.findByPk('milestone-task')).baselineDeadline, past);
   assert.equal((await Milestone.findByPk('milestone-milestone-task')).dueDate, future);
   assert.equal((await Milestone.findByPk('milestone-milestone-task')).baselineDueDate, today);
   assert.equal((await TaskDelayReport.findByPk(proposal.body.id)).status, 'Date Approved');
-  assert.equal((await call(changeDecision, { user: people[2], params: { id: change.id }, body: { approved: true, rationale: 'Duplicate approval must fail.' } })).statusCode, 409);
+  assert.equal((await call(changeDecision, { user: people[3], params: { id: change.id }, body: { approved: true, rationale: 'Duplicate approval must fail.' } })).statusCode, 409);
 
   const rejected = await call(post, request(people[0], 'rejected-task'));
   const rejectedQueue = await call(decision, { user: people[3], params: { id: rejected.body.id }, body: { status: 'Date Approved', note: 'Needs formal schedule review.' } });
@@ -167,9 +170,9 @@ async function run() {
   const staleMilestone = await call(post, request(people[0], 'stale-milestone-task'));
   const staleQueue = await call(decision, { user: people[2], params: { id: staleMilestone.body.id }, body: { status: 'Date Approved', note: 'Formal review required.' } });
   await Milestone.update({ dueDate: addDays(today, 1) }, { where: { id: 'milestone-stale-milestone-task' } });
-  assert.equal((await call(changeDecision, { user: people[2], params: { id: staleQueue.body.changeRequestId }, body: { approved: true, rationale: 'This now conflicts with the changed milestone.' } })).statusCode, 409);
+  assert.equal((await call(changeDecision, { user: people[3], params: { id: staleQueue.body.changeRequestId }, body: { approved: true, rationale: 'This now conflicts with the changed milestone.' } })).statusCode, 409);
   assert.equal((await Task.findByPk('stale-milestone-task')).deadline, past);
-  assert.equal((await call(changeDecision, { user: people[2], params: { id: staleQueue.body.changeRequestId }, body: { approved: false, rationale: 'Request a fresh proposal.' } })).statusCode, 200);
+  assert.equal((await call(changeDecision, { user: people[3], params: { id: staleQueue.body.changeRequestId }, body: { approved: false, rationale: 'Request a fresh proposal.' } })).statusCode, 200);
 
   await dateMigration.up(sequelize);
   await dateMigration.down(sequelize);

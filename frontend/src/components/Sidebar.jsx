@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { NavLink, useNavigate, Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { 
   LayoutGrid, LayoutDashboard, FolderKanban, CheckSquare, Users, 
@@ -199,14 +198,9 @@ export default function Sidebar() {
                   </NavLink>
 
                   {/* Tooltip for collapsed mode */}
-                  <AnimatePresence>
-                    {sidebarCollapsed && hoveredLink === link.path && (
-                      <motion.div
-                        initial={{ opacity: 0, x: -6 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: -6 }}
-                        transition={{ duration: 0.15 }}
-                        className="fixed left-[76px] z-50 flex items-center gap-2 rounded-md bg-[#161b26] px-3 py-1.5 text-xs font-medium text-white border border-white/10 shadow-2xl pointer-events-none whitespace-nowrap -translate-y-1/2"
+                  {sidebarCollapsed && hoveredLink === link.path && (
+                      <div
+                        className="sidebar-tooltip-pop fixed left-[76px] z-50 flex items-center gap-2 rounded-md bg-[#161b26] px-3 py-1.5 text-xs font-medium text-white border border-white/10 shadow-2xl pointer-events-none whitespace-nowrap -translate-y-1/2"
                         style={{ top: `${tooltipTop}px` }}
                       >
                         <span>{link.label}</span>
@@ -215,9 +209,8 @@ export default function Sidebar() {
                             {link.badge}
                           </span>
                         )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                      </div>
+                  )}
                 </div>
               );
             })}

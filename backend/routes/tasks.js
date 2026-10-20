@@ -1,13 +1,145 @@
 const { transaction: deliveryTransaction } = require('../services/transactions');
 const express = require('express');
 const router = express.Router();
-const { Task, TaskReviewEvent, Project, User, Notification, AuditLog, TaskCompletionHistory, TaskType, Skill, TaskSkill, TaskSuggestion, AssignmentDecision, WorkspaceMember, WorkspaceActivity, sequelize } = require('../models/index');
+const { Task, TaskReviewEvent, Project, Workspace, User, Notification, AuditLog, TaskCompletionHistory, TaskType, Skill, TaskSkill, TaskSuggestion, AssignmentDecision, WorkspaceMember, WorkspaceActivity, sequelize } = require('../models/index');
 const { randomUUID } = require('crypto');
 const { verifyToken } = require('../middleware/auth');
 const { domainScope, accessibleProjects, requireProject, memberUsers } = require('../services/workspaceScope');
 const { completeTask } = require('../services/taskCompletion');
+const multer = require('multer');
+const { parseWorkbook, sameTask, predecessor } = require('../services/kanbanImport');
+const { dateKey, validDate, workspaceDateTime } = require('../services/pmoDates');
 router.use(verifyToken, domainScope('Task'));
 const { scoreAndRankCandidates, getScoringWeights } = require('../utils/candidateScoringEngine');
+const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+const importPreviews = new Map();
+const importError = (status, message) => Object.assign(new Error(message), { status });
+const importHandle = fn => async (req, res) => {
+  try { await fn(req, res); }
+  catch (error) { res.status(error.status || 500).json({ error: error.status ? error.message : 'Could not import workbook.' }); }
+};
+
+router.post('/import/preview', (req, res, next) => importUpload.single('file')(req, res, error => {
+  if (!error) return next();
+  res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ error: error.code === 'LIMIT_FILE_SIZE' ? 'Workbook must be under 10 MB.' : 'Could not upload workbook.' });
+}), importHandle(async (req, res) => {
+  if (!['manager', 'pmo'].includes(String(req.user.role).toLowerCase())) throw importError(403, 'Manager or PMO access required.');
+  if (!req.file || !/\.(xlsx|xls|csv)$/i.test(req.file.originalname)) throw importError(400, 'Choose an Excel or CSV file.');
+  const project = await requireProject(req.user, req.body.projectId, true);
+  const [users, existing] = await Promise.all([memberUsers(project.workspace_id), Task.findAll({ where: { projectId: project.id } })]);
+  let preview;
+  try { preview = parseWorkbook(req.file.buffer, req.file.originalname, users, existing, { dateOrder: req.body.dateOrder || null }); }
+  catch (error) { throw importError(error.status || 400, error.message || 'Could not read the workbook.'); }
+  for (const [token, entry] of importPreviews) if (entry.expires < Date.now()) importPreviews.delete(token);
+  if (importPreviews.size >= 100) importPreviews.delete(importPreviews.keys().next().value);
+  const token = randomUUID();
+  importPreviews.set(token, { ...preview, filename: preview.filename.slice(0, 200).replace(/[\r\n]/g, ' '), projectId: project.id, userId: req.user.id, expires: Date.now() + 30 * 60 * 1000 });
+  res.json({ token, projectId: project.id, rows: preview.rows, warnings: preview.warnings, expiresInMinutes: 30 });
+}));
+
+router.post('/import/commit', importHandle(async (req, res) => {
+  if (!['manager', 'pmo'].includes(String(req.user.role).toLowerCase())) throw importError(403, 'Manager or PMO access required.');
+  const preview = importPreviews.get(req.body.token);
+  if (!preview || preview.expires < Date.now() || preview.userId !== req.user.id) throw importError(409, 'Import preview expired. Upload the workbook again.');
+  const project = await requireProject(req.user, preview.projectId, true);
+  const workspace = await Workspace.findByPk(project.workspace_id);
+  const selected = req.body.selectedKeys;
+  if (!Array.isArray(selected) || selected.length === 0 || selected.length > 1000 || selected.some(value => typeof value !== 'string')) throw importError(400, 'Select at least one valid task.');
+  if (new Set(selected).size !== selected.length) throw importError(400, 'A task cannot be selected twice.');
+  const byKey = new Map(preview.rows.map(row => [row.sourceKey, row]));
+  const chosen = selected.map(value => byKey.get(value));
+  if (chosen.some(row => !row || row.invalid)) throw importError(400, 'Selection includes an invalid workbook row.');
+  const completionDates = req.body.completionDates || {};
+  if (!completionDates || typeof completionDates !== 'object' || Array.isArray(completionDates)) throw importError(400, 'Completion dates must be a map of task rows to dates.');
+  const today = dateKey(new Date(), workspace?.timezone);
+  for (const row of chosen) {
+    if (row.status !== 'Completed') continue;
+    const completionDate = row.actualEnd || completionDates[row.sourceKey];
+    if (!validDate(completionDate) || completionDate > today) throw importError(400, `${row.sheet}, row ${row.rowNumber}: enter a valid actual completion date on or before today.`);
+  }
+  const members = await memberUsers(project.workspace_id);
+  const allowedAssignees = new Set(members.filter(member => member.status === 'active').map(member => member.id));
+  if (chosen.some(row => row.assigneeId && !allowedAssignees.has(row.assigneeId))) throw importError(409, 'A matched owner is no longer an active workspace member. Preview again.');
+  const result = await deliveryTransaction(async transaction => {
+    const existing = await Task.findAll({ where: { projectId: project.id }, transaction });
+    const knownTasks = [...existing];
+    const created = [];
+    const updated = [];
+    const skipped = [];
+    const ids = new Map();
+    const referenceIds = new Map();
+    for (const row of preview.rows) {
+      const match = existing.find(task => sameTask(row, task));
+      if (match) referenceIds.set(row.sourceKey, match.id);
+    }
+    for (const row of chosen) {
+      const matchingTask = knownTasks.find(task => sameTask(row, task));
+      if (matchingTask) {
+        referenceIds.set(row.sourceKey, matchingTask.id);
+        if (row.needsCompletionDate && matchingTask.status === 'Completed' && !matchingTask.completedAt) {
+          await matchingTask.update({ completedAt: workspaceDateTime(row.actualEnd || completionDates[row.sourceKey], workspace?.timezone) }, { transaction });
+          updated.push({ sourceKey: row.sourceKey, id: matchingTask.id });
+        } else skipped.push({ sourceKey: row.sourceKey, reason: 'Already exists in project' });
+        continue;
+      }
+      const id = 't_' + randomUUID();
+      const record = await Task.create({ id, projectId: project.id, title: row.title, description: row.description,
+        status: row.status, priority: row.priority, assigneeId: row.assigneeId,
+        plannedStart: row.plannedStart, baselineStart: row.plannedStart, deadline: row.deadline, baselineDeadline: row.deadline,
+        progress: row.status === 'Completed' ? 100 : 0, completedAt: row.status === 'Completed' ? workspaceDateTime(row.actualEnd || completionDates[row.sourceKey], workspace?.timezone) : null,
+        estimatedHours: row.estimatedHours, loggedHours: row.actualHours ?? 0, startedAt: row.actualStart ? workspaceDateTime(row.actualStart, workspace?.timezone) : null, tags: [row.sourceKey], dependsOn: [],
+        delayReason: ['Blocked', 'Paused', 'On Hold'].includes(row.status) ? row.reason : null,
+        blocked_cause: row.status === 'Blocked' ? 'unknown' : null, taskType: row.phase || row.module || 'General', progressNotes: [] }, { transaction });
+      created.push(record);
+      knownTasks.push(record);
+      ids.set(row.sourceKey, id);
+      referenceIds.set(row.sourceKey, id);
+      if (row.assigneeId && row.status !== 'Completed') await Notification.create({ id: 'notif_' + randomUUID(), type: 'task_update', title: 'Task Assigned',
+        message: `Imported task: ${row.title}`, projectId: project.id, taskId: id, recipientId: row.assigneeId,
+        timestamp: new Date().toISOString(), navigateTo: '/tasks?taskId=' + encodeURIComponent(id) }, { transaction });
+      if (['Blocked', 'Paused', 'On Hold'].includes(row.status)) {
+        const timestamp = new Date().toISOString();
+        await TaskReviewEvent.create({ id: randomUUID(), task_id: id, project_id: project.id, event_type: 'status',
+          from_status: null, to_status: row.status, blocked_cause: row.status === 'Blocked' ? 'unknown' : null,
+          reason: row.reason, changed_by: req.user.id, occurred_at: timestamp }, { transaction });
+        const recipients = new Set([project.managerId, project.pmoId]);
+        if (row.status === 'On Hold') recipients.add(row.assigneeId);
+        recipients.delete(req.user.id);
+        recipients.delete(null);
+        recipients.delete(undefined);
+        for (const recipientId of recipients) await Notification.create({ id: 'notif_' + randomUUID(), type: 'task_update',
+          title: `Task ${row.status}`, message: `Imported task "${row.title}" is ${row.status.toLowerCase()}. Reason: ${row.reason}`,
+          projectId: project.id, taskId: id, workspace_id: project.workspace_id, recipientId,
+          timestamp, priority: row.status === 'Blocked' ? 'High' : 'Normal',
+          navigateTo: `/tasks?workspaceId=${encodeURIComponent(project.workspace_id)}&taskId=${encodeURIComponent(id)}` }, { transaction });
+      }
+    }
+    const links = [];
+    const linkWarnings = [];
+    for (const row of chosen) {
+      if (!ids.has(row.sourceKey) || !row.predecessorText) continue;
+      for (const code of row.predecessorText.split(/[,;\n]+/).map(value => value.trim()).filter(Boolean)) {
+        const match = predecessor(row, code, preview.rows, existing);
+        const fromTaskId = match.task?.id || (match.row && referenceIds.get(match.row.sourceKey));
+        if (!fromTaskId || match.issue) {
+          linkWarnings.push(`${row.sheet}, row ${row.rowNumber}: ${match.issue || `predecessor ${code} was not selected for import`}.`);
+          continue;
+        }
+        const toTaskId = ids.get(row.sourceKey);
+        const link = await require('../services/dependencyGraph').validateDependency(fromTaskId, toTaskId, transaction);
+        if (link) {
+          await require('../models/index').Dependency.create({ id: 'dep_' + randomUUID(), fromTaskId, toTaskId, type: 'Finish-to-Start', impact: 'Medium', status: 'Active' }, { transaction });
+          links.push({ fromTaskId, toTaskId });
+        }
+      }
+    }
+    await AuditLog.create({ id: 'audit_' + randomUUID(), timestamp: new Date().toISOString(), userId: req.user.id,
+      actionType: 'IMPORT_TASKS', entity: `Project (${project.id})`, detail: `Imported ${created.length} tasks and repaired ${updated.length} completion dates from ${preview.filename}; skipped ${skipped.length} duplicates.`, ipAddress: req.ip }, { transaction });
+    return { created, updated, skipped, links, warnings: linkWarnings };
+  });
+  importPreviews.delete(req.body.token);
+  res.status(201).json(result);
+}));
 
 // GET current scoring weights
 router.get('/candidate-scoring-weights', verifyToken, (req, res) => {

@@ -25,7 +25,6 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
-import { VgpuMesh } from '../components/ui/vgpu-mesh';
 
 
 export default function WorkspaceList() {
@@ -314,7 +313,7 @@ export default function WorkspaceList() {
           overflow: 'hidden'
         }}>
           <div className="relative overflow-hidden group" style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <VgpuMesh className="opacity-20 pointer-events-none" />
+            <div className="pointer-events-none absolute inset-0" aria-hidden="true" style={{ background: 'radial-gradient(ellipse at 72% 50%, var(--brand-dim), transparent 60%)' }} />
             <div style={{ position: 'relative', zIndex: 1 }}>
               <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
                 Cross-Workspace Portfolio Oversight

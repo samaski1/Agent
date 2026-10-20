@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 export function Spotlight({ className, fill = "currentColor" }) {
@@ -57,61 +57,51 @@ export function SpotlightCard({
   ...props
 }) {
   const divRef = useRef(null);
-  const [position, setPosition] = useState({ x: -200, y: -200 });
-  const [opacity, setOpacity] = useState(0);
+  const glowRef = useRef(null);
+  const frameRef = useRef(null);
+  const pointerRef = useRef({ x: -200, y: -200 });
 
   const updateCoordinates = (clientX, clientY) => {
-    if (!divRef.current) return;
-    const rect = divRef.current.getBoundingClientRect();
-    setPosition({ x: clientX - rect.left, y: clientY - rect.top });
+    if (document.documentElement.classList.contains('pmo-scrolling')) return;
+    pointerRef.current = { x: clientX, y: clientY };
+    if (frameRef.current != null) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      if (!divRef.current || !glowRef.current) return;
+      const rect = divRef.current.getBoundingClientRect();
+      glowRef.current.style.setProperty('--spotlight-x', `${pointerRef.current.x - rect.left}px`);
+      glowRef.current.style.setProperty('--spotlight-y', `${pointerRef.current.y - rect.top}px`);
+    });
   };
 
-  const handleMouseMove = (e) => {
-    updateCoordinates(e.clientX, e.clientY);
-  };
+  useEffect(() => () => {
+    if (frameRef.current != null) cancelAnimationFrame(frameRef.current);
+  }, []);
 
-  const handleTouchMove = (e) => {
-    if (e.touches && e.touches[0]) {
-      updateCoordinates(e.touches[0].clientX, e.touches[0].clientY);
-    }
+  const setGlowOpacity = value => {
+    if (glowRef.current) glowRef.current.style.opacity = String(value);
   };
-
-  const handleFocus = () => setOpacity(1);
-  const handleBlur = () => setOpacity(0);
-  const handleMouseEnter = () => setOpacity(1);
-  const handleMouseLeave = () => setOpacity(0);
-  const handleTouchStart = (e) => {
-    if (e.touches && e.touches[0]) {
-      updateCoordinates(e.touches[0].clientX, e.touches[0].clientY);
-      setOpacity(1);
-    }
-  };
-  const handleTouchEnd = () => setOpacity(0);
-
   const activeSpotlight = spotlightColor || "var(--accent-dim)";
 
   return (
     <div
       ref={divRef}
-      onMouseMove={handleMouseMove}
-      onTouchMove={handleTouchMove}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-      onFocus={handleFocus}
-      onBlur={handleBlur}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      onMouseMove={e => updateCoordinates(e.clientX, e.clientY)}
+      onFocus={() => setGlowOpacity(1)}
+      onBlur={() => setGlowOpacity(0)}
+      onMouseEnter={() => setGlowOpacity(1)}
+      onMouseLeave={() => setGlowOpacity(0)}
       className={cn(
-        "relative rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] overflow-hidden transition-all duration-300 hover:border-[var(--border-hover)] shadow-sm",
+        "relative rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-primary)] overflow-hidden transition-[border-color,background-color] duration-150 motion-reduce:transition-none hover:border-[var(--border-hover)]",
         className
       )}
       {...props}
     >
       <div
-        className="pointer-events-none absolute -inset-px opacity-0 transition duration-300 z-0"
+        ref={glowRef}
+        className="spotlight-card-glow pointer-events-none absolute -inset-px opacity-0 transition duration-300 z-0"
         style={{
-          opacity,
-          background: `radial-gradient(550px circle at ${position.x}px ${position.y}px, ${activeSpotlight}, transparent 40%)`,
+          background: `radial-gradient(360px circle at var(--spotlight-x, -200px) var(--spotlight-y, -200px), ${activeSpotlight}, transparent 45%)`,
         }}
       />
       {children}

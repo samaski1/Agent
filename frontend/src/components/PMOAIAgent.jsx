@@ -4,6 +4,8 @@ import { useApp } from '../context/AppContext';
 import { useToast } from './Toast';
 import { callGeminiAgent } from '../services/geminiService';
 import { buildToolHandlers } from '../services/agentTools';
+import { isWorkbook, wantsKanbanImport } from '../services/workbookIntent';
+import ImportKanbanModal from './ImportKanbanModal';
 import { 
   Bot, Send, Plus, Trash2, Sparkles, AlertTriangle, 
   Terminal, ShieldCheck, CheckCircle2, ChevronRight, Zap,
@@ -11,7 +13,6 @@ import {
 } from 'lucide-react';
 
 const SESSIONS_KEY = 'pmo_agent_sessions_linear';
-const API_KEY = 'backend-proxy';
 
 // Helper to parse markdown tables, list items, headers, code blocks, and bold/italic/code inline text
 const parseMarkdown = (text) => {
@@ -333,14 +334,16 @@ export default function PMOAIAgent({ embedded = false }) {
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
+  const uploadedWorkbookRef = useRef(null);
 
   const [sessions, setSessions] = useState([]);
   const [activeSessionId, setActiveSessionId] = useState('default');
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
   const [attachment, setAttachment] = useState(null);
+  const [importFile, setImportFile] = useState(null);
   const [uploadingFile, setUploadingFile] = useState(false);
-  const [aiEngineMode, setAiEngineMode] = useState('heuristic'); // 'live' | 'heuristic'
+  const [aiEngineMode, setAiEngineMode] = useState('unavailable'); // 'live' | 'unavailable'
 
   // Tool handlers instance
   const toolHandlers = buildToolHandlers(state, dispatch, navigate);
@@ -368,14 +371,13 @@ export default function PMOAIAgent({ embedded = false }) {
           if (data.mode === 'live') {
             setAiEngineMode('live');
           } else {
-            setAiEngineMode('heuristic');
+            setAiEngineMode('unavailable');
           }
         } else if (isMounted) {
-          setAiEngineMode('heuristic');
+          setAiEngineMode('unavailable');
         }
       } catch (e) {
-        // Corporate proxy/offline expected - stay in smart heuristic mode
-        if (isMounted) setAiEngineMode('heuristic');
+        if (isMounted) setAiEngineMode('unavailable');
       }
     };
     checkGatewayStatus();
@@ -665,6 +667,7 @@ export default function PMOAIAgent({ embedded = false }) {
       });
       if (res.ok) {
         const data = await res.json();
+        uploadedWorkbookRef.current = isWorkbook(data) ? { url: data.url, file } : null;
         setAttachment(data);
         showToast(`File "${file.name}" uploaded successfully!`, 'success');
       } else {
@@ -681,6 +684,7 @@ export default function PMOAIAgent({ embedded = false }) {
 
   const handleRemoveAttachment = () => {
     setAttachment(null);
+    uploadedWorkbookRef.current = null;
   };
 
   const handleSend = async (textToSend) => {
@@ -709,6 +713,40 @@ export default function PMOAIAgent({ embedded = false }) {
     setAttachment(null);
 
     const currentSession = sessions.find(s => s.id === activeSessionId) || sessions[0];
+    if (!currentSession) return;
+    const workbook = attachment
+      ? (isWorkbook(attachment) ? attachment : null)
+      : [...(currentSession.messages || [])].reverse().find(message => isWorkbook(message.attachment))?.attachment;
+    if (workbook && (!text || wantsKanbanImport(text))) {
+      const allowed = ['manager', 'pmo'].includes(String(currentUser?.role || '').toLowerCase());
+      let file = uploadedWorkbookRef.current?.url === workbook.url ? uploadedWorkbookRef.current.file : null;
+      let importError = '';
+      if (allowed && !file) {
+        setLoading(true);
+        try {
+          if (!/^\/uploads\/[a-zA-Z0-9._-]+$/.test(workbook.url || '')) throw new Error('The uploaded workbook is unavailable.');
+          const response = await sessionFetch(workbook.url);
+          if (!response.ok) throw new Error('The uploaded workbook could not be loaded.');
+          file = new File([await response.blob()], workbook.name, { type: workbook.fileType || 'application/octet-stream' });
+        } catch { importError = 'I could not reopen that workbook. Please attach it again and retry.'; }
+        finally { setLoading(false); }
+      }
+      const assistantMsg = {
+        id: `msg_ai_${Date.now()}`,
+        sender: 'assistant',
+        text: !allowed
+          ? 'Workbook imports require a PMO or manager login. Ask a PMO or manager to import these tasks into the project.'
+          : importError || 'I opened the workbook import preview. Choose the destination project, review all rows, then save the tasks you want. Nothing is imported until you confirm.',
+        timestamp: new Date().toISOString()
+      };
+      setSessions(previous => previous.map(session => session.id === currentSession.id
+        ? { ...session, messages: [...(session.messages || []), userMsg, assistantMsg] }
+        : session));
+      void saveMessageToDB(userMsg, currentSession.id);
+      void saveMessageToDB(assistantMsg, currentSession.id);
+      if (allowed && file) setImportFile(file);
+      return;
+    }
     const updatedMessages = [...(currentSession.messages || []), userMsg];
     
     const isDefaultTitle = currentSession.title === 'Orchestrator Control' || currentSession.title.startsWith('Session');
@@ -739,10 +777,8 @@ export default function PMOAIAgent({ embedded = false }) {
 
     const historyForAI = updatedMessages.filter(m => m.id !== 'welcome');
 
-    const result = await callGeminiAgent(API_KEY, historyForAI, state, toolHandlers);
-    if (result.mode === 'live' || result.mode === 'heuristic') {
-      setAiEngineMode(result.mode);
-    }
+    const result = await callGeminiAgent(historyForAI, state, toolHandlers);
+    setAiEngineMode(result.mode === 'live' ? 'live' : 'unavailable');
 
     const assistantMsg = {
       id: `msg_ai_${Date.now()}`,
@@ -750,8 +786,8 @@ export default function PMOAIAgent({ embedded = false }) {
       text: result.text,
       toolLogs: result.toolLogs || [],
       timestamp: new Date().toISOString(),
-      mode: result.mode || 'heuristic',
-      isOffline: result.isOffline ?? true
+      mode: result.mode || 'error',
+      isOffline: result.isOffline ?? false
     };
 
     setSessions(prev => prev.map(s => 
@@ -830,6 +866,18 @@ export default function PMOAIAgent({ embedded = false }) {
 
   return (
     <div className="chat-page" style={{ height: embedded ? '100%' : 'calc(100vh - 48px)' }}>
+      <ImportKanbanModal
+        isOpen={Boolean(importFile)}
+        onClose={() => setImportFile(null)}
+        projects={Array.isArray(state.projects) ? state.projects : []}
+        workspaceId={state.activeWorkspaceId}
+        defaultProjectId={state.projects?.some(project => project.id === state.activeProjectId && project.workspace_id === state.activeWorkspaceId) ? state.activeProjectId : ''}
+        initialFile={importFile}
+        onImported={async () => {
+          const result = await dispatch({ type: 'LOAD_PAGE_DATA' });
+          if (!result?.success) throw new Error(result?.error || 'The task board could not refresh.');
+        }}
+      />
       {/* Session list sidebar */}
       <div className="chat-sidebar">
         <button className="btn btn-primary" onClick={handleCreateSession} style={{ marginBottom: '12px', fontSize: '11px' }}>
@@ -1061,7 +1109,7 @@ export default function PMOAIAgent({ embedded = false }) {
           ))}
         </div>
 
-        {aiEngineMode === 'heuristic' && (
+        {aiEngineMode === 'unavailable' && (
           <div style={{
             padding: '5px 16px',
             fontSize: '11px',
@@ -1073,7 +1121,7 @@ export default function PMOAIAgent({ embedded = false }) {
             borderTop: '1px solid var(--border)'
           }}>
             <ShieldCheck size={13} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
-            <span>Enterprise offline mode active · Real-time project auditing, risk scans & task mutations running locally.</span>
+            <span>NVIDIA AI is unavailable. Check the backend connection or retry shortly.</span>
           </div>
         )}
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { useApp } from '../context/AppContext';
@@ -11,6 +11,7 @@ const tabs = [
 const date = value => value ? new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'UTC' }) : '—';
 const display = value => value == null ? 'Needs data' : String(value);
 const badge = value => <span className={'pmo-ops-badge ' + String(value || '').toLowerCase().replaceAll('_', '-')}>{String(value || 'Unknown').replaceAll('_', ' ')}</span>;
+const DASHBOARD_RESOURCES = new Set(['*', 'tasks', 'projects', 'risks', 'escalations', 'dependencies', 'assumptions', 'issues', 'change-requests', 'workspaces', 'task-delay-reports', 'pmo']);
 
 export default function PMOOperationalDashboard() {
   const { state } = useApp();
@@ -25,18 +26,33 @@ export default function PMOOperationalDashboard() {
   const [selected, setSelected] = useState(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const lastLoadAt = useRef(0);
   const load = useCallback(async () => {
     try {
       const result = await api.get('/pmo/dashboard' + (workspaceId === 'all' ? '' : '?workspaceId=' + encodeURIComponent(workspaceId)));
-      setDashboard(result); setError('');
+      lastLoadAt.current = Date.now();
+      setDashboard(result);
+      setError('');
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }
   }, [workspaceId]);
   useEffect(() => {
     setLoading(true); setProjectId('all'); setDashboard(null);
     void load();
-    const timer = setInterval(() => void load(), 30000);
-    return () => clearInterval(timer);
+    let revisionTimer;
+    const onRevision = event => {
+      const resources = event.detail?.resources;
+      if (resources && !resources.some(resource => DASHBOARD_RESOURCES.has(resource))) return;
+      clearTimeout(revisionTimer);
+      revisionTimer = setTimeout(() => {
+        if (document.visibilityState === 'visible' && Date.now() - lastLoadAt.current > 1500) void load();
+      }, 350);
+    };
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible' && !document.documentElement.classList.contains('pmo-scrolling')) void load();
+    }, 90000);
+    window.addEventListener('pmo-data-revision', onRevision);
+    return () => { clearInterval(timer); clearTimeout(revisionTimer); window.removeEventListener('pmo-data-revision', onRevision); };
   }, [load]);
   const projects = dashboard?.projectsStatus || [];
   const matching = value => String(value || '').toLowerCase().includes(query.trim().toLowerCase());

@@ -3,6 +3,8 @@ import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from './context/AppContext';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
+import NotificationLiveAlerts from './components/NotificationLiveAlerts';
+import FullPageLoader from './components/FullPageLoader';
 import AIAdvisorPanel from './components/AIAdvisorPanel';
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const PMOOperationalDashboard = lazy(() => import('./pages/PMOOperationalDashboard'));
@@ -153,11 +155,11 @@ function AppContent() {
   const loadedRoute = useRef(location.pathname);
   const initialRoute = useRef(location.pathname);
   const adminExitInProgress = useRef(false);
-  const loadPage = useEffectEvent(() => { if (state.currentUser) void dispatch({ type: 'LOAD_PAGE_DATA' }); });
+  const loadPage = useEffectEvent(path => { if (state.currentUser) void dispatch({ type: 'LOAD_ROUTE_DATA', payload: path }); });
   useEffect(() => {
     if (loadedRoute.current === location.pathname) return;
     loadedRoute.current = location.pathname;
-    loadPage();
+    loadPage(location.pathname);
   }, [location.pathname]);
 
   const { showToast } = useToast();
@@ -234,30 +236,7 @@ function AppContent() {
   // Show loading indicator while session check is processing
   if (isLoading) {
     if (!currentUser && !isAuthRoute) {
-      return (
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100vh',
-          backgroundColor: '#09090b',
-          color: '#ffffff',
-          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-        }}>
-          <div style={{
-            width: '36px',
-            height: '36px',
-            border: '3px solid #27272a',
-            borderTop: '3px solid #fafafa',
-            borderRadius: '50%',
-            animation: 'spin 1s linear infinite',
-            marginBottom: '16px'
-          }} />
-          <div style={{ fontSize: '14px', fontWeight: 600, color: '#a1a1aa' }}>Loading PMO Workspace...</div>
-          <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
-        </div>
-      );
+      return <FullPageLoader theme={state.theme} />;
     }
   }
 
@@ -330,6 +309,7 @@ function AppContent() {
   return (
     <div className="app-layout">
       <WorkflowErrorToast />
+      <NotificationLiveAlerts />
       {/* Sidebar Navigation */}
       <Sidebar />
 
@@ -445,4 +425,4 @@ function AppContent() {
   );
 }
 
-export default function App() { return <AppErrorBoundary><Suspense fallback={<div role="status" style={{ padding: 24 }}>Loading workspace…</div>}><AppContent /></Suspense></AppErrorBoundary>; }
+export default function App() { return <AppErrorBoundary><Suspense fallback={<FullPageLoader />}><AppContent /></Suspense></AppErrorBoundary>; }

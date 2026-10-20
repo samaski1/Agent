@@ -264,9 +264,25 @@ body.light-theme .app-layout {
 
 .content-area {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding: 24px;
   background-color: transparent;
+}
+
+html.pmo-scrolling .spotlight-card-glow {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+@keyframes pmo-search-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pmo-search-panel-in { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes pmo-sidebar-tooltip-in { from { opacity: 0; transform: translate(-6px, -50%); } to { opacity: 1; transform: translate(0, -50%); } }
+.sidebar-tooltip-pop { animation: pmo-sidebar-tooltip-in .15s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-tooltip-pop { animation: none; }
 }
 
 /* Layered Elevation Utility Classes */
@@ -331,10 +347,8 @@ body.light-theme .app-layout {
   border-radius: 20px;
   display: flex;
   flex-direction: column;
-  background: rgba(10, 14, 26, 0.88);
+  background: var(--bg-surface);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
   padding: 16px 12px 12px 12px;
   flex-shrink: 0;
   transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), padding 0.22s ease;
@@ -598,9 +612,7 @@ body.light-theme .avatar {
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
-  background-color: rgba(9, 9, 11, 0.85);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background-color: var(--bg-surface);
   flex-shrink: 0;
   z-index: 10;
 }
@@ -691,21 +703,14 @@ body.light-theme .shortcut-badge {
   color: var(--text-secondary);
   cursor: pointer;
   outline: none;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  backdrop-filter: blur(8px);
 }
 
 .btn:hover {
   border-color: rgba(255, 255, 255, 0.18);
   color: var(--text-primary);
   background-color: rgba(255, 255, 255, 0.08);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-}
-
-.btn:active {
-  transform: translateY(0);
 }
 
 body.light-theme .btn {
@@ -730,12 +735,10 @@ body.light-theme .btn:hover {
   background-color: var(--brand-primary-hover);
   color: #000000 !important;
   border-color: var(--brand-primary-hover);
-  transform: translateY(-1px);
   box-shadow: 0 4px 16px rgba(134, 188, 37, 0.35);
 }
 
 .btn-primary:active {
-  transform: translateY(1px);
   box-shadow: none;
 }
 
@@ -749,7 +752,6 @@ body.light-theme .btn-primary:hover {
   background-color: #18181b;
   color: #ffffff !important;
   border-color: #18181b;
-  transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
@@ -764,7 +766,6 @@ body.light-theme .btn-primary:hover {
   background-color: var(--bg-subtle);
   border-color: rgba(255, 255, 255, 0.16);
   color: #ffffff;
-  transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
@@ -946,23 +947,19 @@ body.light-theme .badge-brand {
 
 /* Layered Glassmorphic Cards */
 .card {
-  background: rgba(16, 21, 30, 0.75);
+  background: var(--bg-surface);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 16px;
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 6px 24px -2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  box-shadow: none;
 }
 
 .card:hover {
   border-color: rgba(134, 188, 37, 0.4);
-  transform: translateY(-2px);
-  box-shadow: 0 14px 36px -4px rgba(0, 0, 0, 0.65), 0 0 20px rgba(134, 188, 37, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 body.light-theme .card {
@@ -972,8 +969,6 @@ body.light-theme .card {
 }
 body.light-theme .card:hover {
   border-color: var(--brand-primary);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(101, 146, 24, 0.1);
 }
 
 .card-header {
@@ -1003,7 +998,7 @@ body.light-theme .card:hover {
 /* Metric Card */
 .metric-card {
   padding: 18px 20px;
-  background: rgba(16, 21, 30, 0.75);
+  background: var(--bg-surface);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 16px;
   display: flex;
@@ -1011,10 +1006,8 @@ body.light-theme .card:hover {
   gap: 8px;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 6px 24px -2px rgba(0, 0, 0, 0.4);
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  box-shadow: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .metric-card::before {
@@ -1030,8 +1023,6 @@ body.light-theme .card:hover {
 
 .metric-card:hover {
   border-color: rgba(134, 188, 37, 0.4);
-  transform: translateY(-2px);
-  box-shadow: 0 14px 34px -4px rgba(0, 0, 0, 0.6), 0 0 20px rgba(134, 188, 37, 0.12);
 }
 
 body.light-theme .metric-card {
@@ -1044,8 +1035,6 @@ body.light-theme .metric-card::before {
 }
 body.light-theme .metric-card:hover {
   border-color: var(--brand-primary);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(101, 146, 24, 0.1);
 }
 
 .metric-value {
@@ -1154,7 +1143,7 @@ body.light-theme .form-textarea {
   box-shadow: 0 0 0 1px var(--brand-primary), 0 0 12px rgba(134, 188, 37, 0.25);
 }
 
-/* Native select popups need an explicit palette on Windows Chromium. */
+/* Keep native selects readable in browsers without customizable picker support. */
 select {
   color-scheme: inherit;
 }
@@ -1167,12 +1156,91 @@ select optgroup {
 
 select option:checked,
 select option:hover {
-  background-color: #2563eb;
-  color: #ffffff;
+  background-color: var(--brand-primary);
+  color: var(--bg-page);
 }
 
 select option:disabled {
   color: var(--text-muted);
+}
+
+/* Shared dropdown treatment for every single-choice select in the app.
+   The browser keeps native form, keyboard, and validation behavior. */
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]) {
+    appearance: base-select;
+  }
+
+  select:not([multiple]):not([size]):focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+
+  select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+    width: max-content;
+    min-width: anchor-size(width);
+    max-width: min(440px, calc(100vw - 24px));
+    max-height: min(320px, calc(100dvh - 24px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-top: 6px;
+    padding: 5px;
+    border: 1px solid var(--border-hover);
+    border-radius: 10px;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, .24);
+  }
+
+  select:not([multiple]):not([size]) option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: normal;
+    cursor: pointer;
+  }
+
+  select:not([multiple]):not([size]) option:hover,
+  select:not([multiple]):not([size]) option:focus-visible {
+    background: var(--bg-elevated);
+  }
+
+  select:not([multiple]):not([size]) option:checked {
+    background: var(--brand-dim);
+    color: var(--text-primary);
+    font-weight: 650;
+  }
+
+  select:not([multiple]):not([size]) option::checkmark {
+    color: var(--brand-primary);
+  }
+
+  select:not([multiple]):not([size]) option:disabled {
+    color: var(--text-muted);
+    cursor: not-allowed;
+  }
+
+  select:not([multiple]):not([size])::picker-icon {
+    color: var(--text-muted);
+    transition: transform .15s ease;
+  }
+
+  select:not([multiple]):not([size]):open::picker-icon {
+    transform: rotate(180deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  select:not([multiple]):not([size])::picker-icon { transition: none; }
 }
 
 .form-textarea {
@@ -1259,11 +1327,9 @@ body.light-theme .tab.active {
   align-items: center;
   gap: 3px;
   padding: 3px;
-  background-color: rgba(22, 27, 38, 0.7);
+  background-color: var(--bg-elevated);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 body.light-theme .segmented-control,
@@ -1305,10 +1371,8 @@ body.light-theme .tabs-pills .tab.active {
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 16px;
   overflow: hidden;
-  background: rgba(16, 21, 30, 0.75);
+  background: var(--bg-surface);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   margin-bottom: 16px;
 }
 
@@ -1391,17 +1455,15 @@ body.light-theme .task-board-page select {
 
 .kanban-column {
   width: 290px;
-  background: rgba(14, 18, 26, 0.65);
+  background: var(--bg-elevated);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 14px;
   display: flex;
   flex-direction: column;
   height: 100%;
   flex-shrink: 0;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   overflow: hidden;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 body.light-theme .kanban-column {
@@ -1458,15 +1520,13 @@ body.light-theme .kanban-column-header {
   border-radius: 11px;
   padding: 13px;
   cursor: grab;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .kanban-card:hover {
   border-color: rgba(134, 188, 37, 0.45);
   background: rgba(24, 32, 48, 0.95);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px -2px rgba(0, 0, 0, 0.5), 0 0 16px rgba(134, 188, 37, 0.12);
 }
 
 body.light-theme .kanban-card {
@@ -1477,8 +1537,6 @@ body.light-theme .kanban-card {
 body.light-theme .kanban-card:hover {
   background: #ffffff;
   border-color: var(--brand-primary);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(101, 146, 24, 0.12);
 }
 
 .kanban-card-title {
@@ -1512,11 +1570,9 @@ body.light-theme .kanban-card-title {
 @keyframes modalOverlayShow {
   from {
     opacity: 0;
-    backdrop-filter: blur(0);
   }
   to {
     opacity: 1;
-    backdrop-filter: blur(14px);
   }
 }
 
@@ -1542,8 +1598,6 @@ body.light-theme .kanban-card-title {
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   animation: modalOverlayShow 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -1552,7 +1606,7 @@ body.light-theme .modal-overlay {
 }
 
 .modal {
-  background: rgba(12, 16, 26, 0.96);
+  background: var(--bg-surface);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 18px;
   width: 540px;
@@ -1561,8 +1615,6 @@ body.light-theme .modal-overlay {
   display: flex;
   flex-direction: column;
   box-shadow: 0 24px 64px -8px rgba(0, 0, 0, 0.85), 0 0 32px rgba(134, 188, 37, 0.08);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
   animation: modalContentShow 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   overflow: hidden;
 }
@@ -1654,9 +1706,7 @@ body.light-theme .modal-footer {
 }
 
 .toast {
-  background: rgba(16, 21, 30, 0.95);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: var(--bg-surface);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   padding: 13px 18px;

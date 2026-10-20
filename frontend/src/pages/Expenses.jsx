@@ -110,7 +110,12 @@ export default function Expenses() {
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     let timer;
-    const onRevision = () => { clearTimeout(timer); timer = setTimeout(() => { void refresh(); }, 250); };
+    const onRevision = event => {
+      const resources = event.detail?.resources;
+      if (resources && !resources.some(resource => ['*', 'expenses', 'projects', 'workspaces'].includes(resource))) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => { void refresh(); }, 250);
+    };
     window.addEventListener('pmo-data-revision', onRevision);
     return () => { clearTimeout(timer); window.removeEventListener('pmo-data-revision', onRevision); };
   }, [refresh]);

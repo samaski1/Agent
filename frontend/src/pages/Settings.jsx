@@ -564,7 +564,7 @@ export default function Settings() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11px', fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
             <span>Platform Version: Deloitte PMO v2.5.0-Enterprise</span>
             <span>Design Language: Deloitte Clean & Zinc Paradigm</span>
-            <span>AI Orchestrator: OpenRouter Engine (GPT-4o-mini & KNN Learning)</span>
+            <span>AI Orchestrator: NVIDIA Nemotron</span>
             <span>Database Backend: Express + Supabase PostgreSQL</span>
             <span>Governance Framework: RAID, CCB Gating, SOW Contracts, Benefits Realization</span>
           </div>

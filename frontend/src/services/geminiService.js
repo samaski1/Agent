@@ -1,15 +1,7 @@
-import { getGreetingReply, runEnterpriseHeuristicEngine } from './pmoKnowledgeEngine.js';
-
-// Deloitte Organisation AI Agent Orchestrator Integration
-// Multi-layered enterprise resilient architecture:
-// Layer 1: Primary AI Endpoint (Deloitte AI Gateway or configured OpenRouter)
-// Layer 2: Backend AI Proxy (/api/ai/chat) which injects credentials server-side and bypasses browser CORS/SSL inspection
-// Layer 3: Built-in Enterprise PMO Knowledge Engine (on-premise heuristic fallback from live workspace state)
-const PRIMARY_AI_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_AI_URL) || '/api/ai/chat';
+// AI requests go through the backend, which uses NVIDIA exclusively.
 const BACKEND_PROXY_URL = '/api/ai/chat';
-const DEFAULT_MODEL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEFAULT_MODEL) || 'google/gemini-2.5-flash';
 
-// Define tools recognized by the OpenRouter AI model
+// Define tools available to the NVIDIA model.
 export const AGENT_TOOLS = [
   {
     type: 'function',
@@ -580,8 +572,8 @@ When a user asks a question:
 Document Analysis & Automations:
 The chat section supports PDF, Word (.docx), Excel (.xlsx, .xls, .csv), plain text, and image uploads. You will receive the parsed file text or image data automatically.
 Analyze the content intelligently and proactively assist the user:
-- If the uploaded document is a project plan template, spreadsheet, or proposal, extract the project details (name, budget, client, timelines) and task list (titles, descriptions, assignee recommendations, durations, deadlines).
-- Proactively call the \`create_project\` tool to initialize the project, then use the \`create_task\` tool to provision all tasks in bulk.
+- If the uploaded document is a project plan template or proposal, summarize its project details and task list before asking the user which records to create.
+- Excel and CSV task imports must use the workbook preview workflow. Never create a project or tasks from truncated spreadsheet text using generic create tools; ask the user to attach the workbook and use the Kanban import preview.
 - If dependencies are mentioned in the plan, use the \`create_dependency\` tool to link them.
 - Propose or execute relevant workflows (such as scheduling meetings and setting reminders).
 - Answer user questions, synthesize summaries/briefs, and extract key insights.
@@ -625,19 +617,7 @@ async function executeUpstreamRequest(url, headers, body, timeoutMs = 6500) {
   }
 }
 
-export async function callGeminiAgent(apiKey, chatHistory, appState, toolHandlers) {
-  const latestUserMessage = Array.isArray(chatHistory)
-    ? [...chatHistory].reverse().find(message => message?.sender === 'user' || message?.role === 'user')
-    : null;
-  const greetingReply = latestUserMessage?.attachment
-    ? null
-    : getGreetingReply(latestUserMessage?.text || latestUserMessage?.content);
-  if (greetingReply) {
-    return { text: greetingReply, toolLogs: [], mode: 'local', isOffline: false };
-  }
-
-  const effectiveApiKey = apiKey || 'backend-proxy';
-
+export async function callGeminiAgent(chatHistory, appState, toolHandlers) {
   // Format context data
   const todayDate = new Date();
   const dayName = todayDate.toLocaleDateString('en-US', { weekday: 'long' });
@@ -658,9 +638,7 @@ Active User: ${safeCurrentUser ? `${safeCurrentUser.name} (${safeCurrentUser.rol
 `
   };
 
-  const messages = [];
-  messages.push({ role: 'system', content: SYSTEM_PROMPT });
-  messages.push(contextMessage);
+  const messages = [{ role: 'system', content: `${SYSTEM_PROMPT}\n\n${contextMessage.content}` }];
 
   const safeChatHistory = Array.isArray(chatHistory) ? chatHistory : [];
   const recentHistory = safeChatHistory.length > 12 ? safeChatHistory.slice(-12) : safeChatHistory;
@@ -718,54 +696,17 @@ ${msg.text || ''}`;
         'Content-Type': 'application/json'
       };
 
-      if (effectiveApiKey && effectiveApiKey !== 'backend-proxy') {
-        headers['Authorization'] = `Bearer ${effectiveApiKey}`;
-        headers['HTTP-Referer'] = 'http://localhost:5173';
-        headers['X-Title'] = 'Deloitte PMO Platform';
-      }
-
       const requestBody = {
-        model: DEFAULT_MODEL,
         messages: messages,
         tools: AGENT_TOOLS,
         tool_choice: 'auto',
         max_tokens: 2048
       };
 
-      // Multi-layer resilient invocation:
-      // Layer 1: Primary configured endpoint
-      let response = null;
-      try {
-        response = await executeUpstreamRequest(PRIMARY_AI_URL, headers, requestBody, 6500);
-      } catch (primaryErr) {
-        console.warn(`[AI Multi-Layer Resilience] Layer 1 primary endpoint unreachable (${PRIMARY_AI_URL}):`, primaryErr.message);
-      }
-
-      // Layer 2: Check backend AI proxy if primary is external and failed
-      if ((!response || !response.ok) && PRIMARY_AI_URL !== BACKEND_PROXY_URL && !PRIMARY_AI_URL.endsWith(BACKEND_PROXY_URL)) {
-        try {
-          console.info(`[AI Multi-Layer Resilience] Layer 2 attempting backend AI proxy at ${BACKEND_PROXY_URL}...`);
-          response = await executeUpstreamRequest(BACKEND_PROXY_URL, { 'Content-Type': 'application/json' }, requestBody, 5500);
-        } catch (proxyErr) {
-          console.warn(`[AI Multi-Layer Resilience] Layer 2 backend AI proxy unreachable (${BACKEND_PROXY_URL}):`, proxyErr.message);
-        }
-      }
-
-      // Layer 3: If both external gateway and backend proxy failed / unreachable, activate Built-in PMO Knowledge Engine
-      if (!response || !response.ok) {
-        const errorDetail = response ? `HTTP ${response.status}` : 'Connection blocked / unreachable';
-        console.info(`[AI Multi-Layer Resilience] AI Gateways unavailable (${errorDetail}). Activating Built-in Enterprise PMO Knowledge Engine fallback...`);
-        if (toolLogs.length > 0) {
-          // Actions already executed in prior turns, summarize completed work safely
-          return {
-            text: `Recorded action results:\n\n` +
-              toolLogs.map(l => `- **\`${l.toolName}\`**: ${l.status === 'success' ? 'Completed' : 'Failed: ' + (l.result?.error || 'The change was not confirmed.')}`).join('\n'),
-            toolLogs,
-            mode: 'heuristic',
-            isOffline: true
-          };
-        }
-        return await runEnterpriseHeuristicEngine(chatHistory, appState, toolHandlers);
+      const response = await executeUpstreamRequest(BACKEND_PROXY_URL, headers, requestBody, 150000);
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => ({}));
+        throw new Error(errorBody.detail || errorBody.error || `HTTP ${response.status}`);
       }
 
       const data = await response.json();
@@ -854,16 +795,15 @@ ${msg.text || ''}`;
     };
 
   } catch (error) {
-    console.info(`[AI Smart Proxy] External AI Gateway unreachable (${error.message}). Activating Built-in Enterprise PMO Knowledge Engine fallback...`);
-    if (toolLogs.length > 0) {
-      return {
-        text: `Recorded action results:\n\n` +
-          toolLogs.map(l => `- **\`${l.toolName}\`**: ${l.status === 'success' ? 'Completed' : 'Failed: ' + (l.result?.error || 'The change was not confirmed.')}`).join('\n'),
-        toolLogs,
-        mode: 'heuristic',
-        isOffline: true
-      };
-    }
-    return await runEnterpriseHeuristicEngine(chatHistory, appState, toolHandlers);
+    console.error('[NVIDIA AI] Chat request failed:', error);
+    const completedActions = toolLogs.length > 0
+      ? `\n\nActions attempted before the error:\n${toolLogs.map(l => `- **\`${l.toolName}\`**: ${l.status === 'success' ? 'Completed' : 'Failed: ' + (l.result?.error || 'The change was not confirmed.')}`).join('\n')}`
+      : '';
+    return {
+      text: `NVIDIA AI is unavailable: ${error.message || 'Request failed.'} Please retry.${completedActions}`,
+      toolLogs,
+      mode: 'error',
+      isOffline: false
+    };
   }
 }

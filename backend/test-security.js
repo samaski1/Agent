@@ -20,6 +20,7 @@ async function main() {
   const password = 'SecureTest!2026';
   const password_hash = await bcrypt.hash(password, 4);
   for (const [id, role] of [['manager','manager'],['employee','user'],['peer','manager'],['outsider','manager'],['pmo','pmo']]) await m.User.create({ id, role, name: id, email: id + '@example.test', password_hash });
+  await m.User.update({ request_note: 'Private access decision', entra_oid: 'internal-directory-id' }, { where: { id: 'employee' } });
   const workspace = await m.Workspace.create({ id: randomUUID(), name: 'Delivery', workspace_code: 'SAFE-TEST', created_by: 'manager' });
   const privateWorkspace = await m.Workspace.create({ id: randomUUID(), name: 'Private', workspace_code: 'PRIV-TEST', created_by: 'outsider' });
   for (const user_id of ['manager','employee','peer']) await m.WorkspaceMember.create({ workspace_id: workspace.id, user_id });
@@ -52,6 +53,8 @@ async function main() {
     check((await request('/api/users/employee','PUT',{ role:'PMO' },'employee')).status === 400, 'Self profile updates cannot elevate roles');
     check((await m.User.findByPk('employee')).role === 'user', 'Rejected privilege updates do not change data');
     check((await request('/api/users')).data.every(user => user.id !== 'outsider' && !user.password_hash), 'Team directory is scoped and never includes hashes');
+    check((await request('/api/users')).data.every(user => !Object.hasOwn(user, 'request_note') && !Object.hasOwn(user, 'entra_oid')), 'Team directory excludes access notes and identity provider IDs');
+    check(!Object.hasOwn((await request('/api/users/employee')).data, 'request_note'), 'Direct profile lookup excludes private access notes');
     check((await request('/api/activity-requests')).data.length === 0, 'Activity requests do not leak across workspaces');
     check((await request('/api/activity-requests/request','PUT',{ status:'Approved' },'employee')).status !== 200, 'Members cannot approve private activity requests');
     const forecastStart = new Date().toISOString().slice(0, 10);
@@ -142,6 +145,9 @@ async function main() {
       process.env.DEV_LOGIN_ENABLED = 'true';
       const devRes = await request('/auth/dev-login?role=user', 'GET', undefined, null);
       check(devRes.status === 200 || devRes.status === 302, 'Dev quick access operates in development');
+      check((await request('/auth/login', 'POST', { email: 'sachin.maski@gmail.com' }, null)).status === 401, 'Passwordless email login is disabled even while explicit development quick access is enabled');
+      check((await request('/auth/login', 'POST', { email: 123, password }, null)).status === 400, 'Malformed email does not crash login');
+      check((await request('/auth/login', 'POST', { email: 'manager@example.test', password: {} }, null)).status === 400, 'Malformed password does not crash login');
       const adminRes = await request('/auth/dev-admin-login', 'GET', undefined, null);
       check(adminRes.status === 302, 'Dedicated local admin login operates in development');
       check(await m.AuthSession.count({ where: { user_id: 'local-access-admin' } }) === 1, 'Local admin login creates a server-backed session for the designated approver');
@@ -183,6 +189,19 @@ async function main() {
     await m.Project.update({ managerId: 'manager' }, { where: { id: 'delivery' } });
     const budgetSave = await request('/api/budget/delivery', 'PUT', { total: 1000, spent: 200, monthlyBurn: 50, categories: { development: 1000 } });
     check(budgetSave.status === 200 && Number(budgetSave.data.spent) === 200, 'Assigned manager can save a missing budget ledger');
+    const memberProjects = await request('/api/workspaces/' + workspace.id + '/projects', 'GET', undefined, 'employee');
+    const memberProject = await request('/api/workspaces/' + workspace.id + '/projects/delivery', 'GET', undefined, 'employee');
+    const memberReport = await request('/api/workspaces/' + workspace.id + '/reports', 'GET', undefined, 'employee');
+    const pmoPortfolio = await request('/api/workspaces/pmo/portfolio', 'GET', undefined, 'pmo');
+    const pmoProject = await request('/api/workspaces/' + workspace.id + '/projects/delivery', 'GET', undefined, 'pmo');
+    const pmoReport = await request('/api/workspaces/' + workspace.id + '/reports', 'GET', undefined, 'pmo');
+    check(memberProjects.status === 200 && memberProjects.data.every(project => !Object.hasOwn(project, 'budget') && !Object.hasOwn(project, 'spent')), 'Workspace project lists hide financial fields from team members');
+    check(memberProject.status === 200 && !Object.hasOwn(memberProject.data, 'budget') && !Object.hasOwn(memberProject.data, 'spent'), 'Workspace project details hide financial fields from team members');
+    check(memberReport.status === 200 && !Object.hasOwn(memberReport.data, 'totalBudget') && !Object.hasOwn(memberReport.data, 'totalSpent'), 'Workspace reports hide financial totals from team members');
+    check(pmoPortfolio.status === 200 && pmoPortfolio.data.every(workspace => !Object.hasOwn(workspace, 'totalBudget')), 'PMO portfolio omits financial totals');
+    check(pmoProject.status === 200 && !Object.hasOwn(pmoProject.data, 'budget') && !Object.hasOwn(pmoProject.data, 'spent'), 'PMO project detail omits financial fields');
+    check(pmoReport.status === 200 && !Object.hasOwn(pmoReport.data, 'totalBudget'), 'PMO reports omit financial totals');
+    check(Object.hasOwn((await request('/api/workspaces/' + workspace.id + '/reports', 'GET', undefined, 'manager')).data, 'totalBudget'), 'Authorized manager retains financial report access');
     check(Number((await m.Project.findByPk('delivery')).spent) === 200, 'Budget updates synchronize recorded project spend');
     check((await request('/api/budget/delivery', 'PUT', { spent: 300 }, 'peer')).status === 403, 'A peer manager cannot change another managers budget');
     check((await request('/api/budget/delivery', 'PUT', { monthlyBurn: -1 })).status === 400, 'Negative monthly burn is rejected');
@@ -208,6 +227,11 @@ async function main() {
     try { check((await request('/api/projects/delivery', 'PUT', { progress: 70 }, 'pmo')).status === 500, 'Failed audit rejects manual progress change'); }
     finally { m.AuditLog.create = projectAudit; }
     check((await m.Project.findByPk('delivery')).progress === 60, 'Failed progress save rolls back to previous percentage');
+    await m.Task.create({ id: 'completed-workspace-task', projectId: 'delivery', title: 'Finished', status: 'Completed' });
+    const completionList = await request('/api/workspaces/' + workspace.id + '/projects', 'GET', undefined, 'employee');
+    const completionReport = await request('/api/workspaces/' + workspace.id + '/reports', 'GET', undefined, 'employee');
+    check(completionList.data.find(project => project.id === 'delivery').completedTaskCount === 1, 'Workspace project count recognizes Completed tasks');
+    check(completionReport.data.completedTasks === 1, 'Workspace report recognizes Completed tasks');
     check((await require('./services/schema').schemaDrift()).length === 0, 'The isolated schema matches every model');
     console.log('PASS: ' + checks + ' server security and data integrity assertions.');
   } finally {

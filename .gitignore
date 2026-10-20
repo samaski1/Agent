@@ -45,6 +45,8 @@ backend/database.sqlite
 
 # Backups
 *.backup
+backend/backups/
+backend/.backup.key
 
 # Server uploads
 backend/uploads/*

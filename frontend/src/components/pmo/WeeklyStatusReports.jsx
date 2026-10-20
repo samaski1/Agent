@@ -10,7 +10,7 @@ function reportText(report, focus) {
   return lines.filter(line => line !== null).join('\n');
 }
 
-export default function WeeklyStatusReports({ board = false }) {
+export default function WeeklyStatusReports({ board = false, hidden = false }) {
 
   const query = useWorkspaceData('reports');
   const [selectedId, setSelectedId] = useState(null);
@@ -33,8 +33,8 @@ export default function WeeklyStatusReports({ board = false }) {
     const url = URL.createObjectURL(new Blob([value], { type: format === 'json' ? 'application/json' : 'text/markdown;charset=utf-8' }));
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'PMO_Status_' + report.periodStart + '.' + format; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  if (!query.workspaceId) return <WorkspaceRequired />;
-  return <section className="pmo-page">
+  if (!query.workspaceId) return <div hidden={hidden}><WorkspaceRequired /></div>;
+  return <section className="pmo-page" hidden={hidden}>
     <div className="pmo-heading"><div><h1>{board ? 'Board Review' : 'Weekly Status Packs'}</h1><p>Saved workspace snapshots with delivery changes, risks and decisions.</p></div><div className="pmo-toolbar pmo-no-print"><button className="btn btn-primary" disabled={busy} onClick={() => perform(() => api.post(query.base + '/reports', {}))}>Create status snapshot</button><button className="btn" disabled={query.loading} onClick={query.reload}>Refresh</button></div></div>
     <PmoError error={error || query.error} /><PmoLoading loading={query.loading} />
     {reports.length > 0 && <div className="pmo-toolbar pmo-no-print"><label>Saved report <select aria-label="Saved report" value={report?.id || ''} onChange={e => { setSelectedId(e.target.value); setReviewNote(''); }}>{reports.map(r => <option key={r.id} value={r.id}>{r.periodStart} · {new Date(r.generatedAt).toLocaleString('en-IN')} · {r.status}</option>)}</select></label><button className="btn" onClick={() => exportReport('md')}>Export Markdown</button><button className="btn" onClick={() => exportReport('json')}>Export source snapshot</button><button className="btn" onClick={() => window.print()}>Print / Save PDF</button></div>}

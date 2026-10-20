@@ -9,6 +9,8 @@ async function updateTask(id, user, body, ipAddress) {
   const current = await Task.findByPk(id);
   if (!current) throw httpError(404, 'Task not found.');
   body = { ...body };
+  // Earlier Excel imports recorded an unsupported blocked cause. Normalize it when edited.
+  if (current.blocked_cause === 'external' && body.blocked_cause === 'external') body.blocked_cause = 'unknown';
   if (body.deadline !== undefined && body.deadline !== current.deadline) {
     const project = await Project.findByPk(current.projectId);
     const workspace = project && await Workspace.findByPk(project.workspace_id);

@@ -58,7 +58,7 @@ function getJwks() {
 // 1. GET /auth/config — Check whether dev quick-login is active
 // =========================================================================
 router.get('/config', (req, res) => {
-  const devLoginEnabled = !IS_PROD && (process.env.DEV_LOGIN_ENABLED === 'true' || process.env.ENABLE_LOCAL_QUICK_LOGIN === 'true');
+  const devLoginEnabled = process.env.NODE_ENV === 'development' && process.env.DEV_LOGIN_ENABLED === 'true' && isLoopbackRequest(req);
   const allowedEmailDomain = (process.env.ALLOWED_EMAIL_DOMAIN || 'deloitte.com').trim().toLowerCase();
   const microsoftConfigured = microsoftConfigIssues(getMicrosoftConfig(APP_ORIGIN), { requireSecret: process.env.NODE_ENV !== 'test' }).length === 0;
   res.json({ devLoginEnabled, allowedEmailDomain, microsoftConfigured });
@@ -485,7 +485,7 @@ router.get('/dev-login', async (req, res) => {
   const isDevOrTest = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
   const isEnabled = process.env.DEV_LOGIN_ENABLED === 'true';
 
-  if (isProd || !isDevOrTest || !isEnabled) {
+  if (isProd || !isDevOrTest || !isEnabled || !isLoopbackRequest(req) || !isAllowedRequestOrigin(req.headers.origin)) {
     return res.status(404).json({ error: 'Not found' });
   }
 
@@ -587,24 +587,16 @@ router.get('/dev-admin-login', async (req, res) => {
 });
 
 // =========================================================================
-// 4b. POST /auth/login — Login with Email + Password OR Quick Role 1-Click Access
+// 4b. POST /auth/login — Login with email and password
 // =========================================================================
 router.post('/login', async (req, res) => {
   const { email, password } = req.body || {};
 
-  if (!email) {
-    return res.status(400).json({ error: 'Email is required.' });
+  if (typeof email !== 'string' || !email.trim() || email.length > 254) {
+    return res.status(400).json({ error: 'Enter a valid email.' });
   }
 
   const cleanEmail = email.toLowerCase().trim();
-
-  // Quick users mapping
-  const quickUsers = {
-    'thrishin.anchan@gmail.com': { id: 'u1', name: 'Thrishin Anchan', role: 'pmo', is_access_approver: false },
-    'pratik.deshmukh@gmail.com': { id: 'u2', name: 'Pratik Deshmukh', role: 'manager', is_access_approver: false },
-    'sachin.maski@gmail.com': { id: 'u3', name: 'Sachin Maski', role: 'user', is_access_approver: false },
-    'pritish.naik@gmail.com': { id: 'u5', name: 'Pritish Naik', role: 'leadership', is_access_approver: false }
-  };
 
   try {
     let user = await User.findOne({
@@ -616,23 +608,10 @@ router.post('/login', async (req, res) => {
     }
 
     // If password provided, verify password hash
-    if (password) {
-      if (user.password_hash) {
-        const isMatch = await bcrypt.compare(password, user.password_hash);
-        if (!isMatch) {
-          return res.status(401).json({ error: 'Invalid email or password.' });
-        }
-      } else {
-        return res.status(401).json({ error: 'Invalid email or password.' });
-      }
-    } else {
-      // If no password provided, only allow quick login if it's one of default quick users and dev login is enabled
-      const isDevOrTest = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
-      const isEnabled = process.env.DEV_LOGIN_ENABLED === 'true' || process.env.ENABLE_LOCAL_QUICK_LOGIN === 'true';
-      const isQuickAllowed = Boolean(quickUsers[cleanEmail]) && isDevOrTest && isEnabled;
-      if (!isQuickAllowed) {
-        return res.status(401).json({ error: 'Password is required.' });
-      }
+    if (!password) return res.status(401).json({ error: 'Password is required.' });
+    if (typeof password !== 'string') return res.status(400).json({ error: 'Enter a valid password.' });
+    if (!user.password_hash || !await bcrypt.compare(password, user.password_hash)) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
     // Check account status

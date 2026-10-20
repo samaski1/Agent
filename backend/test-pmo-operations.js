@@ -20,7 +20,7 @@ async function main() {
   await m.User.bulkCreate(['manager', 'employee', 'outsider', 'pmo', 'leader'].map(id => ({ id, name: id, email: id + '@example.test', password_hash: 'test-only', role: id === 'pmo' ? 'pmo' : id === 'leader' ? 'leadership' : id === 'employee' ? 'user' : 'manager' })));
   const w1 = await m.Workspace.create({ id: randomUUID(), name: 'Delivery', workspace_code: 'TEST-AAAA', status: 'active', created_by: 'manager' });
   const w2 = await m.Workspace.create({ id: randomUUID(), name: 'Private', workspace_code: 'TEST-BBBB', status: 'active', created_by: 'outsider' });
-  await m.WorkspaceMember.bulkCreate(['manager', 'employee', 'leader'].map(user_id => ({ workspace_id: w1.id, user_id, status: 'active' })).concat([{ workspace_id: w2.id, user_id: 'outsider', status: 'active' }]));
+  await m.WorkspaceMember.bulkCreate(['manager', 'employee', 'leader', 'pmo'].map(user_id => ({ workspace_id: w1.id, user_id, status: 'active' })).concat([{ workspace_id: w2.id, user_id: 'outsider', status: 'active' }]));
   await m.Project.bulkCreate([{ id: 'p1', name: 'Delivery project', code: 'DEL', status: 'Active', workspace_id: w1.id, managerId: 'manager', startDate: '2026-10-01', endDate: '2026-10-30', budget: 1000, spent: 100 }, { id: 'p2', name: 'Private project', code: 'SEC', status: 'Active', workspace_id: w2.id, managerId: 'outsider' }]);
   await m.BudgetAllocation.create({ id: 'b1', projectId: 'p1', total: 1000, spent: 100 });
   const now = new Date('2026-10-05T06:00:00Z');
@@ -89,14 +89,14 @@ async function main() {
     check((await request('/projects/p1', 'PUT', { endDate: '2026-11-01' })).status === 409, 'Baseline commitment changes require approval');
     check((await request('/projects/p1', 'PUT', { ...(await m.Project.findByPk('p1')).toJSON(), name: 'Updated project name' })).status === 200, 'Full-record project edits preserve unchanged baseline fields');
     check((await request('/tasks/t2', 'PUT', { ...(await m.Task.findByPk('t2')).toJSON(), title: 'Updated task name' })).status === 200, 'Full-record task edits preserve unchanged dependency and baseline fields');
-    const cr = await request('/change-requests', 'POST', { projectId: 'p1', title: 'Additional delivery scope', impactAnalysis: 'Add one delivery phase.', costImpact: 100, proposedEndDate: '2026-11-01' });
+    const cr = await request('/change-requests', 'POST', { projectId: 'p1', title: 'Additional delivery scope', description: 'Add a delivery phase.', impactAnalysis: 'Add one delivery phase.', costImpact: 100, proposedEndDate: '2026-11-01' });
     check(cr.status === 201, 'Change request is persisted');
     check((await request('/change-requests/' + cr.data.id, 'PUT', { status: 'Approved' })).status === 400, 'Generic edits cannot bypass change authority');
     check((await request('/change-requests/' + cr.data.id + '/approve', 'POST', { approved: true, rationale: 'Agreed scope and impact' }, 'employee')).status === 403, 'Employee cannot approve changes');
-    check((await request('/change-requests/' + cr.data.id + '/approve', 'POST', { approved: true, rationale: 'Sponsor approved the impact.' })).status === 200, 'Authorized decision applies changes');
+    check((await request('/change-requests/' + cr.data.id + '/approve', 'POST', { approved: true, rationale: 'Sponsor approved the impact.' }, 'pmo')).status === 200, 'Independent reviewer applies approved changes');
     const changed = await m.Project.findByPk('p1');
     check(Number(changed.budget) === 1100 && changed.endDate === '2026-11-01' && changed.baselineEndDate === '2026-10-30', 'Approval applies target changes while preserving original baseline');
-    check((await request('/change-requests/' + cr.data.id + '/approve', 'POST', { rationale: 'Retry approval' })).status === 409 && Number((await m.Project.findByPk('p1')).budget) === 1100, 'Approval cannot apply the same impact twice');
+    check((await request('/change-requests/' + cr.data.id + '/approve', 'POST', { approved: true, rationale: 'Retry approval' }, 'pmo')).status === 409 && Number((await m.Project.findByPk('p1')).budget) === 1100, 'Approval cannot apply the same impact twice');
     check((await request('/budget/p1', 'PUT', { spent: 250 }, 'pmo')).status === 403, 'PMO cannot change financial allocations');
     check((await request('/budget/p1', 'PUT', { spent: 250 }, 'manager')).status === 200 && Number((await m.Project.findByPk('p1')).spent) === 250, 'Manager budget and report spending remain synchronized');
     const risk = await request('/risks', 'POST', { projectId: 'p1', title: 'Delivery dependency', probability: 1, impact: 1, ownerId: 'manager', mitigation: 'Track the dependency.', reviewDate: '2026-10-09' });

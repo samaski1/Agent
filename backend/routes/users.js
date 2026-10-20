@@ -5,20 +5,22 @@ const { verifyToken } = require('../middleware/auth');
 const { visibleUserIds } = require('../services/userScope');
 const { transaction } = require('../services/transactions');
 const { randomUUID } = require('crypto');
+const DIRECTORY_FIELDS = ['id', 'name', 'email', 'role', 'status', 'avatar', 'avatar_url', 'workload', 'weeklyCapacityHours', 'unavailableDates', 'department', 'skills', 'available', 'job_title'];
+const publicProfile = user => Object.fromEntries(DIRECTORY_FIELDS.map(field => [field, user[field]]));
 // Real account directories are available only after sign-in.
 router.get('/login-profiles', (req, res) => res.json([]));
 router.use(verifyToken);
 router.get('/', async (req, res) => {
   try {
     const ids = await visibleUserIds(req.user);
-    res.json(await User.findAll({ where: ids ? { id: { [Op.in]: ids } } : {}, attributes: { exclude: ['password_hash'] } }));
+    res.json(await User.findAll({ where: ids ? { id: { [Op.in]: ids } } : {}, attributes: DIRECTORY_FIELDS }));
   } catch { res.status(503).json({ error: 'Unable to load the team directory.' }); }
 });
 router.get('/:id', async (req, res) => {
   try {
     const ids = await visibleUserIds(req.user);
     if (ids && !ids.includes(req.params.id)) return res.status(404).json({ error: 'User not found.' });
-    const user = await User.findByPk(req.params.id, { attributes: { exclude: ['password_hash'] } });
+    const user = await User.findByPk(req.params.id, { attributes: DIRECTORY_FIELDS });
     if (!user) return res.status(404).json({ error: 'User not found.' });
     res.json(user);
   } catch { res.status(503).json({ error: 'Unable to load the profile.' }); }
@@ -45,7 +47,7 @@ router.put('/:id', async (req, res) => {
       return user;
     });
     if (!user) return res.status(404).json({ error: 'User not found.' });
-    const result = user.toJSON(); delete result.password_hash; res.json(result);
+    res.json(req.user.id === user.id ? { ...publicProfile(user), notificationPreferences: user.notificationPreferences } : publicProfile(user));
   } catch { res.status(500).json({ error: 'Unable to save the profile.' }); }
 });
 module.exports = router;

@@ -1,4 +1,5 @@
-// Explicit additive migrations. No production schema changes happen at server startup.
+// Explicit additive migrations. SQLite startup applies pending versions;
+// PostgreSQL migrations run only through the db:migrate command.
 const { DataTypes, QueryTypes } = require('sequelize');
 const models = require('../models/index');
 const db = models.sequelize;
@@ -15,6 +16,8 @@ const taskStatusReasonsMigration = require('../migrations/20261019_task_status_r
 const expenseMigration = require('../migrations/20261020_expenses');
 const expenseManagerRoutingMigration = require('../migrations/20261021_expense_manager_routing');
 const pmoDashboardMigration = require('../migrations/20261022_pmo_dashboard');
+const raidResolutionMigration = require('../migrations/20261023_raid_resolution');
+const changeControlReviewMigration = require('../migrations/20261024_change_control_review');
 
 const BASE_VERSION = '20261006_pmo_cloud_preferences';
 
@@ -46,19 +49,19 @@ async function migrate(options = {}) {
 async function runUp() {
   if (db.getDialect() !== 'postgres') {
     await db.sync();
-    await accountApprovalMigration.up(db);
-    await roleRequestMigration.up(db);
-    await taskForecastMigration.up(db);
-    await masterDataSkillsMigration.up(db);
-    await masterDataCapabilitiesMigration.up(db);
-    await postProjectReviewMigration.up(db);
-    await dailyTaskPlanMigration.up(db);
-    await taskDelayReportsMigration.up(db);
-    await taskDateChangeControlMigration.up(db);
-    await taskStatusReasonsMigration.up(db);
-    await expenseMigration.up(db);
-    await expenseManagerRoutingMigration.up(db);
-    await pmoDashboardMigration.up(db);
+    await db.query('CREATE TABLE IF NOT EXISTS pmo_schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
+    await db.query('INSERT OR IGNORE INTO pmo_schema_migrations (version, applied_at) VALUES (:version, :at)', { replacements: { version: BASE_VERSION, at: new Date().toISOString() } });
+    for (const migration of [
+      accountApprovalMigration, roleRequestMigration, taskForecastMigration,
+      masterDataSkillsMigration, masterDataCapabilitiesMigration, postProjectReviewMigration,
+      dailyTaskPlanMigration, taskDelayReportsMigration, taskDateChangeControlMigration,
+      taskStatusReasonsMigration, expenseMigration, expenseManagerRoutingMigration, pmoDashboardMigration, raidResolutionMigration, changeControlReviewMigration
+    ]) {
+      const [applied] = await db.query('SELECT version FROM pmo_schema_migrations WHERE version = :version', { replacements: { version: migration.VERSION }, type: QueryTypes.SELECT });
+      if (applied) continue;
+      await migration.up(db);
+      await db.query('INSERT INTO pmo_schema_migrations (version, applied_at) VALUES (:version, :at)', { replacements: { version: migration.VERSION, at: new Date().toISOString() } });
+    }
     return;
   }
 
@@ -96,6 +99,7 @@ async function runUp() {
             EXECUTE format('DROP POLICY IF EXISTS "Allow all access to app backend" ON public.%I', t.tablename);
           END LOOP;
         END $migration$`, { transaction });
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version) ON CONFLICT (version) DO NOTHING', { replacements: { version: BASE_VERSION }, transaction });
     }
 
     // 2. Run Account Approval migration (20261010_account_approval)
@@ -169,11 +173,23 @@ async function runUp() {
       await pmoDashboardMigration.up(db, transaction);
       await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: pmoDashboardMigration.VERSION }, transaction });
     }
+    const appliedRaidResolution = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: raidResolutionMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedRaidResolution.length) {
+      await raidResolutionMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: raidResolutionMigration.VERSION }, transaction });
+    }
+    const appliedChangeControlReview = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: changeControlReviewMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedChangeControlReview.length) {
+      await changeControlReviewMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: changeControlReviewMigration.VERSION }, transaction });
+    }
   });
 }
 
 async function runDown() {
   if (db.getDialect() !== 'postgres') {
+    await changeControlReviewMigration.down(db);
+    await raidResolutionMigration.down(db);
     await pmoDashboardMigration.down(db);
     await expenseMigration.down(db);
     await taskStatusReasonsMigration.down(db);
@@ -186,11 +202,22 @@ async function runDown() {
     await taskForecastMigration.down(db);
     await roleRequestMigration.down(db);
     await accountApprovalMigration.down(db);
+    await db.query('DROP TABLE IF EXISTS pmo_schema_migrations');
     return;
   }
 
   await db.transaction(async transaction => {
     await db.query('SELECT pg_advisory_xact_lock(710062026)', { transaction });
+    const appliedChangeControlReview = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: changeControlReviewMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedChangeControlReview.length) {
+      await changeControlReviewMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: changeControlReviewMigration.VERSION }, transaction });
+    }
+    const appliedRaidResolution = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: raidResolutionMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedRaidResolution.length) {
+      await raidResolutionMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: raidResolutionMigration.VERSION }, transaction });
+    }
     const appliedPmoDashboard = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: pmoDashboardMigration.VERSION }, type: QueryTypes.SELECT, transaction });
     if (appliedPmoDashboard.length) {
       await pmoDashboardMigration.down(db, transaction);

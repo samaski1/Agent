@@ -8,7 +8,6 @@ import { api } from '../services/api';
 import { Plus, Calendar, IndianRupee, FolderKanban, Layers, Search, X } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import { ShimmerButton } from '../components/ui/shimmer-button';
-import { VgpuMesh } from '../components/ui/vgpu-mesh';
 
 export default function Projects() {
   const { state } = useApp();
@@ -122,7 +121,7 @@ export default function Projects() {
           boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
         }}
       >
-        <VgpuMesh className="opacity-25 pointer-events-none" />
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true" style={{ background: 'radial-gradient(ellipse at 72% 50%, var(--brand-dim), transparent 60%)' }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative', zIndex: 1 }}>
           <Layers size={14} style={{ color: 'var(--brand-primary)', filter: 'none' }} />
           <span style={{ color: 'var(--text-muted)' }}>Workspace:</span>

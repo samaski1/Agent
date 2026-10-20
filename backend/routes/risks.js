@@ -3,12 +3,14 @@ const router = express.Router();
 const { Risk, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
+const { transaction } = require('../services/transactions');
 router.use(verifyToken, domainScope('Risk'));
 router.use((req, res, next) => {
   const { validDate } = require('../services/pmoDates');
   if (req.body.reviewDate && !validDate(req.body.reviewDate)) return res.status(400).json({ error: 'Risk review date must use YYYY-MM-DD.' });
   if (req.body.status !== undefined && !['Open', 'Mitigated', 'Closed'].includes(req.body.status)) return res.status(400).json({ error: 'Invalid risk status.' });
   if (req.body.title !== undefined && (typeof req.body.title !== 'string' || !req.body.title.trim())) return res.status(400).json({ error: 'Enter a risk title.' });
+  if (req.body.resolutionNote !== undefined && (typeof req.body.resolutionNote !== 'string' || req.body.resolutionNote.length > 4000)) return res.status(400).json({ error: 'Resolution note must be at most 4000 characters.' });
   next();
 });
 
@@ -33,7 +35,8 @@ router.post('/', verifyToken, async (req, res) => {
     if (![prob, imp].every(v => Number.isFinite(v) && v >= 0 && v <= 1)) return res.status(400).json({ error: 'Probability and impact must be between 0 and 1.' });
     const score = prob * imp * 10;
 
-    const risk = await Risk.create({
+    const risk = await transaction(async tx => {
+      const created = await Risk.create({
       id: riskId,
       projectId,
       title,
@@ -45,9 +48,9 @@ router.post('/', verifyToken, async (req, res) => {
       mitigation,
       ownerId,
       reviewDate: req.body.reviewDate
-    });
+      }, { transaction: tx });
 
-    await AuditLog.create({
+      await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       timestamp: new Date().toISOString(),
       userId: req.user.id,
@@ -55,6 +58,8 @@ router.post('/', verifyToken, async (req, res) => {
       entity: `Risk (${riskId})`,
       detail: `Created risk item: "${title}" under project ${projectId}.`,
       ipAddress
+      }, { transaction: tx });
+      return created;
     });
 
     res.status(201).json(risk);
@@ -71,26 +76,29 @@ router.put('/:id', verifyToken, async (req, res) => {
   try {
     const risk = await Risk.findByPk(riskId);
     if (!risk) return res.status(404).json({ error: 'Risk not found.' });
-    if (['Mitigated', 'Closed'].includes(req.body.status) && !(req.body.mitigation || risk.mitigation)?.trim()) return res.status(400).json({ error: 'Record the mitigation or closure evidence.' });
+    const status = req.body.status || risk.status;
+    if (['Mitigated', 'Closed'].includes(status) && !(req.body.mitigation ?? risk.mitigation)?.trim()) return res.status(400).json({ error: 'Record the mitigation action.' });
+    if (status === 'Closed' && risk.status !== 'Closed' && !req.body.resolutionNote?.trim()) return res.status(400).json({ error: 'Record evidence explaining why the risk is closed.' });
 
     const prob = req.body.probability !== undefined ? parseFloat(req.body.probability) : risk.probability;
     const imp = req.body.impact !== undefined ? parseFloat(req.body.impact) : risk.impact;
     if (![prob, imp].every(v => Number.isFinite(v) && v >= 0 && v <= 1)) return res.status(400).json({ error: 'Probability and impact must be between 0 and 1.' });
     const score = prob * imp * 10;
 
-    await risk.update({
-      ...req.body,
-      score: Math.round(score * 10) / 10
-    });
-
-    await AuditLog.create({
+    const fields = Object.fromEntries(['title', 'category', 'probability', 'impact', 'status', 'mitigation', 'ownerId', 'reviewDate', 'resolutionNote'].filter(key => req.body[key] !== undefined).map(key => [key, req.body[key]]));
+    const previousStatus = risk.status;
+    await transaction(async tx => {
+      await risk.update({ ...fields, probability: prob, impact: imp, score: Math.round(score * 10) / 10,
+        resolvedAt: status === 'Closed' ? (previousStatus === 'Closed' ? risk.resolvedAt : new Date()) : null }, { transaction: tx });
+      await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       timestamp: new Date().toISOString(),
       userId: req.user.id,
       actionType: 'UPDATE_RISK',
       entity: `Risk (${riskId})`,
-      detail: `Updated risk item: "${risk.title}".`,
+      detail: `Updated risk item: "${risk.title}". ${previousStatus} to ${status}. ${status === 'Closed' ? 'Closure: ' + risk.resolutionNote : ''}`,
       ipAddress
+      }, { transaction: tx });
     });
 
     res.json(risk);

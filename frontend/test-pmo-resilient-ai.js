@@ -411,11 +411,23 @@ async function runAllTests() {
     assert(!res.text.includes('AI gateway'), 'A greeting must not show a gateway warning');
   });
 
-  await asyncTest('Copilot replies to Hi immediately without invoking the AI fallback', async () => {
-    const res = await callGeminiAgent('backend-proxy', [{ sender: 'user', text: 'Hi' }], mockState, mockToolHandlers);
-    assert.strictEqual(res.text, 'Hi! What can I help you with today?');
-    assert.strictEqual(res.mode, 'local');
-    assert.strictEqual(res.isOffline, false);
+  await asyncTest('Copilot sends greetings through NVIDIA instead of answering locally', async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async (url, options) => {
+      calls++;
+      assert.strictEqual(url, '/api/ai/chat');
+      const messages = JSON.parse(options.body).messages;
+      assert.strictEqual(messages.at(-1).content, 'Hi');
+      assert.strictEqual(messages.filter(message => message.role === 'system').length, 1, 'NVIDIA receives one combined system message');
+      return { ok: true, json: async () => ({ choices: [{ message: { role: 'assistant', content: 'Hello from NVIDIA' } }] }) };
+    };
+    try {
+      const res = await callGeminiAgent([{ sender: 'user', text: 'Hi' }], mockState, mockToolHandlers);
+      assert.strictEqual(res.text, 'Hello from NVIDIA');
+      assert.strictEqual(res.mode, 'live');
+      assert.strictEqual(calls, 1);
+    } finally { globalThis.fetch = originalFetch; }
   });
 
   await asyncTest('Heuristic Engine answers the current date instead of returning its introduction', async () => {
@@ -521,33 +533,38 @@ async function runAllTests() {
     assert(res2.mode === 'heuristic', 'Must handle empty state');
   });
 
-  // 27. Test callGeminiAgent Seamless Fallback on Network / Gateway Error
-  await asyncTest('callGeminiAgent gracefully activates heuristic fallback on network failure', async () => {
-    // In node environment, fetch to default /api/ai/chat will fail with network error / fetch failure
+  // 27. NVIDIA errors must remain visible; no local answer is substituted.
+  await asyncTest('callGeminiAgent reports NVIDIA network failure without local fallback', async () => {
     const history = [{ sender: 'user', text: 'Run a portfolio risk scan and list flagged insights.' }];
-    const res = await callGeminiAgent('backend-proxy', history, mockState, mockToolHandlers);
-    
-    // Crucial: It MUST NOT return the broken error message
-    assert(!res.text.includes('Failed to connect with Deloitte AI Gateway. Technical reason'), 'Must NOT return raw network error');
-    assert(res.mode === 'heuristic', 'Must return heuristic mode');
-    assert(res.isOffline === true, 'Must flag isOffline as true');
-    assert(res.text.includes('Portfolio Risk Audit'), 'Must deliver full risk audit');
+    const res = await callGeminiAgent(history, mockState, mockToolHandlers);
+    assert(res.mode === 'error', 'Must report NVIDIA failure');
+    assert(res.isOffline === false, 'Must not claim an offline reply');
+    assert(res.text.includes('NVIDIA AI is unavailable'), 'Must name the unavailable provider');
+    assert(!res.text.includes('Portfolio Risk Audit'), 'Must not synthesize a local answer');
   });
 
-  await asyncTest('callGeminiAgent answers a date question when the AI gateway fails', async () => {
-    const res = await callGeminiAgent('backend-proxy', [{ sender: 'user', text: "What is today's date?" }], mockState, mockToolHandlers);
-    assert(res.text.startsWith('Today is **'), 'Expected the date response from the fallback engine');
-    assert(!res.text.includes('Master PMO Orchestrator'), 'Must not return the generic introduction');
+  await asyncTest('callGeminiAgent does not answer a date question locally when NVIDIA fails', async () => {
+    const res = await callGeminiAgent([{ sender: 'user', text: "What is today's date?" }], mockState, mockToolHandlers);
+    assert(res.mode === 'error');
+    assert(!res.text.startsWith('Today is **'), 'Must not use a local date answer');
   });
 
-  // 28. Test Multi-Layer Fallback: Pre-executed tools preservation on mid-loop failure
-  await asyncTest('callGeminiAgent preserves executed mutations on mid-session failure', async () => {
-    // If tools ran in loop 1 but loop 2 fails, it must summarize completed work rather than failing
+  // 28. A failed second NVIDIA call must preserve completed action logs.
+  await asyncTest('callGeminiAgent preserves executed mutations on mid-session NVIDIA failure', async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      if (calls++ === 0) return { ok: true, json: async () => ({ choices: [{ message: { role: 'assistant', tool_calls: [{ id: 'call-1', function: { name: 'update_task_status', arguments: '{"taskId":"t2","status":"Completed"}' } }] } }] }) };
+      throw new Error('NVIDIA disconnected');
+    };
     const history = [{ sender: 'user', text: 'Update task t2 status to Completed' }];
-    const res = await callGeminiAgent('backend-proxy', history, mockState, mockToolHandlers);
-    assert(res.mode === 'heuristic', 'Must return heuristic mode');
-    assert(res.isOffline === true, 'Must flag isOffline');
-    assert(res.text.includes('Task Status Updated Successfully') || res.text.includes('Completed'), 'Expected completion summary');
+    try {
+      const res = await callGeminiAgent(history, mockState, { update_task_status: async () => ({ success: true }) });
+      assert(res.mode === 'error', 'Must report the NVIDIA error');
+      assert(res.toolLogs[0].status === 'success', 'Completed action remains recorded');
+      assert(res.text.includes('Actions attempted before the error'), 'Must disclose the completed action');
+      assert.strictEqual(calls, 2, 'Must use the same NVIDIA route for both calls');
+    } finally { globalThis.fetch = originalFetch; }
   });
 
   // 29. Test Issue 2: Unified Risk Alignment between Overview Advisory and Copilot Risk Scan

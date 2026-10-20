@@ -104,24 +104,18 @@ export default function Login() {
     window.location.assign('/auth/microsoft');
   };
 
+  const finishLogin = async (res, expectedUserId = null) => {
+    if (!res?.user || (expectedUserId && res.user.id !== expectedUserId)) throw new Error('Could not verify the selected account. Please sign in again.');
+    const result = await dispatch({ type: 'SET_USER_DIRECT', payload: res.user });
+    if (!result?.success) throw new Error(result?.error || 'Could not start your session.');
+    navigate(res.redirect || '/');
+  };
+
   const performLogin = async (userObj) => {
     try {
-      const res = await api.post('/auth/login', {
-        email: userObj.email
-      });
-
-      if (res?.redirect && res.redirect !== '/') {
-        navigate(res.redirect);
-        return;
-      }
-
-      if (!res?.user || res.user.id !== userObj.id) throw new Error('Could not verify the selected account. Please sign in again.');
-      const result = await dispatch({
-        type: 'SET_USER_DIRECT',
-        payload: res.user
-      });
-      if (!result?.success) throw new Error(result?.error || 'Could not start your session.');
-      navigate('/');
+      const role = { u1: 'pmo', u2: 'manager', u3: 'user', u5: 'leadership' }[userObj.id];
+      if (!role) throw new Error('Choose a valid development role.');
+      await finishLogin(await api.get(`/auth/dev-login?role=${role}`), userObj.id);
     } catch (err) {
       setErrorMessage(err.message || 'Sign in failed. Please retry.');
     }
@@ -263,20 +257,8 @@ export default function Login() {
           </button>
         </div>
 
-        {/* Helper Line */}
-        <p style={{
-          fontSize: '12.5px',
-          color: 'var(--text-secondary, #a1a1aa)',
-          textAlign: 'center',
-          order: 4,
-          margin: '0',
-          lineHeight: '1.45'
-        }}>
-          Use your work Microsoft account.
-        </p>
-
         {/* Text link below the button */}
-        <div style={{ textAlign: 'center', marginTop: '-6px', order: 5 }}>
+        <div style={{ textAlign: 'center', marginTop: '-6px', order: 6 }}>
           <Link
             to="/sign-up"
             style={{

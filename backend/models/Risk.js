@@ -40,6 +40,8 @@ const Risk = sequelize.define('Risk', {
     type: DataTypes.TEXT,
     allowNull: true
   },
+  resolutionNote: { type: DataTypes.TEXT, allowNull: true },
+  resolvedAt: { type: DataTypes.DATE, allowNull: true },
   ownerId: {
     type: DataTypes.STRING,
     allowNull: true

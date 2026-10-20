@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, ArrowUpRight, Clock3, GitBranch, LayoutDashboard, RefreshCw, UsersRound } from 'lucide-react';
+import { Activity, ArrowUpRight, Clock3, GitBranch, LayoutDashboard, RefreshCw, Search, UsersRound } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import { summarizePmoOperations } from '../utils/pmoOperationalAnalytics';
@@ -9,15 +9,16 @@ import './PMOOperationalAnalytics.css';
 const date = value => value ? new Date(`${String(value).slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '—';
 const status = value => String(value || 'Unknown').replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase());
 const stages = [['NOT_STARTED', 'New'], ['ASSIGNEE', 'Owner'], ['MANAGER', 'Manager'], ['PMO', 'PMO'], ['LEADERSHIP', 'Leadership']];
+const ANALYTICS_RESOURCES = new Set(['*', 'tasks', 'projects', 'risks', 'escalations', 'dependencies', 'assumptions', 'issues', 'change-requests', 'workspaces', 'task-delay-reports', 'pmo']);
 
 function DeliveryDonut({ delivery }) {
   const radius = 73;
   const circumference = 2 * Math.PI * radius;
   let offset = 0;
   const segments = [
-    { label: 'On track', count: delivery.onTrack, color: '#8ecb2c' },
-    { label: 'At risk', count: delivery.atRisk, color: '#f0b65d' },
-    { label: 'Delayed', count: delivery.delayed, color: '#f16f75' }
+    { label: 'On track', count: delivery.onTrack, color: 'var(--brand-primary)' },
+    { label: 'At risk', count: delivery.atRisk, color: 'var(--warning)' },
+    { label: 'Delayed', count: delivery.delayed, color: 'var(--danger)' }
   ];
   return <div className="pmo-analytics-donut-layout">
     <svg className="pmo-analytics-donut" viewBox="0 0 200 200" role="img" aria-label={`${delivery.onTrack} on track, ${delivery.atRisk} at risk, ${delivery.delayed} delayed`}>
@@ -65,8 +66,8 @@ function CapacityChart({ weeks, peopleCount }) {
   </>;
 }
 
-function Metric({ icon: Icon, label, value, detail, tone }) {
-  return <article className={'pmo-analytics-metric ' + tone}><div className="pmo-analytics-metric-top"><span>{label}</span><Icon size={17} aria-hidden="true" /></div><strong>{value}</strong><small>{detail}</small></article>;
+function Metric({ icon: Icon, label, value, detail, tone, href }) {
+  return <a className={'pmo-analytics-metric ' + tone} href={href}><div className="pmo-analytics-metric-top"><span>{label}</span><span className="pmo-analytics-metric-icon"><Icon size={16} aria-hidden="true" /></span></div><strong>{value}</strong><span className="pmo-analytics-metric-foot">{detail}<ArrowUpRight size={14} aria-hidden="true" /></span></a>;
 }
 
 export default function PMOOperationalAnalytics() {
@@ -76,17 +77,24 @@ export default function PMOOperationalAnalytics() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [teamSearch, setTeamSearch] = useState('');
+  const [teamFilter, setTeamFilter] = useState('all');
   const lastWorkspace = useRef(workspaceId);
+  const lastLoadAt = useRef(0);
 
   useEffect(() => {
     let active = true;
-    if (lastWorkspace.current !== workspaceId) { setSnapshot(null); lastWorkspace.current = workspaceId; }
+    if (lastWorkspace.current !== workspaceId) { setSnapshot(null); setTeamSearch(''); setTeamFilter('all'); lastWorkspace.current = workspaceId; }
     setLoading(true);
     setError('');
     const load = async () => {
       try {
         const response = await api.get('/pmo/dashboard' + (workspaceId === 'all' ? '' : `?workspaceId=${encodeURIComponent(workspaceId)}`));
-        if (active) { setSnapshot(response); setError(''); }
+        if (active) {
+          lastLoadAt.current = Date.now();
+          setSnapshot(response);
+          setError('');
+        }
       } catch (err) {
         if (active) setError(err.message || 'Could not load PMO analytics.');
       } finally {
@@ -94,8 +102,20 @@ export default function PMOOperationalAnalytics() {
       }
     };
     void load();
-    const timer = setInterval(() => void load(), 60000);
-    return () => { active = false; clearInterval(timer); };
+    let revisionTimer;
+    const onRevision = event => {
+      const resources = event.detail?.resources;
+      if (resources && !resources.some(resource => ANALYTICS_RESOURCES.has(resource))) return;
+      clearTimeout(revisionTimer);
+      revisionTimer = setTimeout(() => {
+        if (active && document.visibilityState === 'visible' && Date.now() - lastLoadAt.current > 1500) void load();
+      }, 350);
+    };
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible' && !document.documentElement.classList.contains('pmo-scrolling')) void load();
+    }, 90000);
+    window.addEventListener('pmo-data-revision', onRevision);
+    return () => { active = false; clearInterval(timer); clearTimeout(revisionTimer); window.removeEventListener('pmo-data-revision', onRevision); };
   }, [workspaceId, refreshKey]);
 
   const data = useMemo(() => snapshot ? summarizePmoOperations(snapshot) : null, [snapshot]);
@@ -103,6 +123,12 @@ export default function PMOOperationalAnalytics() {
   const attentionCount = data ? data.delivery.atRisk + data.delivery.delayed : 0;
   const overdueCount = data?.overdueAge.reduce((total, item) => total + item.count, 0) || 0;
   const peakAge = Math.max(1, ...(data?.overdueAge || []).map(item => item.count));
+  const visibleTeam = (data?.team || []).filter(item => {
+    const matchesName = String(item.name || '').toLowerCase().includes(teamSearch.trim().toLowerCase());
+    const matchesFilter = teamFilter === 'all' || (teamFilter === 'overloaded' && item.utilization > 100) ||
+      (teamFilter === 'needs-data' && (item.utilization == null || Number(item.datedCompletions || 0) < 3 || item.onTimeRate == null));
+    return matchesName && matchesFilter;
+  });
 
   return <main className="pmo-analytics">
     <header className="pmo-analytics-hero">
@@ -110,25 +136,26 @@ export default function PMOOperationalAnalytics() {
       <div className="pmo-analytics-hero-actions"><Link to="/dashboard/pmo"><LayoutDashboard size={16} /> Dashboard</Link><button type="button" onClick={() => setRefreshKey(key => key + 1)} disabled={loading}><RefreshCw size={16} className={loading ? 'loading' : ''} /> Refresh</button></div>
     </header>
     <div className="pmo-analytics-toolbar"><label htmlFor="pmo-analytics-workspace">Workspace<select id="pmo-analytics-workspace" value={workspaceId} onChange={event => setWorkspaceId(event.target.value)}><option value="all">All active workspaces</option>{workspaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><span>{snapshot?.meta?.asOf ? `Updated ${new Date(snapshot.meta.asOf).toLocaleString('en-IN', { timeZone: snapshot.meta.timezone || 'Asia/Kolkata' })} · ${snapshot.meta.timezone || 'Asia/Kolkata'}` : 'Waiting for data'}</span></div>
+    {data && <nav className="pmo-analytics-jump" aria-label="Analytics sections"><span>EXPLORE</span><a href="#pmo-analytics-delivery">Delivery</a><a href="#pmo-analytics-capacity">Capacity</a><a href="#pmo-analytics-bottlenecks">Bottlenecks</a><a href="#pmo-analytics-response">Response</a><a href="#pmo-analytics-team">Team</a></nav>}
     {error && <div className="pmo-analytics-error" role="alert">{error}{snapshot ? ' Showing the last successful snapshot.' : ''} <button onClick={() => setRefreshKey(key => key + 1)}>Try again</button></div>}
     {loading && !snapshot && <div className="pmo-analytics-state" role="status">Loading delivery analytics…</div>}
     {!loading && !snapshot && !error && <div className="pmo-analytics-state">No operational data is available for this workspace.</div>}
     {data && <>
       <section className="pmo-analytics-metrics" aria-label="Portfolio metrics">
-        <Metric icon={Activity} label="Projects needing attention" value={attentionCount} detail={`${data.delivery.total} active projects`} tone="amber" />
-        <Metric icon={Clock3} label="Overdue tasks" value={overdueCount} detail={`${data.silentCount} without recent activity`} tone="red" />
-        <Metric icon={GitBranch} label="Root bottlenecks" value={data.bottlenecks.rootCount} detail={`${data.bottlenecks.affectedTasks} downstream tasks affected`} tone="violet" />
-        <Metric icon={UsersRound} label="People over capacity" value={snapshot?.overviewKpis?.overloadedPeople ?? 'Needs data'} detail="Any week in the next five" tone="blue" />
+        <Metric icon={Activity} label="Projects needing attention" value={attentionCount} detail={data.delivery.total + ' active projects'} tone="amber" href="#pmo-analytics-delivery" />
+        <Metric icon={Clock3} label="Overdue tasks" value={overdueCount} detail={data.silentCount + ' without recent activity'} tone="red" href="#pmo-analytics-response" />
+        <Metric icon={GitBranch} label="Root bottlenecks" value={data.bottlenecks.rootCount} detail={data.bottlenecks.affectedTasks + ' downstream tasks affected'} tone="green" href="#pmo-analytics-bottlenecks" />
+        <Metric icon={UsersRound} label="People over capacity" value={snapshot?.overviewKpis?.overloadedPeople ?? 'Needs data'} detail="Any week in the next five" tone="blue" href="#pmo-analytics-capacity" />
       </section>
 
-      <div className="pmo-analytics-grid pmo-analytics-lead-grid">
+      <div id="pmo-analytics-delivery" className="pmo-analytics-grid pmo-analytics-lead-grid">
         <section className="pmo-analytics-card"><div className="pmo-analytics-card-head"><div><span className="pmo-analytics-section-index">01 / DELIVERY</span><h2>Project health</h2><p>Current forecast status for active projects</p></div><span className="pmo-analytics-head-chip">Live status</span></div><DeliveryDonut delivery={data.delivery} /></section>
         <section className="pmo-analytics-card"><div className="pmo-analytics-card-head"><div><span className="pmo-analytics-section-index">02 / MOMENTUM</span><h2>Delivery pace</h2><p>Tasks completed each week, last four weeks</p></div><strong className="pmo-analytics-head-value">{data.throughput.at(-1)?.completed ?? '—'}<small>this week</small></strong></div><ThroughputChart weeks={data.throughput} /></section>
       </div>
 
-      <section className="pmo-analytics-card pmo-analytics-capacity-card"><div className="pmo-analytics-card-head"><div><span className="pmo-analytics-section-index">03 / CAPACITY</span><h2>Demand against availability</h2><p>Five-week outlook based on recorded effort, capacity, and leave</p></div><span className="pmo-analytics-head-chip">{data.peopleWithCapacity} people</span></div><CapacityChart weeks={data.capacity} peopleCount={data.peopleWithCapacity} /></section>
+      <section id="pmo-analytics-capacity" className="pmo-analytics-card pmo-analytics-capacity-card"><div className="pmo-analytics-card-head"><div><span className="pmo-analytics-section-index">03 / CAPACITY</span><h2>Demand against availability</h2><p>Five-week outlook based on recorded effort, capacity, and leave</p></div><span className="pmo-analytics-head-chip">{data.peopleWithCapacity} people</span></div><CapacityChart weeks={data.capacity} peopleCount={data.peopleWithCapacity} /></section>
 
-      <div className="pmo-analytics-grid pmo-analytics-focus-grid">
+      <div id="pmo-analytics-bottlenecks" className="pmo-analytics-grid pmo-analytics-focus-grid">
         <section className="pmo-analytics-card"><div className="pmo-analytics-card-head"><div><span className="pmo-analytics-section-index">04 / DEPENDENCIES</span><h2>What is holding work back</h2><p>Root tasks with the greatest downstream impact</p></div><span className="pmo-analytics-head-chip">{data.bottlenecks.circularTaskCount} in circular links</span></div>
           <div className="pmo-analytics-impact-strip"><div><strong>{data.bottlenecks.affectedTasks}</strong><span>downstream tasks</span></div><div><strong>{data.bottlenecks.affectedMilestones}</strong><span>linked milestones</span></div></div>
           {data.bottlenecks.roots.length ? <div className="pmo-analytics-item-list">{data.bottlenecks.roots.map((item, index) => <Link to={`/tasks?taskId=${encodeURIComponent(item.taskId)}`} key={item.taskId}><span className="pmo-analytics-rank">{String(index + 1).padStart(2, '0')}</span><span className="pmo-analytics-item-main"><strong>{item.title}</strong><small>{item.projectName}{item.assigneeName ? ` · ${item.assigneeName}` : ''}{item.milestoneImpact?.length ? ` · ${item.milestoneImpact.length} milestone${item.milestoneImpact.length === 1 ? '' : 's'}` : ''}</small></span><span className="pmo-analytics-impact-value">{item.downstreamBlocked || 0}<small>blocked</small></span><ArrowUpRight size={15} /></Link>)}</div> : <p className="pmo-analytics-empty">No root bottlenecks recorded.</p>}
@@ -138,13 +165,14 @@ export default function PMOOperationalAnalytics() {
         </section>
       </div>
 
-      <div className="pmo-analytics-grid pmo-analytics-signals-grid">
+      <div id="pmo-analytics-response" className="pmo-analytics-grid pmo-analytics-signals-grid">
         <section className="pmo-analytics-card"><div className="pmo-analytics-card-head"><div><span className="pmo-analytics-section-index">06 / TIMELINESS</span><h2>Overdue ageing</h2><p>Open tasks past their working deadline</p></div><strong className="pmo-analytics-head-value">{overdueCount}<small>tasks</small></strong></div><div className="pmo-analytics-age-bars">{data.overdueAge.map((item, index) => <div key={item.label}><div className="pmo-analytics-age-label"><span>{item.label}</span><strong>{item.count}</strong></div><div className="pmo-analytics-age-track"><span className={'age-' + index} style={{ width: `${item.count / peakAge * 100}%` }} /></div></div>)}</div></section>
         <section className="pmo-analytics-card"><div className="pmo-analytics-card-head"><div><span className="pmo-analytics-section-index">07 / RESPONSE</span><h2>Escalation path</h2><p>Open actions at each response stage</p></div><strong className="pmo-analytics-head-value">{data.activeEscalations}<small>open</small></strong></div><div className="pmo-analytics-stages">{stages.map(([key, label]) => <div className={key === 'PMO' ? 'current' : ''} key={key}><strong>{data.escalationStages[key] || 0}</strong><span>{label}</span></div>)}</div></section>
       </div>
 
-      <section className="pmo-analytics-card pmo-analytics-team-card"><div className="pmo-analytics-card-head"><div><span className="pmo-analytics-section-index">08 / TEAM</span><h2>Team delivery and load</h2><p>Observed completion and current capacity; on-time rates require three dated completions</p></div><span className="pmo-analytics-head-chip">{data.team.length} people</span></div>
-        {data.team.length ? <div className="pmo-analytics-table-wrap"><table><thead><tr><th>Team member</th><th>Completed in 4 weeks</th><th>On time</th><th>Current utilization</th></tr></thead><tbody>{data.team.map(item => <tr key={item.userId}><td><span className="pmo-analytics-avatar" aria-hidden="true">{String(item.name || '?').slice(0, 1).toUpperCase()}</span>{item.name}</td><td>{item.completedTasks}</td><td>{item.datedCompletions >= 3 && item.onTimeRate != null ? `${item.onTimeRate}%` : 'Needs data'}</td><td><span className={'pmo-analytics-utilization ' + (item.utilization > 100 ? 'high' : '')}>{item.utilization == null ? 'Needs data' : item.utilization > 500 ? 'No capacity' : `${item.utilization}%`}</span></td></tr>)}</tbody></table></div> : <p className="pmo-analytics-empty">No team data is available.</p>}
+      <section id="pmo-analytics-team" className="pmo-analytics-card pmo-analytics-team-card"><div className="pmo-analytics-card-head"><div><span className="pmo-analytics-section-index">08 / TEAM</span><h2>Team delivery and load</h2><p>Observed completion and current capacity; on-time rates require three dated completions</p></div><span className="pmo-analytics-head-chip">{visibleTeam.length} of {data.team.length} people</span></div>
+        <div className="pmo-analytics-team-tools"><label className="pmo-analytics-search"><Search size={15} /><input aria-label="Search team members" placeholder="Find a team member" value={teamSearch} onChange={event => setTeamSearch(event.target.value)} /></label><select aria-label="Filter team delivery" value={teamFilter} onChange={event => setTeamFilter(event.target.value)}><option value="all">All team members</option><option value="overloaded">Over capacity</option><option value="needs-data">Needs data</option></select></div>
+        {visibleTeam.length ? <div className="pmo-analytics-table-wrap"><table><thead><tr><th>Team member</th><th>Completed in 4 weeks</th><th>On time</th><th>Current utilization</th></tr></thead><tbody>{visibleTeam.map(item => <tr key={item.userId}><td><span className="pmo-analytics-avatar" aria-hidden="true">{String(item.name || '?').slice(0, 1).toUpperCase()}</span>{item.name}</td><td>{item.completedTasks}</td><td>{item.datedCompletions >= 3 && item.onTimeRate != null ? `${item.onTimeRate}%` : 'Needs data'}</td><td><span className={'pmo-analytics-utilization ' + (item.utilization > 100 ? 'high' : '')}>{item.utilization == null ? 'Needs data' : item.utilization > 500 ? 'No capacity' : `${item.utilization}%`}</span></td></tr>)}</tbody></table></div> : <p className="pmo-analytics-empty">No team members to display.</p>}
       </section>
     </>}
   </main>;

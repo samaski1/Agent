@@ -15,6 +15,11 @@ const backendTarget = process.env.PMO_BACKEND_URL || `http://127.0.0.1:${backend
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Keep the running app's dependencies separate from temporary render/test servers.
+  cacheDir: 'node_modules/.vite-pmo-app',
+  optimizeDeps: {
+    include: ['recharts'],
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

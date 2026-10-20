@@ -1,10 +1,11 @@
 const { Op, Transaction } = require('sequelize');
 const { randomUUID } = require('crypto');
 const models = require('../models/index');
-const { sequelize, Workspace, Project, Task, Milestone, Risk, Issue, Assumption, Dependency, ChangeRequest, BudgetAllocation, ExpenseBudget, PmoAction, PmoActionEvent, PmoPolicy, PmoReport, Escalation, Notification, AuditLog, OrgLeave, TaskReviewEvent } = models;
+const { sequelize, Workspace, Project, Task, Milestone, Risk, Issue, Assumption, Dependency, ChangeRequest, BudgetAllocation, ExpenseBudget, PmoAction, PmoActionEvent, PmoPolicy, PmoReport, Escalation, AuditLog, OrgLeave, TaskReviewEvent } = models;
 const { dateKey, addDays, weekStart, complete, DAY } = require('./pmoDates');
 const { memberUsers } = require('./workspaceScope');
 const { buildPlan } = require('./pmoPlanning');
+const { findOrCreateNotification } = require('./notificationDelivery');
 
 async function loadWorkspaceData(workspaceId, transaction) {
   const projects = await Project.findAll({ where: { workspace_id: workspaceId }, transaction });
@@ -68,13 +69,13 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
     const taskById = new Map(data.tasks.map(task => [task.id, task]));
     for (const task of data.tasks.filter(item => item.status === 'Blocked' && item.blocked_cause === 'dependency')) {
       const parentIds = [...new Set([...(task.dependsOn || []), ...data.dependencies.filter(edge => edge.toTaskId === task.id && edge.status === 'Active').map(edge => edge.fromTaskId)])];
-      if (!parentIds.length || !parentIds.every(id => taskById.has(id) && complete(taskById.get(id).status))) continue;
+      if (parentIds.some(id => !taskById.has(id) || !complete(taskById.get(id).status))) continue;
       const started = dateKey(now, policy.timezone);
       const [changed] = await Task.update({ status: 'To Do', blocked_cause: null, delayReason: null, plannedStart: started, lastActivityAt: now.toISOString() }, { where: { id: task.id, status: 'Blocked', blocked_cause: 'dependency' }, transaction });
       if (!changed) continue;
       await TaskReviewEvent.create({ task_id: task.id, project_id: task.projectId, event_type: 'status_change', from_status: 'Blocked', to_status: 'To Do', blocked_cause: 'dependency', reason: 'All recorded prerequisites completed; forecast can be recalculated.', changed_by: null, occurred_at: now }, { transaction });
       await AuditLog.create({ id: 'audit_' + randomUUID(), timestamp: now.toISOString(), userId: 'pmo-automation', actionType: 'AUTO_RESOLVED_UPSTREAM_CLEARED', entity: 'Task (' + task.id + ')', detail: 'Recorded prerequisites completed. Task is ready to start; working deadline remains subject to date approval.' }, { transaction });
-      if (task.assigneeId) await Notification.findOrCreate({ where: { id: 'pmo_ready_' + task.id + '_' + started }, defaults: { type: 'dependency_cleared', title: 'Task is ready to start', message: task.title, projectId: task.projectId, taskId: task.id, workspace_id: workspaceId, recipientId: task.assigneeId, timestamp: now.toISOString(), navigateTo: '/tasks?taskId=' + encodeURIComponent(task.id) }, transaction });
+      if (task.assigneeId) await findOrCreateNotification({ where: { id: 'pmo_ready_' + task.id + '_' + started }, defaults: { type: 'dependency_cleared', title: 'Task is ready to start', message: task.title, projectId: task.projectId, taskId: task.id, workspace_id: workspaceId, recipientId: task.assigneeId, timestamp: now.toISOString(), navigateTo: '/tasks?taskId=' + encodeURIComponent(task.id) }, transaction });
       task.status = 'To Do'; task.blocked_cause = null; task.plannedStart = started; task.lastActivityAt = now.toISOString();
     }
     const detected = detectActions(data, policy, now, workspace);
@@ -109,7 +110,7 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
           if (assignee) {
             const label = nextStage === 1 ? 'Assignee reminder' : nextStage === 2 ? 'Manager escalation' : 'PMO escalation';
             const notificationId = 'pmo_stage_' + action.id + '_' + action.generation + '_' + nextStage;
-            await Notification.findOrCreate({ where: { id: notificationId }, defaults: { type: 'escalation', title: label + ': ' + action.title, message: action.nextAction, projectId: action.projectId, taskId: action.taskId, recipientId: assignee, workspace_id: workspaceId, priority: action.severity, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
+            await findOrCreateNotification({ where: { id: notificationId }, defaults: { type: 'escalation', title: label + ': ' + action.title, message: action.nextAction, projectId: action.projectId, taskId: action.taskId, recipientId: assignee, workspace_id: workspaceId, priority: action.severity, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
             if (nextStage >= 2) {
               const escalationId = action.escalationId || 'pmo_esc_' + action.id + '_' + action.generation;
               const [escalation] = await Escalation.findOrCreate({ where: { id: escalationId }, defaults: { projectId: action.projectId, title: action.title, detail: action.nextAction, level: nextStage === 2 ? 'Manager' : 'PMO', status: 'Open', raisedById: workspace.created_by, assignedToId: assignee, priority: action.severity, raisedDate: dateKey(now, policy.timezone), dueDate: addDays(dateKey(now, policy.timezone), 2) }, transaction });
@@ -128,7 +129,7 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
       if (['Snoozed', 'Acknowledged'].includes(action.status)) await action.update({ status: 'Open' }, { transaction });
       if (action.ownerId && followUpDue) {
         const id = 'pmo_' + action.id + '_' + action.generation + '_' + action.reminderCount;
-        await Notification.findOrCreate({ where: { id }, defaults: { type: 'pmo_follow_up', title: action.title, message: action.nextAction, projectId: action.projectId, taskId: action.taskId, recipientId: action.ownerId, priority: action.severity, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
+        await findOrCreateNotification({ where: { id }, defaults: { type: 'pmo_follow_up', title: action.title, message: action.nextAction, projectId: action.projectId, taskId: action.taskId, recipientId: action.ownerId, priority: action.severity, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
         await action.update({ reminderCount: action.reminderCount + 1, lastReminderAt: now, nextFollowUpAt: new Date(now.getTime() + policy.reminderHours * 3600000) }, { transaction });
         await event(action, 'reminder', 'In-app follow-up delivered to the action owner.', now, transaction, null, { recipientId: action.ownerId });
         stats.reminded++;
@@ -140,7 +141,7 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
         if (recipient) {
           const id = 'pmo_esc_' + action.id + '_' + action.generation;
           await Escalation.findOrCreate({ where: { id }, defaults: { projectId: action.projectId, title: action.title, detail: action.nextAction + '\nEvidence: ' + JSON.stringify(action.evidence), level: 'Manager', status: 'Open', raisedById: workspace.created_by, assignedToId: recipient, priority: action.severity, raisedDate: dateKey(now, policy.timezone), dueDate: addDays(dateKey(now, policy.timezone), 2) }, transaction });
-          await Notification.findOrCreate({ where: { id: id + '_notification' }, defaults: { type: 'escalation', title: 'PMO follow-up escalated', message: action.title, projectId: action.projectId, recipientId: recipient, priority: 'High', timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
+          await findOrCreateNotification({ where: { id: id + '_notification' }, defaults: { type: 'escalation', title: 'PMO follow-up escalated', message: action.title, projectId: action.projectId, recipientId: recipient, priority: 'High', timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
           await action.update({ escalatedAt: now, escalationId: id }, { transaction });
           await event(action, 'escalated', 'Escalated to the project decision owner.', now, transaction, null, { recipientId: recipient });
           stats.escalated++;

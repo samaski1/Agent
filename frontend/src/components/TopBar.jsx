@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
-import { Search, Bell, Bot, HelpCircle, Sun, Moon, Sparkles, X, User, FolderKanban, CheckSquare, BookOpen, CornerDownLeft, Layers, ReceiptText } from 'lucide-react';
+import { Search, Bot, HelpCircle, Sun, Moon, Sparkles, X, User, FolderKanban, CheckSquare, BookOpen, CornerDownLeft, Layers, ReceiptText } from 'lucide-react';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
+import NotificationBell from './NotificationBell';
 import { Spotlight } from './ui/spotlight';
 
 export default function TopBar() {
@@ -12,7 +12,6 @@ export default function TopBar() {
   const { state, rawState, dispatch } = useApp();
   const navigate = useNavigate();
   const {
-  notifications,
   currentUser,
   projects = [],
   tasks = [],
@@ -32,7 +31,6 @@ export default function TopBar() {
     return list.find(w => w.id === activeWorkspaceId) || null;
   }, [rawState?.workspaces, state?.workspaces, activeWorkspaceId]);
 
-  const hasUnread = notifications.some(n => !n.read);
 
   // Monitor keyboard shortcut (Ctrl+K or Cmd+K)
   useEffect(() => {
@@ -303,26 +301,7 @@ export default function TopBar() {
             </button>
           </>
         )}
-        <button 
-          className="btn btn-ghost btn-icon hover:bg-[var(--bg-subtle)] transition-colors" 
-          onClick={() => navigate('/notifications')}
-          title="Notifications"
-          style={{ position: 'relative' }}
-        >
-          <Bell size={17} />
-          {hasUnread && (
-            <span style={{
-              position: 'absolute',
-              top: '6px',
-              right: '6px',
-              width: '6px',
-              height: '6px',
-              backgroundColor: 'var(--brand-primary)',
-              borderRadius: '50%',
-              boxShadow: '0 0 6px var(--brand-primary)'
-            }} />
-          )}
-        </button>
+        <NotificationBell />
 
         <button 
           className="btn btn-ghost btn-icon hover:bg-[var(--bg-subtle)] transition-colors" 
@@ -413,13 +392,8 @@ export default function TopBar() {
 
     {/* Workspace Search Modal Overlay with Aceternity Spotlight HUD rendered via Portal to escape header containing block */}
     {typeof document !== 'undefined' && createPortal(
-      <AnimatePresence>
-        {searchOpen && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
+      searchOpen && (
+          <div
             style={{
               position: 'fixed',
               inset: 0,
@@ -427,6 +401,7 @@ export default function TopBar() {
               backdropFilter: 'blur(16px)',
               WebkitBackdropFilter: 'blur(16px)',
               zIndex: 999999,
+              animation: 'pmo-search-backdrop-in .15s ease-out both',
               display: 'flex',
               justifyContent: 'center',
               alignItems: 'flex-start',
@@ -436,11 +411,7 @@ export default function TopBar() {
             }} 
             onClick={() => setSearchOpen(false)}
           >
-            <motion.div 
-              initial={{ scale: 0.96, opacity: 0, y: -14 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.96, opacity: 0, y: -14 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            <div
               style={{
                 width: '100%',
                 maxWidth: '680px',
@@ -452,7 +423,8 @@ export default function TopBar() {
                 flexDirection: 'column',
                 maxHeight: '82vh',
                 overflow: 'hidden',
-                position: 'relative'
+                position: 'relative',
+                animation: 'pmo-search-panel-in .18s cubic-bezier(.16, 1, .3, 1) both'
               }} 
               onClick={(e) => e.stopPropagation()}
             >
@@ -668,10 +640,9 @@ export default function TopBar() {
                 <span>Workspace Command Palette</span>
               </div>
 
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>,
+            </div>
+          </div>
+      ),
       document.body
     )}
     </>

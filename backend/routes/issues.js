@@ -3,10 +3,14 @@ const router = express.Router();
 const { Issue, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
+const { dateKey } = require('../services/pmoDates');
+const { Project, Workspace } = require('../models/index');
+const { transaction } = require('../services/transactions');
 router.use(verifyToken, domainScope('Issue'));
 router.use((req, res, next) => {
   if (req.body.status !== undefined && !['Open', 'Resolved'].includes(req.body.status)) return res.status(400).json({ error: 'Invalid issue status.' });
   if (req.body.title !== undefined && (typeof req.body.title !== 'string' || !req.body.title.trim())) return res.status(400).json({ error: 'Enter an issue title.' });
+  if (req.body.resolutionNote !== undefined && (typeof req.body.resolutionNote !== 'string' || req.body.resolutionNote.length > 4000)) return res.status(400).json({ error: 'Resolution note must be at most 4000 characters.' });
   next();
 });
 
@@ -28,7 +32,10 @@ router.post('/', verifyToken, async (req, res) => {
   const ipAddress = req.ip || req.connection.remoteAddress;
 
   try {
-    const item = await Issue.create({
+    const project = await Project.findByPk(projectId);
+    const workspace = await Workspace.findByPk(project.workspace_id);
+    const item = await transaction(async tx => {
+      const created = await Issue.create({
       id,
       projectId,
       title,
@@ -38,10 +45,10 @@ router.post('/', verifyToken, async (req, res) => {
       raisedById: raisedById || req.user.id,
       assignedToId,
       resolutionPlan,
-      dateRaised: new Date().toISOString().substring(0, 10)
-    });
+      dateRaised: dateKey(new Date(), workspace.timezone)
+      }, { transaction: tx });
 
-    await AuditLog.create({
+      await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       timestamp: new Date().toISOString(),
       userId: req.user.id,
@@ -49,6 +56,8 @@ router.post('/', verifyToken, async (req, res) => {
       entity: `Issue (${id})`,
       detail: `Raised issue: "${title}" (Severity: ${severity}) under project ${projectId}.`,
       ipAddress
+      }, { transaction: tx });
+      return created;
     });
 
     res.status(201).json(item);
@@ -67,23 +76,24 @@ router.put('/:id', verifyToken, async (req, res) => {
     const item = await Issue.findByPk(id);
     if (!item) return res.status(404).json({ error: 'Issue not found.' });
 
-    const originalStatus = item.status;
-    if (req.body.status === 'Resolved' && !(req.body.resolutionPlan || item.resolutionPlan)?.trim()) return res.status(400).json({ error: 'Record closure evidence in the resolution plan.' });
-    await item.update({ ...req.body, ...(req.body.status === 'Resolved' ? { dateResolved: new Date().toISOString().slice(0, 10) } : {}) });
-
-    // If marked as resolved, set resolution date automatically
-    if (originalStatus === 'Open' && req.body.status === 'Resolved') {
-      await item.update({ dateResolved: new Date().toISOString().substring(0, 10) });
-    }
-
-    await AuditLog.create({
+    const status = req.body.status || item.status;
+    if (status === 'Resolved' && item.status !== 'Resolved' && !req.body.resolutionNote?.trim()) return res.status(400).json({ error: 'Record what resolved this issue.' });
+    const project = await Project.findByPk(item.projectId);
+    const workspace = await Workspace.findByPk(project.workspace_id);
+    const fields = Object.fromEntries(['title', 'detail', 'status', 'severity', 'assignedToId', 'resolutionPlan', 'resolutionNote'].filter(key => req.body[key] !== undefined).map(key => [key, req.body[key]]));
+    const previousStatus = item.status;
+    await transaction(async tx => {
+      await item.update({ ...fields, dateResolved: status === 'Resolved' ?
+        (previousStatus === 'Resolved' ? item.dateResolved : dateKey(new Date(), workspace.timezone)) : null }, { transaction: tx });
+      await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       timestamp: new Date().toISOString(),
       userId: req.user.id,
       actionType: 'UPDATE_ISSUE',
       entity: `Issue (${id})`,
-      detail: `Updated issue details. Status: ${item.status}`,
+      detail: `Updated issue details. ${previousStatus} to ${item.status}. ${item.status === 'Resolved' ? 'Resolution: ' + item.resolutionNote : ''}`,
       ipAddress
+      }, { transaction: tx });
     });
 
     res.json(item);

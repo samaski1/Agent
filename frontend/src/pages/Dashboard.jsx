@@ -954,7 +954,7 @@ function LeadershipDashboard({ state, _navigate }) {
           }}>
             <Sparkles size={14} style={{ color: 'var(--accent)' }} />
             <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
-              Interactive AI Briefing Assistant (OpenRouter AI)
+              Interactive AI Briefing Assistant (NVIDIA AI)
             </span>
           </div>
           <div style={{ flex: 1, minHeight: '380px' }}>

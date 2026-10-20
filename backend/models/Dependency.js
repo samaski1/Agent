@@ -23,6 +23,9 @@ const Dependency = sequelize.define('Dependency', {
     type: DataTypes.STRING,
     allowNull: true
   },
+  ownerId: { type: DataTypes.STRING, allowNull: true },
+  resolutionNote: { type: DataTypes.TEXT, allowNull: true },
+  resolvedAt: { type: DataTypes.DATE, allowNull: true },
   status: {
     type: DataTypes.STRING,
     allowNull: true

@@ -8,6 +8,7 @@ const fs = require('fs');
 const getModels = () => require('./models/index');
 
 const { verifyToken, requireRole, isAllowedRequestOrigin } = require('./middleware/auth');
+const { notificationEvents } = require('./services/notificationEvents');
 const rateLimit = require('express-rate-limit');
 
 const app = express();
@@ -29,28 +30,86 @@ app.use(cookieParser());
 
 // Notify signed-in browsers after a successful API change. Clients load their own
 // workspace-scoped data; the stream never sends records or bypasses permissions.
-const dataSubscribers = new Set();
+const dataSubscribers = new Map();
 let dataRevision = 0;
+let sqliteBackupWorker = null;
+notificationEvents.on('change', change => {
+  void (async () => {
+    let workspaceId = change.workspaceId;
+    if (!workspaceId && change.projectId && !change.recipientId) {
+      const project = await getModels().Project.findByPk(change.projectId, { attributes: ['workspace_id'] });
+      workspaceId = project?.workspace_id || null;
+    }
+    for (const [subscriber, scope] of dataSubscribers) {
+      const addressed = change.recipientId
+        ? scope.userId === change.recipientId || scope.userId === change.senderId
+        : (workspaceId && scope.workspaceIds.has(workspaceId)) || scope.userId === change.senderId;
+      if (!addressed) continue;
+      try { subscriber.write(`event: notification\ndata: ${JSON.stringify({ kind: change.kind })}\n\n`); }
+      catch { dataSubscribers.delete(subscriber); }
+    }
+  })().catch(error => console.warn('[Notifications] Live signal failed:', error.message));
+});
+function apiSegments(req) {
+  const segments = String(req.originalUrl || req.url || '').split('?')[0].split('/').filter(Boolean);
+  if (segments[0] === 'api') segments.shift();
+  return segments.map(segment => {
+    try { return decodeURIComponent(segment); }
+    catch { return segment; }
+  });
+}
+async function changedWorkspaceId(req) {
+  const segments = apiSegments(req);
+  if (segments[0] === 'workspaces' && segments[1] && !['pmo', 'invites', 'verify-code', 'request-by-code'].includes(segments[1])) return segments[1];
+  if (segments[0] === 'pmo' && segments[1] === 'workspaces' && segments[2]) return segments[2];
+  const models = getModels();
+  let projectId = req.body?.projectId || req.body?.project_id;
+  if (segments[0] === 'tasks' && segments[1] && segments[1] !== 'import') {
+    const task = await models.Task.findByPk(segments[1], { attributes: ['projectId'] });
+    projectId = task?.projectId || projectId;
+  }
+  if (segments[0] === 'expenses' && segments[1] && segments[1] !== 'policy' && segments[1] !== 'budget') {
+    const claim = await models.ExpenseClaim.findByPk(segments[1], { attributes: ['workspaceId'] });
+    if (claim) return claim.workspaceId;
+  }
+  if (segments[0] === 'projects' && segments[1]) projectId = segments[1];
+  if (segments[0] === 'budget' && segments[1]) projectId = segments[1];
+  if (projectId) {
+    const project = await models.Project.findByPk(projectId, { attributes: ['workspace_id'] });
+    if (project) return project.workspace_id;
+  }
+  return req.body?.workspaceId || req.body?.workspace_id || null;
+}
 app.use('/api', (req, res, next) => {
   const isDataWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)
     && req.path !== '/logs'
     && req.path !== '/predict-eta'
     && !req.path.startsWith('/auth/')
-    && !req.path.startsWith('/ai/');
-  if (isDataWrite) {
+    && !req.path.startsWith('/ai/')
+    && !req.path.startsWith('/notifications');
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
     res.on('finish', () => {
       if (res.statusCode < 200 || res.statusCode >= 300) return;
+      sqliteBackupWorker?.notifyWrite();
+      if (!isDataWrite) return;
       dataRevision += 1;
-      for (const subscriber of dataSubscribers) {
-        try { subscriber.write(`data: ${dataRevision}\n\n`); }
-        catch { dataSubscribers.delete(subscriber); }
-      }
+      const revision = dataRevision;
+      void changedWorkspaceId(req).catch(() => null).then(workspaceId => {
+        for (const [subscriber, scope] of dataSubscribers) {
+          if (workspaceId && !scope.workspaceIds.has(workspaceId)) continue;
+          try { subscriber.write(`data: ${JSON.stringify({ revision, workspaceId, resource: apiSegments(req)[0] || null })}\n\n`); }
+          catch { dataSubscribers.delete(subscriber); }
+        }
+      });
     });
   }
   next();
 });
 
-app.get('/api/data/events', verifyToken, (req, res) => {
+app.get('/api/data/events', verifyToken, async (req, res) => {
+  let workspaceIds;
+  try { workspaceIds = new Set(await require('./services/workspaceScope').accessibleWorkspaceIds(req.user)); }
+  catch { return res.status(503).json({ error: 'Unable to verify workspace access.' }); }
   res.set({
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache, no-transform',
@@ -58,7 +117,7 @@ app.get('/api/data/events', verifyToken, (req, res) => {
   });
   res.flushHeaders();
   res.write('retry: 3000\n\n');
-  dataSubscribers.add(res);
+  dataSubscribers.set(res, { workspaceIds, userId: req.user.id });
   const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 25000);
   heartbeat.unref?.();
   res.on('close', () => {
@@ -94,7 +153,7 @@ app.use('/uploads', verifyToken, async (req, res) => {
 const storage = multer.memoryStorage();
 
 const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024, files: 1 }, fileFilter: (req, file, cb) => {
-    const allowed = new Set(['.pdf','.docx','.xlsx','.csv','.txt','.png','.jpg','.jpeg','.webp']);
+    const allowed = new Set(['.pdf','.docx','.xlsx','.xls','.csv','.txt','.png','.jpg','.jpeg','.webp']);
     cb(allowed.has(path.extname(file.originalname).toLowerCase()) ? null : Object.assign(new Error('Unsupported file type.'), { status: 400 }), allowed.has(path.extname(file.originalname).toLowerCase()));
   } });
 const expensiveLimit = rateLimit({ windowMs: 60000, limit: 20, standardHeaders: true, legacyHeaders: false });
@@ -182,13 +241,12 @@ app.post('/api/upload', verifyToken, expensiveLimit, upload.single('file'), asyn
 // API ENDPOINT: AI GATEWAY PROXY
 // ----------------------------------------------------
 // =========================================================================
-// AI SMART PROXY: DUAL-GATEWAY ARCHITECTURE (DELOITTE ORG + OPENROUTER)
+// NVIDIA AI PROXY
 // =========================================================================
-// Forwards AI requests to the Deloitte Organization Gateway when inside the corporate
-// network, and seamlessly falls back to OpenRouter AI Gateway on personal/local networks.
+// All chat requests use the configured NVIDIA model. Provider errors are returned
+// to the client; no other AI provider or local answer generator is substituted.
 const http = require('http');
 const https = require('https');
-const url = require('url');
 
 let gatewayHealth = {
   lastChecked: null,
@@ -212,14 +270,15 @@ function sendUpstreamAI(targetUrl, apiKey, payload, extraHeaders = {}, timeoutMs
       }
     };
 
-    const parsedUrl = url.parse(targetUrl);
+    const parsedUrl = new URL(targetUrl);
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) return safeReject(new Error('Unsupported AI gateway URL protocol.'));
     const bodyString = JSON.stringify(payload);
     const client = parsedUrl.protocol === 'http:' ? http : https;
 
     const reqOptions = {
       hostname: parsedUrl.hostname,
       port: parsedUrl.port || (parsedUrl.protocol === 'http:' ? 80 : 443),
-      path: parsedUrl.path,
+      path: parsedUrl.pathname + parsedUrl.search,
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -235,10 +294,19 @@ function sendUpstreamAI(targetUrl, apiKey, payload, extraHeaders = {}, timeoutMs
       let data = '';
       upstreamRes.on('data', (chunk) => { data += chunk; });
       upstreamRes.on('end', () => {
-        if (upstreamRes.statusCode >= 200 && upstreamRes.statusCode < 300) {
+        let providerError;
+        try { providerError = JSON.parse(data)?.error; } catch { /* A successful chat response may be another content type. */ }
+        if (upstreamRes.statusCode >= 200 && upstreamRes.statusCode < 300 && !providerError) {
           safeResolve({ status: upstreamRes.statusCode, data });
         } else {
-          safeReject(new Error(`Gateway responded with HTTP ${upstreamRes.statusCode}: ${data.slice(0, 300)}`));
+          const providerCode = Number(providerError?.code);
+          const overloaded = providerCode === 503 || /temporarily overloaded|service unavailable/i.test(providerError?.message || '');
+          const status = overloaded ? 503
+            : upstreamRes.statusCode >= 400 ? upstreamRes.statusCode
+              : providerCode >= 400 && providerCode <= 599 ? providerCode : 502;
+          const error = new Error(`NVIDIA responded with HTTP ${status}: ${data.slice(0, 300)}`);
+          error.status = status;
+          safeReject(error);
         }
       });
     });
@@ -254,90 +322,80 @@ function sendUpstreamAI(targetUrl, apiKey, payload, extraHeaders = {}, timeoutMs
   });
 }
 
-app.get('/api/ai/status', (req, res) => {
-  // Deloitte Organization Gateway credentials (null if commented out in .env)
-  const deloitteUrl = process.env.DELOITTE_AI_GATEWAY_URL || null;
-  const deloitteKey = process.env.DELOITTE_AI_API_KEY || null;
+async function sendNvidiaAI(targetUrl, apiKey, payload) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await sendUpstreamAI(targetUrl, apiKey, payload, {}, 45000);
+    } catch (error) {
+      if (![429, 500, 502, 503, 504].includes(error.status) || attempt === 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 400 * 2 ** attempt + Math.floor(Math.random() * 200)));
+    }
+  }
+}
 
-  // OpenRouter Gateway credentials (active primary)
-  const openRouterKey = process.env.OPENROUTER_AI_API_KEY || process.env.AI_API_KEY || '';
-  const openRouterModel = process.env.OPENROUTER_MODEL || process.env.AI_MODEL || 'google/gemini-2.5-flash';
-  
-  const isConfigured = Boolean((deloitteUrl && deloitteKey) || openRouterKey);
-  const mode = gatewayHealth.isLive === false ? 'heuristic' : (isConfigured ? 'live' : 'heuristic');
+app.get('/api/ai/status', (req, res) => {
+  const nvidiaKey = process.env.NVIDIA_API_KEY || '';
+  const nvidiaModel = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-super-120b-a12b';
+  const mode = nvidiaKey && gatewayHealth.isLive !== false ? 'live' : 'unavailable';
 
   res.json({
     status: 'online',
-    deloitteGatewayConfigured: Boolean(deloitteUrl && deloitteKey),
-    openRouterConfigured: Boolean(openRouterKey),
-    model: openRouterModel,
+    nvidiaConfigured: Boolean(nvidiaKey),
+    model: nvidiaModel,
     mode,
-    activeGateway: gatewayHealth.activeGateway || (deloitteUrl && deloitteKey ? 'Deloitte AI Gateway' : 'OpenRouter AI Gateway'),
-    engine: 'Enterprise PMO Knowledge Engine'
+    activeGateway: 'NVIDIA NIM',
+    engine: 'NVIDIA Nemotron'
   });
 });
 
 app.post('/api/ai/chat', verifyToken, expensiveLimit, async (req, res) => {
   // Read config dynamically from environment
-  // 1. Deloitte Organization Gateway (bypassed if commented out in .env)
-  const deloitteUrl = process.env.DELOITTE_AI_GATEWAY_URL || null;
-  const deloitteKey = process.env.DELOITTE_AI_API_KEY || null;
-
-  // 2. OpenRouter Gateway (Primary active provider)
-  const openRouterUrl = process.env.OPENROUTER_AI_GATEWAY_URL || process.env.AI_GATEWAY_URL || 'https://openrouter.ai/api/v1/chat/completions';
-  const openRouterKey = process.env.OPENROUTER_AI_API_KEY || process.env.AI_API_KEY || '';
-  const defaultModel = process.env.OPENROUTER_MODEL || process.env.AI_MODEL || 'google/gemini-2.5-flash';
-
+  const nvidiaKey = process.env.NVIDIA_API_KEY || '';
+  const nvidiaBase = (process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
+  const nvidiaUrl = nvidiaBase.endsWith('/chat/completions') ? nvidiaBase : `${nvidiaBase}/chat/completions`;
+  const nvidiaModel = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-super-120b-a12b';
+  const maxTokens = Math.max(256, Math.min(Number(req.body.max_tokens) || 2048, 4096));
   const payload = {
     ...req.body,
-    // Cap max_tokens safely to prevent OpenRouter 402 credit cap errors
-    max_tokens: Math.min(req.body.max_tokens || 2048, 4096)
+    max_tokens: maxTokens
   };
 
-  // 1. Try Deloitte Organization Gateway ONLY if explicitly configured in .env
-  if (deloitteUrl && deloitteKey) {
-    try {
-      const deloittePayload = {
-        ...payload,
-        model: payload.model && !payload.model.includes('gemini') ? payload.model : 'gpt-4o'
-      };
-      const result = await sendUpstreamAI(deloitteUrl, deloitteKey, deloittePayload, {}, 3500);
-      console.log(`[AI Smart Proxy] Successfully processed by Deloitte Organization AI Gateway (200 OK)`);
-      gatewayHealth = { lastChecked: Date.now(), isLive: true, activeGateway: 'Deloitte AI Gateway' };
-      return res.status(result.status).type('application/json').send(result.data);
-    } catch (deloitteErr) {
-      console.warn(`[AI Smart Proxy] Deloitte Gateway unavailable (${deloitteErr.message}). Seamlessly routing to OpenRouter fallback...`);
-    }
+  if (!nvidiaKey) {
+    gatewayHealth = { lastChecked: Date.now(), isLive: false, activeGateway: 'NVIDIA NIM' };
+    return res.status(503).json({ error: 'NVIDIA_API_KEY is not configured in backend/.env.', provider: 'NVIDIA' });
   }
 
-  // 2. OpenRouter Gateway (Primary Active Provider)
-  if (openRouterUrl && openRouterKey) {
-    try {
-      let openRouterModel = payload.model;
-      if (!openRouterModel || openRouterModel.includes('gemini-2.0-flash-001') || openRouterModel.includes('gptoss-120b')) {
-        openRouterModel = defaultModel;
+  // The browser uses one JSON response per tool step. A streaming NVIDIA response
+  // would be parsed as JSON by the current chat client, so keep this route non-streaming.
+  try {
+    const nvidiaPayload = {
+      ...payload,
+      model: nvidiaModel,
+      stream: false,
+      temperature: 1,
+      top_p: 0.95,
+      max_tokens: maxTokens,
+      reasoning_budget: Math.min(1024, Math.floor(maxTokens / 2)),
+      chat_template_kwargs: {
+        enable_thinking: Array.isArray(payload.tools) && payload.tools.length > 0
+          ? true
+          : process.env.NVIDIA_ENABLE_THINKING !== 'false',
+        ...(Array.isArray(payload.tools) && payload.tools.length > 0 ? { force_nonempty_content: true } : {})
       }
-      const openRouterPayload = { 
-        ...payload, 
-        model: openRouterModel,
-        max_tokens: Math.min(payload.max_tokens || 2048, 4096)
-      };
-      const result = await sendUpstreamAI(openRouterUrl, openRouterKey, openRouterPayload, {
-        'HTTP-Referer': 'http://localhost:5173',
-        'X-Title': 'Deloitte PMO Platform'
-      }, 7500);
-      console.log(`[AI Smart Proxy] Successfully processed by OpenRouter AI Gateway (200 OK, Model: ${openRouterModel})`);
-      gatewayHealth = { lastChecked: Date.now(), isLive: true, activeGateway: 'OpenRouter AI Gateway' };
-      return res.status(result.status).type('application/json').send(result.data);
-    } catch (openRouterErr) {
-      console.error(`[AI Smart Proxy] OpenRouter Gateway failed:`, openRouterErr.message);
-      gatewayHealth = { lastChecked: Date.now(), isLive: false, activeGateway: 'Enterprise PMO Knowledge Engine' };
-      return res.status(502).json({ error: 'AI Gateway request failed', detail: openRouterErr.message, fallbackSuggested: true });
-    }
+    };
+    const result = await sendNvidiaAI(nvidiaUrl, nvidiaKey, nvidiaPayload);
+    gatewayHealth = { lastChecked: Date.now(), isLive: true, activeGateway: 'NVIDIA NIM' };
+    return res.status(result.status).type('application/json').send(result.data);
+  } catch (nvidiaErr) {
+    console.warn(`[NVIDIA AI] Request failed: ${nvidiaErr.message}`);
+    gatewayHealth = { lastChecked: Date.now(), isLive: false, activeGateway: 'NVIDIA NIM' };
+    const status = Number.isInteger(nvidiaErr.status) && nvidiaErr.status >= 400 && nvidiaErr.status <= 599 ? nvidiaErr.status : 502;
+    return res.status(status).json({
+      error: 'NVIDIA AI request failed.',
+      detail: nvidiaErr.status ? `NVIDIA returned HTTP ${nvidiaErr.status}.` : 'NVIDIA could not be reached.',
+      provider: 'NVIDIA'
+    });
   }
-
-  gatewayHealth = { lastChecked: Date.now(), isLive: false, activeGateway: 'Enterprise PMO Knowledge Engine' };
-  return res.status(500).json({ error: 'No AI Gateway credentials configured in backend .env file.', fallbackSuggested: true });
 });
 
 // ----------------------------------------------------
@@ -872,9 +930,7 @@ async function initDatabase() {
   } = require('./models/index');
 
   if (dialect === 'sqlite') {
-    await sequelize.sync();
-    await require('./migrations/20261020_expenses').up(sequelize);
-    await require('./migrations/20261022_pmo_dashboard').up(sequelize);
+    await require('./scripts/migrate').migrate();
     if (await User.count() === 0) await require('./seeders/seed').seedDatabase({ force: false });
   } else {
     const drift = await require('./services/schema').schemaDrift();
@@ -950,6 +1006,11 @@ async function bootstrap() {
   try {
     validateConfig();
     await initDatabase();
+    const db = require('./models/index').sequelize;
+    if (db.getDialect() === 'sqlite' && process.env.PMO_BACKUP_ENABLED !== 'false' && process.env.NODE_ENV !== 'test') {
+      sqliteBackupWorker = await require('./services/sqliteBackup').startSqliteBackup({ sourcePath: db.options.storage });
+      if (!sqliteBackupWorker.settings.offsiteDir) console.warn('[PMO Backup] Off-PC backup destination is not configured. Set PMO_BACKUP_OFFSITE_DIR to an absolute network or synced folder.');
+    }
   } catch (dbErr) {
     console.error('[Server] Fatal database initialization error:', dbErr.message);
     process.exitCode = 1;

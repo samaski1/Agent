@@ -11,18 +11,23 @@ export function useWorkspaceData(endpoint) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const sequence = useRef(0);
+  const lastLoadAt = useRef(0);
   const currentWorkspace = useRef(workspaceId);
   const dataWorkspace = useRef(null);
   currentWorkspace.current = workspaceId;
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (quiet = false) => {
     if (currentWorkspace.current !== workspaceId) return;
+    if (quiet === true && Date.now() - lastLoadAt.current < 1500) return;
     const request = ++sequence.current;
     if (!workspaceId) { setData(null); setLoading(false); return; }
-    setLoading(true);
-    setError('');
+    if (quiet !== true) { setLoading(true); setError(''); }
     try {
       const result = await api.get('/pmo/workspaces/' + workspaceId + '/' + endpoint);
-      if (sequence.current === request && currentWorkspace.current === workspaceId) { dataWorkspace.current = workspaceId; setData(result); }
+      if (sequence.current === request && currentWorkspace.current === workspaceId) {
+        lastLoadAt.current = Date.now();
+        dataWorkspace.current = workspaceId;
+        setData(result);
+      }
       return { success: true, data: result };
     } catch (err) { if (sequence.current === request && currentWorkspace.current === workspaceId) setError(err.message); return { success: false, error: err.message }; }
     finally { if (sequence.current === request) setLoading(false); }
@@ -30,8 +35,16 @@ export function useWorkspaceData(endpoint) {
   useEffect(() => {
     setData(null);
     void reload();
-    const timer = setInterval(() => void reload(), 30000);
-    return () => { clearInterval(timer); };
+    let revisionTimer;
+    const onRevision = () => {
+      clearTimeout(revisionTimer);
+      revisionTimer = setTimeout(() => { if (document.visibilityState === 'visible') void reload(true); }, 300);
+    };
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible' && !document.documentElement.classList.contains('pmo-scrolling')) void reload(true);
+    }, 90000);
+    window.addEventListener('pmo-data-revision', onRevision);
+    return () => { clearInterval(timer); clearTimeout(revisionTimer); window.removeEventListener('pmo-data-revision', onRevision); };
   }, [reload]);
   return { data: dataWorkspace.current === workspaceId ? data : null, error, loading, reload, workspaceId, base: '/pmo/workspaces/' + workspaceId };
 }

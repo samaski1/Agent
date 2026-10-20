@@ -9,6 +9,7 @@ const { buildPlan } = require('../services/pmoPlanning');
 const { validDate, complete } = require('../services/pmoDates');
 const { transaction: withTransaction } = require('../services/transactions');
 const { stripFinancialFields } = require('../services/operationalSerialization');
+const { decorateRegister } = require('../services/raidRegister');
 
 const route = handler => async (req, res) => {
   try { await handler(req, res); }
@@ -167,7 +168,7 @@ for (const method of ['post', 'put']) router[method]('/workspaces/:workspaceId/m
 router.get('/workspaces/:workspaceId/register', route(async (req, res) => {
   if (req.user.role === 'user') throw httpError(403, 'Governance access required.');
   const data = await loadWorkspaceData(req.workspace.id);
-  res.json({ risks: data.risks, issues: data.issues, assumptions: data.assumptions, changes: data.changes, dependencies: data.dependencies, tasks: data.tasks, projects: data.projects, users: data.users, escalations: data.escalations });
+  res.json(decorateRegister({ risks: data.risks, issues: data.issues, assumptions: data.assumptions, changes: data.changes, dependencies: data.dependencies, tasks: data.tasks, projects: data.projects, users: data.users, escalations: data.escalations }, req.workspace.timezone));
 }));
 
 router.post('/workspaces/:workspaceId/baselines/:projectId', route(async (req, res) => {

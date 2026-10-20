@@ -5,7 +5,8 @@ const { Notification, WorkspaceMember, Task } = require('../models/index');
 const { verifyToken, requireRole } = require('../middleware/auth');
 const { accessibleProjects, accessibleWorkspaceIds, requireProject, requireWorkspace } = require('../services/workspaceScope');
 const { transaction } = require('../services/transactions');
-const serialize = (record, userId) => ({ ...record.toJSON(), read: record.read || (record.readBy || []).includes(userId) });
+const { publishNotificationChange } = require('../services/notificationEvents');
+const serialize = (record, userId) => ({ ...record.toJSON(), read: record.read || record.senderId === userId || (record.readBy || []).includes(userId) });
 router.use(verifyToken, async (req, res, next) => {
   try {
     const projectIds = (await accessibleProjects(req.user)).map(project => project.id);
@@ -46,6 +47,7 @@ router.put('/read-all', async (req, res) => {
     await transaction(async tx => {
       for (const record of await Notification.findAll({ where: req.notificationWhere, transaction: tx, lock: tx.LOCK.UPDATE })) await record.update({ readBy: [...new Set([...(record.readBy || []),req.user.id])] }, { transaction: tx });
     });
+    publishNotificationChange({ kind: 'changed', recipientId: req.user.id });
     res.json({ success: true });
   } catch { res.status(500).json({ error: 'Unable to mark notifications read.' }); }
 });
@@ -60,6 +62,7 @@ for (const operation of ['read','dismiss']) {
         return record.update({ [key]: [...new Set([...(record[key] || []),req.user.id])] }, { transaction: tx });
       });
       if (!record) return res.status(404).json({ error: 'Notification not found.' });
+      publishNotificationChange({ kind: 'changed', recipientId: req.user.id });
       res.json(operation === 'read' ? serialize(record, req.user.id) : { success: true });
     } catch { res.status(500).json({ error: 'Unable to update notification.' }); }
   });

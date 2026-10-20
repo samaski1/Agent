@@ -22,6 +22,9 @@ const {
 const { Op } = require('sequelize');
 const { transaction: deliveryTransaction } = require('../services/transactions');
 const { deleteWorkspace } = require('../services/deleteDelivery');
+const { stripFinancialFields } = require('../services/operationalSerialization');
+
+const canViewFinancials = user => ['manager', 'leadership'].includes(String(user.role || '').toLowerCase());
 
 // ==========================================
 // HELPER FUNCTIONS
@@ -399,7 +402,7 @@ router.get('/pmo/portfolio', async (req, res) => {
           model: Project,
           as: 'projects',
           required: false,
-          attributes: ['id', 'name', 'budget', 'spent', 'health', 'status']
+          attributes: ['id', 'name', 'health', 'status']
         }
       ],
       order: [['last_activity_at', 'DESC'], ['createdAt', 'DESC']]
@@ -407,13 +410,9 @@ router.get('/pmo/portfolio', async (req, res) => {
 
     const portfolio = workspaces.map(ws => {
       const projects = ws.projects || [];
-      let totalBudget = 0;
-      let totalSpent = 0;
       const healthCounts = { 'On Track': 0, 'At Risk': 0, 'Critical': 0 };
 
       projects.forEach(p => {
-        totalBudget += Number(p.budget) || 0;
-        totalSpent += Number(p.spent) || 0;
         if (healthCounts[p.health] !== undefined) healthCounts[p.health]++;
       });
 
@@ -429,9 +428,6 @@ router.get('/pmo/portfolio', async (req, res) => {
         memberCount: (ws.members || []).length,
         pendingRequestsCount: (ws.accessRequests || []).length,
         projectCount: projects.length,
-        totalBudget,
-        totalSpent,
-        budgetVariance: totalBudget - totalSpent,
         healthCounts,
         overallHealth: healthCounts['Critical'] > 0 ? 'Critical' : (healthCounts['At Risk'] > 0 ? 'At Risk' : 'On Track')
       };
@@ -1593,13 +1589,13 @@ router.get('/:id/projects', async (req, res) => {
       const data = p.toJSON();
       data.milestones = data.milestoneList || [];
       data.taskCount = (data.taskList || []).length;
-      data.completedTaskCount = (data.taskList || []).filter(t => t.status === 'Done').length;
+      data.completedTaskCount = (data.taskList || []).filter(t => t.status === 'Completed').length;
       delete data.milestoneList;
       delete data.taskList;
       return data;
     });
 
-    return res.json(formatted);
+    return res.json(canViewFinancials(req.user) ? formatted : stripFinancialFields(formatted));
   } catch (err) {
     console.error('[Workspace Projects API] Error fetching projects:', err);
     return res.status(500).json({ error: 'Failed to fetch workspace projects.', detail: err.message });
@@ -1639,7 +1635,7 @@ router.get('/:id/projects/:projectId', async (req, res) => {
     const formatted = project.toJSON();
     formatted.milestones = formatted.milestoneList || [];
     delete formatted.milestoneList;
-    return res.json(formatted);
+    return res.json(canViewFinancials(req.user) ? formatted : stripFinancialFields(formatted));
   } catch (err) {
     console.error('[Workspace Projects API] Error:', err);
     return res.status(500).json({ error: 'Failed to fetch project.' });
@@ -1721,7 +1717,7 @@ router.get('/:id/reports', async (req, res) => {
 
       (p.taskList || []).forEach(t => {
         totalTasks++;
-        if (t.status === 'Done') completedTasks++;
+        if (t.status === 'Completed') completedTasks++;
       });
 
       (p.milestoneList || []).forEach(m => {
@@ -1737,9 +1733,7 @@ router.get('/:id/reports', async (req, res) => {
 
     return res.json({
       projectCount: projects.length,
-      totalBudget,
-      totalSpent,
-      budgetVariance: totalBudget - totalSpent,
+      ...(canViewFinancials(req.user) ? { totalBudget, totalSpent, budgetVariance: totalBudget - totalSpent } : {}),
       totalTasks,
       completedTasks,
       taskCompletionRate: totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0,

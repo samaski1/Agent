@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useReducer, useEffect, useState, useCallback } from 'react';
-import { Cpu } from 'lucide-react';
+import FullPageLoader from '../components/FullPageLoader';
 import { api } from '../services/api';
+import { routeExtraEndpoint, routeExtraKeys } from './routeData';
+import { liveRefreshPlan } from './liveRefresh';
 
 const AppContext = createContext();
 
@@ -879,247 +881,37 @@ function appReducer(state, action) {
   return newState;
 }
 
-function FullPageLoader({ theme = 'dark' }) {
-  const [progress, setProgress] = useState(12);
-  const [msgIndex, setMsgIndex] = useState(0);
-  const isLight = theme === 'light';
-
-  const telemetryLines = [
-    "[INIT] Initializing Deloitte PMO Enterprise Core...",
-    "[DB] Establishing PostgreSQL secure connection pool...",
-    "[RAID] Indexing Risks, Assumptions, Issues & Dependencies...",
-    "[CCB] Validating Change Request approval authority gates...",
-    "[AI] Calibrating Estimation Engine & KNN learning models...",
-    "[READY] Launching Deloitte Executive Dashboard..."
-  ];
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 98) return 98;
-        const bump = Math.floor(Math.random() * 15) + 8;
-        return Math.min(prev + bump, 98);
-      });
-    }, 280);
-
-    const msgTimer = setInterval(() => {
-      setMsgIndex((prev) => (prev + 1) % telemetryLines.length);
-    }, 700);
-
-    return () => {
-      clearInterval(interval);
-      clearInterval(msgTimer);
-    };
-  }, [telemetryLines.length]);
-
-  const bg = isLight ? '#ffffff' : '#09090b';
-  const textColor = isLight ? '#09090b' : '#fafafa';
-  const subTextColor = isLight ? '#71717a' : '#a1a1aa';
-  const cardBg = isLight ? '#ffffff' : '#121215';
-  const borderColor = isLight ? '#e4e4e7' : '#27272a';
-
-  return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: '100vh',
-      width: '100vw',
-      backgroundColor: bg,
-      color: textColor,
-      fontFamily: 'system-ui, -apple-system, sans-serif',
-      position: 'fixed',
-      inset: 0,
-      zIndex: 99999,
-      overflow: 'hidden',
-      transition: 'all 0.3s ease'
-    }}>
-      {/* Background Ambient Grid */}
-      <div className={`loader-ambient-grid ${isLight ? 'light' : ''}`} />
-
-      {/* Central Radar Orb */}
-      <div style={{ position: 'relative', width: '130px', height: '130px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '32px', zIndex: 2 }}>
-        {/* Radar Ring 1 */}
-        <div style={{
-          position: 'absolute',
-          inset: '-12px',
-          borderRadius: '50%',
-          border: '1px solid #27272a',
-          animation: 'radarPulse 2.4s ease-in-out infinite'
-        }} />
-
-        {/* Radar Ring 2 - Dashed Counter Spinner */}
-        <div style={{
-          position: 'absolute',
-          inset: '-4px',
-          borderRadius: '50%',
-          border: '2px dashed #3f3f46',
-          animation: 'radarSpinRev 10s linear infinite'
-        }} />
-
-        {/* Radar Ring 3 - Monochrome Arc */}
-        <div style={{
-          position: 'absolute',
-          inset: '2px',
-          borderRadius: '50%',
-          border: '3px solid transparent',
-          borderTopColor: '#fafafa',
-          borderRightColor: '#71717a',
-          animation: 'radarSpinFor 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite',
-          boxShadow: 'none'
-        }} />
-
-        {/* Glass Core */}
-        <div style={{
-          width: '78px',
-          height: '78px',
-          borderRadius: '50%',
-          backgroundColor: isLight ? '#ffffff' : '#121215',
-          border: `1px solid ${borderColor}`,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.6)',
-          zIndex: 3
-        }}>
-          <Cpu size={28} style={{ color: '#fafafa' }} />
-          <span style={{ fontSize: '11px', fontWeight: 800, color: textColor, marginTop: '2px', fontFamily: 'monospace' }}>
-            {progress}%
-          </span>
-        </div>
-      </div>
-
-      {/* Brand Header */}
-      <div style={{ textAlign: 'center', marginBottom: '20px', zIndex: 2 }}>
-        <div style={{
-          fontSize: '26px',
-          fontWeight: 800,
-          letterSpacing: '-0.02em',
-          color: textColor,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '8px'
-        }}>
-          <span>DELOITTE PMO WORKSPACE</span>
-        </div>
-      </div>
-
-      {/* Shimmer Progress Track */}
-      <div style={{
-        width: '260px',
-        height: '4px',
-        backgroundColor: isLight ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.08)',
-        borderRadius: '999px',
-        marginBottom: '20px',
-        position: 'relative',
-        overflow: 'hidden',
-        border: `1px solid ${borderColor}`,
-        zIndex: 2
-      }}>
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          bottom: 0,
-          width: `${progress}%`,
-          borderRadius: '999px',
-          background: isLight ? '#09090b' : '#fafafa',
-          boxShadow: 'none',
-          transition: 'width 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
-        }} />
-      </div>
-
-      {/* Live Terminal Telemetry Ticker */}
-      <div style={{
-        backgroundColor: cardBg,
-        border: `1px solid ${borderColor}`,
-        borderRadius: '8px',
-        padding: '8px 16px',
-        maxWidth: '420px',
-        width: '90%',
-        textAlign: 'center',
-        boxShadow: isLight ? '0 4px 15px rgba(0,0,0,0.05)' : '0 4px 20px rgba(0,0,0,0.3)',
-        zIndex: 2,
-        backdropFilter: 'blur(10px)'
-      }}>
-        <div style={{
-          fontSize: '11px',
-          fontWeight: 600,
-          fontFamily: 'SFMono-Regular, Consolas, monospace',
-          color: '#a1a1aa',
-          letterSpacing: '0.02em',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis'
-        }}>
-          {telemetryLines[msgIndex]}
-        </div>
-      </div>
-
-      {/* Security pill at bottom */}
-      <div style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '8px',
-        marginTop: '32px',
-        padding: '5px 14px',
-        borderRadius: '999px',
-        backgroundColor: cardBg,
-        border: `1px solid ${borderColor}`,
-        fontSize: '11px',
-        fontWeight: 600,
-        color: subTextColor,
-        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)',
-        zIndex: 2
-      }}>
-        <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: isLight ? '#09090b' : '#fafafa' }} />
-        Deloitte PMO Workspace Synchronized
-      </div>
-
-      <style>{`
-        @keyframes radarSpinFor {
-          to { transform: rotate(360deg); }
-        }
-        @keyframes radarSpinRev {
-          to { transform: rotate(-360deg); }
-        }
-        @keyframes radarPulse {
-          0% { transform: scale(0.92); opacity: 0.3; }
-          50% { transform: scale(1.15); opacity: 0.8; }
-          100% { transform: scale(0.92); opacity: 0.3; }
-        }
-        @keyframes coreBeat {
-          0% { transform: scale(0.95); opacity: 0.8; }
-          100% { transform: scale(1.05); opacity: 1; }
-        }
-        .loader-ambient-grid {
-          position: absolute;
-          inset: 0;
-          background-size: 36px 36px;
-          background-image: 
-            linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-          mask-image: radial-gradient(circle at 50% 50%, black 30%, transparent 85%);
-          pointer-events: none;
-        }
-        .loader-ambient-grid.light {
-          background-image: 
-            linear-gradient(to right, rgba(0, 0, 0, 0.03) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
-        }
-      `}</style>
-    </div>
-  );
-}
-
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, null, getInitialState);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadingProgress, setLoadingProgress] = useState(0);
   const [sessionReady, setSessionReady] = useState(false);
   const [dataError, setDataError] = useState('');
   const dataSequence = React.useRef(0);
+  const routeDataSequence = React.useRef(0);
+  const lastScrollAt = React.useRef(0);
+  const initialLoadInFlight = React.useRef(false);
+  const queuedRevision = React.useRef(false);
+  useEffect(() => {
+    let scrollEndTimer;
+    const noteScroll = () => {
+      lastScrollAt.current = Date.now();
+      document.documentElement.classList.add('pmo-scrolling');
+      clearTimeout(scrollEndTimer);
+      scrollEndTimer = setTimeout(() => document.documentElement.classList.remove('pmo-scrolling'), 300);
+    };
+    document.addEventListener('scroll', noteScroll, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener('scroll', noteScroll, true);
+      clearTimeout(scrollEndTimer);
+      document.documentElement.classList.remove('pmo-scrolling');
+    };
+  }, []);
+  const waitForScrollIdle = useCallback(async () => {
+    while (Date.now() - lastScrollAt.current < 300) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  }, []);
   useEffect(() => {
     const expired = () => {
       dataSequence.current++;
@@ -1131,15 +923,60 @@ export function AppProvider({ children }) {
   }, []);
 
   // Helper to load all PMO entities from database
-  const fetchAllData = useCallback(async () => {
+  const fetchAllData = useCallback(async (onProgress, background = false) => {
     const request = ++dataSequence.current;
     setDataError('');
     const page = window.location.pathname;
-    const extra = endpoint => page.startsWith('/agent') || page.startsWith('/audit-log') || (endpoint === '/knowledge-base' && page.startsWith('/knowledge-base')) || (['/daily-plan','/activity-requests'].includes(page) && ['/activity-requests','/daily-plan','/meetings'].includes(endpoint)) || (page === '/calendar' && endpoint === '/meetings');
+    const selectedExtras = new Set(routeExtraKeys(page));
+    const extra = key => selectedExtras.has(key);
     const workspaceQuery = state.activeWorkspaceId ? '?workspaceId=' + encodeURIComponent(state.activeWorkspaceId) : '';
-    const safeGet = endpoint => api.get(endpoint);
+    let startedRequests = 0;
+    let completedRequests = 0;
+    const reportProgress = percentage => {
+      if (request === dataSequence.current) onProgress?.(percentage);
+    };
+    const safeGet = endpoint => {
+      startedRequests += 1;
+      const response = api.get(endpoint);
+      if (!onProgress) return response;
+      return response.finally(() => {
+        completedRequests += 1;
+        reportProgress(10 + Math.round((completedRequests / startedRequests) * 75));
+      });
+    };
 
     try {
+      const responses = await Promise.allSettled([
+        safeGet('/projects' + workspaceQuery),
+        safeGet('/tasks' + workspaceQuery),
+        safeGet('/users'),
+        safeGet('/risks' + workspaceQuery),
+        safeGet('/escalations' + workspaceQuery),
+        safeGet('/notifications'),
+        safeGet('/dependencies' + workspaceQuery),
+        (extra('activityFeed') ? safeGet('/activity-feed' + workspaceQuery) : Promise.resolve([])),
+        (extra('auditLog') ? safeGet('/audit-logs') : Promise.resolve([])),
+        (extra('knowledgeBase') ? safeGet('/knowledge-base') : Promise.resolve([])),
+        (['manager', 'leadership'].includes(String(state.currentUser?.role || '').toLowerCase()) ? safeGet('/budget' + workspaceQuery) : Promise.resolve([])),
+        (extra('vendors') ? safeGet('/vendors') : Promise.resolve([])),
+        safeGet('/change-requests' + workspaceQuery),
+        (extra('meetings') ? safeGet('/meetings') : Promise.resolve([])),
+        (extra('dailyPlanItems') ? safeGet('/daily-plan') : Promise.resolve([])),
+        safeGet('/task-history' + workspaceQuery),
+        (extra('activityRequests') ? safeGet('/activity-requests') : Promise.resolve([])),
+        safeGet('/assumptions' + workspaceQuery),
+        safeGet('/issues' + workspaceQuery),
+        (extra('programs') ? safeGet('/programs') : Promise.resolve([])),
+        (extra('benefits') ? safeGet('/benefits' + workspaceQuery) : Promise.resolve([])),
+        (extra('documents') ? safeGet('/documents' + workspaceQuery) : Promise.resolve([])),
+        (extra('contracts') ? safeGet('/contracts' + workspaceQuery) : Promise.resolve([])),
+        safeGet('/workspaces')
+      ]);
+      reportProgress(85);
+      const failedCore = [0, 1, 23].some(index => responses[index].status === 'rejected');
+      if (failedCore) throw new Error('Projects, tasks, or workspaces could not be loaded. Please retry.');
+      const failedOptional = responses.filter((result, index) => ![0, 1, 23].includes(index) && result.status === 'rejected').length;
+      if (failedOptional && request === dataSequence.current) setDataError(`${failedOptional} workspace section${failedOptional === 1 ? '' : 's'} could not be refreshed. Retry to load the missing data.`);
       const [
         projects,
         tasks,
@@ -1165,32 +1002,7 @@ export function AppProvider({ children }) {
         documents,
         contracts,
         workspaces
-      ] = await Promise.all([
-        safeGet('/projects' + workspaceQuery),
-        safeGet('/tasks' + workspaceQuery),
-        safeGet('/users'),
-        safeGet('/risks' + workspaceQuery),
-        safeGet('/escalations' + workspaceQuery),
-        safeGet('/notifications'),
-        safeGet('/dependencies' + workspaceQuery),
-        (extra('/activity-feed') ? safeGet('/activity-feed' + workspaceQuery) : Promise.resolve([])),
-        (extra('/audit-logs') ? safeGet('/audit-logs') : Promise.resolve([])),
-        (extra('/knowledge-base') ? safeGet('/knowledge-base') : Promise.resolve([])),
-        (['manager', 'leadership'].includes(String(state.currentUser?.role || '').toLowerCase()) ? safeGet('/budget' + workspaceQuery) : Promise.resolve([])),
-        (extra('/vendors') ? safeGet('/vendors') : Promise.resolve([])),
-        safeGet('/change-requests' + workspaceQuery),
-        (extra('/meetings') ? safeGet('/meetings') : Promise.resolve([])),
-        (extra('/daily-plan') ? safeGet('/daily-plan') : Promise.resolve([])),
-        safeGet('/task-history' + workspaceQuery),
-        (extra('/activity-requests') ? safeGet('/activity-requests') : Promise.resolve([])),
-        safeGet('/assumptions' + workspaceQuery),
-        safeGet('/issues' + workspaceQuery),
-        (extra('/programs') ? safeGet('/programs') : Promise.resolve([])),
-        (extra('/benefits') ? safeGet('/benefits' + workspaceQuery) : Promise.resolve([])),
-        (extra('/documents') ? safeGet('/documents' + workspaceQuery) : Promise.resolve([])),
-        (extra('/contracts') ? safeGet('/contracts' + workspaceQuery) : Promise.resolve([])),
-        safeGet('/workspaces')
-      ]);
+      ] = responses.map(result => result.status === 'fulfilled' ? result.value : []);
 
       const ensureArray = (data) => Array.isArray(data) ? data : [];
 
@@ -1236,7 +1048,7 @@ export function AppProvider({ children }) {
 
       console.log('[fetchAllData] Results - projects:', safeProjects.length, 'tasks:', safeTasks.length, 'users:', safeUsers.length, 'workspaces:', safeWorkspaces.length);
 
-      let activeWs = state.activeWorkspace;
+      let activeWs = safeWorkspaces.find(w => w.id === state.activeWorkspaceId) || null;
       let activeWsId = state.activeWorkspaceId;
       if (safeWorkspaces.length > 0) {
         if (!activeWsId || !safeWorkspaces.some(w => w.id === activeWsId)) {
@@ -1272,7 +1084,10 @@ export function AppProvider({ children }) {
       }
 
       if (request !== dataSequence.current) return { success: false, error: 'Session changed.' };
-      dispatch({
+      if (background) await waitForScrollIdle();
+      if (request !== dataSequence.current) return { success: false, error: 'Session changed.' };
+      reportProgress(95);
+      const update = {
         type: 'INITIALIZE_DATA',
         payload: {
           projects: safeProjects,
@@ -1282,35 +1097,78 @@ export function AppProvider({ children }) {
           escalations: safeEscalations,
           notifications: safeNotifications,
           dependencies: safeDependencies,
-          activityFeed: safeActivityFeed,
-          auditLog: safeAuditLogs,
-          knowledgeBase: safeKnowledgeBase,
+          ...(extra('activityFeed') ? { activityFeed: safeActivityFeed } : {}),
+          ...(extra('auditLog') ? { auditLog: safeAuditLogs } : {}),
+          ...(extra('knowledgeBase') ? { knowledgeBase: safeKnowledgeBase } : {}),
           budgetData,
-          vendors: safeVendors,
+          ...(extra('vendors') ? { vendors: safeVendors } : {}),
           changeRequests: safeChangeRequests,
-          meetings: safeMeetings,
-          dailyPlanItems: safeDailyPlanItems,
+          ...(extra('meetings') ? { meetings: safeMeetings } : {}),
+          ...(extra('dailyPlanItems') ? { dailyPlanItems: safeDailyPlanItems } : {}),
           taskCompletionHistory: safeTaskHistory,
-          activityRequests: safeActivityRequests,
+          ...(extra('activityRequests') ? { activityRequests: safeActivityRequests } : {}),
           assumptions: safeAssumptions,
           issues: safeIssues,
-          programs: safePrograms,
-          benefits: safeBenefits,
-          documents: safeDocuments,
-          contracts: safeContracts,
+          ...(extra('programs') ? { programs: safePrograms } : {}),
+          ...(extra('benefits') ? { benefits: safeBenefits } : {}),
+          ...(extra('documents') ? { documents: safeDocuments } : {}),
+          ...(extra('contracts') ? { contracts: safeContracts } : {}),
           workspaces: safeWorkspaces,
           activeWorkspace: activeWs,
           activeWorkspaceId: activeWsId,
           workspaceMembers: activeWsMembers
         }
-      });
+      };
+      if (background) React.startTransition(() => dispatch(update));
+      else dispatch(update);
+      reportProgress(100);
+      return { success: true, activeWorkspaceId: activeWsId };
     } catch (err) {
       if (request !== dataSequence.current) return { success: false, error: 'Session changed.' };
       console.error('[AppContext] Failed to synchronize PMO data:', err);
       setDataError('Workspace data could not be loaded: ' + err.message);
       return { success: false, error: err.message, status: err.status, code: err.data?.code };
     }
-  }, [state.activeWorkspaceId, state.currentUser?.role]);
+  }, [state.activeWorkspaceId, state.currentUser?.role, waitForScrollIdle]);
+
+  // Navigation only needs resources that are not part of the shared workspace snapshot.
+  const fetchRouteData = useCallback(async (path) => {
+    const sequence = ++routeDataSequence.current;
+    const dataRequest = dataSequence.current;
+    const keys = routeExtraKeys(path);
+    if (!keys.length) return { success: true };
+    const results = await Promise.allSettled(keys.map(key => api.get(routeExtraEndpoint(key, state.activeWorkspaceId))));
+    if (sequence !== routeDataSequence.current || dataRequest !== dataSequence.current) return { success: false, error: 'Page changed.' };
+    const payload = {};
+    results.forEach((result, index) => {
+      if (result.status === 'fulfilled' && Array.isArray(result.value)) payload[keys[index]] = result.value;
+    });
+    if (Object.keys(payload).length) React.startTransition(() => dispatch({ type: 'INITIALIZE_DATA', payload }));
+    const failed = results.filter(result => result.status === 'rejected').length;
+    if (failed) setDataError(`${failed} page section${failed === 1 ? '' : 's'} could not be loaded. Retry to load the missing data.`);
+    return { success: failed === 0, error: failed ? 'Some page data could not be loaded.' : undefined };
+  }, [state.activeWorkspaceId]);
+
+  const fetchChangedData = useCallback(async resources => {
+    const plan = liveRefreshPlan(resources, window.location.pathname, state.activeWorkspaceId);
+    if (plan === null) return fetchAllData(undefined, true);
+    if (!plan.length) return { success: true };
+    const request = dataSequence.current;
+    const results = await Promise.allSettled(plan.map(item => api.get(item.endpoint)));
+    if (request !== dataSequence.current) return { success: false, error: 'Workspace changed.' };
+    const payload = {};
+    results.forEach((result, index) => {
+      if (result.status === 'fulfilled' && Array.isArray(result.value)) payload[plan[index].key] = result.value;
+    });
+    if (Object.keys(payload).length) {
+      await waitForScrollIdle();
+      if (request !== dataSequence.current) return { success: false, error: 'Workspace changed.' };
+      React.startTransition(() => dispatch({ type: 'INITIALIZE_DATA', payload }));
+    }
+    const failed = results.filter(result => result.status === 'rejected').length;
+    if (failed) setDataError(`${failed} workspace section${failed === 1 ? '' : 's'} could not be refreshed. Retry to load the missing data.`);
+    return { success: failed === 0 };
+  }, [fetchAllData, state.activeWorkspaceId, waitForScrollIdle]);
 
   // Sync state modifications for UI-only variables to localStorage
   useEffect(() => {
@@ -1358,7 +1216,7 @@ export function AppProvider({ children }) {
     const profileEndpoint = window.location.pathname.startsWith('/admin') ? '/auth/admin/me' : '/me';
     api.get(profileEndpoint).then(user => { if (active && user) dispatch({ type: 'SET_USER_DIRECT', payload: user }); })
       .catch(() => { if (active) { sessionStorage.removeItem(STORAGE_KEY_USER); localStorage.removeItem(STORAGE_KEY_USER); dispatch({ type: 'LOGOUT' }); } })
-      .finally(() => { if (active) setSessionReady(true); });
+      .finally(() => { if (active) { setLoadingProgress(10); setSessionReady(true); } });
     return () => { active = false; };
   }, []);
 
@@ -1370,6 +1228,8 @@ export function AppProvider({ children }) {
 
     if (!state.currentUser) {
       dataSequence.current++;
+      initialLoadInFlight.current = false;
+      queuedRevision.current = false;
       fetchedUserRef.current = null;
       setDataError('');
       setIsLoading(false);
@@ -1378,6 +1238,8 @@ export function AppProvider({ children }) {
 
     if (state.currentUser.status !== 'active' || state.currentUser.role === 'access_admin') {
       dataSequence.current++;
+      initialLoadInFlight.current = false;
+      queuedRevision.current = false;
       fetchedUserRef.current = null;
       setDataError('');
       setIsLoading(false);
@@ -1391,10 +1253,23 @@ export function AppProvider({ children }) {
     }
 
     fetchedUserRef.current = currentKey;
+    let active = true;
+    initialLoadInFlight.current = true;
+    setLoadingProgress(10);
     setIsLoading(true);
-    fetchAllData().finally(() => {
-      setIsLoading(false);
+    fetchAllData(percentage => { if (active) setLoadingProgress(percentage); }).then(result => {
+      if (active && result?.success && result.activeWorkspaceId) fetchedUserRef.current = `${state.currentUser.id}:${result.activeWorkspaceId}`;
+    }).finally(() => {
+      if (active) {
+        initialLoadInFlight.current = false;
+        setIsLoading(false);
+        if (queuedRevision.current) {
+          queuedRevision.current = false;
+          window.dispatchEvent(new Event('pmo-refresh-after-load'));
+        }
+      }
     });
+    return () => { active = false; };
   }, [sessionReady, state.currentUser, state.activeWorkspaceId, fetchAllData]);
 
   // Keep open sessions current when another user changes workspace data.
@@ -1402,52 +1277,103 @@ export function AppProvider({ children }) {
     if (!sessionReady || state.currentUser?.status !== 'active' || state.currentUser?.role === 'access_admin') return;
 
     let refreshTimer;
-    const refresh = () => {
+    let refreshRunning = false;
+    const pendingResources = new Set();
+    let notificationTimer;
+    let notificationRunning = false;
+    let notificationAgain = false;
+    let disposed = false;
+    const runRefresh = async () => {
+      if (disposed) return;
+      if (initialLoadInFlight.current) { queuedRevision.current = true; return; }
+      if (!pendingResources.size) return;
+      if (refreshRunning) return;
+      refreshRunning = true;
+      do {
+        const resources = [...pendingResources];
+        pendingResources.clear();
+        await waitForScrollIdle();
+        if (disposed) break;
+        window.dispatchEvent(new CustomEvent('pmo-data-revision', { detail: { resources } }));
+        if (resources.includes('*')) await fetchAllData(undefined, true);
+        else await fetchChangedData(resources);
+      } while (!disposed && pendingResources.size && document.visibilityState === 'visible');
+      refreshRunning = false;
+    };
+    const refresh = (resource = '*') => {
       if (document.visibilityState !== 'visible') return;
-      window.dispatchEvent(new Event('pmo-data-revision'));
+      if (initialLoadInFlight.current) { queuedRevision.current = true; return; }
+      pendingResources.add(resource);
       clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => { void fetchAllData(); }, 200);
+      refreshTimer = setTimeout(() => { void runRefresh(); }, 750);
     };
     const refreshOnReturn = () => {
-      if (document.visibilityState === 'visible') refresh();
+      if (document.visibilityState === 'visible') {
+        refresh();
+      }
+    };
+    const refreshNotifications = async () => {
+      if (disposed || document.visibilityState !== 'visible') return;
+      if (initialLoadInFlight.current) return;
+      if (notificationRunning) { notificationAgain = true; return; }
+      notificationRunning = true;
+      do {
+        notificationAgain = false;
+        try {
+          const records = await api.get('/notifications');
+          if (!disposed && Array.isArray(records)) {
+            await waitForScrollIdle();
+            if (!disposed) React.startTransition(() => dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: records } }));
+          }
+        } catch (error) { console.warn('[Notifications] Live refresh failed:', error.message); }
+      } while (!disposed && notificationAgain && document.visibilityState === 'visible');
+      notificationRunning = false;
+    };
+    const scheduleNotifications = () => {
+      clearTimeout(notificationTimer);
+      notificationTimer = setTimeout(() => { void refreshNotifications(); }, 120);
     };
     const apiBase = import.meta.env.VITE_API_URL || '/api';
     const events = typeof EventSource === 'function'
       ? new EventSource(`${apiBase}/data/events`, { withCredentials: true })
       : null;
     if (events) {
-      events.onmessage = refresh;
-      events.onopen = refresh;
+      let openedBefore = false;
+      events.addEventListener('notification', scheduleNotifications);
+      events.onopen = () => {
+        if (openedBefore) refresh();
+        openedBefore = true;
+      };
+      events.onmessage = event => {
+        let workspaceId = null;
+        let resource = '*';
+        try {
+          const revision = JSON.parse(event.data);
+          workspaceId = revision?.workspaceId || null;
+          resource = revision?.resource || '*';
+        } catch { /* Older servers send a global revision number. */ }
+        const isPortfolioPage = window.location.pathname.startsWith('/workspaces') || window.location.pathname.startsWith('/dashboard/pmo');
+        if (workspaceId && workspaceId !== state.activeWorkspaceId && !isPortfolioPage) return;
+        refresh(resource);
+      };
     }
     document.addEventListener('visibilitychange', refreshOnReturn);
-    const fallback = setInterval(refresh, 60000);
+    const refreshAfterLoad = () => refresh();
+    window.addEventListener('pmo-refresh-after-load', refreshAfterLoad);
+    const fallback = setInterval(() => {
+      if (!events || events.readyState !== 1) refresh();
+    }, 60000);
 
     return () => {
+      disposed = true;
       clearTimeout(refreshTimer);
+      clearTimeout(notificationTimer);
       clearInterval(fallback);
       document.removeEventListener('visibilitychange', refreshOnReturn);
+      window.removeEventListener('pmo-refresh-after-load', refreshAfterLoad);
       events?.close();
     };
-  }, [sessionReady, state.currentUser?.id, state.currentUser?.status, state.currentUser?.role, fetchAllData]);
-
-  // Background interval polling for real-time notification updates from backend
-  useEffect(() => {
-    if (!state?.currentUser || state.currentUser.status !== 'active' || state.currentUser.role === 'access_admin') return;
-    const intervalId = setInterval(async () => {
-      try {
-        const notifs = await api.get('/notifications');
-        if (Array.isArray(notifs)) {
-          dispatch({ 
-            type: 'INITIALIZE_DATA', 
-            payload: { notifications: notifs } 
-          });
-        }
-      } catch (err) {
-        console.warn('[Background Sync] Failed to refresh real-time notifications:', err);
-      }
-    }, 30000); // refresh every 30 seconds quietly
-    return () => clearInterval(intervalId);
-  }, [state?.currentUser]);
+  }, [sessionReady, state.currentUser?.id, state.currentUser?.status, state.currentUser?.role, state.activeWorkspaceId, fetchAllData, fetchChangedData, waitForScrollIdle]);
 
   // customDispatch interceptor implementing "wait for DB commit -> update state" flow
   const customDispatch = async (action) => {
@@ -1838,6 +1764,9 @@ export function AppProvider({ children }) {
         case 'LOAD_PAGE_DATA': {
           return (await fetchAllData()) || { success: true };
         }
+        case 'LOAD_ROUTE_DATA': {
+          return await fetchRouteData(action.payload);
+        }
         case 'REFRESH_PMO_DATA': {
           await fetchAllData();
           break;
@@ -1856,7 +1785,7 @@ export function AppProvider({ children }) {
   };
 
   if (!sessionReady || (isLoading && state?.currentUser?.status === 'active')) {
-    return <FullPageLoader theme={state?.theme || 'dark'} />;
+    return <FullPageLoader theme={state?.theme || 'dark'} progress={loadingProgress} />;
   }
 
   return (
@@ -2162,26 +2091,28 @@ export function selectDailyPlanItems(state) {
   return safeDailyPlanItems.filter(item => item.userId === currentUser.id);
 }
 
+const notificationSelectionCache = new WeakMap();
+
 export function selectNotifications(state) {
   if (!state) return [];
   const { currentUser, notifications } = state;
   const safeNotifications = Array.isArray(notifications) ? notifications : [];
-  if (!currentUser) return safeNotifications;
+  if (!currentUser || !['user', 'manager', 'leadership'].includes(currentUser.role)) return safeNotifications;
+  const cacheKey = `${currentUser.role}:${currentUser.id}`;
+  let selections = notificationSelectionCache.get(safeNotifications);
+  if (selections?.has(cacheKey)) return selections.get(cacheKey);
+  let scopedNotifications;
 
   if (currentUser.role === 'user') {
-    return safeNotifications.filter(n =>
+    scopedNotifications = safeNotifications.filter(n =>
       !n.recipientId || n.recipientId === currentUser.id
     );
-  }
-
-  if (currentUser.role === 'manager') {
-    return safeNotifications.filter(n =>
-      !n.recipientId || n.recipientId === currentUser.id
+  } else if (currentUser.role === 'manager') {
+    scopedNotifications = safeNotifications.filter(n =>
+      !n.recipientId || n.recipientId === currentUser.id || n.senderId === currentUser.id
     );
-  }
-
-  if (currentUser.role === 'leadership') {
-    return safeNotifications.filter(n =>
+  } else {
+    scopedNotifications = safeNotifications.filter(n =>
       !n.recipientId || 
       n.recipientId === currentUser.id || 
       n.priority === 'Critical' || 
@@ -2190,8 +2121,12 @@ export function selectNotifications(state) {
       n.type === 'budget'
     );
   }
-
-  return safeNotifications;
+  if (!selections) {
+    selections = new Map();
+    notificationSelectionCache.set(safeNotifications, selections);
+  }
+  selections.set(cacheKey, scopedNotifications);
+  return scopedNotifications;
 }
 
 export function selectDependencies(state) {
@@ -2327,6 +2262,8 @@ export function selectAuditLog(state) {
   return safeAudit.filter(a => !a.workspace_id && !a.projectId ? true : a.workspace_id === activeWorkspaceId || wsProjectIds.has(a.projectId));
 }
 
+const scopedStateCache = new WeakMap();
+
 export function useApp() {
   const context = useContext(AppContext);
   if (!context) {
@@ -2335,30 +2272,31 @@ export function useApp() {
   const { state, dispatch } = context;
   if (!state) return context;
   
-  const scopedProjects = selectProjects(state);
-  const scopedUsers = selectUsers(state);
-
-  const scopedState = {
-    ...state,
-    projects: scopedProjects,
-    tasks: selectTasks(state),
-    risks: selectRisks(state),
-    escalations: selectEscalations(state),
-    users: scopedUsers,
-    dailyPlanItems: selectDailyPlanItems(state),
-    notifications: selectNotifications(state),
-    dependencies: selectDependencies(state),
-    activityFeed: selectActivityFeed(state),
-    budgetData: selectBudgetData(state),
-    meetings: selectMeetings(state),
-    changeRequests: selectChangeRequests(state),
-    assumptions: selectAssumptions(state),
-    issues: selectIssues(state),
-    documents: selectDocuments(state),
-    contracts: selectContracts(state),
-    knowledgeBase: selectKnowledgeBase(state),
-    auditLog: selectAuditLog(state),
-  };
+  let scopedState = scopedStateCache.get(state);
+  if (!scopedState) {
+    scopedState = {
+      ...state,
+      projects: selectProjects(state),
+      tasks: selectTasks(state),
+      risks: selectRisks(state),
+      escalations: selectEscalations(state),
+      users: selectUsers(state),
+      dailyPlanItems: selectDailyPlanItems(state),
+      notifications: selectNotifications(state),
+      dependencies: selectDependencies(state),
+      activityFeed: selectActivityFeed(state),
+      budgetData: selectBudgetData(state),
+      meetings: selectMeetings(state),
+      changeRequests: selectChangeRequests(state),
+      assumptions: selectAssumptions(state),
+      issues: selectIssues(state),
+      documents: selectDocuments(state),
+      contracts: selectContracts(state),
+      knowledgeBase: selectKnowledgeBase(state),
+      auditLog: selectAuditLog(state),
+    };
+    scopedStateCache.set(state, scopedState);
+  }
   
   return { state: scopedState, rawState: state, dispatch };
 }

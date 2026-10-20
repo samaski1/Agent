@@ -6,6 +6,12 @@ const ChangeRequest = sequelize.define('ChangeRequest', {
   proposedEndDate: DataTypes.STRING,
   linkedDelayReportId: { type: DataTypes.UUID, allowNull: true },
   milestoneChanges: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
+  submittedById: { type: DataTypes.STRING, allowNull: true },
+  reviewerId: { type: DataTypes.STRING, allowNull: true },
+  reviewerRole: { type: DataTypes.STRING, allowNull: true },
+  reviewHistory: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
+  holdReason: { type: DataTypes.TEXT, allowNull: true },
+  projectEndDateAtSubmission: { type: DataTypes.STRING, allowNull: true },
   id: {
     type: DataTypes.STRING,
     primaryKey: true,

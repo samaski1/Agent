@@ -1,0 +1,630 @@
+{
+  "format": 1,
+  "schemaHash": "b23f035584adb0edcf6b767c62bed7f4e9b152cb63e7f2994cede7e4381da958",
+  "objects": [
+    {
+      "type": "index",
+      "name": "expense_audit_logs_expense_claim_id_created_at",
+      "tableName": "expense_audit_logs",
+      "sql": "CREATE INDEX `expense_audit_logs_expense_claim_id_created_at` ON `expense_audit_logs` (`expenseClaimId`, `createdAt`)"
+    },
+    {
+      "type": "index",
+      "name": "expense_claims_assigned_manager_id_status",
+      "tableName": "expense_claims",
+      "sql": "CREATE INDEX `expense_claims_assigned_manager_id_status` ON `expense_claims` (`assignedManagerId`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "expense_claims_claimant_id_created_at",
+      "tableName": "expense_claims",
+      "sql": "CREATE INDEX `expense_claims_claimant_id_created_at` ON `expense_claims` (`claimantId`, `createdAt`)"
+    },
+    {
+      "type": "index",
+      "name": "expense_claims_project_id_status",
+      "tableName": "expense_claims",
+      "sql": "CREATE INDEX `expense_claims_project_id_status` ON `expense_claims` (`projectId`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "expense_claims_receipt_hash",
+      "tableName": "expense_claims",
+      "sql": "CREATE INDEX `expense_claims_receipt_hash` ON `expense_claims` (`receiptHash`)"
+    },
+    {
+      "type": "index",
+      "name": "expense_claims_workspace_id_status",
+      "tableName": "expense_claims",
+      "sql": "CREATE INDEX `expense_claims_workspace_id_status` ON `expense_claims` (`workspaceId`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "expense_delegations_workspace_id_delegate_id_active",
+      "tableName": "expense_delegations",
+      "sql": "CREATE INDEX `expense_delegations_workspace_id_delegate_id_active` ON `expense_delegations` (`workspaceId`, `delegateId`, `active`)"
+    },
+    {
+      "type": "index",
+      "name": "expense_receipts_expense_claim_id",
+      "tableName": "expense_receipts",
+      "sql": "CREATE INDEX `expense_receipts_expense_claim_id` ON `expense_receipts` (`expenseClaimId`)"
+    },
+    {
+      "type": "index",
+      "name": "expense_receipts_sha256",
+      "tableName": "expense_receipts",
+      "sql": "CREATE INDEX `expense_receipts_sha256` ON `expense_receipts` (`sha256`)"
+    },
+    {
+      "type": "index",
+      "name": "org_leave_user_id_start_date_end_date",
+      "tableName": "org_leave",
+      "sql": "CREATE INDEX `org_leave_user_id_start_date_end_date` ON `org_leave` (`user_id`, `start_date`, `end_date`)"
+    },
+    {
+      "type": "index",
+      "name": "pmo_action_events_action_id_occurred_at",
+      "tableName": "pmo_action_events",
+      "sql": "CREATE INDEX `pmo_action_events_action_id_occurred_at` ON `pmo_action_events` (`actionId`, `occurredAt`)"
+    },
+    {
+      "type": "index",
+      "name": "pmo_actions_next_follow_up_at",
+      "tableName": "pmo_actions",
+      "sql": "CREATE INDEX `pmo_actions_next_follow_up_at` ON `pmo_actions` (`nextFollowUpAt`)"
+    },
+    {
+      "type": "index",
+      "name": "pmo_actions_workspace_id_status",
+      "tableName": "pmo_actions",
+      "sql": "CREATE INDEX `pmo_actions_workspace_id_status` ON `pmo_actions` (`workspace_id`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "pmo_reports_workspace_id_period_start",
+      "tableName": "pmo_reports",
+      "sql": "CREATE INDEX `pmo_reports_workspace_id_period_start` ON `pmo_reports` (`workspace_id`, `periodStart`)"
+    },
+    {
+      "type": "index",
+      "name": "project_reviews_project_id_completion_key_inputs_hash",
+      "tableName": "project_reviews",
+      "sql": "CREATE UNIQUE INDEX `project_reviews_project_id_completion_key_inputs_hash` ON `project_reviews` (`project_id`, `completion_key`, `inputs_hash`)"
+    },
+    {
+      "type": "index",
+      "name": "project_reviews_project_id_version",
+      "tableName": "project_reviews",
+      "sql": "CREATE UNIQUE INDEX `project_reviews_project_id_version` ON `project_reviews` (`project_id`, `version`)"
+    },
+    {
+      "type": "index",
+      "name": "project_reviews_workspace_id_status",
+      "tableName": "project_reviews",
+      "sql": "CREATE INDEX `project_reviews_workspace_id_status` ON `project_reviews` (`workspace_id`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "recommendation_status_log_recommendation_id_changed_at",
+      "tableName": "recommendation_status_log",
+      "sql": "CREATE INDEX `recommendation_status_log_recommendation_id_changed_at` ON `recommendation_status_log` (`recommendation_id`, `changed_at`)"
+    },
+    {
+      "type": "index",
+      "name": "review_recommendations_review_id",
+      "tableName": "review_recommendations",
+      "sql": "CREATE INDEX `review_recommendations_review_id` ON `review_recommendations` (`review_id`)"
+    },
+    {
+      "type": "index",
+      "name": "task_date_proposals_project_id_status",
+      "tableName": "task_date_proposals",
+      "sql": "CREATE INDEX `task_date_proposals_project_id_status` ON `task_date_proposals` (`projectId`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "task_date_proposals_task_id_status",
+      "tableName": "task_date_proposals",
+      "sql": "CREATE INDEX `task_date_proposals_task_id_status` ON `task_date_proposals` (`taskId`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "task_delay_reports_task_id",
+      "tableName": "task_delay_reports",
+      "sql": "CREATE INDEX `task_delay_reports_task_id` ON `task_delay_reports` (`taskId`)"
+    },
+    {
+      "type": "index",
+      "name": "task_delay_reports_workspace_id_status",
+      "tableName": "task_delay_reports",
+      "sql": "CREATE INDEX `task_delay_reports_workspace_id_status` ON `task_delay_reports` (`workspace_id`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "task_review_events_project_id_occurred_at",
+      "tableName": "task_review_events",
+      "sql": "CREATE INDEX `task_review_events_project_id_occurred_at` ON `task_review_events` (`project_id`, `occurred_at`)"
+    },
+    {
+      "type": "index",
+      "name": "task_review_events_task_id_occurred_at",
+      "tableName": "task_review_events",
+      "sql": "CREATE INDEX `task_review_events_task_id_occurred_at` ON `task_review_events` (`task_id`, `occurred_at`)"
+    },
+    {
+      "type": "index",
+      "name": "time_entries_task_id",
+      "tableName": "time_entries",
+      "sql": "CREATE INDEX `time_entries_task_id` ON `time_entries` (`task_id`)"
+    },
+    {
+      "type": "index",
+      "name": "time_entries_user_id_entry_date",
+      "tableName": "time_entries",
+      "sql": "CREATE INDEX `time_entries_user_id_entry_date` ON `time_entries` (`user_id`, `entry_date`)"
+    },
+    {
+      "type": "index",
+      "name": "time_entries_workspace_id_entry_date",
+      "tableName": "time_entries",
+      "sql": "CREATE INDEX `time_entries_workspace_id_entry_date` ON `time_entries` (`workspace_id`, `entry_date`)"
+    },
+    {
+      "type": "index",
+      "name": "uploads_owner_id",
+      "tableName": "uploads",
+      "sql": "CREATE INDEX `uploads_owner_id` ON `uploads` (`ownerId`)"
+    },
+    {
+      "type": "index",
+      "name": "uploads_project_id",
+      "tableName": "uploads",
+      "sql": "CREATE INDEX `uploads_project_id` ON `uploads` (`projectId`)"
+    },
+    {
+      "type": "index",
+      "name": "users_entra_oid_uidx",
+      "tableName": "users",
+      "sql": "CREATE UNIQUE INDEX users_entra_oid_uidx ON users (entra_oid) WHERE entra_oid IS NOT NULL"
+    },
+    {
+      "type": "index",
+      "name": "users_single_access_approver_uidx",
+      "tableName": "users",
+      "sql": "CREATE UNIQUE INDEX users_single_access_approver_uidx ON users (is_access_approver) WHERE is_access_approver = 1"
+    },
+    {
+      "type": "index",
+      "name": "workspace_access_requests_workspace_id_user_id_status",
+      "tableName": "workspace_access_requests",
+      "sql": "CREATE INDEX `workspace_access_requests_workspace_id_user_id_status` ON `workspace_access_requests` (`workspace_id`, `user_id`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "workspace_activities_workspace_id",
+      "tableName": "workspace_activities",
+      "sql": "CREATE INDEX `workspace_activities_workspace_id` ON `workspace_activities` (`workspace_id`)"
+    },
+    {
+      "type": "index",
+      "name": "workspace_members_workspace_id_user_id",
+      "tableName": "workspace_members",
+      "sql": "CREATE UNIQUE INDEX `workspace_members_workspace_id_user_id` ON `workspace_members` (`workspace_id`, `user_id`)"
+    },
+    {
+      "type": "table",
+      "name": "access_requests",
+      "tableName": "access_requests",
+      "sql": "CREATE TABLE `access_requests` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `name` VARCHAR(255) NOT NULL, `email` VARCHAR(255) NOT NULL, `roleRequested` VARCHAR(255) NOT NULL DEFAULT 'Team Member', `assignedRole` VARCHAR(255), `reason` TEXT, `status` VARCHAR(255) NOT NULL DEFAULT 'pending', `rejectionReason` TEXT, `approvedBy` VARCHAR(255), `approvedAt` DATETIME, `tokenHash` VARCHAR(255), `tokenExpiresAt` DATETIME, `activatedAt` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "activity_feed",
+      "tableName": "activity_feed",
+      "sql": "CREATE TABLE `activity_feed` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `userId` VARCHAR(255) NOT NULL, `userName` VARCHAR(255), `action` VARCHAR(255) NOT NULL, `target` VARCHAR(255), `detail` TEXT, `projectId` VARCHAR(255), `timestamp` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "activity_requests",
+      "tableName": "activity_requests",
+      "sql": "CREATE TABLE `activity_requests` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `title` VARCHAR(255) NOT NULL, `description` TEXT, `category` VARCHAR(255), `relatedTaskId` VARCHAR(255), `relatedTaskTitle` VARCHAR(255), `projectId` VARCHAR(255), `estimatedHours` INTEGER DEFAULT 0, `requestedBy` VARCHAR(255) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE, `requestedByName` VARCHAR(255), `requestedAt` VARCHAR(255), `status` VARCHAR(255) DEFAULT 'Pending', `reviewedBy` VARCHAR(255), `reviewedByName` VARCHAR(255), `reviewedAt` VARCHAR(255), `rejectReason` TEXT, `convertedTaskId` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `comment` TEXT)"
+    },
+    {
+      "type": "table",
+      "name": "assignment_decisions",
+      "tableName": "assignment_decisions",
+      "sql": "CREATE TABLE `assignment_decisions` (`id` UUID PRIMARY KEY, `suggestion_id` UUID, `workspace_id` UUID NOT NULL, `task_id` VARCHAR(255) NOT NULL, `shown_user_ids` JSON NOT NULL DEFAULT '[]', `top_user_id` VARCHAR(255), `chosen_user_id` VARCHAR(255), `override` TINYINT(1) NOT NULL DEFAULT 0, `override_reason` VARCHAR(80), `human_estimate_hours` DECIMAL(8,2), `ai_estimate_hours` DECIMAL(8,2), `decided_by` VARCHAR(255) NOT NULL, `decided_at` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "assumptions",
+      "tableName": "assumptions",
+      "sql": "CREATE TABLE `assumptions` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `text` TEXT NOT NULL, `category` VARCHAR(255), `status` VARCHAR(255) DEFAULT 'Draft', `ownerId` VARCHAR(255), `targetValidationDate` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `validationEvidence` TEXT, `resolvedAt` DATETIME)"
+    },
+    {
+      "type": "table",
+      "name": "audit_log",
+      "tableName": "audit_log",
+      "sql": "CREATE TABLE `audit_log` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `occurred_at` DATETIME, `actor` VARCHAR(255) NOT NULL, `user_id` VARCHAR(255), `event` VARCHAR(255) NOT NULL, `result` VARCHAR(255) NOT NULL, `reason_code` VARCHAR(255), `request_id` VARCHAR(255), `metadata` JSON)"
+    },
+    {
+      "type": "table",
+      "name": "audit_logs",
+      "tableName": "audit_logs",
+      "sql": "CREATE TABLE `audit_logs` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `timestamp` VARCHAR(255), `userId` VARCHAR(255), `actionType` VARCHAR(255) NOT NULL, `entity` VARCHAR(255), `detail` TEXT, `ipAddress` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "benefits",
+      "tableName": "benefits",
+      "sql": "CREATE TABLE `benefits` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `metricName` VARCHAR(255) NOT NULL, `targetValue` VARCHAR(255) NOT NULL, `actualValue` VARCHAR(255), `measurementDate` VARCHAR(255), `status` VARCHAR(255) DEFAULT 'Pending', `ownerId` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "budget_allocations",
+      "tableName": "budget_allocations",
+      "sql": "CREATE TABLE `budget_allocations` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL UNIQUE REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `total` BIGINT DEFAULT 0, `spent` BIGINT DEFAULT 0, `monthlyBurn` BIGINT DEFAULT 0, `monthsRemaining` INTEGER DEFAULT 0, `categories` JSON DEFAULT '{}', `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "change_requests",
+      "tableName": "change_requests",
+      "sql": "CREATE TABLE `change_requests` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `description` TEXT, `impactAnalysis` TEXT, `status` VARCHAR(255) NOT NULL, `raisedDate` VARCHAR(255), `costImpact` BIGINT DEFAULT 0, `approvalChain` JSON DEFAULT '[]', `authorityLevelRequired` VARCHAR(255), `decisionDate` VARCHAR(255), `rationale` TEXT, `finalApproverId` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `reviewDueDate` VARCHAR(255), `proposedEndDate` VARCHAR(255), `linkedDelayReportId` UUID, `milestoneChanges` JSON NOT NULL DEFAULT '[]', `submittedById` VARCHAR(255), `reviewerId` VARCHAR(255), `reviewerRole` VARCHAR(255), `reviewHistory` JSON NOT NULL DEFAULT '[]', `holdReason` TEXT, `projectEndDateAtSubmission` VARCHAR(255))"
+    },
+    {
+      "type": "table",
+      "name": "chat_messages",
+      "tableName": "chat_messages",
+      "sql": "CREATE TABLE `chat_messages` (`id` VARCHAR(255) PRIMARY KEY, `sessionId` VARCHAR(255) NOT NULL REFERENCES `chat_sessions` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `sender` VARCHAR(255) NOT NULL, `text` TEXT, `timestamp` DATETIME, `toolLogs` JSON DEFAULT '[]', `attachment` JSON, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "chat_sessions",
+      "tableName": "chat_sessions",
+      "sql": "CREATE TABLE `chat_sessions` (`id` VARCHAR(255) PRIMARY KEY, `userId` VARCHAR(255) NOT NULL, `title` VARCHAR(255) NOT NULL, `lastActive` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "contracts",
+      "tableName": "contracts",
+      "sql": "CREATE TABLE `contracts` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `vendorId` VARCHAR(255) NOT NULL REFERENCES `vendors` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `value` BIGINT DEFAULT 0, `startDate` VARCHAR(255), `endDate` VARCHAR(255), `status` VARCHAR(255) DEFAULT 'Active', `renewalDeadline` VARCHAR(255), `actualSpend` BIGINT DEFAULT 0, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "daily_plan_items",
+      "tableName": "daily_plan_items",
+      "sql": "CREATE TABLE `daily_plan_items` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `userId` VARCHAR(255) NOT NULL REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `completed` TINYINT(1) DEFAULT 0, `priority` VARCHAR(255) DEFAULT 'Medium', `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `plannedDate` VARCHAR(255), `completedAt` DATETIME)"
+    },
+    {
+      "type": "table",
+      "name": "dependencies",
+      "tableName": "dependencies",
+      "sql": "CREATE TABLE `dependencies` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `fromTaskId` VARCHAR(255) NOT NULL REFERENCES `tasks` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `toTaskId` VARCHAR(255) NOT NULL REFERENCES `tasks` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `type` VARCHAR(255), `impact` VARCHAR(255), `status` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `ownerId` VARCHAR(255), `resolutionNote` TEXT, `resolvedAt` DATETIME)"
+    },
+    {
+      "type": "table",
+      "name": "document_versions",
+      "tableName": "document_versions",
+      "sql": "CREATE TABLE `document_versions` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `documentId` VARCHAR(255) NOT NULL REFERENCES `documents` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `version` INTEGER NOT NULL, `filePath` VARCHAR(255) NOT NULL, `uploadedBy` VARCHAR(255), `changeNote` TEXT, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "documents",
+      "tableName": "documents",
+      "sql": "CREATE TABLE `documents` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `name` VARCHAR(255) NOT NULL, `filePath` VARCHAR(255), `version` INTEGER DEFAULT 1, `status` VARCHAR(255) DEFAULT 'Draft', `uploadedBy` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "email_verifications",
+      "tableName": "email_verifications",
+      "sql": "CREATE TABLE `email_verifications` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `userId` VARCHAR(255) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `email` VARCHAR(255), `pendingData` JSON, `tokenHash` VARCHAR(255) NOT NULL, `expiresAt` DATETIME NOT NULL, `verifiedAt` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "escalations",
+      "tableName": "escalations",
+      "sql": "CREATE TABLE `escalations` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `detail` TEXT, `level` VARCHAR(255), `status` VARCHAR(255) NOT NULL, `raisedById` VARCHAR(255) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE, `assignedToId` VARCHAR(255) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE, `priority` VARCHAR(255), `raisedDate` VARCHAR(255), `dueDate` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `resolutionNote` TEXT, `resolvedAt` DATETIME, `taskId` VARCHAR(255))"
+    },
+    {
+      "type": "table",
+      "name": "expense_audit_logs",
+      "tableName": "expense_audit_logs",
+      "sql": "CREATE TABLE `expense_audit_logs` (`id` UUID PRIMARY KEY, `expenseClaimId` UUID NOT NULL REFERENCES `expense_claims` (`id`), `actorId` VARCHAR(255), `actorRole` VARCHAR(20) NOT NULL, `action` VARCHAR(40) NOT NULL, `previousStatus` VARCHAR(40), `newStatus` VARCHAR(40) NOT NULL, `comments` TEXT, `createdAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "expense_budgets",
+      "tableName": "expense_budgets",
+      "sql": "CREATE TABLE `expense_budgets` (`projectId` VARCHAR(255) PRIMARY KEY REFERENCES `projects` (`id`), `limitPaise` BIGINT, `postedPaise` BIGINT NOT NULL DEFAULT 0, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "expense_claims",
+      "tableName": "expense_claims",
+      "sql": "CREATE TABLE `expense_claims` (`id` UUID PRIMARY KEY, `claimNumber` VARCHAR(30) NOT NULL UNIQUE, `workspaceId` UUID NOT NULL, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`), `claimantId` VARCHAR(255) NOT NULL REFERENCES `users` (`id`), `claimantRole` VARCHAR(20) NOT NULL, `assignedManagerId` VARCHAR(255), `requiredApproverRole` VARCHAR(20), `finalApproverId` VARCHAR(255), `title` VARCHAR(200) NOT NULL, `category` VARCHAR(30) NOT NULL, `amountPaise` BIGINT NOT NULL, `currency` VARCHAR(3) NOT NULL DEFAULT 'INR', `spendDate` DATE NOT NULL, `merchantName` VARCHAR(200) NOT NULL, `isBillableToClient` TINYINT(1) NOT NULL DEFAULT 0, `descriptionNotes` TEXT, `justification` TEXT, `receiptId` UUID, `receiptHash` VARCHAR(64), `policyStatus` VARCHAR(40) NOT NULL DEFAULT 'PASS', `policyFlags` JSON NOT NULL DEFAULT '[]', `status` VARCHAR(40) NOT NULL DEFAULT 'DRAFT', `needsInfoTier` VARCHAR(20), `needsInfoById` VARCHAR(255), `managerVerifiedById` VARCHAR(255), `managerVerifiedAt` DATETIME, `rejectionOrQueryReason` TEXT, `version` INTEGER NOT NULL DEFAULT 0, `submittedAt` DATETIME, `approvedAt` DATETIME, `lastReminderAt` DATETIME, `escalatedAt` DATETIME, `budgetPostedAt` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "expense_counters",
+      "tableName": "expense_counters",
+      "sql": "CREATE TABLE `expense_counters` (`year` INTEGER PRIMARY KEY, `nextNumber` INTEGER NOT NULL DEFAULT 1)"
+    },
+    {
+      "type": "table",
+      "name": "expense_delegations",
+      "tableName": "expense_delegations",
+      "sql": "CREATE TABLE `expense_delegations` (`id` UUID PRIMARY KEY, `workspaceId` UUID NOT NULL, `executiveId` VARCHAR(255) NOT NULL, `delegateId` VARCHAR(255) NOT NULL, `startsAt` DATETIME NOT NULL, `endsAt` DATETIME NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "expense_policies",
+      "tableName": "expense_policies",
+      "sql": "CREATE TABLE `expense_policies` (`workspaceId` UUID PRIMARY KEY REFERENCES `workspaces` (`id`), `categoryCapsPaise` JSON NOT NULL DEFAULT '{\"FOOD\":150000,\"LODGING\":600000}', `receiptThresholdPaise` BIGINT NOT NULL DEFAULT 50000, `lateDays` INTEGER NOT NULL DEFAULT 60, `reminderHours` INTEGER NOT NULL DEFAULT 48, `escalationHours` INTEGER NOT NULL DEFAULT 96, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "expense_receipts",
+      "tableName": "expense_receipts",
+      "sql": "CREATE TABLE `expense_receipts` (`id` UUID PRIMARY KEY, `expenseClaimId` UUID NOT NULL REFERENCES `expense_claims` (`id`), `ownerId` VARCHAR(255) NOT NULL, `projectId` VARCHAR(255) NOT NULL, `originalName` VARCHAR(255) NOT NULL, `mimeType` VARCHAR(60) NOT NULL, `size` INTEGER NOT NULL, `sha256` VARCHAR(64) NOT NULL, `content` BLOB NOT NULL, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "issues",
+      "tableName": "issues",
+      "sql": "CREATE TABLE `issues` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `detail` TEXT, `status` VARCHAR(255) DEFAULT 'Open', `severity` VARCHAR(255) DEFAULT 'Medium', `raisedById` VARCHAR(255), `assignedToId` VARCHAR(255), `resolutionPlan` TEXT, `dateRaised` VARCHAR(255), `dateResolved` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `resolutionNote` TEXT)"
+    },
+    {
+      "type": "table",
+      "name": "knowledge_articles",
+      "tableName": "knowledge_articles",
+      "sql": "CREATE TABLE `knowledge_articles` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `title` VARCHAR(255) NOT NULL, `category` VARCHAR(255), `type` VARCHAR(255), `preview` TEXT, `content` TEXT, `author` VARCHAR(255), `tags` JSON DEFAULT '[]', `views` INTEGER DEFAULT 0, `createdDate` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `workspace_id` UUID)"
+    },
+    {
+      "type": "table",
+      "name": "login_transactions",
+      "tableName": "login_transactions",
+      "sql": "CREATE TABLE `login_transactions` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `state` VARCHAR(255) NOT NULL, `nonce` VARCHAR(255) NOT NULL, `code_verifier` VARCHAR(255) NOT NULL, `created_at` DATETIME, `expires_at` DATETIME NOT NULL, `used_at` DATETIME)"
+    },
+    {
+      "type": "table",
+      "name": "meetings",
+      "tableName": "meetings",
+      "sql": "CREATE TABLE `meetings` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `subject` VARCHAR(255) NOT NULL, `date` VARCHAR(255), `startTime` VARCHAR(255), `endTime` VARCHAR(255), `platform` VARCHAR(255), `organizer` VARCHAR(255), `attendees` JSON DEFAULT '[]', `description` TEXT, `link` VARCHAR(255), `synced` TINYINT(1) DEFAULT 0, `actionItems` JSON DEFAULT '[]', `meetingType` VARCHAR(255) DEFAULT 'Daily Standup', `agenda` TEXT, `decisionsMade` JSON DEFAULT '[]', `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `workspace_id` UUID, `createdById` VARCHAR(255))"
+    },
+    {
+      "type": "table",
+      "name": "milestones",
+      "tableName": "milestones",
+      "sql": "CREATE TABLE `milestones` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `dueDate` VARCHAR(255), `status` VARCHAR(255) NOT NULL, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `baselineDueDate` VARCHAR(255), `taskIds` JSON, `completionEvidence` TEXT, `completedAt` DATETIME, `phase` VARCHAR(30))"
+    },
+    {
+      "type": "table",
+      "name": "notifications",
+      "tableName": "notifications",
+      "sql": "CREATE TABLE `notifications` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `type` VARCHAR(255), `title` VARCHAR(255) NOT NULL, `message` TEXT, `projectId` VARCHAR(255), `taskId` VARCHAR(255), `timestamp` VARCHAR(255), `priority` VARCHAR(255), `read` TINYINT(1) DEFAULT 0, `readBy` JSON DEFAULT '[]', `recipientId` VARCHAR(255), `navigateTo` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `workspace_id` UUID, `dismissedBy` JSON, `senderId` VARCHAR(255), `senderName` VARCHAR(255))"
+    },
+    {
+      "type": "table",
+      "name": "org_leave",
+      "tableName": "org_leave",
+      "sql": "CREATE TABLE `org_leave` (`id` UUID PRIMARY KEY, `user_id` VARCHAR(255), `email_lower` VARCHAR(255) NOT NULL, `start_date` DATE NOT NULL, `end_date` DATE NOT NULL, `imported_at` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "org_leave_imports",
+      "tableName": "org_leave_imports",
+      "sql": "CREATE TABLE `org_leave_imports` (`id` UUID PRIMARY KEY, `imported_at` DATETIME NOT NULL, `row_count` INTEGER NOT NULL, `unmatched_count` INTEGER NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "password_reset_tokens",
+      "tableName": "password_reset_tokens",
+      "sql": "CREATE TABLE `password_reset_tokens` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `userId` VARCHAR(255) NOT NULL REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `tokenHash` VARCHAR(255) NOT NULL, `expiresAt` DATETIME NOT NULL, `usedAt` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "pmo_action_events",
+      "tableName": "pmo_action_events",
+      "sql": "CREATE TABLE `pmo_action_events` (`id` UUID PRIMARY KEY, `actionId` UUID NOT NULL REFERENCES `pmo_actions` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `userId` VARCHAR(255), `type` VARCHAR(255) NOT NULL, `note` TEXT NOT NULL, `occurredAt` DATETIME NOT NULL, `data` JSON DEFAULT '{}', `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "pmo_actions",
+      "tableName": "pmo_actions",
+      "sql": "CREATE TABLE `pmo_actions` (`id` UUID PRIMARY KEY, `workspace_id` UUID NOT NULL, `fingerprint` VARCHAR(255) NOT NULL UNIQUE, `projectId` VARCHAR(255) NOT NULL, `taskId` VARCHAR(255), `sourceType` VARCHAR(255) NOT NULL, `sourceId` VARCHAR(255) NOT NULL, `rule` VARCHAR(255) NOT NULL, `title` VARCHAR(255) NOT NULL, `severity` VARCHAR(255) DEFAULT 'Medium', `ownerId` VARCHAR(255), `nextAction` TEXT, `evidence` JSON DEFAULT '{}', `status` VARCHAR(255) DEFAULT 'Open', `generation` INTEGER DEFAULT 1, `firstDetectedAt` DATETIME NOT NULL, `lastDetectedAt` DATETIME, `nextFollowUpAt` DATETIME, `lastReminderAt` DATETIME, `reminderCount` INTEGER DEFAULT 0, `escalatedAt` DATETIME, `escalationId` VARCHAR(255), `resolvedAt` DATETIME, `resolutionNote` TEXT, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `escalationStage` INTEGER NOT NULL DEFAULT 0, `stageChangedAt` DATETIME)"
+    },
+    {
+      "type": "table",
+      "name": "pmo_policies",
+      "tableName": "pmo_policies",
+      "sql": "CREATE TABLE `pmo_policies` (`workspace_id` UUID PRIMARY KEY, `enabled` TINYINT(1) DEFAULT 1, `reminderHours` INTEGER DEFAULT 24, `escalationHours` INTEGER DEFAULT 48, `staleDays` INTEGER DEFAULT 3, `milestoneLeadDays` INTEGER DEFAULT 7, `autoEscalate` TINYINT(1) DEFAULT 1, `timezone` VARCHAR(255) DEFAULT 'Asia/Kolkata', `lastScannedAt` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "pmo_reports",
+      "tableName": "pmo_reports",
+      "sql": "CREATE TABLE `pmo_reports` (`id` VARCHAR(255) PRIMARY KEY, `workspace_id` UUID NOT NULL, `periodStart` VARCHAR(255) NOT NULL, `periodEnd` VARCHAR(255) NOT NULL, `generatedAt` DATETIME NOT NULL, `generatedBy` VARCHAR(255), `status` VARCHAR(255) DEFAULT 'Draft', `snapshot` JSON NOT NULL, `signedOffBy` VARCHAR(255), `signedOffAt` DATETIME, `reviewNote` TEXT, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "pmo_schema_migrations",
+      "tableName": "pmo_schema_migrations",
+      "sql": "CREATE TABLE pmo_schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "programs",
+      "tableName": "programs",
+      "sql": "CREATE TABLE `programs` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `name` VARCHAR(255) NOT NULL, `description` TEXT, `status` VARCHAR(255) DEFAULT 'Active', `ownerId` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `workspace_id` UUID)"
+    },
+    {
+      "type": "table",
+      "name": "project_reviews",
+      "tableName": "project_reviews",
+      "sql": "CREATE TABLE `project_reviews` (`id` UUID PRIMARY KEY, `workspace_id` UUID NOT NULL, `project_id` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE, `version` INTEGER NOT NULL, `completion_key` DATETIME, `status` VARCHAR(20) NOT NULL DEFAULT 'draft', `method_version` VARCHAR(30) NOT NULL, `inputs_hash` VARCHAR(64) NOT NULL, `coverage_grade` VARCHAR(20) NOT NULL, `coverage_value` FLOAT, `summary_lines` JSON NOT NULL DEFAULT '[]', `findings` JSON NOT NULL DEFAULT '[]', `data_notes` JSON NOT NULL DEFAULT '[]', `went_well` JSON NOT NULL DEFAULT '[]', `estimate_accuracy` JSON NOT NULL DEFAULT '[]', `pmo_comment` TEXT, `generated_at` DATETIME NOT NULL, `generated_by` VARCHAR(255), `published_by` VARCHAR(255), `published_at` DATETIME)"
+    },
+    {
+      "type": "table",
+      "name": "projects",
+      "tableName": "projects",
+      "sql": "CREATE TABLE `projects` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `name` VARCHAR(255) NOT NULL, `code` VARCHAR(255) NOT NULL UNIQUE, `description` TEXT, `status` VARCHAR(255) NOT NULL, `health` VARCHAR(255), `priority` VARCHAR(255), `progress` INTEGER DEFAULT 0, `budget` BIGINT DEFAULT 0, `spent` BIGINT DEFAULT 0, `startDate` VARCHAR(255), `endDate` VARCHAR(255), `managerId` VARCHAR(255), `pmoId` VARCHAR(255), `clientName` VARCHAR(255), `tags` JSON DEFAULT '[]', `teamIds` JSON DEFAULT '[]', `programId` VARCHAR(255) REFERENCES `programs` (`id`) ON DELETE SET NULL ON UPDATE CASCADE, `workspace_id` UUID REFERENCES `workspaces` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `baseline_end_date` DATE, `completed_at` DATETIME, `cancelled_at` DATETIME, `baselineStartDate` VARCHAR(255), `baselineEndDate` VARCHAR(255), `baselineCapturedAt` DATETIME)"
+    },
+    {
+      "type": "table",
+      "name": "recommendation_status_log",
+      "tableName": "recommendation_status_log",
+      "sql": "CREATE TABLE `recommendation_status_log` (`id` UUID PRIMARY KEY, `recommendation_id` UUID NOT NULL REFERENCES `review_recommendations` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE, `status` VARCHAR(12) NOT NULL, `owner_id` VARCHAR(255), `due_date` DATE, `note` VARCHAR(300), `changed_by` VARCHAR(255) NOT NULL, `changed_at` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "review_recommendations",
+      "tableName": "review_recommendations",
+      "sql": "CREATE TABLE `review_recommendations` (`id` UUID PRIMARY KEY, `review_id` UUID NOT NULL REFERENCES `project_reviews` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE, `finding_code` VARCHAR(30) NOT NULL, `category` VARCHAR(30) NOT NULL, `severity` VARCHAR(12) NOT NULL, `label` VARCHAR(12) NOT NULL, `text` TEXT NOT NULL, `evidence_count` INTEGER NOT NULL DEFAULT 0, `evidence_task_ids` JSON NOT NULL DEFAULT '[]', `suggested_owner_role` VARCHAR(12) NOT NULL, `applies_to` VARCHAR(20) NOT NULL, `removed_reason` VARCHAR(300))"
+    },
+    {
+      "type": "table",
+      "name": "risks",
+      "tableName": "risks",
+      "sql": "CREATE TABLE `risks` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `category` VARCHAR(255), `probability` FLOAT DEFAULT '0', `impact` FLOAT DEFAULT '0', `score` FLOAT DEFAULT '0', `status` VARCHAR(255) NOT NULL, `mitigation` TEXT, `ownerId` VARCHAR(255) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `reviewDate` VARCHAR(255), `resolutionNote` TEXT, `resolvedAt` DATETIME)"
+    },
+    {
+      "type": "table",
+      "name": "sessions",
+      "tableName": "sessions",
+      "sql": "CREATE TABLE `sessions` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `token_hash` VARCHAR(255) NOT NULL UNIQUE, `user_id` VARCHAR(255) NOT NULL REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `created_at` DATETIME, `last_seen_at` DATETIME, `expires_at` DATETIME NOT NULL, `revoked_at` DATETIME)"
+    },
+    {
+      "type": "table",
+      "name": "skills",
+      "tableName": "skills",
+      "sql": "CREATE TABLE `skills` (`id` UUID PRIMARY KEY, `name` VARCHAR(200) NOT NULL UNIQUE)"
+    },
+    {
+      "type": "table",
+      "name": "task_completion_history",
+      "tableName": "task_completion_history",
+      "sql": "CREATE TABLE `task_completion_history` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL, `title` VARCHAR(255) NOT NULL, `taskType` VARCHAR(255), `complexity` VARCHAR(255), `priority` VARCHAR(255), `assigneeId` VARCHAR(255), `estimatedHours` FLOAT DEFAULT '0', `loggedHours` FLOAT DEFAULT '0', `startedAt` VARCHAR(255), `completedAt` VARCHAR(255), `delayReason` TEXT, `reassignmentCount` INTEGER DEFAULT 0, `tags` JSON DEFAULT '[]', `status` VARCHAR(255) DEFAULT 'Completed', `progress` INTEGER DEFAULT 100, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "task_date_proposals",
+      "tableName": "task_date_proposals",
+      "sql": "CREATE TABLE `task_date_proposals` (`id` UUID PRIMARY KEY, `taskId` VARCHAR(255) NOT NULL, `projectId` VARCHAR(255) NOT NULL, `originalDate` DATE NOT NULL, `proposedDate` DATE NOT NULL, `reason` TEXT NOT NULL, `status` VARCHAR(20) NOT NULL DEFAULT 'Pending', `requestedBy` VARCHAR(255) NOT NULL, `reviewedBy` VARCHAR(255), `reviewNote` TEXT, `reviewedAt` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "task_delay_reports",
+      "tableName": "task_delay_reports",
+      "sql": "CREATE TABLE `task_delay_reports` (`id` UUID PRIMARY KEY, `workspace_id` UUID NOT NULL, `projectId` VARCHAR(255) NOT NULL, `taskId` VARCHAR(255) NOT NULL, `reporterId` VARCHAR(255) NOT NULL, `reasonCode` VARCHAR(40) NOT NULL, `description` TEXT NOT NULL, `originalDueDate` DATE NOT NULL, `proposedDate` DATE, `status` VARCHAR(30) NOT NULL DEFAULT 'Open', `managerNote` TEXT, `reviewedById` VARCHAR(255), `reviewedAt` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `discussion` JSON NOT NULL DEFAULT '[]', `changeRequestId` VARCHAR(255))"
+    },
+    {
+      "type": "table",
+      "name": "task_review_events",
+      "tableName": "task_review_events",
+      "sql": "CREATE TABLE `task_review_events` (`id` UUID PRIMARY KEY, `task_id` VARCHAR(255) NOT NULL, `project_id` VARCHAR(255) NOT NULL, `event_type` VARCHAR(20) NOT NULL, `from_status` VARCHAR(30), `to_status` VARCHAR(30), `blocked_cause` VARCHAR(20), `occurred_at` DATETIME NOT NULL, `reason` TEXT, `changed_by` VARCHAR(255))"
+    },
+    {
+      "type": "table",
+      "name": "task_skills",
+      "tableName": "task_skills",
+      "sql": "CREATE TABLE `task_skills` (`task_id` VARCHAR(255) NOT NULL, `skill_id` UUID NOT NULL, `is_primary` TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (`task_id`, `skill_id`))"
+    },
+    {
+      "type": "table",
+      "name": "task_suggestions",
+      "tableName": "task_suggestions",
+      "sql": "CREATE TABLE `task_suggestions` (`id` UUID PRIMARY KEY, `workspace_id` UUID NOT NULL, `requested_by` VARCHAR(255) NOT NULL, `shown_user_ids` JSON NOT NULL DEFAULT '[]', `top_user_id` VARCHAR(255), `top_estimate_hours` DECIMAL(8,2), `mode` VARCHAR(80) NOT NULL, `offline` TINYINT(1) NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "task_types",
+      "tableName": "task_types",
+      "sql": "CREATE TABLE `task_types` (`code` VARCHAR(80) PRIMARY KEY, `label` VARCHAR(160) NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1)"
+    },
+    {
+      "type": "table",
+      "name": "tasks",
+      "tableName": "tasks",
+      "sql": "CREATE TABLE `tasks` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `description` TEXT, `status` VARCHAR(255) NOT NULL, `priority` VARCHAR(255), `assigneeId` VARCHAR(255) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE, `deadline` VARCHAR(255), `progress` INTEGER DEFAULT 0, `estimatedHours` FLOAT DEFAULT '0', `loggedHours` FLOAT DEFAULT '0', `tags` JSON DEFAULT '[]', `dependsOn` JSON DEFAULT '[]', `complexity` VARCHAR(255), `taskType` VARCHAR(255), `startedAt` VARCHAR(255), `completedAt` VARCHAR(255), `delayReason` TEXT, `reassignmentCount` INTEGER DEFAULT 0, `lastActivityAt` VARCHAR(255), `lastUpdated` VARCHAR(255), `progressNotes` JSON DEFAULT '[]', `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `task_type` VARCHAR(80), `start_date` DATE, `due_date` DATE, `ai_estimate_hours` DECIMAL(8,2), `blocked_cause` VARCHAR(20), `approvalStatus` VARCHAR(255), `plannedStart` VARCHAR(255), `baselineStart` VARCHAR(255), `baselineDeadline` VARCHAR(255), `remainingHours` FLOAT, `plannedWorkDate` DATE)"
+    },
+    {
+      "type": "table",
+      "name": "time_entries",
+      "tableName": "time_entries",
+      "sql": "CREATE TABLE `time_entries` (`id` UUID PRIMARY KEY, `workspace_id` UUID NOT NULL, `task_id` VARCHAR(255) NOT NULL, `user_id` VARCHAR(255) NOT NULL, `entry_date` DATE NOT NULL, `hours` DECIMAL(5,2) NOT NULL, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "uploads",
+      "tableName": "uploads",
+      "sql": "CREATE TABLE `uploads` (`id` VARCHAR(255) PRIMARY KEY, `ownerId` VARCHAR(255) NOT NULL, `projectId` VARCHAR(255), `originalName` VARCHAR(255) NOT NULL, `mimeType` VARCHAR(255), `size` INTEGER, `content` BLOB, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "users",
+      "tableName": "users",
+      "sql": "CREATE TABLE `users` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `name` VARCHAR(255) NOT NULL, `email` VARCHAR(255) NOT NULL UNIQUE, `password_hash` VARCHAR(255) NOT NULL, `role` VARCHAR(255) NOT NULL, `avatar` VARCHAR(255), `workload` INTEGER DEFAULT 0, `department` VARCHAR(255), `skills` JSON DEFAULT '[]', `available` TINYINT(1) DEFAULT 1, `external_id` VARCHAR(255) UNIQUE, `external_provider` VARCHAR(255) DEFAULT 'microsoft', `avatar_url` TEXT, `job_title` VARCHAR(255), `last_login` DATETIME, `is_verified` TINYINT(1) DEFAULT 1, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending', access_requested_at DATETIME, last_sign_in_attempt_at DATETIME, decided_at DATETIME, decided_by VARCHAR(255), decision_reason VARCHAR(500), is_access_approver BOOLEAN NOT NULL DEFAULT 0, entra_oid VARCHAR(255), entra_tid VARCHAR(255), upn VARCHAR(255), requested_role VARCHAR(50), requested_at DATETIME, request_note VARCHAR(300), `weeklyCapacityHours` FLOAT, `unavailableDates` JSON, `notificationPreferences` JSON)"
+    },
+    {
+      "type": "table",
+      "name": "vendors",
+      "tableName": "vendors",
+      "sql": "CREATE TABLE `vendors` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `name` VARCHAR(255) NOT NULL, `service` VARCHAR(255), `activeResources` INTEGER DEFAULT 0, `slaScore` INTEGER DEFAULT 0, `deliveryHistory` TEXT, `riskScore` VARCHAR(255), `criticalDependency` TEXT, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `workspace_id` UUID)"
+    },
+    {
+      "type": "table",
+      "name": "workspace_access_requests",
+      "tableName": "workspace_access_requests",
+      "sql": "CREATE TABLE `workspace_access_requests` (`id` UUID PRIMARY KEY, `workspace_id` UUID NOT NULL REFERENCES `workspaces` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `user_id` VARCHAR(255) NOT NULL REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `status` VARCHAR(255) NOT NULL DEFAULT 'pending', `reason` TEXT, `reviewed_by` VARCHAR(255) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE, `reviewed_at` DATETIME, `rejection_reason` TEXT, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "workspace_activities",
+      "tableName": "workspace_activities",
+      "sql": "CREATE TABLE `workspace_activities` (`id` UUID PRIMARY KEY, `workspace_id` UUID NOT NULL REFERENCES `workspaces` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `user_id` VARCHAR(255) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `action` VARCHAR(255) NOT NULL, `metadata` JSON DEFAULT '{}', `created_at` DATETIME NOT NULL, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "workspace_invites",
+      "tableName": "workspace_invites",
+      "sql": "CREATE TABLE `workspace_invites` (`id` UUID PRIMARY KEY, `workspace_id` UUID NOT NULL REFERENCES `workspaces` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `email` VARCHAR(255) NOT NULL, `invited_by` VARCHAR(255) NOT NULL REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `token_hash` VARCHAR(255) NOT NULL, `status` TEXT DEFAULT 'pending', `expires_at` DATETIME NOT NULL, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "workspace_members",
+      "tableName": "workspace_members",
+      "sql": "CREATE TABLE `workspace_members` (`id` UUID PRIMARY KEY, `workspace_id` UUID NOT NULL REFERENCES `workspaces` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `user_id` VARCHAR(255) NOT NULL REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `status` VARCHAR(255) NOT NULL DEFAULT 'active', `joined_at` DATETIME NOT NULL, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, UNIQUE (`workspace_id`, `user_id`))"
+    },
+    {
+      "type": "table",
+      "name": "workspaces",
+      "tableName": "workspaces",
+      "sql": "CREATE TABLE `workspaces` (`id` UUID PRIMARY KEY, `name` VARCHAR(255) NOT NULL, `workspace_code` VARCHAR(255) NOT NULL UNIQUE, `description` TEXT, `created_by` VARCHAR(255) NOT NULL REFERENCES `users` (`id`) ON DELETE NO ACTION ON UPDATE CASCADE, `status` VARCHAR(255) NOT NULL DEFAULT 'active', `last_activity_at` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `timezone` VARCHAR(100) NOT NULL DEFAULT 'Asia/Kolkata')"
+    },
+    {
+      "type": "trigger",
+      "name": "expense_approval_guard_insert",
+      "tableName": "expense_claims",
+      "sql": "CREATE TRIGGER expense_approval_guard_insert\n        BEFORE INSERT ON expense_claims WHEN NEW.status IN ('APPROVED','PAID')\n        BEGIN\n          SELECT CASE WHEN NEW.finalApproverId IS NULL OR NEW.finalApproverId = NEW.claimantId\n            THEN RAISE(ABORT, 'Expense self-approval is prohibited') END;\n          SELECT CASE WHEN NEW.claimantRole = 'leadership' AND NOT EXISTS\n            (SELECT 1 FROM users WHERE id = NEW.finalApproverId AND lower(role) = 'leadership' AND status = 'active')\n            THEN RAISE(ABORT, 'Leadership expense requires a peer Leadership approver') END;\n          SELECT CASE WHEN NEW.claimantRole = 'pmo' AND NOT EXISTS\n            (SELECT 1 FROM users WHERE id = NEW.finalApproverId AND status = 'active' AND\n              ((lower(role) = 'manager' AND NEW.finalApproverId = NEW.assignedManagerId AND EXISTS\n                (SELECT 1 FROM projects p WHERE p.id = NEW.projectId AND p.managerId = NEW.finalApproverId))\n              OR lower(role) = 'leadership' OR (lower(role) = 'pmo' AND EXISTS\n                (SELECT 1 FROM expense_delegations d WHERE d.workspaceId = NEW.workspaceId\n                  AND d.delegateId = NEW.finalApproverId AND d.active = 1\n                  AND datetime(d.startsAt) <= datetime('now') AND datetime(d.endsAt) >= datetime('now')))))\n            THEN RAISE(ABORT, 'PMO expense requires the project manager or an authorized Leadership approver') END;\n          SELECT CASE WHEN NEW.claimantRole = 'manager' AND NOT EXISTS\n            (SELECT 1 FROM users WHERE id = NEW.finalApproverId AND status = 'active' AND\n              (lower(role) = 'leadership' OR (lower(role) = 'pmo' AND EXISTS\n                (SELECT 1 FROM expense_delegations d WHERE d.workspaceId = NEW.workspaceId\n                  AND d.delegateId = NEW.finalApproverId AND d.active = 1\n                  AND datetime(d.startsAt) <= datetime('now') AND datetime(d.endsAt) >= datetime('now')))))\n            THEN RAISE(ABORT, 'Manager expense requires Leadership or delegated PMO approval') END;\n        END"
+    },
+    {
+      "type": "trigger",
+      "name": "expense_approval_guard_update",
+      "tableName": "expense_claims",
+      "sql": "CREATE TRIGGER expense_approval_guard_update\n        BEFORE UPDATE ON expense_claims WHEN NEW.status IN ('APPROVED','PAID')\n        BEGIN\n          SELECT CASE WHEN NEW.finalApproverId IS NULL OR NEW.finalApproverId = NEW.claimantId\n            THEN RAISE(ABORT, 'Expense self-approval is prohibited') END;\n          SELECT CASE WHEN NEW.claimantRole = 'leadership' AND NOT EXISTS\n            (SELECT 1 FROM users WHERE id = NEW.finalApproverId AND lower(role) = 'leadership' AND status = 'active')\n            THEN RAISE(ABORT, 'Leadership expense requires a peer Leadership approver') END;\n          SELECT CASE WHEN NEW.claimantRole = 'pmo' AND NOT EXISTS\n            (SELECT 1 FROM users WHERE id = NEW.finalApproverId AND status = 'active' AND\n              ((lower(role) = 'manager' AND NEW.finalApproverId = NEW.assignedManagerId AND EXISTS\n                (SELECT 1 FROM projects p WHERE p.id = NEW.projectId AND p.managerId = NEW.finalApproverId))\n              OR lower(role) = 'leadership' OR (lower(role) = 'pmo' AND EXISTS\n                (SELECT 1 FROM expense_delegations d WHERE d.workspaceId = NEW.workspaceId\n                  AND d.delegateId = NEW.finalApproverId AND d.active = 1\n                  AND datetime(d.startsAt) <= datetime('now') AND datetime(d.endsAt) >= datetime('now')))))\n            THEN RAISE(ABORT, 'PMO expense requires the project manager or an authorized Leadership approver') END;\n          SELECT CASE WHEN NEW.claimantRole = 'manager' AND NOT EXISTS\n            (SELECT 1 FROM users WHERE id = NEW.finalApproverId AND status = 'active' AND\n              (lower(role) = 'leadership' OR (lower(role) = 'pmo' AND EXISTS\n                (SELECT 1 FROM expense_delegations d WHERE d.workspaceId = NEW.workspaceId\n                  AND d.delegateId = NEW.finalApproverId AND d.active = 1\n                  AND datetime(d.startsAt) <= datetime('now') AND datetime(d.endsAt) >= datetime('now')))))\n            THEN RAISE(ABORT, 'Manager expense requires Leadership or delegated PMO approval') END;\n        END"
+    },
+    {
+      "type": "trigger",
+      "name": "expense_audit_immutable_delete",
+      "tableName": "expense_audit_logs",
+      "sql": "CREATE TRIGGER expense_audit_immutable_delete\n      BEFORE DELETE ON expense_audit_logs BEGIN SELECT RAISE(ABORT, 'Expense audit events are immutable'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "expense_audit_immutable_update",
+      "tableName": "expense_audit_logs",
+      "sql": "CREATE TRIGGER expense_audit_immutable_update\n      BEFORE UPDATE ON expense_audit_logs BEGIN SELECT RAISE(ABORT, 'Expense audit events are immutable'); END"
+    }
+  ]
+}

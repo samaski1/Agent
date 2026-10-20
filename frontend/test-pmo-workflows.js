@@ -48,7 +48,7 @@ globalThis.fetch = async () => {
   throw new Error('Test gateway offline');
 };
 try {
-  const result = await callGeminiAgent('', [{ sender: 'user', text: 'Complete task t' }], state, failing);
+  const result = await callGeminiAgent([{ sender: 'user', text: 'Complete task t' }], state, failing);
   check(result.toolLogs?.[0]?.status === 'error', 'Agent execution logs retain a failed write');
   check(result.text.includes('Failed:') && !result.text.includes('successfully executed'), 'Gateway fallback reports failures honestly');
 } finally { globalThis.fetch = originalFetch; }
