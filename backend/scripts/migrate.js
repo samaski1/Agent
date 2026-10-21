@@ -18,6 +18,7 @@ const expenseManagerRoutingMigration = require('../migrations/20261021_expense_m
 const pmoDashboardMigration = require('../migrations/20261022_pmo_dashboard');
 const raidResolutionMigration = require('../migrations/20261023_raid_resolution');
 const changeControlReviewMigration = require('../migrations/20261024_change_control_review');
+const taskPlanTimesMigration = require('../migrations/20261025_task_plan_times');
 
 const BASE_VERSION = '20261006_pmo_cloud_preferences';
 
@@ -55,7 +56,7 @@ async function runUp() {
       accountApprovalMigration, roleRequestMigration, taskForecastMigration,
       masterDataSkillsMigration, masterDataCapabilitiesMigration, postProjectReviewMigration,
       dailyTaskPlanMigration, taskDelayReportsMigration, taskDateChangeControlMigration,
-      taskStatusReasonsMigration, expenseMigration, expenseManagerRoutingMigration, pmoDashboardMigration, raidResolutionMigration, changeControlReviewMigration
+      taskStatusReasonsMigration, expenseMigration, expenseManagerRoutingMigration, pmoDashboardMigration, raidResolutionMigration, changeControlReviewMigration, taskPlanTimesMigration
     ]) {
       const [applied] = await db.query('SELECT version FROM pmo_schema_migrations WHERE version = :version', { replacements: { version: migration.VERSION }, type: QueryTypes.SELECT });
       if (applied) continue;
@@ -183,11 +184,17 @@ async function runUp() {
       await changeControlReviewMigration.up(db, transaction);
       await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: changeControlReviewMigration.VERSION }, transaction });
     }
+    const appliedTaskPlanTimes = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskPlanTimesMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedTaskPlanTimes.length) {
+      await taskPlanTimesMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: taskPlanTimesMigration.VERSION }, transaction });
+    }
   });
 }
 
 async function runDown() {
   if (db.getDialect() !== 'postgres') {
+    await taskPlanTimesMigration.down(db);
     await changeControlReviewMigration.down(db);
     await raidResolutionMigration.down(db);
     await pmoDashboardMigration.down(db);
@@ -208,6 +215,11 @@ async function runDown() {
 
   await db.transaction(async transaction => {
     await db.query('SELECT pg_advisory_xact_lock(710062026)', { transaction });
+    const appliedTaskPlanTimes = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskPlanTimesMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedTaskPlanTimes.length) {
+      await taskPlanTimesMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskPlanTimesMigration.VERSION }, transaction });
+    }
     const appliedChangeControlReview = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: changeControlReviewMigration.VERSION }, type: QueryTypes.SELECT, transaction });
     if (appliedChangeControlReview.length) {
       await changeControlReviewMigration.down(db, transaction);

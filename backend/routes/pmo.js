@@ -3,13 +3,14 @@ const { Op } = require('sequelize');
 const { randomUUID } = require('crypto');
 const { verifyToken } = require('../middleware/auth');
 const { sequelize, PmoAction, PmoActionEvent, PmoPolicy, PmoReport, Project, Task, Milestone, User, WorkspaceMember, AuditLog } = require('../models/index');
-const { requireWorkspace, httpError } = require('../services/workspaceScope');
+const { requireWorkspace, httpError, normRole } = require('../services/workspaceScope');
 const { loadWorkspaceData, runWorkspaceCycle, createReport, event, serialized } = require('../services/pmoOperations');
 const { buildPlan } = require('../services/pmoPlanning');
 const { validDate, complete } = require('../services/pmoDates');
 const { transaction: withTransaction } = require('../services/transactions');
 const { stripFinancialFields } = require('../services/operationalSerialization');
 const { decorateRegister } = require('../services/raidRegister');
+const { notifyRecipients } = require('../services/notifyRecipients');
 
 const route = handler => async (req, res) => {
   try { await handler(req, res); }
@@ -106,16 +107,26 @@ for (const verb of ['respond', 'snooze']) {
 }
 
 router.get('/workspaces/:workspaceId/reports', route(async (req, res) => {
-  if (req.user.role === 'user') throw httpError(403, 'Leadership, Manager or PMO access required.');
-  res.json(await PmoReport.findAll({ where: { workspace_id: req.workspace.id }, order: [['generatedAt', 'DESC']], limit: 52 }));
+  if (!['pmo', 'manager', 'leadership'].includes(normRole(req.user.role))) throw httpError(403, 'Leadership, Manager or PMO access required.');
+  res.json(await PmoReport.findAll({
+    where: { workspace_id: req.workspace.id },
+    attributes: ['id', 'workspace_id', 'periodStart', 'periodEnd', 'generatedAt', 'generatedBy', 'status', 'signedOffBy', 'signedOffAt'],
+    order: [['generatedAt', 'DESC']], limit: 52
+  }));
+}));
+router.get('/workspaces/:workspaceId/reports/:reportId', route(async (req, res) => {
+  if (!['pmo', 'manager', 'leadership'].includes(normRole(req.user.role))) throw httpError(403, 'Leadership, Manager or PMO access required.');
+  const report = await PmoReport.findOne({ where: { id: req.params.reportId, workspace_id: req.workspace.id } });
+  if (!report) throw httpError(404, 'Report not found.');
+  res.json(report);
 }));
 router.post('/workspaces/:workspaceId/reports', route(async (req, res) => {
-  if (!['pmo', 'manager', 'leadership'].includes(req.user.role)) throw httpError(403, 'Reporting access required.');
+  if (!['pmo', 'manager'].includes(normRole(req.user.role))) throw httpError(403, 'A Manager or PMO must create a report.');
   await runWorkspaceCycle(req.workspace.id);
   res.status(201).json(await createReport(req.workspace.id, req.user.id));
 }));
 router.post('/workspaces/:workspaceId/reports/:reportId/sign-off', route(async (req, res) => {
-  if (!['pmo', 'manager', 'leadership'].includes(req.user.role)) throw httpError(403, 'Reporting approval access required.');
+  if (!['pmo', 'manager', 'leadership'].includes(normRole(req.user.role))) throw httpError(403, 'Reporting approval access required.');
   const reviewNote = note(req.body.note);
   const report = await serialized(() => sequelize.transaction(async transaction => {
     const record = await PmoReport.findOne({ where: { id: req.params.reportId, workspace_id: req.workspace.id }, transaction, lock: transaction.LOCK.UPDATE });
@@ -123,6 +134,10 @@ router.post('/workspaces/:workspaceId/reports/:reportId/sign-off', route(async (
     if (record.status === 'Approved') throw httpError(409, 'This report has already been signed off.');
     await record.update({ status: 'Approved', signedOffBy: req.user.id, signedOffAt: new Date(), reviewNote }, { transaction });
     await AuditLog.create({ id: 'audit_' + randomUUID(), timestamp: new Date().toISOString(), userId: req.user.id, actionType: 'PMO_REPORT_APPROVED', entity: 'PMO Report (' + record.id + ')', detail: reviewNote }, { transaction });
+    await notifyRecipients({ eventKey: `report:${record.id}:approved`, type: 'report', title: 'PMO report signed off',
+      message: `The ${record.periodStart} to ${record.periodEnd} status report was signed off by ${req.user.name}.`,
+      recipientIds: [record.generatedBy], workspaceId: req.workspace.id, sender: req.user,
+      navigateTo: '/reports', transaction });
     return record;
   }));
   res.json(report);

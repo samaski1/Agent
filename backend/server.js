@@ -1019,7 +1019,9 @@ async function bootstrap() {
   mountRoutes();
   setupStaticFrontend();
   startServer(PORT);
-  require('./services/pmoOperations').startAutomation();
+  // A secondary local instance may serve the same SQLite data while the
+  // primary instance owns scheduled PMO scans and backups.
+  if (process.env.PMO_AUTOMATION_ENABLED !== 'false') require('./services/pmoOperations').startAutomation();
 }
 
 if (require.main === module) bootstrap();

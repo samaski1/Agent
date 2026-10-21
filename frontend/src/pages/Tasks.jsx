@@ -6,17 +6,16 @@ import ImportKanbanModal from '../components/ImportKanbanModal';
 import TaskDetailModal from '../components/TaskDetailModal';
 import TaskDelayReportModal from '../components/TaskDelayReportModal';
 import TaskStatusReasonDialog from '../components/TaskStatusReasonDialog';
+import TaskKanbanBoard from '../components/TaskKanbanBoard';
 import { requiresStatusReason } from '../utils/taskStatus';
 import { api } from '../services/api';
 import { taskDueDate, taskDelayAction, taskDelayActionLabel } from '../utils/taskDelay';
 import { taskSourceOwner } from '../utils/taskSourceOwner';
+import { taskBoardColumns, taskBoardStage } from '../utils/taskBoardStage';
+import { isPendingTask, isOverdueTask, matchesTaskDateFilter, taskViewDefaults } from '../utils/taskDateFilter';
 import { pmoBoardAttention } from './pmoBoardAttention';
-import { Plus, AlertCircle, Search, X, Calendar, ListFilter, FileSpreadsheet } from 'lucide-react';
+import { Plus, Search, X, ListFilter, FileSpreadsheet } from 'lucide-react';
 import './TasksBoard.css';
-
-const kanbanDueFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
-const isPendingTask = task => task.status !== 'Completed' && task.approvalStatus !== 'Rejected';
-const isOverdueTask = (task, today) => isPendingTask(task) && !!taskDueDate(task) && taskDueDate(task) < today;
 
 export default function Tasks() {
   const { state, dispatch } = useApp();
@@ -35,26 +34,32 @@ export default function Tasks() {
   const [selectedAssignee, setSelectedAssignee] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(() => new URLSearchParams(window.location.search).get('filter') || 'pending');
-  const defaultScope = String(currentUser?.role || '').toLowerCase() === 'pmo' ? 'team' : 'mine';
+  const { view: defaultView, scope: defaultScope, date: defaultDate } = taskViewDefaults(currentUser?.role);
+  const [selectedDate, setSelectedDate] = useState(() => new URLSearchParams(window.location.search).get('filter') || defaultDate);
   const [selectedScope, setSelectedScope] = useState(() => new URLSearchParams(window.location.search).get('scope') || defaultScope);
   const [page, setPage] = useState(1);
   const [reportTask, setReportTask] = useState(null);
   const [statusChange, setStatusChange] = useState(null);
   const [activeReports, setActiveReports] = useState([]);
-  const [view, setView] = useState(() => String(currentUser?.role || '').toLowerCase() === 'pmo' ? 'board' : 'list');
+  const [view, setView] = useState(defaultView);
+  const [movedTask, setMovedTask] = useState(null);
+  const [boardError, setBoardError] = useState('');
   const [attentionQueueOpen, setAttentionQueueOpen] = useState(false);
-  const [dragOverCol, setDragOverCol] = useState(null);
   
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const activeTaskId = queryParams.get('taskId');
   const detailModalOpen = !!activeTaskId;
 
-  const columns = ['Backlog', 'To Do', 'In Progress', 'Review', 'Blocked', 'Paused', 'On Hold', 'Completed'];
   const canViewTeam = ['manager', 'pmo', 'leadership'].includes(String(currentUser?.role || '').toLowerCase());
   const isPMO = String(currentUser?.role || '').toLowerCase() === 'pmo';
   const effectiveScope = canViewTeam && selectedScope === 'team' ? 'team' : 'mine';
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('scope')) setSelectedScope(defaultScope);
+    if (!params.has('filter')) setSelectedDate(defaultDate);
+    setPage(1);
+  }, [currentUser?.id, defaultScope, defaultDate]);
   const activeReportByTask = useMemo(() => new Map(activeReports.map(report => [report.taskId, report])), [activeReports]);
   useEffect(() => {
     if (!state.activeWorkspaceId || !currentUser?.id) { setActiveReports([]); return; }
@@ -109,66 +114,34 @@ export default function Tasks() {
     return blockers;
   }, [state.dependencies, taskById]);
 
-  // Handle HTML5 Drag and Drop
-  const handleDragStart = (e, taskId) => {
-    e.dataTransfer.setData('text/plain', taskId);
-  };
-
-  const handleDragOver = (e, col) => {
-    e.preventDefault();
-    if (dragOverCol !== col) {
-      setDragOverCol(col);
-    }
-  };
-
-  const handleDragLeave = (e, col) => {
-    if (dragOverCol === col) {
-      setDragOverCol(null);
-    }
-  };
-
-  const handleDrop = (e, targetStatus) => {
-    e.preventDefault();
-    setDragOverCol(null);
+  const handleMoveTask = async (taskId, targetStatus) => {
     if (String(currentUser?.role || '').toLowerCase() === 'leadership') return;
-    const taskId = e.dataTransfer.getData('text/plain');
-    if (!taskId) return;
 
     const task = tasks.find(t => t.id === taskId);
-    if (task && task.status !== targetStatus) {
+    if (task && taskBoardStage(task) !== targetStatus) {
       if (targetStatus === 'On Hold' && !['manager', 'pmo'].includes(String(currentUser?.role || '').toLowerCase())) return;
       if (task.status === 'On Hold' && !['manager', 'pmo'].includes(String(currentUser?.role || '').toLowerCase())) return;
       if (requiresStatusReason(targetStatus)) { setStatusChange({ task, status: targetStatus }); return; }
-      dispatch({
+      setBoardError('');
+      const result = await dispatch({
         type: 'UPDATE_TASK_STATUS',
         payload: { id: taskId, status: targetStatus }
       });
-
-
+      if (!result.success) { setBoardError(result.error || 'Could not move this task.'); return; }
+      const nextFilter = matchesTaskDateFilter({ ...task, status: targetStatus }, selectedDate, today, blockerByTask) ? selectedDate : 'all';
+      if (nextFilter !== selectedDate) setSelectedDate(nextFilter);
+      setMovedTask({ id: taskId, status: targetStatus, filter: nextFilter });
     }
   };
 
   // Filter Tasks
   const filteredTasks = useMemo(() => {
-    const dateAfter = days => { const date = new Date(`${today}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); };
-    const tomorrow = dateAfter(1);
-    const dayAfterTomorrow = dateAfter(2);
     const search = searchQuery.toLowerCase();
     return tasks.filter(t => {
     const project = projectById.get(t.projectId);
     if (state.activeWorkspaceId && project?.workspace_id !== state.activeWorkspaceId) return false;
     if (effectiveScope === 'mine' && t.assigneeId !== currentUser?.id) return false;
-    const due = taskDueDate(t);
-    const planned = t.plannedWorkDate;
-    const matchesDate = selectedDate === 'all' ||
-      (selectedDate === 'today' && isPendingTask(t) && (due === today || planned === today)) ||
-      (selectedDate === 'tomorrow' && isPendingTask(t) && (due === tomorrow || planned === tomorrow)) ||
-      (selectedDate === 'nextTwoDays' && isPendingTask(t) && ([tomorrow, dayAfterTomorrow].includes(due) || [tomorrow, dayAfterTomorrow].includes(planned))) ||
-      (selectedDate === 'dueSoon' && isPendingTask(t) && due && due >= today && due <= dayAfterTomorrow) ||
-      (selectedDate === 'overdue' && isOverdueTask(t, today)) ||
-      (selectedDate === 'blocked' && isPendingTask(t) && (['Blocked', 'Paused', 'On Hold'].includes(t.status) || blockerByTask.has(t.id))) ||
-      (selectedDate === 'upcoming' && isPendingTask(t) && due > dayAfterTomorrow) ||
-      (selectedDate === 'pending' && isPendingTask(t));
+    const matchesDate = matchesTaskDateFilter(t, selectedDate, today, blockerByTask);
     const matchesProj = selectedProject === 'All' || t.projectId === selectedProject;
     const matchesPrio = selectedPriority === 'All' || t.priority === selectedPriority;
     const matchesUser = selectedAssignee === 'All' || (selectedAssignee === 'Unassigned' ? !t.assigneeId : t.assigneeId === selectedAssignee);
@@ -182,6 +155,14 @@ export default function Tasks() {
   const pageCount = Math.max(1, Math.ceil(filteredTasks.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const pagedTasks = filteredTasks.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  useEffect(() => {
+    if (!movedTask || selectedDate !== movedTask.filter) return;
+    const updatedTask = tasks.find(task => task.id === movedTask.id);
+    if (updatedTask?.status !== movedTask.status) return;
+    const index = filteredTasks.findIndex(task => task.id === movedTask.id);
+    if (index >= 0) setPage(Math.floor(index / pageSize) + 1);
+    setMovedTask(null);
+  }, [movedTask, selectedDate, tasks, filteredTasks, pageSize]);
   const attention = useMemo(() => pmoBoardAttention(tasks, today, {
     projectId: selectedProject,
     assigneeId: effectiveScope === 'mine' ? currentUser?.id ?? '' : null,
@@ -250,7 +231,12 @@ export default function Tasks() {
           <button type="button" className="btn btn-ghost" aria-expanded={filterOpen} onClick={() => setFilterOpen(value => !value)}><ListFilter size={15} /> Filters</button>
           <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{filteredTasks.length} tasks · {effectiveScope === 'mine' ? 'My tasks' : 'Team'} · {selectedAssignee === 'Unassigned' ? 'Unassigned' : selectedDate}</span>
         </div>
-        <button type="button" className="btn btn-ghost" onClick={() => setView(value => value === 'list' ? 'board' : 'list')}>{view === 'list' ? 'Board view' : 'List view'}</button>
+        <button type="button" className="btn btn-ghost" onClick={() => {
+          const nextView = view === 'list' ? 'board' : 'list';
+          if (nextView === 'board' && selectedDate === 'pending') setSelectedDate('all');
+          setView(nextView);
+          setPage(1);
+        }}>{view === 'list' ? 'Board view' : 'List view'}</button>
       </div>
       {filterOpen && <div style={{
         display: 'flex',
@@ -374,15 +360,15 @@ export default function Tasks() {
             </select>
           </div>
 
-          {(selectedProject !== 'All' || selectedPriority !== 'All' || selectedAssignee !== 'All' || searchQuery || selectedDate !== 'pending' || selectedScope !== 'mine') && (
+          {(selectedProject !== 'All' || selectedPriority !== 'All' || selectedAssignee !== 'All' || searchQuery || selectedDate !== (view === 'board' ? 'all' : defaultDate) || selectedScope !== defaultScope) && (
             <button
               onClick={() => {
                 setSelectedProject('All');
                 setSelectedPriority('All');
                 setSelectedAssignee('All');
                 setSearchQuery('');
-                setSelectedDate('pending');
-                setSelectedScope('mine');
+                setSelectedDate(view === 'board' ? 'all' : defaultDate);
+                setSelectedScope(defaultScope);
                 setPage(1);
               }}
               style={{
@@ -467,79 +453,20 @@ export default function Tasks() {
         {!pagedTasks.length && <p style={{ padding: 18, color: 'var(--text-muted)' }}>No tasks match these filters.</p>}
       </div>}
 
-      {view === 'board' && <div className="kanban-board" role="region" aria-label="Task Kanban board" tabIndex={0}>
-        {columns.map(col => {
-          const colTasks = pagedTasks.filter(t => t.status === col);
-          const isTarget = dragOverCol === col;
-          return (
-            <div 
-              key={col} 
-              className={`kanban-column ${isTarget ? 'kanban-column-drop-target' : ''}`}
-              data-status={col}
-              onDragOver={(e) => handleDragOver(e, col)}
-              onDragLeave={(e) => handleDragLeave(e, col)}
-              onDrop={(e) => handleDrop(e, col)}
-            >
-              <div className="kanban-column-header">
-                <span className="kanban-column-title">
-                  <span className="kanban-column-dot" aria-hidden="true" />
-                  {col}
-                </span>
-                <span className="kanban-column-count">{colTasks.length}</span>
-              </div>
-
-              <div className="kanban-cards">
-                {colTasks.length === 0 && <div className="kanban-empty-state">
-                  <span>No tasks</span>
-                </div>}
-
-                {colTasks.map(task => {
-                  const proj = projectById.get(task.projectId);
-                  const user = userById.get(task.assigneeId);
-                  const sourceOwner = !user ? taskSourceOwner(task) : '';
-                  const overdue = isOverdue(task);
-                  const due = taskDue(task);
-                  const blockers = blockerByTask.get(task.id) || [];
-                  
-                  return (
-                    <div 
-                      key={task.id} 
-                      className="kanban-card"
-                      role="button"
-                      tabIndex={0}
-                      draggable={String(currentUser?.role || '').toLowerCase() !== 'leadership' && (task.status !== 'On Hold' || ['manager', 'pmo'].includes(String(currentUser?.role || '').toLowerCase()))}
-                      onDragStart={(e) => handleDragStart(e, task.id)}
-                      onClick={() => handleOpenDetail(task.id)}
-                      onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); handleOpenDetail(task.id); } }}
-                    >
-                      <div className="kanban-card-top">
-                        <span className="kanban-card-project" title={proj?.name || 'No project'}>{proj?.code || 'NO PROJECT'}</span>
-                        <span className="kanban-card-priority" data-priority={task.priority || 'Low'}>{task.priority || 'Low'}</span>
-                      </div>
-
-                      <div className="kanban-card-title">{task.title}</div>
-                      {blockers.length > 0 && <div className="kanban-card-blocker" title={`Blocked by ${blockers.map(item => item.title).join(', ')}`}><AlertCircle size={13} aria-hidden="true" /><span>Waiting on {blockers[0].title}{blockers.length > 1 ? ` (+${blockers.length - 1})` : ''}</span></div>}
-
-                      <div className="kanban-card-footer">
-                        <div className="kanban-card-owner" title={sourceOwner ? `Workbook Activity Owner: ${sourceOwner}. This task is not assigned to a workspace member.` : user?.name || 'Unassigned'}>
-                          <span className="kanban-card-owner-avatar">{user?.avatar || user?.name?.[0]?.toUpperCase() || sourceOwner?.[0]?.toUpperCase() || '?'}</span>
-                          <span>{sourceOwner ? `${sourceOwner} (source)` : user?.name || 'Unassigned'}</span>
-                        </div>
-                        <span className={`kanban-card-due ${overdue ? 'is-overdue' : ''}`} title={due ? `${overdue ? 'Overdue' : 'Due'} · ${due}` : 'No due date'} aria-label={due ? `${overdue ? 'Overdue' : 'Due'} ${due}` : 'No due date'}>
-                          {overdue ? <AlertCircle size={13} aria-hidden="true" /> : <Calendar size={13} aria-hidden="true" />}
-                          {due ? kanbanDueFormatter.format(new Date(`${due}T12:00:00Z`)) : 'No date'}
-                        </span>
-                      </div>
-                      {delayActionFor(task) && <button type="button" className="kanban-card-action" onClick={event => { event.stopPropagation(); setReportTask(task); }}>{taskDelayActionLabel[delayActionFor(task)]}</button>}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>}
-
+      {boardError && <div role="alert" style={{ color: 'var(--danger)', fontSize: 12 }}>{boardError}</div>}
+      {view === 'board' && <TaskKanbanBoard
+        columns={taskBoardColumns}
+        tasks={pagedTasks}
+        projects={projectById}
+        users={userById}
+        blockerByTask={blockerByTask}
+        canDragTask={task => String(currentUser?.role || '').toLowerCase() !== 'leadership' && (task.status !== 'On Hold' || ['manager', 'pmo'].includes(String(currentUser?.role || '').toLowerCase()))}
+        isOverdue={isOverdue}
+        delayActionFor={delayActionFor}
+        onOpenTask={handleOpenDetail}
+        onDelayReport={setReportTask}
+        onMoveTask={handleMoveTask}
+      />}
       <TaskStatusReasonDialog
         task={statusChange?.task}
         status={statusChange?.status}

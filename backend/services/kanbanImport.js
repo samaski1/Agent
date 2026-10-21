@@ -13,7 +13,9 @@ const aliases = {
   owner: ['activity owner', 'assignee', 'assigned to', 'owner', 'resource'],
   team: ['team responsible', 'team'],
   start: ['revise planned start date', 'revised planned start date', 'planned start date', 'start date'],
+  startTime: ['start time ist', 'planned start time ist', 'start time', 'planned start time'],
   due: ['end date', 'due date', 'deadline', 'planned end date', 'target date'],
+  endTime: ['end time ist', 'planned end time ist', 'end time', 'planned end time'],
   actualEnd: ['actual end date', 'actual completion date', 'completed date'],
   hours: ['duration (hrs) 12 hrs shift', 'duration (hrs)', 'estimated hours', 'estimate hours', 'hours'],
   status: ['status', 'task status'],
@@ -58,6 +60,22 @@ function dateValue(value, { date1904 = false, dateOrder = null } = {}) {
 function validDate(value) {
   const date = new Date(value + 'T00:00:00Z');
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+function timeValue(value) {
+  if (value == null || value === '') return null;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || value < 0 || value >= 1) return null;
+    const minutes = Math.round(value * 1440);
+    if (minutes >= 1440) return null;
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  }
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i.exec(clean(value));
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (minute > 59 || (match[3] ? hour < 1 || hour > 12 : hour > 23)) return null;
+  if (match[3]) hour = hour % 12 + (match[3].toUpperCase() === 'PM' ? 12 : 0);
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 function mapStatus(value) {
   const s = key(value);
@@ -127,6 +145,7 @@ function parseWorkbook(buffer, filename, users = [], existing = [], options = {}
     if (headerIndex < 0) { warnings.push(`Skipped ${sheetName}: no task or activity column.`); continue; }
     const headers = grid[headerIndex];
     const cols = Object.fromEntries(Object.keys(aliases).map(name => [name, column(headers, name)]));
+    const plannedTimeZone = [cols.startTime, cols.endTime].some(index => index >= 0 && /\bIST\b/i.test(String(headers[index]))) ? 'Asia/Kolkata' : null;
     let context = {};
     let compactRowNumber = grid.slice(0, headerIndex + 1).filter(cells => cells.some(value => clean(value))).length;
     for (let index = headerIndex + 1; index < grid.length; index++) {
@@ -142,7 +161,9 @@ function parseWorkbook(buffer, filename, users = [], existing = [], options = {}
       const ownerText = clean(get('owner'));
       const matched = users.filter(user => user.status === 'active' && key(user.name) === key(ownerText));
       const start = dateValue(get('start'), dateOptions);
+      const startTime = timeValue(get('startTime'));
       const due = dateValue(get('due'), dateOptions);
+      const endTime = timeValue(get('endTime'));
       const actualEnd = dateValue(get('actualEnd'), dateOptions);
       const actualStart = dateValue(get('actualStart'), dateOptions);
       const rawStatus = clean(get('status'));
@@ -167,6 +188,11 @@ function parseWorkbook(buffer, filename, users = [], existing = [], options = {}
       };
       dateIssue('start', get('start'), start);
       dateIssue('deadline', get('due'), due);
+      if (get('startTime') !== '' && !startTime) issues.push('Invalid start time');
+      if (get('endTime') !== '' && !endTime) issues.push('Invalid end time');
+      if (startTime && !start) issues.push('Start time requires a start date');
+      if (endTime && !due) issues.push('End time requires an end date');
+      if (start && due && start === due && startTime && endTime && endTime <= startTime) issues.push('End time must be after start time');
       dateIssue('actual end', get('actualEnd'), actualEnd);
       dateIssue('actual start', get('actualStart'), actualStart);
       if (start && due && due < start) issues.push('Deadline precedes start date');
@@ -186,9 +212,9 @@ function parseWorkbook(buffer, filename, users = [], existing = [], options = {}
         phase: context.phase || null, module: context.module || null, dataObject: context.object || null,
         ownerText, assigneeId: matched.length === 1 ? matched[0].id : null,
         status: status || rawStatus || 'To Do',
-        priority: mapPriority(get('priority')), plannedStart: start, deadline: due, actualStart, actualEnd,
+        priority: mapPriority(get('priority')), plannedStart: start, plannedStartTime: startTime, deadline: due, plannedEndTime: endTime, plannedTimeZone, actualStart, actualEnd,
         estimatedHours: hours, actualHours, predecessorText: clean(get('predecessor')), reason: note,
-        duplicate, needsCompletionDate, invalid: issues.some(issue => /^(Invalid|Ambiguous .* date|Deadline precedes|Hours must|Unknown |Blocked, paused)/.test(issue)), issues });
+        duplicate, needsCompletionDate, invalid: issues.some(issue => /^(Invalid|Ambiguous .* date|Deadline precedes|End time must|Start time requires|End time requires|Hours must|Unknown |Blocked, paused)/.test(issue)), issues });
     }
   }
   if (rows.length > 1000) throw Object.assign(new Error('Workbook exceeds the 1,000-task import limit.'), { status: 400 });
@@ -199,4 +225,4 @@ function parseWorkbook(buffer, filename, users = [], existing = [], options = {}
   }
   return { filename, digest, rows, warnings };
 }
-module.exports = { parseWorkbook, dateValue, mapStatus, sameTask, predecessor };
+module.exports = { parseWorkbook, dateValue, timeValue, mapStatus, sameTask, predecessor };

@@ -27,6 +27,7 @@
     "test:nvidia-ai": "node test-nvidia-ai.js",
     "test:kanban-import": "node test-kanban-import.js",
     "test:security": "node test-security.js",
+    "test:notifications": "node test-notification-events.js && node test-notification-workflows.js && node test-notification-routes.js && node test-notification-stream.js",
     "test:preview-auth": "node test-preview-auth.js",
     "test:microsoft-config": "node test-microsoft-config.js",
     "auth:check": "node scripts/check-microsoft-config.js",

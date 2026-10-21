@@ -21,9 +21,7 @@ router.use(verifyToken, async (req, res, next) => {
 router.get('/', async (req, res) => {
   try {
     const records = await Notification.findAll({ where: req.notificationWhere, order: [['createdAt','DESC']] });
-    const prefs = req.user.notificationPreferences || {};
-    const preferenceForType = { escalation: 'escalations', risk: 'escalations', daily_plan: 'dailyPlan', deadline: 'overdue', overdue: 'overdue', change_request: 'ccb', ccb: 'ccb' };
-    res.json(records.filter(record => !(record.dismissedBy || []).includes(req.user.id) && prefs[preferenceForType[record.type]] !== false).map(record => serialize(record, req.user.id)));
+    res.json(records.filter(record => !(record.dismissedBy || []).includes(req.user.id)).map(record => serialize(record, req.user.id)));
   } catch { res.status(500).json({ error: 'Unable to load notifications.' }); }
 });
 router.post('/', requireRole('Manager','PMO'), async (req, res) => {

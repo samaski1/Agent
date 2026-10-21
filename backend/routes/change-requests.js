@@ -6,6 +6,7 @@ const { ChangeRequest, Project, BudgetAllocation, Task, TaskDelayReport, Milesto
 const { verifyToken } = require('../middleware/auth');
 const { domainScope, httpError } = require('../services/workspaceScope');
 const { validDate, dateKey, addDays } = require('../services/pmoDates');
+const { notifyRecipients } = require('../services/notifyRecipients');
 
 router.use(verifyToken, domainScope('ChangeRequest'));
 const handle = fn => async (req, res) => {
@@ -45,12 +46,23 @@ async function audit(req, id, type, detail, transaction) {
     actionType: type, entity: 'ChangeRequest (' + id + ')', detail, ipAddress: req.ip }, { transaction });
 }
 async function notify(transaction, project, recipientId, sender, title, message, changeRequestId) {
-  if (!recipientId || recipientId === sender.id) return;
-  await Notification.create({ id: 'notif_' + randomUUID(), type: 'change_request', title, message,
-    workspace_id: project.workspace_id, projectId: project.id, recipientId, senderId: sender.id,
-    senderName: sender.name, timestamp: new Date().toISOString(), priority: 'High',
+  await notifyRecipients({ type: 'change_request', title, message, recipientIds: [recipientId], sender,
+    workspaceId: project.workspace_id, projectId: project.id, priority: 'High', transaction,
     navigateTo: '/governance?workspaceId=' + encodeURIComponent(project.workspace_id) +
-      (changeRequestId ? '&changeRequestId=' + encodeURIComponent(changeRequestId) : '') }, { transaction });
+      (changeRequestId ? '&changeRequestId=' + encodeURIComponent(changeRequestId) : '') });
+}
+async function legacyRequester(cr, project, transaction) {
+  if (cr.submittedById) return cr.submittedById;
+  const submitted = (Array.isArray(cr.reviewHistory) ? cr.reviewHistory : []).find(entry => entry.type === 'submitted' && entry.byId)?.byId;
+  const auditEntry = submitted ? null : await AuditLog.findOne({ where: {
+    entity: `ChangeRequest (${cr.id})`, actionType: 'ADD_CHANGE_REQUEST'
+  }, transaction });
+  const candidate = submitted || auditEntry?.userId;
+  if (!candidate) return null;
+  const member = await WorkspaceMember.findOne({ where: { workspace_id: project.workspace_id, user_id: candidate, status: 'active' }, transaction });
+  if (!member) return null;
+  await cr.update({ submittedById: candidate }, { transaction });
+  return candidate;
 }
 async function eligibleReviewers(project, transaction) {
   const memberships = await WorkspaceMember.findAll({ where: { workspace_id: project.workspace_id, status: 'active' }, attributes: ['user_id'], transaction });
@@ -149,10 +161,12 @@ router.put('/:id', handle(async (req, res) => {
     if (!cr) throw httpError(404, 'Change request not found.');
     if (!['Pending Review', 'On Hold'].includes(cr.status)) throw httpError(409, 'Decided change requests are immutable.');
     if (cr.linkedDelayReportId) throw httpError(409, 'This date proposal is managed by its linked delay report.');
-    if (cr.submittedById && cr.submittedById !== req.user.id) throw httpError(403, 'Only the requester can edit this proposal.');
     const previousChain = Array.isArray(cr.approvalChain) ? cr.approvalChain : [];
     if (previousChain.some(stage => stage.status === 'Approved' || stage.approved)) throw httpError(409, 'A reviewed request cannot be edited. Submit a new change.');
     const project = await Project.findByPk(cr.projectId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!project) throw httpError(404, 'Project no longer exists.');
+    await legacyRequester(cr, project, transaction);
+    if (cr.submittedById && cr.submittedById !== req.user.id) throw httpError(403, 'Only the requester can edit this proposal.');
     const today = await workspaceToday(project, transaction);
     const fields = validate({ ...cr.toJSON(), ...req.body }, today);
     if (fields.proposedEndDate && project.startDate && fields.proposedEndDate < project.startDate) throw httpError(400, 'The proposed project end date cannot precede its start date.');
@@ -179,6 +193,7 @@ router.post('/:id/reassign', handle(async (req, res) => {
     if (!['Pending Review', 'On Hold'].includes(cr.status)) throw httpError(409, 'Decided requests cannot be reassigned.');
     const project = await Project.findByPk(cr.projectId, { transaction });
     if (!project) throw httpError(404, 'Project no longer exists.');
+    await legacyRequester(cr, project, transaction);
     if (role(req.user) === 'manager' && req.user.id !== project.managerId) throw httpError(403, 'Only the project manager or a PMO can restore its review route.');
     const reviewers = await eligibleReviewers(project, transaction);
     const chain = Array.isArray(cr.approvalChain) ? [...cr.approvalChain] : [];
@@ -221,6 +236,7 @@ async function decide(req, res, decision) {
     if (['Approved', 'Rejected'].includes(cr.status)) throw httpError(409, 'This change request has already been decided.');
     const project = await Project.findByPk(cr.projectId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!project) throw httpError(404, 'Project no longer exists.');
+    await legacyRequester(cr, project, transaction);
     const reviewers = await eligibleReviewers(project, transaction);
     const today = await workspaceToday(project, transaction);
     const legacy = !cr.reviewerId;

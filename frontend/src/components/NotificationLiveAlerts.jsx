@@ -7,6 +7,7 @@ import '../pages/Notifications.css';
 
 const MAX_AGE_MS = 120000;
 const EMPTY_NOTIFICATIONS = [];
+const EMPTY_PREFERENCES = {};
 
 export default function NotificationLiveAlerts() {
   const { state, dispatch } = useApp();
@@ -16,6 +17,7 @@ export default function NotificationLiveAlerts() {
   const timers = useRef(new Map());
   const userId = state.currentUser?.id;
   const notifications = state.notifications || EMPTY_NOTIFICATIONS;
+  const preferences = state.currentUser?.notificationPreferences || EMPTY_PREFERENCES;
 
   useEffect(() => {
     if (!userId) return;
@@ -27,6 +29,8 @@ export default function NotificationLiveAlerts() {
     }
     const incoming = notifications.filter(item => {
       if (known.current.ids.has(item.id) || item.read || item.senderId === userId) return false;
+      const preference = ({ escalation: 'escalations', risk: 'escalations', issue: 'escalations', assumption: 'escalations', dependency: 'escalations', daily_plan: 'dailyPlan', deadline: 'overdue', overdue: 'overdue', change_request: 'ccb' })[item.type];
+      if (preference && preferences[preference] === false) return false;
       const created = notificationInstant(item)?.getTime();
       return created != null && Date.now() - created >= 0 && Date.now() - created <= MAX_AGE_MS;
     });
@@ -42,7 +46,7 @@ export default function NotificationLiveAlerts() {
       }, 7000);
       timers.current.set(item.id, timer);
     }
-  }, [notifications, userId]);
+  }, [notifications, userId, preferences]);
 
   useEffect(() => () => { for (const timer of timers.current.values()) clearTimeout(timer); }, []);
 

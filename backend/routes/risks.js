@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
-const { Risk, AuditLog } = require('../models/index');
+const { Risk, AuditLog, Project } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
 const { transaction } = require('../services/transactions');
+const { notifyRecipients } = require('../services/notifyRecipients');
 router.use(verifyToken, domainScope('Risk'));
 router.use((req, res, next) => {
   const { validDate } = require('../services/pmoDates');
@@ -59,6 +60,11 @@ router.post('/', verifyToken, async (req, res) => {
       detail: `Created risk item: "${title}" under project ${projectId}.`,
       ipAddress
       }, { transaction: tx });
+      const project = await Project.findByPk(projectId, { transaction: tx });
+      await notifyRecipients({ eventKey: `risk:${riskId}:created`, type: 'risk', title: 'Risk assigned',
+        message: `“${title}” was added to the RAID register.`, recipientIds: [ownerId, ...(score >= 7 ? [project?.managerId, project?.pmoId] : [])],
+        projectId, sender: req.user, priority: score >= 7 ? 'High' : 'Normal',
+        navigateTo: `/raid?tab=risks&itemId=${encodeURIComponent(riskId)}`, transaction: tx });
       return created;
     });
 
@@ -87,6 +93,7 @@ router.put('/:id', verifyToken, async (req, res) => {
 
     const fields = Object.fromEntries(['title', 'category', 'probability', 'impact', 'status', 'mitigation', 'ownerId', 'reviewDate', 'resolutionNote'].filter(key => req.body[key] !== undefined).map(key => [key, req.body[key]]));
     const previousStatus = risk.status;
+    const previousOwnerId = risk.ownerId;
     await transaction(async tx => {
       await risk.update({ ...fields, probability: prob, impact: imp, score: Math.round(score * 10) / 10,
         resolvedAt: status === 'Closed' ? (previousStatus === 'Closed' ? risk.resolvedAt : new Date()) : null }, { transaction: tx });
@@ -99,6 +106,18 @@ router.put('/:id', verifyToken, async (req, res) => {
       detail: `Updated risk item: "${risk.title}". ${previousStatus} to ${status}. ${status === 'Closed' ? 'Closure: ' + risk.resolutionNote : ''}`,
       ipAddress
       }, { transaction: tx });
+      if (risk.ownerId && risk.ownerId !== previousOwnerId) await notifyRecipients({
+        eventKey: `risk:${riskId}:owner:${risk.ownerId}:${risk.updatedAt.getTime()}`, type: 'risk', title: 'Risk assigned to you',
+        message: `You now own “${risk.title}”.`, recipientIds: [risk.ownerId], projectId: risk.projectId,
+        sender: req.user, navigateTo: `/raid?tab=risks&itemId=${encodeURIComponent(riskId)}`, transaction: tx });
+      if (risk.status !== previousStatus) {
+        const project = await Project.findByPk(risk.projectId, { transaction: tx });
+        await notifyRecipients({ eventKey: `risk:${riskId}:status:${risk.updatedAt.getTime()}`, type: 'risk',
+          title: `Risk ${risk.status.toLowerCase()}`, message: `“${risk.title}” changed from ${previousStatus} to ${risk.status}.`,
+          recipientIds: [risk.ownerId, project?.managerId, project?.pmoId], projectId: risk.projectId,
+          sender: req.user, priority: risk.status === 'Closed' ? 'Normal' : 'High',
+          navigateTo: `/raid?tab=risks&itemId=${encodeURIComponent(riskId)}`, transaction: tx });
+      }
     });
 
     res.json(risk);

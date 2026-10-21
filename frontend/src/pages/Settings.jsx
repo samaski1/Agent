@@ -372,7 +372,8 @@ export default function Settings() {
       {activeTab === 'Notifications' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 520px)', gap: '20px' }}>
           <div className="card" style={{ gap: '16px' }}>
-            <span className="card-title" style={{ fontSize: '14px', fontWeight: 700 }}>Enterprise Alert Triggers</span>
+            <span className="card-title" style={{ fontSize: '14px', fontWeight: 700 }}>Live popup alerts</span>
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Choose which updates appear as popups. Decisions and assigned work still appear in Notifications.</span>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '10px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)' }}>
@@ -385,7 +386,7 @@ export default function Settings() {
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Critical Escalation Alarms</span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Immediately trigger visual alerts when a Critical risk or blocker is logged.</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Show popups for escalations and RAID changes assigned to you.</span>
                 </div>
               </div>
 
@@ -399,7 +400,7 @@ export default function Settings() {
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Daily Plan Generation</span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Automated morning synthesis of daily focus tasks & Outlook calendar events.</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Show popups when a daily plan update is available.</span>
                 </div>
               </div>
 
@@ -413,7 +414,7 @@ export default function Settings() {
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Overdue Milestone Warnings</span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Send automatic notifications when assigned tasks cross their target delivery date.</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Show popups for overdue and deadline alerts.</span>
                 </div>
               </div>
 
@@ -427,7 +428,7 @@ export default function Settings() {
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>Change Request Authority Dispatches</span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Notify relevant role authority managers when a high-value Change Request requires decision.</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Show popups for Change Control review and decision updates.</span>
                 </div>
               </div>
             </div>

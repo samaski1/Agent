@@ -1,0 +1,133 @@
+.layro-kanban-frame {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background-color: var(--bg-surface);
+  background-image: radial-gradient(color-mix(in srgb, var(--text-muted) 14%, transparent) .7px, transparent .7px);
+  background-size: 18px 18px;
+}
+
+.layro-kanban-board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(282px, 282px);
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-height: 520px;
+  padding: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--text-subtle) transparent;
+  overscroll-behavior-x: contain;
+}
+
+.layro-kanban-board:focus-visible,
+.layro-task-card-shell:focus-visible,
+.layro-task-card-grip:focus-visible,
+.layro-task-card-action:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.layro-kanban-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 490px;
+  max-height: min(690px, 72vh);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--bg-elevated);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, .06);
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+
+.layro-kanban-column.is-over {
+  border-color: var(--brand-primary);
+  background: color-mix(in srgb, var(--brand-primary) 6%, var(--bg-elevated));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 15%, transparent);
+}
+
+.layro-kanban-column-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  min-height: 55px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.layro-kanban-column-heading { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.layro-kanban-column-heading h2 { overflow: hidden; margin: 0; color: var(--text-primary); font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.layro-kanban-column-accent { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #8b95a6; box-shadow: 0 0 0 3px color-mix(in srgb, #8b95a6 15%, transparent); }
+.layro-kanban-column[data-kanban-status='To Do'] .layro-kanban-column-accent { background: #5b9df5; box-shadow: 0 0 0 3px #5b9df526; }
+.layro-kanban-column[data-kanban-status='In Progress'] .layro-kanban-column-accent { background: #a88bf7; box-shadow: 0 0 0 3px #a88bf726; }
+.layro-kanban-column[data-kanban-status='Review'] .layro-kanban-column-accent { background: #f3b34c; box-shadow: 0 0 0 3px #f3b34c26; }
+.layro-kanban-column[data-kanban-status='Completed'] .layro-kanban-column-accent { background: #54b995; box-shadow: 0 0 0 3px #54b99526; }
+.layro-kanban-column-count { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 7px; background: var(--bg-surface); color: var(--text-secondary); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.layro-kanban-column-grip { color: var(--text-subtle); opacity: .6; }
+
+.layro-kanban-column-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--text-subtle) transparent;
+}
+
+.layro-kanban-empty { display: grid; place-items: center; min-height: 110px; border: 1px dashed var(--border); border-radius: 10px; color: var(--text-muted); font-size: 12px; transition: border-color .18s ease, color .18s ease; }
+.layro-kanban-column.is-over .layro-kanban-empty { border-color: var(--brand-primary); color: var(--brand-primary); }
+.layro-task-card-shell { position: relative; flex: 0 0 auto; border-radius: 11px; cursor: pointer; animation: layro-card-in .22s ease both; }
+.layro-task-card-shell.is-dragging { opacity: .34; }
+.layro-task-card {
+  position: relative;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg-surface);
+  box-shadow: 0 2px 7px rgba(0, 0, 0, .06);
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.layro-task-card-shell:hover .layro-task-card,
+.layro-task-card-shell:focus-visible .layro-task-card { border-color: color-mix(in srgb, var(--brand-primary) 50%, var(--border)); box-shadow: 0 9px 24px rgba(0, 0, 0, .12); transform: translateY(-2px); }
+.layro-task-card-shell.is-dragging .layro-task-card { transform: none; }
+.layro-task-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 14px; }
+.layro-task-card-project { overflow: hidden; color: var(--text-muted); font-size: 10px; font-weight: 650; letter-spacing: .035em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.layro-task-card-priority { flex: 0 0 auto; padding: 3px 6px; border-radius: 5px; background: var(--bg-elevated); color: var(--text-secondary); font-size: 10px; font-weight: 650; }
+.layro-task-card-priority[data-priority='Critical'] { background: #ef63631c; color: #e55a5a; }
+.layro-task-card-priority[data-priority='High'] { background: #efaa531e; color: #d49135; }
+.layro-task-card-priority[data-priority='Low'] { background: #5b9df51c; color: #5b9df5; }
+.layro-task-card-title { margin-top: 10px; color: var(--text-primary); font-size: 13px; font-weight: 620; line-height: 1.45; overflow-wrap: anywhere; }
+.layro-task-card-status { display: inline-flex; align-items: center; margin-top: 9px; padding: 3px 7px; border-radius: 5px; background: #ef63631c; color: #e55a5a; font-size: 10px; font-weight: 700; }
+.layro-task-card-status[data-status='Paused'], .layro-task-card-status[data-status='On Hold'] { background: #d2996d1e; color: #c28c62; }
+.layro-task-card-blocker { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 10px; color: var(--danger); font-size: 10px; }
+.layro-task-card-blocker svg { flex: 0 0 auto; }
+.layro-task-card-blocker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layro-task-card-progress { display: flex; align-items: center; gap: 8px; margin-top: 13px; color: var(--text-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.layro-task-card-progress-track { display: block; flex: 1; height: 4px; overflow: hidden; border-radius: 4px; background: var(--bg-elevated); }
+.layro-task-card-progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--brand-primary); }
+.layro-task-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; margin-top: 14px; }
+.layro-task-card-owner { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-secondary); font-size: 10px; }
+.layro-task-card-avatar { display: grid; place-items: center; width: 23px; height: 23px; flex: 0 0 23px; border: 1px solid color-mix(in srgb, var(--brand-primary) 25%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--brand-primary) 13%, var(--bg-surface)); color: var(--brand-primary); font-size: 9px; font-weight: 750; }
+.layro-task-card-owner-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layro-task-card-date { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; color: var(--text-muted); font-size: 10px; white-space: nowrap; }
+.layro-task-card-date.is-overdue { color: var(--danger); }
+.layro-task-card-action { display: block; width: 100%; margin-top: 11px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--border); background: none; color: var(--brand-primary); text-align: left; font-size: 10px; font-weight: 650; cursor: pointer; }
+.layro-task-card-action:hover { text-decoration: underline; }
+.layro-task-card-grip { position: absolute; top: 9px; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-subtle); opacity: .65; cursor: grab; touch-action: none; transition: color .18s ease, opacity .18s ease, background-color .18s ease; }
+.layro-task-card-grip:hover, .layro-task-card-grip:focus-visible { background: var(--bg-elevated); color: var(--text-primary); opacity: 1; }
+.layro-task-card-grip:active { cursor: grabbing; }
+.layro-kanban-drag-preview { width: 282px; transform: rotate(1.5deg) scale(1.025); cursor: grabbing; }
+.layro-kanban-drag-preview .layro-task-card { border-color: var(--brand-primary); box-shadow: 0 20px 45px rgba(0,0,0,.28); }
+.layro-kanban-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+
+@keyframes layro-card-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+@media (max-width: 600px) { .layro-kanban-board { grid-auto-columns: minmax(min(282px, 84vw), min(282px, 84vw)); min-height: 430px; padding: 10px; } .layro-kanban-column { min-height: 410px; max-height: 70vh; } }
+@media (prefers-reduced-motion: reduce) { .layro-task-card-shell { animation: none; } .layro-task-card, .layro-kanban-column, .layro-kanban-empty, .layro-task-card-grip { transition: none; } }

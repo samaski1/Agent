@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowRight, CalendarDays, CheckCircle2, Clock3, RefreshCw, Search, ShieldAlert, UserRound, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
@@ -43,6 +43,7 @@ function DetailField({ label, value }) {
 
 export default function Escalations() {
   const { state, dispatch } = useApp();
+  const [searchParams, setSearchParams] = useSearchParams();
   const query = useWorkspaceData('register');
   const [selectedId, setSelectedId] = useState(null);
   const [note, setNote] = useState('');
@@ -83,6 +84,21 @@ export default function Escalations() {
   }, [selectedId, busy]);
 
   const data = query.data;
+  const linkedWorkspaceId = searchParams.get('workspaceId');
+  useEffect(() => {
+    if (!linkedWorkspaceId || linkedWorkspaceId === query.workspaceId) return;
+    const workspace = (state.workspaces || []).find(item => item.id === linkedWorkspaceId);
+    if (workspace) dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: workspace });
+  }, [linkedWorkspaceId, query.workspaceId, state.workspaces, dispatch]);
+  useEffect(() => {
+    const itemId = searchParams.get('escalationId');
+    if (!data || !itemId || !(data.escalations || []).some(item => item.id === itemId)) return;
+    setStatus('all');
+    setSelectedId(itemId);
+    const next = new URLSearchParams(searchParams);
+    next.delete('escalationId');
+    setSearchParams(next, { replace: true });
+  }, [data, searchParams, setSearchParams]);
   const canManage = ['manager', 'pmo'].includes(String(state.currentUser?.role || '').toLowerCase());
   const timezone = data?.timezone || state.activeWorkspace?.timezone || 'Asia/Kolkata';
   const today = data?.asOfDate || todayInTimezone(timezone);

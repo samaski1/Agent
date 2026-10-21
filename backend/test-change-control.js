@@ -31,6 +31,7 @@ async function main() {
   const app = express();
   app.use(express.json());
   app.use('/api/change-requests', require('./routes/change-requests'));
+  app.use('/api/notifications', require('./routes/notifications'));
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const base = 'http://127.0.0.1:' + server.address().port + '/api/change-requests';
@@ -40,6 +41,12 @@ async function main() {
       body: body === undefined ? undefined : JSON.stringify(body)
     });
     return { status: response.status, data: await response.json() };
+  };
+  const inbox = async user => {
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/notifications', {
+      headers: { Authorization: 'Bearer ' + jwt.sign({ id: user }, JWT_SECRET) }
+    });
+    return response.json();
   };
   const proposal = (title, costImpact = 0) => ({
     projectId: 'p1', title, description: 'Delivery scope requires a formal decision.',
@@ -57,6 +64,8 @@ async function main() {
     assert.equal(selfRequest.status, 201, JSON.stringify(selfRequest.data));
     assert.equal(selfRequest.data.submittedById, 'manager');
     assert.equal(selfRequest.data.reviewerId, 'pmo');
+    assert.equal(await m.Notification.count({ where: { recipientId: 'pmo', type: 'change_request', title: 'Change request needs your review' } }), 1);
+    assert.ok((await inbox('pmo')).some(item => item.title === 'Change request needs your review' && item.navigateTo.includes(selfRequest.data.id)));
     assert.equal((await request('manager', '/' + selfRequest.data.id + '/decision', 'POST',
       { decision: 'approve', rationale: 'Cannot approve my own request.' })).status, 403);
     assert.equal((await request('pmo', '/' + selfRequest.data.id + '/decision', 'POST',
@@ -65,6 +74,7 @@ async function main() {
       { decision: 'hold', rationale: 'Confirm the recovery schedule.' });
     assert.equal(held.status, 200);
     assert.equal(held.data.status, 'On Hold');
+    assert.equal(await m.Notification.count({ where: { recipientId: 'manager', type: 'change_request', title: 'Change request put on hold' } }), 1);
     assert.equal(Number((await m.Project.findByPk('p1')).budget), 1000000);
     assert.equal((await request('pmo', '/' + selfRequest.data.id + '/decision', 'POST',
       { decision: 'approve', rationale: 'Skip hold.' })).status, 409);
@@ -74,6 +84,9 @@ async function main() {
       { decision: 'approve', rationale: 'Impact accepted.' })).status, 200);
     assert.equal((await m.Project.findByPk('p1')).endDate, '2026-12-10');
     assert.equal((await m.Project.findByPk('p1')).baselineEndDate, '2026-12-01');
+    assert.equal(await m.Notification.count({ where: { recipientId: 'manager', type: 'change_request', title: 'Change request approved' } }), 1);
+    assert.ok((await inbox('manager')).some(item => item.title === 'Change request approved' && item.navigateTo.includes(selfRequest.data.id)));
+    assert.ok(!(await inbox('outsider')).some(item => item.navigateTo?.includes(selfRequest.data.id)));
     assert.equal((await request('pmo', '/' + selfRequest.data.id + '/decision', 'POST',
       { decision: 'approve', rationale: 'Duplicate.' })).status, 409);
 
@@ -132,6 +145,9 @@ async function main() {
     await m.ChangeRequest.create({ id: 'legacy-change', projectId: 'p1', title: 'Older pending request',
       description: 'Older proposal retained for migration.', impactAnalysis: 'Older impact assessment.',
       status: 'Pending Review', costImpact: 0, approvalChain: [{ role: 'Manager', approved: false }] });
+    await m.AuditLog.create({ id: 'legacy-submission', timestamp: new Date().toISOString(),
+      userId: 'pmo', actionType: 'ADD_CHANGE_REQUEST', entity: 'ChangeRequest (legacy-change)', detail: 'Submitted for review.' });
+    assert.equal((await request('manager', '/legacy-change', 'PUT', { title: 'Unauthorized edit' })).status, 403);
     const legacy = (await request('pmo', '?workspaceId=w1')).data.find(change => change.id === 'legacy-change');
     assert.equal(legacy.reviewerId, 'manager');
     assert.equal((await request('manager', '/legacy-change/decision', 'POST',
@@ -140,6 +156,8 @@ async function main() {
       { decision: 'resume', rationale: 'Documentation received.' })).status, 200);
     assert.equal((await request('manager', '/legacy-change/decision', 'POST',
       { decision: 'approve', rationale: 'Older proposal reviewed.' })).status, 200);
+    assert.equal((await m.ChangeRequest.findByPk('legacy-change')).submittedById, 'pmo');
+    assert.ok(await m.Notification.findOne({ where: { recipientId: 'pmo', type: 'change_request', title: 'Change request approved' } }));
 
     const rerouted = await request('pmo', '', 'POST', proposal('Reviewer transfer'));
     assert.equal(rerouted.status, 201);

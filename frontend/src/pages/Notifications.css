@@ -24,14 +24,45 @@
 .notification-tabs button:hover { color: var(--text-primary); background: var(--bg-elevated); }
 .notification-tabs button.is-active { color: var(--text-primary); border-color: var(--border); background: var(--bg-elevated); }
 .notification-tabs button span { font-size: 10px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
-.notification-date-filter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.notification-date-select { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-elevated); padding: 0 10px; color: var(--text-secondary); min-height: 35px; }
-.notification-date-select select { border: 0; background: transparent; color: var(--text-primary); outline: none; font-size: 12px; font-weight: 600; cursor: pointer; min-height: 33px; }
-.notification-date-select option { background: var(--bg-elevated); color: var(--text-primary); }
-.notification-date-range { display: flex; gap: 7px; flex-wrap: wrap; }
-.notification-date-range label { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); font-size: 11px; }
-.notification-date-range input { min-height: 34px; max-width: 145px; border: 1px solid var(--border); border-radius: 7px; padding: 0 7px; background: var(--bg-elevated); color: var(--text-primary); color-scheme: dark; font-size: 11px; }
-body.light-theme .notification-date-range input { color-scheme: light; }
+.notification-date-filter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.notification-date-select, .notification-date-bound button { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); color: var(--text-primary); padding: 0 11px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.notification-date-select:hover, .notification-date-bound button:hover, .notification-date-select[aria-expanded="true"], .notification-date-bound button[aria-expanded="true"] { border-color: var(--brand-border); background: var(--bg-subtle); }
+.notification-date-select > svg:first-child, .notification-date-bound button svg { color: var(--text-muted); flex: none; }
+.notification-date-select > svg:last-child { color: var(--text-muted); flex: none; margin-left: 6px; }
+.notification-date-select span { white-space: nowrap; }
+.notification-date-range { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.notification-date-bound { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.notification-date-bound > span { color: var(--text-muted); font-size: 11px; }
+.notification-date-bound button { min-width: 145px; font-weight: 500; }
+.notification-date-bound button .is-placeholder { color: var(--text-muted); }
+.notification-picker-popover { position: fixed; z-index: 1200; width: min(312px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); color: var(--text-primary); box-shadow: 0 20px 55px rgba(0, 0, 0, .28); }
+.notification-picker-eyebrow { display: block; color: var(--text-muted); font-size: 10px; font-weight: 700; letter-spacing: .1em; }
+.notification-picker-menu { padding: 10px; }
+.notification-picker-menu .notification-picker-eyebrow { padding: 7px 9px 10px; }
+.notification-picker-menu button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 38px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text-primary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.notification-picker-menu button:hover, .notification-picker-menu button.is-selected { background: var(--bg-elevated); }
+.notification-picker-menu button.is-selected { color: var(--brand-primary); font-weight: 650; }
+.notification-picker-calendar { padding: 15px; }
+.notification-picker-heading, .notification-picker-month, .notification-picker-footer { display: flex; align-items: center; justify-content: space-between; }
+.notification-picker-heading { padding-bottom: 13px; border-bottom: 1px solid var(--border-subtle); }
+.notification-picker-heading strong { display: block; margin-top: 4px; font-size: 14px; font-weight: 650; }
+.notification-picker-heading > button, .notification-picker-month button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.notification-picker-heading > button:hover, .notification-picker-month button:hover { background: var(--bg-elevated); color: var(--text-primary); }
+.notification-picker-month { padding: 12px 0; }
+.notification-picker-month strong { font-size: 12px; font-weight: 650; }
+.notification-picker-month > div { display: flex; gap: 2px; }
+.notification-picker-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.notification-picker-grid > * { display: grid; place-items: center; height: 34px; }
+.notification-picker-weekday { color: var(--text-muted); font-size: 10px; font-weight: 650; }
+.notification-picker-grid button { border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.notification-picker-grid button:hover { background: var(--bg-elevated); }
+.notification-picker-grid button.is-today { border-color: var(--brand-border); }
+.notification-picker-grid button.is-selected { border-color: var(--brand-primary); background: var(--brand-primary); color: #10140a; font-weight: 700; }
+.notification-picker-footer { gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+.notification-picker-footer button { min-height: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); padding: 0 8px; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.notification-picker-footer button:hover { background: var(--bg-elevated); color: var(--text-primary); }
+.notification-picker-footer button.is-today-action { color: var(--brand-primary); }
+.notification-date-select:focus-visible, .notification-date-bound button:focus-visible, .notification-picker-popover button:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
 .notification-inbox-subhead { display: flex; justify-content: space-between; gap: 8px; padding: 11px 19px; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); font-size: 11px; }
 .notification-inbox-list { min-width: 0; }
 .notification-load-more { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 17px; color: var(--text-muted); font-size: 12px; }
@@ -81,9 +112,9 @@ body.light-theme .notification-date-range input { color-scheme: light; }
 .notification-bell-heading h2 { margin: 4px 0 0; font-size: 17px; font-weight: 650; }
 .notification-unread-label { color: var(--brand-primary); background: var(--brand-dim); border-radius: 20px; padding: 5px 8px; font-size: 10px; font-weight: 700; white-space: nowrap; }
 .notification-bell-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 14px 12px; flex-wrap: wrap; }
-.notification-date-filter-compact .notification-date-select { min-height: 31px; }
-.notification-date-filter-compact .notification-date-select select { min-height: 29px; }
+.notification-date-filter-compact .notification-date-select { min-height: 32px; }
 .notification-date-filter-compact .notification-date-range { width: 100%; }
+.notification-date-filter-compact .notification-date-bound button { min-width: 125px; }
 .notification-text-button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--text-secondary); font-size: 11px; font-weight: 600; cursor: pointer; }
 .notification-text-button:hover { color: var(--brand-primary); }
 .notification-bell-list { max-height: min(52vh, 438px); overflow-y: auto; border-top: 1px solid var(--border); }

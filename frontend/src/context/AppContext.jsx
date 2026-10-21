@@ -1310,6 +1310,7 @@ export function AppProvider({ children }) {
     const refreshOnReturn = () => {
       if (document.visibilityState === 'visible') {
         refresh();
+        scheduleNotifications();
       }
     };
     const refreshNotifications = async () => {
@@ -1322,8 +1323,7 @@ export function AppProvider({ children }) {
         try {
           const records = await api.get('/notifications');
           if (!disposed && Array.isArray(records)) {
-            await waitForScrollIdle();
-            if (!disposed) React.startTransition(() => dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: records } }));
+            React.startTransition(() => dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: records } }));
           }
         } catch (error) { console.warn('[Notifications] Live refresh failed:', error.message); }
       } while (!disposed && notificationAgain && document.visibilityState === 'visible');
@@ -1341,7 +1341,7 @@ export function AppProvider({ children }) {
       let openedBefore = false;
       events.addEventListener('notification', scheduleNotifications);
       events.onopen = () => {
-        if (openedBefore) refresh();
+        if (openedBefore) { refresh(); scheduleNotifications(); }
         openedBefore = true;
       };
       events.onmessage = event => {
@@ -1361,7 +1361,7 @@ export function AppProvider({ children }) {
     const refreshAfterLoad = () => refresh();
     window.addEventListener('pmo-refresh-after-load', refreshAfterLoad);
     const fallback = setInterval(() => {
-      if (!events || events.readyState !== 1) refresh();
+      if (!events || events.readyState !== 1) { refresh(); scheduleNotifications(); }
     }, 60000);
 
     return () => {
@@ -1499,8 +1499,9 @@ export function AppProvider({ children }) {
             api.get('/notifications').then(notifs => dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs } })).catch(() => {});
           }
           if (action.payload.status === 'Completed') {
-            const history = await api.get('/task-history');
-            dispatch({ type: 'INITIALIZE_DATA', payload: { taskCompletionHistory: history } });
+            api.get('/task-history')
+              .then(history => dispatch({ type: 'INITIALIZE_DATA', payload: { taskCompletionHistory: history } }))
+              .catch(() => {});
           }
           break;
         }
@@ -2097,30 +2098,13 @@ export function selectNotifications(state) {
   if (!state) return [];
   const { currentUser, notifications } = state;
   const safeNotifications = Array.isArray(notifications) ? notifications : [];
-  if (!currentUser || !['user', 'manager', 'leadership'].includes(currentUser.role)) return safeNotifications;
+  if (!currentUser) return safeNotifications;
   const cacheKey = `${currentUser.role}:${currentUser.id}`;
   let selections = notificationSelectionCache.get(safeNotifications);
   if (selections?.has(cacheKey)) return selections.get(cacheKey);
-  let scopedNotifications;
-
-  if (currentUser.role === 'user') {
-    scopedNotifications = safeNotifications.filter(n =>
-      !n.recipientId || n.recipientId === currentUser.id
-    );
-  } else if (currentUser.role === 'manager') {
-    scopedNotifications = safeNotifications.filter(n =>
-      !n.recipientId || n.recipientId === currentUser.id || n.senderId === currentUser.id
-    );
-  } else {
-    scopedNotifications = safeNotifications.filter(n =>
-      !n.recipientId || 
-      n.recipientId === currentUser.id || 
-      n.priority === 'Critical' || 
-      n.priority === 'High' || 
-      n.type === 'escalation' || 
-      n.type === 'budget'
-    );
-  }
+  const scopedNotifications = safeNotifications.filter(n =>
+    !n.recipientId || n.recipientId === currentUser.id || n.senderId === currentUser.id
+  );
   if (!selections) {
     selections = new Map();
     notificationSelectionCache.set(safeNotifications, selections);

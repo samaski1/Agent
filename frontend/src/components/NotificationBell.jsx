@@ -24,7 +24,7 @@ export default function NotificationBell() {
 
   useEffect(() => {
     if (!open) return undefined;
-    const outside = event => { if (!anchor.current?.contains(event.target)) setOpen(false); };
+    const outside = event => { if (!anchor.current?.contains(event.target) && !event.target.closest?.('.notification-picker-popover')) setOpen(false); };
     const escape = event => { if (event.key === 'Escape') setOpen(false); };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape);
@@ -50,7 +50,7 @@ export default function NotificationBell() {
             <span className="notification-unread-label">{unread} unread</span>
           </div>
           <div className="notification-bell-toolbar">
-            <NotificationDateFilter compact value={dateFilter} onChange={setDateFilter} range={range} onRangeChange={setRange} />
+            <NotificationDateFilter compact value={dateFilter} onChange={setDateFilter} range={range} onRangeChange={setRange} timezone={timezone} />
             {unread > 0 && <button type="button" className="notification-text-button" onClick={() => void dispatch({ type: 'MARK_ALL_NOTIFICATIONS_READ' })}><Check size={13} /> Read all</button>}
           </div>
           <div className="notification-bell-list">

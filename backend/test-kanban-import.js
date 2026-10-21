@@ -7,7 +7,7 @@ const XLSX = require('xlsx');
 const jwt = require('jsonwebtoken');
 const { randomUUID } = require('crypto');
 const m = require('./models/index');
-const { parseWorkbook, dateValue, sameTask } = require('./services/kanbanImport');
+const { parseWorkbook, dateValue, timeValue, sameTask } = require('./services/kanbanImport');
 const { dateKey } = require('./services/pmoDates');
 
 function workbook(rows) {
@@ -34,14 +34,19 @@ async function main() {
   await m.WorkspaceMember.bulkCreate(['manager', 'pmo', 'member'].map(user_id => ({ workspace_id: workspaceId, user_id, status: 'active' })));
   await m.Project.create({ id: 'project-one', name: 'Test project', code: 'KBT', status: 'Active', workspace_id: workspaceId, managerId: 'manager', pmoId: 'pmo' });
   const file = workbook([
-    ['WBS', 'Task Title', 'Owner', 'Start Date', 'Due Date', 'Estimated Hours', 'Status', 'Depends On', 'Remarks'],
-    ['A', 'Build API', 'Alice Rao', '2026-11-02', '2026-11-04', 8, 'In Progress', '', ''],
-    ['B', 'Test API', 'Unknown vendor', '2026-11-05', '2026-11-07', 4, 'Not Started', 'A', 'Vendor review']
+    ['WBS', 'Task Title', 'Owner', 'Start Date', 'Start Time (IST)', 'Due Date', 'End Time', 'Estimated Hours', 'Status', 'Depends On', 'Remarks'],
+    ['A', 'Build API', 'Alice Rao', '2026-11-02', 10 / 24, '2026-11-04', 11 / 24, 8, 'In Progress', '', ''],
+    ['B', 'Test API', 'Unknown vendor', '2026-11-05', '9:30 AM', '2026-11-07', '4:15 PM', 4, 'Not Started', 'A', 'Vendor review']
   ]);
   const parsed = parseWorkbook(file, 'plan.xlsx', [{ id: 'member', name: 'Alice Rao', status: 'active' }]);
   assert.equal(parsed.rows.length, 2);
   assert.equal(parsed.rows[0].assigneeId, 'member');
   assert.equal(parsed.rows[0].deadline, '2026-11-04');
+  assert.equal(parsed.rows[0].plannedStartTime, '10:00');
+  assert.equal(parsed.rows[0].plannedEndTime, '11:00');
+  assert.equal(parsed.rows[0].plannedTimeZone, 'Asia/Kolkata');
+  assert.equal(parsed.rows[1].plannedStartTime, '09:30');
+  assert.equal(parsed.rows[1].plannedEndTime, '16:15');
   assert.equal(parsed.rows[1].assigneeId, null);
   assert.equal(parsed.rows[1].predecessorText, 'A');
   assert.equal(parseWorkbook(file, 'plan.xlsx', [], [{ title: 'Build API', description: 'Activity ID: A', deadline: '2026-11-04', tags: [] }]).rows[0].duplicate, true);
@@ -54,6 +59,14 @@ async function main() {
   assert.equal(dateValue('02/03/2026'), null, 'Ambiguous slash dates need a chosen format');
   assert.equal(dateValue('02/03/2026', { dateOrder: 'DMY' }), '2026-03-02');
   assert.equal(dateValue('02/03/2026', { dateOrder: 'MDY' }), '2026-02-03');
+  assert.equal(timeValue(0), '00:00');
+  assert.equal(timeValue('12:00 AM'), '00:00');
+  assert.equal(timeValue('12:00 PM'), '12:00');
+  assert.equal(timeValue('24:00'), null);
+  const reversedTime = workbook([['Task Title', 'Start Date', 'Start Time', 'End Date', 'End Time'], ['Bad time order', '2026-11-02', '16:00', '2026-11-02', '10:00']]);
+  assert.equal(parseWorkbook(reversedTime, 'times.xlsx').rows[0].invalid, true);
+  const overnight = workbook([['Task Title', 'Start Date', 'Start Time', 'End Date', 'End Time'], ['Overnight', '2026-11-02', '23:00', '2026-11-03', '01:00']]);
+  assert.equal(parseWorkbook(overnight, 'times.xlsx').rows[0].invalid, false);
   const ambiguous = workbook([['Task Title', 'Due Date'], ['Check locale', '02/03/2026']]);
   assert.match(parseWorkbook(ambiguous, 'dates.xlsx').rows[0].issues.join(' '), /Ambiguous deadline/);
   assert.equal(parseWorkbook(ambiguous, 'dates.xlsx', [], [], { dateOrder: 'MDY' }).rows[0].deadline, '2026-02-03');
@@ -114,6 +127,10 @@ async function main() {
     assert.equal(await m.Task.count(), 2);
     assert.equal(await m.Dependency.count(), 1);
     assert.equal((await m.Task.findOne({ where: { title: 'Build API' } })).assigneeId, 'member');
+    const timedTask = await m.Task.findOne({ where: { title: 'Build API' } });
+    assert.equal(timedTask.plannedStartTime, '10:00');
+    assert.equal(timedTask.plannedEndTime, '11:00');
+    assert.equal(timedTask.plannedTimeZone, 'Asia/Kolkata');
     assert.equal((await commit(first.body.token, first.body.rows.map(row => row.sourceKey))).status, 409, 'Preview cannot be replayed');
     const second = await preview();
     assert.equal(second.body.rows.filter(row => row.duplicate).length, 2, 'Re-upload flags existing tasks');

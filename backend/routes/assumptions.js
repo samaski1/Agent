@@ -4,6 +4,7 @@ const { Assumption, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
 const { transaction } = require('../services/transactions');
+const { notifyRecipients } = require('../services/notifyRecipients');
 router.use(verifyToken, domainScope('Assumption'));
 router.use((req, res, next) => {
   const { validDate } = require('../services/pmoDates');
@@ -51,6 +52,9 @@ router.post('/', verifyToken, async (req, res) => {
       detail: `Added assumption: "${text.substring(0, 50)}..." for project ${projectId}.`,
       ipAddress
       }, { transaction: tx });
+      await notifyRecipients({ eventKey: `assumption:${id}:created`, type: 'assumption', title: 'Assumption needs validation',
+        message: text.slice(0, 160), recipientIds: [ownerId], projectId, sender: req.user,
+        navigateTo: `/raid?tab=assumptions&itemId=${encodeURIComponent(id)}`, transaction: tx });
       return created;
     });
 
@@ -74,6 +78,7 @@ router.put('/:id', verifyToken, async (req, res) => {
     if (['Validated', 'Rejected'].includes(status) && status !== item.status && !req.body.validationEvidence?.trim()) return res.status(400).json({ error: 'Record the evidence for validating or rejecting this assumption.' });
     const fields = Object.fromEntries(['text', 'category', 'status', 'ownerId', 'targetValidationDate', 'validationEvidence'].filter(key => req.body[key] !== undefined).map(key => [key, req.body[key]]));
     const previousStatus = item.status;
+    const previousOwnerId = item.ownerId;
     await transaction(async tx => {
       await item.update({ ...fields, resolvedAt: ['Validated', 'Rejected'].includes(status) ?
         (['Validated', 'Rejected'].includes(previousStatus) ? item.resolvedAt : new Date()) : null }, { transaction: tx });
@@ -86,6 +91,14 @@ router.put('/:id', verifyToken, async (req, res) => {
       detail: `Updated assumption. ${previousStatus} to ${item.status}. ${['Validated', 'Rejected'].includes(item.status) ? 'Evidence: ' + item.validationEvidence : ''}`,
       ipAddress
       }, { transaction: tx });
+      if (item.ownerId && item.ownerId !== previousOwnerId) await notifyRecipients({
+        eventKey: `assumption:${id}:owner:${item.ownerId}:${item.updatedAt.getTime()}`, type: 'assumption', title: 'Assumption assigned to you',
+        message: item.text.slice(0, 160), recipientIds: [item.ownerId], projectId: item.projectId,
+        sender: req.user, navigateTo: `/raid?tab=assumptions&itemId=${encodeURIComponent(id)}`, transaction: tx });
+      if (item.status !== previousStatus) await notifyRecipients({
+        eventKey: `assumption:${id}:status:${item.updatedAt.getTime()}`, type: 'assumption', title: `Assumption ${item.status.toLowerCase()}`,
+        message: item.text.slice(0, 160), recipientIds: [item.ownerId, previousOwnerId], projectId: item.projectId,
+        sender: req.user, navigateTo: `/raid?tab=assumptions&itemId=${encodeURIComponent(id)}`, transaction: tx });
     });
 
     res.json(item);

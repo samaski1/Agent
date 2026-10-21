@@ -157,7 +157,7 @@ export default function Planning() {
       <div><span className="planning-eyebrow"><CalendarDays size={14} /> DELIVERY PLANNING</span><h1>Schedule & capacity</h1><p>See how work, availability and dependencies affect each delivery commitment.</p></div>
       <div className="planning-header-actions"><span className="planning-asof">As of {dateLabel(plan?.today)} · {plan?.timezone || 'Workspace time'}</span><button className="btn planning-refresh" type="button" disabled={query.loading || busy} onClick={() => void query.reload()}><RefreshCw size={15} className={query.loading ? 'spinning' : ''} /> Refresh forecast</button></div>
     </header>
-    <PmoError error={error || query.error} />
+    <PmoError error={error || (plan ? query.error : '')} />
 
     {plan ? <>
       <section className="planning-overview" aria-label="Planning summary">
@@ -231,7 +231,7 @@ export default function Planning() {
           {!milestones.length && <Empty title="No milestones yet" detail={projects.length ? 'Add a delivery checkpoint and link the tasks needed for acceptance.' : 'Create a project in this workspace before adding a milestone.'} />}
         </div>}
       </section>
-    </> : <div className="planning-loading" role="status">Loading schedule and capacity…</div>}
+    </> : query.error && !query.loading ? <div className="planning-loading" role="alert"><AlertTriangle size={21} /><strong>Schedule and capacity could not load</strong><span>{query.error}</span><button type="button" className="btn btn-primary" onClick={() => void query.reload()}>Try again</button></div> : <div className="planning-loading" role="status">Loading schedule and capacity…</div>}
 
     {editor && plan && <div className="planning-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setEditor(null); }}><aside className="planning-drawer" role="dialog" aria-modal="true" aria-labelledby="planning-editor-title"><form onSubmit={submitEditor}>
       <div className="planning-drawer-head"><div><span className="planning-eyebrow">{editor.type === 'baseline' ? 'PROJECT COMMITMENT' : editor.type === 'capacity' ? 'TEAM AVAILABILITY' : editor.type === 'task' ? 'TASK PLAN' : 'ACCEPTANCE CHECKPOINT'}</span><h2 id="planning-editor-title">{editor.type === 'baseline' ? 'Capture initial baseline' : editor.type === 'capacity' ? 'Edit capacity' : editor.type === 'task' ? 'Update task plan' : editor.id ? 'Review milestone' : 'Add milestone'}</h2><p>{editor.type === 'capacity' ? editor.name : editor.type === 'task' || editor.type === 'milestone' ? editor.title : editedProject?.name}</p></div><button type="button" ref={closeRef} aria-label="Close editor" disabled={busy} onClick={() => setEditor(null)}><X size={18} /></button></div>

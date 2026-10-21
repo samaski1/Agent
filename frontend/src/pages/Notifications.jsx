@@ -13,6 +13,7 @@ const EMPTY_NOTIFICATIONS = [];
 const NOTIFICATIONS_PER_PAGE = 60;
 const category = item => ({
   escalation: 'Escalation', pmo_follow_up: 'PMO follow-up', task_update: 'Task',
+  risk: 'Risk', issue: 'Issue', assumption: 'Assumption', dependency: 'Dependency',
   deadline: 'Deadline', overdue: 'Overdue', reminder: 'Reminder',
   change_request: 'Approval', expense: 'Expense', workspace_request: 'Workspace'
 }[item.type] || (item.type || 'Update').replaceAll('_', ' '));
@@ -23,10 +24,10 @@ function destination(item, role) {
     if (item.taskId) path = `/tasks?taskId=${encodeURIComponent(item.taskId)}`;
     else if (item.type === 'escalation') path = '/escalations';
     else if (item.type === 'workspace_request') path = '/workspaces';
-    else if (item.type === 'change_request') path = '/activity-requests';
+    else if (item.type === 'change_request') path = '/governance';
     else path = '/notifications';
   }
-  if (role === 'user' && ['/resources', '/dependencies', '/risks', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck'].includes(path.split('?')[0])) {
+  if (role === 'user' && ['/resources', '/dependencies', '/risks', '/raid', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck'].includes(path.split('?')[0])) {
     return item.taskId ? `/tasks?taskId=${encodeURIComponent(item.taskId)}` : '/notifications';
   }
   return path;
@@ -106,7 +107,7 @@ export default function Notifications() {
               ...(user?.role === 'manager' ? [['sent', 'Sent reminders', null]] : [])
             ].map(([key, label, count]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-active' : ''} onClick={() => setTab(key)}>{label}{count != null && <span>{count}</span>}</button>)}
           </div>
-          <NotificationDateFilter value={dateFilter} onChange={setDateFilter} range={range} onRangeChange={setRange} />
+          <NotificationDateFilter value={dateFilter} onChange={setDateFilter} range={range} onRangeChange={setRange} timezone={timezone} />
         </div>
         <div className="notification-inbox-subhead"><span>{visible.length} {visible.length === 1 ? 'notification' : 'notifications'}</span><span>Shown in {timezone}</span></div>
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, FileSpreadsheet, Search, Upload, X } from 'lucide-react';
 import { api } from '../services/api';
+import { plannedDateLabel, plannedTimeLabel } from '../utils/taskPlanDisplay';
 import './ImportKanbanModal.css';
 
 const PAGE_SIZE = 50;
@@ -141,7 +142,7 @@ export default function ImportKanbanModal({ isOpen, onClose, projects, workspace
             <td><input type="checkbox" aria-label={`Import ${row.sheet} row ${row.rowNumber}`} disabled={!canSelect(row) || busy} checked={selected.includes(row.sourceKey)} onChange={event => toggle(row.sourceKey, event.target.checked)} /></td>
             <td><strong>{row.sheet}</strong><small>Row {row.rowNumber}{row.externalCode ? ` · ${row.externalCode}` : ''}</small></td>
             <td><strong>{row.title}</strong><small>{row.assigneeId ? row.ownerText : row.ownerText ? `Source owner: ${row.ownerText} · no matching workspace member` : 'Unassigned'}{row.estimatedHours != null ? ` · ${row.estimatedHours}h` : ''}</small></td>
-            <td><span>{row.plannedStart || 'No start'}</span><small>Due {row.deadline || 'not set'}</small>{row.status === 'Completed' && !row.actualEnd && (!row.duplicate || row.needsCompletionDate) && !row.invalid && <label className="kanban-import-completed-date">Actual completion date<input type="date" aria-label={`Actual completion date for ${row.sheet} row ${row.rowNumber}`} value={completionDates[row.sourceKey] || ''} disabled={busy} onChange={event => {
+            <td><span>Start {plannedDateLabel(row.plannedStart) || 'not set'}{row.plannedStartTime ? ` · ${plannedTimeLabel(row.plannedStartTime, row.plannedTimeZone)}` : ''}</span><small>Finish / due {plannedDateLabel(row.deadline) || 'not set'}{row.plannedEndTime ? ` · ${plannedTimeLabel(row.plannedEndTime, row.plannedTimeZone)}` : ''}</small>{row.status === 'Completed' && !row.actualEnd && (!row.duplicate || row.needsCompletionDate) && !row.invalid && <label className="kanban-import-completed-date">Actual completion date<input type="date" aria-label={`Actual completion date for ${row.sheet} row ${row.rowNumber}`} value={completionDates[row.sourceKey] || ''} disabled={busy} onChange={event => {
               const value = event.target.value;
               setCompletionDates(current => ({ ...current, [row.sourceKey]: value }));
               if (!value) setSelected(current => current.filter(item => item !== row.sourceKey));

@@ -1,5 +1,19 @@
 // Utility to export tabular state data to CSV, PDF, and Word formats
 
+export function escapeExportHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+}
+
+export function safeCsvCell(value) {
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  let text = String(value ?? '');
+  // Spreadsheet applications can execute formulas in cells opened from CSV.
+  let index = 0;
+  while (index < text.length && (text.charCodeAt(index) <= 32 || text.charCodeAt(index) === 127)) index++;
+  if ((text[index] && '=+-@'.includes(text[index])) || text.charCodeAt(0) === 9 || text.charCodeAt(0) === 13) text = "'" + text;
+  return /[,"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
 export function downloadCSV(filename, headers, rows) {
   if (!rows || !rows.length) {
     console.warn('No data available to export');
@@ -8,19 +22,11 @@ export function downloadCSV(filename, headers, rows) {
 
   // Combine headers and rows
   const csvContent = [];
-  csvContent.push(headers.map(h => h.toUpperCase()).join(','));
+  csvContent.push(headers.map(h => safeCsvCell(String(h).toUpperCase())).join(','));
 
   rows.forEach(row => {
     const values = headers.map(header => {
-      let value = row[header];
-      if (value === null || value === undefined) {
-        value = '';
-      }
-      let stringVal = String(value);
-      if (stringVal.includes(',') || stringVal.includes('"') || stringVal.includes('\n')) {
-        stringVal = `"${stringVal.replace(/"/g, '""')}"`;
-      }
-      return stringVal;
+      return safeCsvCell(row[header]);
     });
     csvContent.push(values.join(','));
   });
@@ -52,7 +58,7 @@ export function downloadWord(filename, title, headers, rows, subtitle = '') {
   let html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
 <head>
 <meta charset="utf-8">
-<title>${title}</title>
+<title>${escapeExportHtml(title)}</title>
 <!--[if gte mso 9]>
 <xml>
 <w:WordDocument>
@@ -125,14 +131,14 @@ export function downloadWord(filename, title, headers, rows, subtitle = '') {
 </style>
 </head>
 <body>
-  <h1>${title}</h1>
-  ${subtitle ? `<div class="subtitle">${subtitle}</div>` : ''}
+  <h1>${escapeExportHtml(title)}</h1>
+  ${subtitle ? `<div class="subtitle">${escapeExportHtml(subtitle)}</div>` : ''}
   <div class="date">Export Date: ${new Date().toLocaleString('en-IN')}</div>
   
   <table>
     <thead>
       <tr>
-        ${headers.map(h => `<th>${h.toUpperCase()}</th>`).join('')}
+        ${headers.map(h => `<th>${escapeExportHtml(String(h).toUpperCase())}</th>`).join('')}
       </tr>
     </thead>
     <tbody>
@@ -142,7 +148,7 @@ export function downloadWord(filename, title, headers, rows, subtitle = '') {
             let val = row[header];
             if (val === null || val === undefined) val = '';
             if (typeof val === 'boolean') val = val ? 'Yes' : 'No';
-            return `<td>${String(val)}</td>`;
+            return `<td>${escapeExportHtml(val)}</td>`;
           }).join('')}
         </tr>
       `).join('')}
@@ -190,7 +196,7 @@ export function downloadPDF(title, headers, rows, subtitle = '') {
 <html>
 <head>
 <meta charset="utf-8">
-<title>${title}</title>
+<title>${escapeExportHtml(title)}</title>
 <style>
   @page {
     size: A4 ${orientation};
@@ -272,8 +278,8 @@ export function downloadPDF(title, headers, rows, subtitle = '') {
 <body>
   <div class="header">
     <div>
-      <h1>${title}</h1>
-      ${subtitle ? `<div class="subtitle">${subtitle}</div>` : ''}
+      <h1>${escapeExportHtml(title)}</h1>
+      ${subtitle ? `<div class="subtitle">${escapeExportHtml(subtitle)}</div>` : ''}
     </div>
     <div class="meta">
       DATE: ${new Date().toLocaleDateString('en-IN')}<br>
@@ -284,7 +290,7 @@ export function downloadPDF(title, headers, rows, subtitle = '') {
   <table>
     <thead>
       <tr>
-        ${headers.map(h => `<th>${h.toUpperCase()}</th>`).join('')}
+        ${headers.map(h => `<th>${escapeExportHtml(String(h).toUpperCase())}</th>`).join('')}
       </tr>
     </thead>
     <tbody>
@@ -294,7 +300,7 @@ export function downloadPDF(title, headers, rows, subtitle = '') {
             let val = row[header];
             if (val === null || val === undefined) val = '';
             if (typeof val === 'boolean') val = val ? 'Yes' : 'No';
-            return `<td>${String(val)}</td>`;
+            return `<td>${escapeExportHtml(val)}</td>`;
           }).join('')}
         </tr>
       `).join('')}

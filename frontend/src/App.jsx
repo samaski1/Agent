@@ -82,7 +82,7 @@ class AppErrorBoundary extends Component {
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div role="alert" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--bg-app, #090b10)', color: 'var(--text-primary, #fff)', padding: 24 }}>
+      <div role="alert" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--bg-page)', color: 'var(--text-primary)', padding: 24 }}>
         <div style={{ textAlign: 'center' }}>
           <h1 style={{ fontSize: 20, marginBottom: 12 }}>This page couldn’t load.</h1>
           <button className="btn btn-primary" onClick={() => window.location.reload()}>Reload page</button>

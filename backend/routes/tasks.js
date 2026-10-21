@@ -85,7 +85,9 @@ router.post('/import/commit', importHandle(async (req, res) => {
       const id = 't_' + randomUUID();
       const record = await Task.create({ id, projectId: project.id, title: row.title, description: row.description,
         status: row.status, priority: row.priority, assigneeId: row.assigneeId,
-        plannedStart: row.plannedStart, baselineStart: row.plannedStart, deadline: row.deadline, baselineDeadline: row.deadline,
+        plannedStart: row.plannedStart, plannedStartTime: row.plannedStartTime, plannedEndTime: row.plannedEndTime,
+        plannedTimeZone: row.plannedTimeZone || workspace?.timezone || 'Asia/Kolkata',
+        baselineStart: row.plannedStart, deadline: row.deadline, baselineDeadline: row.deadline,
         progress: row.status === 'Completed' ? 100 : 0, completedAt: row.status === 'Completed' ? workspaceDateTime(row.actualEnd || completionDates[row.sourceKey], workspace?.timezone) : null,
         estimatedHours: row.estimatedHours, loggedHours: row.actualHours ?? 0, startedAt: row.actualStart ? workspaceDateTime(row.actualStart, workspace?.timezone) : null, tags: [row.sourceKey], dependsOn: [],
         delayReason: ['Blocked', 'Paused', 'On Hold'].includes(row.status) ? row.reason : null,

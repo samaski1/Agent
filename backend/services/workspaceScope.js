@@ -109,7 +109,7 @@ function domainScope(modelName) {
     } catch (err) { res.status(err.status || 500).json({ error: err.status ? err.message : 'Unable to verify project access.' }); }
   };
 }
-module.exports = { httpError, accessibleWorkspaceIds, accessibleProjects, requireWorkspace, requireProject, memberUsers, domainScope };
+module.exports = { httpError, normRole, accessibleWorkspaceIds, accessibleProjects, requireWorkspace, requireProject, memberUsers, domainScope };
 
 function workspaceEntityScope(modelName) {
   return async (req, res, next) => {

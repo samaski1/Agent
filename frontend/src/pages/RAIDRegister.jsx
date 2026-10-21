@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Clock3, Plus, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
@@ -19,6 +20,7 @@ const titleFor = (type, item, tasks) => type !== 'dependencies' ? item.title || 
 
 export default function RAIDRegister({ initialTab = 'risks' }) {
   const { state, dispatch } = useApp();
+  const [searchParams, setSearchParams] = useSearchParams();
   const query = useWorkspaceData('register');
   const [tab, setTab] = useState(initialTab);
   const [form, setForm] = useState(null);
@@ -30,6 +32,25 @@ export default function RAIDRegister({ initialTab = 'risks' }) {
   const [error, setError] = useState('');
   useEffect(() => { setForm(null); setProject('all'); setOwner('all'); setError(''); }, [query.workspaceId]);
   const data = query.data;
+  const linkedWorkspaceId = searchParams.get('workspaceId');
+  useEffect(() => {
+    if (!linkedWorkspaceId || linkedWorkspaceId === query.workspaceId) return;
+    const workspace = (state.workspaces || []).find(item => item.id === linkedWorkspaceId);
+    if (workspace) dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: workspace });
+  }, [linkedWorkspaceId, query.workspaceId, state.workspaces, dispatch]);
+  useEffect(() => {
+    const itemId = searchParams.get('itemId');
+    const targetTab = searchParams.get('tab');
+    if (!data || !itemId || !types[targetTab]) return;
+    const item = (data[targetTab] || []).find(record => record.id === itemId);
+    if (!item) return;
+    setTab(targetTab);
+    setResolution('all');
+    setForm({ ...item, originalStatus: item.status });
+    const next = new URLSearchParams(searchParams);
+    next.delete('itemId');
+    setSearchParams(next, { replace: true });
+  }, [data, searchParams, setSearchParams]);
   const canManage = ['manager', 'pmo'].includes(String(state.currentUser?.role || '').toLowerCase());
   const tasks = useMemo(() => new Map((data?.tasks || []).map(item => [item.id, item])), [data]);
   const projects = useMemo(() => new Map((data?.projects || []).map(item => [item.id, item])), [data]);

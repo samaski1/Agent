@@ -4,6 +4,7 @@ import { X, Calendar, CalendarClock, Clock, AlertTriangle, HeartPulse, UserPlus,
 import { recommendBestResource, getSelfHealingActions, predictETA } from '../utils/learningEngine';
 import { api } from '../services/api';
 import { todayInTimezone } from '../utils/workspaceDate';
+import { plannedDateLabel, plannedTimeLabel } from '../utils/taskPlanDisplay';
 import { taskDelayAction, taskDelayActionLabel, taskDueDate } from '../utils/taskDelay';
 import { requiresStatusReason } from '../utils/taskStatus';
 
@@ -14,6 +15,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
   const task = tasks.find(t => t.id === taskId);
   const project = task ? projects.find(p => p.id === task.projectId) : null;
   const workspaceTimezone = state.workspaces?.find(workspace => workspace.id === project?.workspace_id)?.timezone || 'Asia/Kolkata';
+  const planTimezone = task?.plannedTimeZone || workspaceTimezone;
   const delayAction = onDelayReport ? taskDelayAction(task, currentUser?.id, todayInTimezone(workspaceTimezone), activeDelayReport) : null;
 
   const [formData, setFormData] = useState({
@@ -31,10 +33,12 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
   const [dailyTotal, setDailyTotal] = useState(null);
   const [logError, setLogError] = useState('');
   const [logging, setLogging] = useState(false);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
 
   useEffect(() => {
     if (isOpen) { setLogDate(todayInTimezone(workspaceTimezone)); setLogHours(''); setLogError(''); }
   }, [isOpen, task?.id, workspaceTimezone]);
+  useEffect(() => { setDescriptionExpanded(false); }, [task?.id]);
   useEffect(() => {
     if (!isOpen || !task?.id) { setStatusHistory([]); return; }
     let active = true;
@@ -270,67 +274,44 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
 
   return (
     <div className="modal-overlay">
-      <div className="modal task-detail-modal" style={{ width: '560px' }}>
+      <div className="modal task-detail-modal" role="dialog" aria-modal="true" aria-labelledby="task-detail-title">
         <div className="modal-header">
-          <div>
-            <span style={{ 
-              fontSize: '11px', 
-              color: 'var(--text-muted)', 
-              fontFamily: 'var(--font-mono)',
-              fontWeight: 500,
-              backgroundColor: 'var(--bg-elevated)',
-              padding: '2px 6px',
-              borderRadius: '4px',
-              border: '1px solid var(--border)'
-            }}>
+          <div className="task-detail-heading">
+            <span className="task-detail-reference">
               {project ? `${project.code} / ${task.id}` : task.id}
             </span>
-            <div className="modal-title" style={{ marginTop: '6px' }}>{task.title}</div>
+            <div className="modal-title" id="task-detail-title">{task.title}</div>
+            {project && <span className="task-detail-project">{project.name}</span>}
           </div>
-          <button className="btn btn-ghost btn-icon" onClick={onClose} style={{ width: '28px', height: '28px' }}>
-            <X size={15} />
+          <button type="button" className="btn btn-ghost btn-icon task-detail-close" onClick={onClose} aria-label="Close task details">
+            <X size={17} />
           </button>
         </div>
         
         <form onSubmit={handleSubmit}>
           <div className="task-detail-scroll">
-          <fieldset className="task-detail-fieldset" disabled={readOnly}>
-          <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-              {task.description || 'No description provided.'}
+            <div className="task-detail-description task-detail-description-top">
+              <div className="task-detail-section-label">Description</div>
+              <p className={(task.description?.length || 0) > 240 && !descriptionExpanded ? 'task-detail-description-clamped' : ''}>{task.description || 'No description provided.'}</p>
+              {(task.description?.length || 0) > 240 && <button type="button" className="task-detail-expand" onClick={() => setDescriptionExpanded(value => !value)} aria-expanded={descriptionExpanded}>
+                {descriptionExpanded ? 'Show less' : 'Show full description'}
+              </button>}
             </div>
+          <fieldset className="task-detail-fieldset" disabled={readOnly}>
+          <div className="modal-body task-detail-body">
 
             {/* AI Self-Healing Corrective Suggestions Widget */}
             {healingActions?.actions && healingActions.actions.length > 0 && healingActions.actions[0].action !== 'No corrective action required at this stage.' && (
-              <div style={{
-                border: '1px solid var(--border)',
-                borderRadius: '8px',
-                padding: '12px 14px',
-                backgroundColor: 'var(--bg-elevated)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: 'var(--text-primary)', letterSpacing: '0.04em' }}>
-                  <HeartPulse size={14} style={{ color: 'var(--accent)' }} />
-                  <span>AI CORRECTIVE OPTIONS</span>
+              <div className="task-detail-panel task-detail-advice">
+                <div className="task-detail-panel-heading">
+                  <HeartPulse size={16} aria-hidden="true" />
+                  <span>Suggested next steps</span>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '2px' }}>
+                <div className="task-detail-advice-list">
                   {healingActions.actions.map((act, actIdx) => (
-                    <div key={actIdx} style={{
-                      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                      fontSize: '11px', color: 'var(--text-secondary)'
-                    }}>
-                      <span>• {act.action}</span>
-                      <span style={{
-                        fontSize: '9px', fontWeight: 600, padding: '1px 6px', borderRadius: 4,
-                        backgroundColor: 'var(--bg-card)',
-                        color: 'var(--text-primary)',
-                        border: '1px solid var(--border)'
-                      }}>
-                        {act.impact} Impact
-                      </span>
+                    <div key={actIdx} className="task-detail-advice-item">
+                      <span>{act.action}</span>
+                      <span className="task-detail-impact">{act.impact} impact</span>
                     </div>
                   ))}
                 </div>
@@ -339,55 +320,34 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
 
             {/* Blockers alert */}
             {blockerTasks.length > 0 && (
-              <div style={{
-                border: '1px solid var(--border)',
-                borderRadius: '6px',
-                padding: '10px 12px',
-                backgroundColor: 'var(--bg-elevated)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                  <AlertTriangle size={13} style={{ color: 'var(--danger)' }} />
-                  <span>DEPENDENCY FLAGS</span>
+              <div className="task-detail-panel task-detail-blockers">
+                <div className="task-detail-panel-heading">
+                  <AlertTriangle size={16} aria-hidden="true" />
+                  <span>Dependencies</span>
                 </div>
                 {blockerTasks.map((blocker, bIdx) => (
-                  <div key={bIdx} style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
-                    • Blocked by <strong>{blocker.task.title}</strong> (Status: {blocker.task.status}) - Impact: <span style={{ color: 'var(--danger)' }}>{blocker.impact}</span>
+                  <div key={bIdx} className="task-detail-blocker-item">
+                    Blocked by <strong>{blocker.task.title}</strong> · {blocker.task.status} · {blocker.impact} impact
                   </div>
                 ))}
               </div>
             )}
 
             {/* Task Tracking Action Controls */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '10px 14px',
-              borderRadius: '8px',
-              backgroundColor: 'var(--bg-elevated)',
-              border: '1px solid var(--border)',
-              flexWrap: 'wrap',
-              gap: '8px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Status:</span>
+            <div className="task-detail-actions">
+              <div className="task-detail-current-status">
+                <span className="task-detail-section-label">Current status</span>
                 <span className={`badge ${formData.status === 'Completed' ? 'badge-success' : formData.status === 'Blocked' ? 'badge-danger' : formData.status === 'In Progress' ? 'badge-info' : formData.status === 'Paused' ? 'badge-warning' : 'badge-ghost'}`} style={{ fontSize: '10px' }}>
                   {formData.status || 'To Do'}
                 </span>
-                <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
-                  ({formData.progress || 0}%)
-                </span>
+                <span className="task-detail-status-progress">{formData.progress || 0}%</span>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div className="task-detail-quick-actions">
                 {formData.status !== 'In Progress' && formData.status !== 'Completed' && (formData.status !== 'On Hold' || ['manager', 'pmo'].includes(currentUser?.role)) && (
                   <button
                     type="button"
                     className="btn btn-primary"
-                    style={{ fontSize: '11px', padding: '4px 10px', display: 'flex', alignItems: 'center', gap: '4px' }}
                     onClick={handleQuickStart}
                   >
                     <Play size={12} fill="currentColor" /> Start Task
@@ -397,7 +357,6 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    style={{ fontSize: '11px', padding: '4px 10px', display: 'flex', alignItems: 'center', gap: '4px' }}
                     onClick={handleQuickPause}
                   >
                     <Pause size={12} /> Pause Task
@@ -407,7 +366,6 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
                   <button
                     type="button"
                     className="btn btn-primary"
-                    style={{ fontSize: '11px', padding: '4px 10px', display: 'flex', alignItems: 'center', gap: '4px' }}
                     onClick={handleQuickResume}
                   >
                     <RotateCcw size={12} /> Resume Task
@@ -417,7 +375,6 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    style={{ fontSize: '11px', padding: '4px 10px', color: 'var(--success)', display: 'flex', alignItems: 'center', gap: '4px' }}
                     onClick={handleQuickComplete}
                   >
                     <CheckCircle2 size={12} /> Complete Task
@@ -426,10 +383,11 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
               </div>
             </div>
 
-            <div className="grid-2" style={{ marginBottom: '4px' }}>
+            <div className="grid-2 task-detail-edit-fields">
               <div className="form-group">
-                <label className="form-label">Task Status</label>
+                <label className="form-label" htmlFor="task-detail-status">Task status</label>
                 <select 
+                  id="task-detail-status"
                   className="form-select"
                   value={formData.status}
                   disabled={task.status === 'On Hold' && !['manager', 'pmo'].includes(currentUser?.role)}
@@ -442,6 +400,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
                     setStatusFormError('');
                   }}
                 >
+                  <option value="Backlog">Backlog</option>
                   <option value="To Do">To Do</option>
                   <option value="In Progress">In Progress</option>
                   <option value="Paused">Paused</option>
@@ -453,8 +412,9 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
               </div>
 
               <div className="form-group">
-                <label className="form-label">Assignee</label>
+                <label className="form-label" htmlFor="task-detail-assignee">Assignee</label>
                 <select 
+                  id="task-detail-assignee"
                   className="form-select"
                   value={formData.assigneeId}
                   onChange={(e) => setFormData({ ...formData, assigneeId: e.target.value })}
@@ -494,28 +454,18 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
 
             {/* AI Multi-Resource suggestions widget displaying member specific estimates */}
             {resourceRecommendations?.recommended && (
-              <div style={{
-                marginTop: '-8px', marginBottom: '8px', display: 'flex', flexDirection: 'column', gap: '8px',
-                padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border)',
-                background: 'var(--bg-elevated)',
-                opacity: currentUser?.role === 'user' ? 0.6 : 1
-              }}>
-                <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
-                  <UserPlus size={12} style={{ color: 'var(--text-primary)' }} />
-                  <span>AI Resource Suggestions & Python-Estimated ETAs:</span>
-                </div>
+              <details className="task-detail-panel task-detail-recommendations">
+                <summary className="task-detail-panel-heading">
+                  <UserPlus size={16} aria-hidden="true" />
+                  <span>Resource suggestions</span>
+                  <span className="task-detail-recommendation-count">{1 + resourceRecommendations.alternatives.length}</span>
+                </summary>
                 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', marginTop: '2px' }}>
+                <div className="task-detail-resource-grid">
                   {/* Primary Suggestion Option */}
                   <button
                     type="button"
-                    style={{
-                      border: formData.assigneeId === resourceRecommendations.recommended.userId ? '1.5px solid var(--accent)' : '1px solid var(--border)',
-                      borderRadius: '6px', padding: '6px 8px',
-                      background: formData.assigneeId === resourceRecommendations.recommended.userId ? 'var(--bg-elevated)' : 'transparent',
-                      color: 'var(--text-primary)', cursor: (currentUser?.role === 'user' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
-                      opacity: isAssigning ? 0.7 : 1
-                    }}
+                    className={`task-detail-resource-card ${formData.assigneeId === resourceRecommendations.recommended.userId ? 'is-selected' : ''}`}
                     onClick={() => {
                       if (currentUser?.role !== 'user' && !isAssigning) {
                         setIsAssigning(true);
@@ -525,31 +475,21 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
                     }}
                     disabled={currentUser?.role === 'user' || isAssigning}
                   >
-                    <span style={{ fontSize: '10.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 ? '⭐' : '👤'} {resourceRecommendations.recommended.name}
+                    <span className="task-detail-resource-name">
+                      <UserPlus size={14} aria-hidden="true" /> {resourceRecommendations.recommended.name}
                       {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 && (
-                        <span style={{ fontSize: '8.5px', padding: '0 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)' }}>Suggested</span>
+                        <span className="task-detail-resource-tag">Suggested</span>
                       )}
                     </span>
-                    <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore}%</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginTop: '2px' }}>
-                      <span style={{ fontSize: '10px', color: 'var(--text-primary)', fontWeight: 600 }}>
-                        Estimate: {resourceRecommendations.recommended.predictedHours} hrs
-                      </span>
+                    <span className="task-detail-resource-match">{resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore}% match</span>
+                    <span className="task-detail-resource-estimate">{resourceRecommendations.recommended.predictedHours} hrs estimated</span>
                       {resourceRecommendations.recommended.isInsufficientData ? (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
-                          ℹ️ Insufficient Data
-                        </span>
+                        <span className="task-detail-resource-confidence">Insufficient data</span>
                       ) : resourceRecommendations.recommended.isLowConfidence ? (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
-                          ⚠️ Low Confidence (Team Avg)
-                        </span>
+                        <span className="task-detail-resource-confidence">Low confidence · team average</span>
                       ) : (
-                        <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)', fontWeight: 600 }}>
-                          ✓ Confident
-                        </span>
+                        <span className="task-detail-resource-confidence">Confident</span>
                       )}
-                    </div>
                   </button>
 
                   {/* Alternative Suggestion Options */}
@@ -557,13 +497,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
                     <button
                       key={altIdx}
                       type="button"
-                      style={{
-                        border: formData.assigneeId === alt.userId ? '1.5px solid var(--accent)' : '1px solid var(--border)',
-                        borderRadius: '6px', padding: '6px 8px',
-                        background: formData.assigneeId === alt.userId ? 'var(--bg-elevated)' : 'transparent',
-                        color: 'var(--text-primary)', cursor: (currentUser?.role === 'user' || isAssigning) ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left',
-                        opacity: isAssigning ? 0.7 : 1
-                      }}
+                      className={`task-detail-resource-card ${formData.assigneeId === alt.userId ? 'is-selected' : ''}`}
                       onClick={() => {
                         if (currentUser?.role !== 'user' && !isAssigning) {
                           setIsAssigning(true);
@@ -573,34 +507,27 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
                       }}
                       disabled={currentUser?.role === 'user' || isAssigning}
                     >
-                      <span style={{ fontSize: '10.5px', fontWeight: 600 }}>👤 {alt.name}</span>
-                      <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Match: {alt.score || alt.matchScore}%</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginTop: '2px' }}>
-                        <span style={{ fontSize: '10px', color: 'var(--text-primary)', fontWeight: 600 }}>
-                          Estimate: {alt.predictedHours} hrs
-                        </span>
+                      <span className="task-detail-resource-name"><UserPlus size={14} aria-hidden="true" /> {alt.name}</span>
+                      <span className="task-detail-resource-match">{alt.score || alt.matchScore}% match</span>
+                      <span className="task-detail-resource-estimate">{alt.predictedHours} hrs estimated</span>
                         {alt.isInsufficientData ? (
-                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
-                            ℹ️ Insufficient Data
-                          </span>
+                          <span className="task-detail-resource-confidence">Insufficient data</span>
                         ) : alt.isLowConfidence ? (
-                          <span style={{ fontSize: '8px', padding: '1px 4px', borderRadius: '3px', background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 600 }}>
-                            ⚠️ Low Confidence
-                          </span>
+                          <span className="task-detail-resource-confidence">Low confidence</span>
                         ) : null}
-                      </div>
                     </button>
                   ))}
                 </div>
-              </div>
+              </details>
             )}
 
-            <div className="form-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                <label className="form-label">Progress</label>
-                <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)' }}>{formData.progress}%</span>
+            <div className="task-detail-progress">
+              <div className="task-detail-progress-heading">
+                <label className="form-label" htmlFor="task-detail-progress">Progress</label>
+                <strong>{formData.progress}%</strong>
               </div>
               <input 
+                id="task-detail-progress"
                 type="range" 
                 min="0" 
                 max="100" 
@@ -608,41 +535,55 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
                 value={formData.progress}
                 onChange={(e) => setFormData({ ...formData, progress: parseInt(e.target.value) })}
                 disabled={formData.status === 'Completed'}
-                style={{ width: '100%' }}
               />
             </div>
 
-            <div className="grid-3" style={{ borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Calendar size={11} /> DUE DATE
+            <div className="task-detail-tracking">
+              <div className="task-detail-metric">
+                <span className="task-detail-section-label">
+                  <Calendar size={14} aria-hidden="true" /> Planned start
                 </span>
-                <span style={{ fontSize: '12px', fontWeight: 500 }}>{taskDueDate(task) || 'No deadline'}</span>
+                <strong>{plannedDateLabel(task.plannedStart || task.start_date) || 'No start date'}</strong>
+                <span>{task.plannedStartTime ? plannedTimeLabel(task.plannedStartTime, planTimezone) : 'Time not set'}</span>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Clock size={11} /> HOURS TRACKED
+              <div className="task-detail-metric">
+                <span className="task-detail-section-label">
+                  <CalendarClock size={14} aria-hidden="true" /> Planned finish / due
                 </span>
-                <span style={{ fontSize: '12px', fontWeight: 500 }}>
+                <strong>{plannedDateLabel(taskDueDate(task)) || 'No deadline'}</strong>
+                <span>{task.plannedEndTime ? plannedTimeLabel(task.plannedEndTime, planTimezone) : 'Time not set'}</span>
+              </div>
+
+              <div className="task-detail-metric">
+                <span className="task-detail-section-label">
+                  <Clock size={14} aria-hidden="true" /> Hours tracked
+                </span>
+                <strong>
                   {formData.loggedHours} / {task.estimatedHours == null ? 'No estimate' : `${task.estimatedHours} hrs`}
-                </span>
+                </strong>
               </div>
 
-              {['user', 'manager', 'pmo'].includes(currentUser?.role) && <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label" style={{ fontSize: '9px' }}>Log hours</label>
-                <input type="date" className="form-input" aria-label="Work date" value={logDate} onChange={event => setLogDate(event.target.value)} />
-                <input type="number" min="0.25" max="12" step="0.25" className="form-input" aria-label="Hours worked" value={logHours} onChange={event => setLogHours(event.target.value)} />
+              {['user', 'manager', 'pmo'].includes(currentUser?.role) && <div className="task-detail-log-hours">
+                <div className="task-detail-section-label">Log hours</div>
+                <div className="task-detail-log-controls">
+                  <label className="form-label" htmlFor="task-detail-work-date">Work date
+                    <input id="task-detail-work-date" type="date" className="form-input" value={logDate} onChange={event => setLogDate(event.target.value)} />
+                  </label>
+                  <label className="form-label" htmlFor="task-detail-hours-worked">Hours worked
+                    <input id="task-detail-hours-worked" type="number" min="0.25" max="12" step="0.25" className="form-input" value={logHours} onChange={event => setLogHours(event.target.value)} placeholder="0.0" />
+                  </label>
+                  <button type="button" className="btn" disabled={logging || !logHours || !logDate} onClick={saveHours}>Save hours</button>
+                </div>
                 <small>{dailyTotal == null ? 'Daily total unavailable' : `${dailyTotal} hours logged on this date`}</small>
-                {logError && <small role="alert">{logError}</small>}
-                <button type="button" className="btn" disabled={logging || !logHours || !logDate} onClick={saveHours}>Save hours</button>
+                {logError && <small role="alert" className="task-detail-error">{logError}</small>}
               </div>}
             </div>
           </div>
           </fieldset>
           </div>
           
-          <div className="modal-footer" style={{ flexWrap: 'wrap' }}>
+          <div className="modal-footer">
             <button type="button" className="btn" onClick={onClose}>Close</button>
             {delayAction && <button type="button" className="btn btn-ghost" onClick={() => onDelayReport(task)}><CalendarClock size={14} /> {taskDelayActionLabel[delayAction]}</button>}
             {!readOnly && <button type="submit" className="btn btn-primary">Save Changes</button>}

@@ -2,6 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <style>
+      html[data-theme="dark"] { background-color: #080a0d; color-scheme: dark; }
+      html[data-theme="light"] { background-color: #f8fafc; color-scheme: light; }
+    </style>
+    <script id="theme-bootstrap">
+      // Apply the saved preference before the stylesheet and React render.
+      (() => {
+        let theme = 'dark';
+        try {
+          const saved = JSON.parse(localStorage.getItem('pmo_state_linear_v2') || '{}');
+          if (saved.theme === 'light') theme = 'light';
+        } catch { /* Use the default when storage is unavailable or invalid. */ }
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.classList.toggle('light', theme === 'light');
+        document.documentElement.classList.toggle('dark', theme === 'dark');
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Deloitte PMO Workspace</title>
@@ -10,6 +27,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   </head>
   <body>
+    <script id="theme-body-bootstrap">
+      if (document.documentElement.dataset.theme === 'light') document.body.classList.add('light-theme');
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

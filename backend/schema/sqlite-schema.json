@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "schemaHash": "b23f035584adb0edcf6b767c62bed7f4e9b152cb63e7f2994cede7e4381da958",
+  "schemaHash": "91e95ea16d11db619110c817366802621412ef93da4f44267f7cd4273b0c9210",
   "objects": [
     {
       "type": "index",
@@ -546,7 +546,7 @@
       "type": "table",
       "name": "tasks",
       "tableName": "tasks",
-      "sql": "CREATE TABLE `tasks` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `description` TEXT, `status` VARCHAR(255) NOT NULL, `priority` VARCHAR(255), `assigneeId` VARCHAR(255) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE, `deadline` VARCHAR(255), `progress` INTEGER DEFAULT 0, `estimatedHours` FLOAT DEFAULT '0', `loggedHours` FLOAT DEFAULT '0', `tags` JSON DEFAULT '[]', `dependsOn` JSON DEFAULT '[]', `complexity` VARCHAR(255), `taskType` VARCHAR(255), `startedAt` VARCHAR(255), `completedAt` VARCHAR(255), `delayReason` TEXT, `reassignmentCount` INTEGER DEFAULT 0, `lastActivityAt` VARCHAR(255), `lastUpdated` VARCHAR(255), `progressNotes` JSON DEFAULT '[]', `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `task_type` VARCHAR(80), `start_date` DATE, `due_date` DATE, `ai_estimate_hours` DECIMAL(8,2), `blocked_cause` VARCHAR(20), `approvalStatus` VARCHAR(255), `plannedStart` VARCHAR(255), `baselineStart` VARCHAR(255), `baselineDeadline` VARCHAR(255), `remainingHours` FLOAT, `plannedWorkDate` DATE)"
+      "sql": "CREATE TABLE `tasks` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `description` TEXT, `status` VARCHAR(255) NOT NULL, `priority` VARCHAR(255), `assigneeId` VARCHAR(255) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE, `deadline` VARCHAR(255), `progress` INTEGER DEFAULT 0, `estimatedHours` FLOAT DEFAULT '0', `loggedHours` FLOAT DEFAULT '0', `tags` JSON DEFAULT '[]', `dependsOn` JSON DEFAULT '[]', `complexity` VARCHAR(255), `taskType` VARCHAR(255), `startedAt` VARCHAR(255), `completedAt` VARCHAR(255), `delayReason` TEXT, `reassignmentCount` INTEGER DEFAULT 0, `lastActivityAt` VARCHAR(255), `lastUpdated` VARCHAR(255), `progressNotes` JSON DEFAULT '[]', `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `task_type` VARCHAR(80), `start_date` DATE, `due_date` DATE, `ai_estimate_hours` DECIMAL(8,2), `blocked_cause` VARCHAR(20), `approvalStatus` VARCHAR(255), `plannedStart` VARCHAR(255), `baselineStart` VARCHAR(255), `baselineDeadline` VARCHAR(255), `remainingHours` FLOAT, `plannedWorkDate` DATE, `plannedStartTime` VARCHAR(5), `plannedEndTime` VARCHAR(5), `plannedTimeZone` VARCHAR(64))"
     },
     {
       "type": "table",

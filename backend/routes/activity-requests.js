@@ -1,11 +1,11 @@
 const express = require('express');
 const router = express.Router();
-const { randomUUID } = require('crypto');
-const { ActivityRequest, AuditLog, Notification } = require('../models/index');
+const { ActivityRequest, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 
 const { accessibleProjects, requireProject, memberUsers, httpError } = require('../services/workspaceScope');
 const { transaction } = require('../services/transactions');
+const { notifyRecipients } = require('../services/notifyRecipients');
 const { Op } = require('sequelize');
 router.use(verifyToken, async (req, res, next) => {
   try {
@@ -36,7 +36,7 @@ router.post('/', verifyToken, async (req, res) => {
   try {
     const project = await requireProject(req.user, projectId);
     const approvers = (await memberUsers(project.workspace_id))
-      .filter(user => ['manager', 'pmo'].includes(user.role) && user.id !== req.user.id);
+      .filter(user => user.status === 'active' && ['manager', 'pmo'].includes(user.role) && user.id !== req.user.id);
     const reqObj = await transaction(async tx => {
       const created = await ActivityRequest.create({
         id: arId,
@@ -64,20 +64,10 @@ router.post('/', verifyToken, async (req, res) => {
         ipAddress
       }, { transaction: tx });
 
-      for (const approver of approvers) await Notification.create({
-        id: 'notif_' + randomUUID(),
-        type: 'task_update',
-        title: 'New Activity Request',
-        message: `${req.user.name} requested: "${title}"`,
-        projectId,
-        workspace_id: project.workspace_id,
-        recipientId: approver.id,
-        senderId: req.user.id,
-        senderName: req.user.name,
-        timestamp: new Date().toISOString(),
-        priority: 'Normal',
-        navigateTo: '/activity-requests'
-      }, { transaction: tx });
+      await notifyRecipients({ eventKey: `activity:${arId}:submitted`, type: 'task_update',
+        title: 'New Activity Request', message: `${req.user.name} requested: "${title}"`,
+        recipientIds: approvers.map(user => user.id), projectId, workspaceId: project.workspace_id,
+        sender: req.user, navigateTo: '/activity-requests', transaction: tx });
       return created;
     });
 
@@ -106,9 +96,10 @@ router.put('/:id', verifyToken, async (req, res) => {
       updates.reviewedAt = new Date().toISOString();
     }
 
-    await reqObj.update(updates);
-
-    await AuditLog.create({
+    const previousStatus = reqObj.status;
+    await transaction(async tx => {
+      await reqObj.update(updates, { transaction: tx });
+      await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       timestamp: new Date().toISOString(),
       userId: req.user.id,
@@ -116,6 +107,13 @@ router.put('/:id', verifyToken, async (req, res) => {
       entity: `ActivityRequest (${arId})`,
       detail: `Updated activity request status to "${reqObj.status}".`,
       ipAddress
+      }, { transaction: tx });
+      if (updates.status && updates.status !== previousStatus && ['Approved', 'Rejected', 'Converted', 'Idle'].includes(updates.status)) {
+        await notifyRecipients({ eventKey: `activity:${arId}:${updates.status}:${reqObj.updatedAt.getTime()}`, type: 'task_update',
+          title: `Activity request ${updates.status.toLowerCase()}`, message: `“${reqObj.title}” was ${updates.status.toLowerCase()} by ${req.user.name}.`,
+          recipientIds: [reqObj.requestedBy], projectId: reqObj.projectId, sender: req.user,
+          navigateTo: '/activity-requests', transaction: tx });
+      }
     });
 
     res.json(reqObj);

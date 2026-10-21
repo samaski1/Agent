@@ -68,6 +68,9 @@ async function main() {
     const activityNotices = await m.Notification.findAll({ where: { projectId:'delivery', title:'New Activity Request' } });
     check(activityNotices.length === 2 && activityNotices.every(notice => ['manager','peer'].includes(notice.recipientId)), 'Submitting an activity request notifies only workspace approvers');
     check((await request('/api/notifications','GET',undefined,'manager')).data.some(notice => notice.id === activityNotices[0].id), 'An approver receives the request notification');
+    check((await request('/api/activity-requests/request-member','PUT',{ status:'Approved' },'manager')).status === 200, 'Manager can decide a member request');
+    check((await request('/api/notifications','GET',undefined,'employee')).data.some(notice => notice.title === 'Activity request approved' && notice.recipientId === 'employee'), 'Requester receives the decision in their own inbox');
+    check(!(await request('/api/notifications','GET',undefined,'peer')).data.some(notice => notice.title === 'Activity request approved'), 'Other approvers do not see a private decision');
     const reminder = await request('/api/notifications','POST',{ workspace_id:workspace.id, recipientId:'employee', type:'reminder', title:'Follow up', message:'Please update progress' });
     check(reminder.status === 201 && reminder.data.recipientId === 'employee' && reminder.data.senderId === 'manager', 'Manual reminders preserve the intended recipient and signed-in sender');
     check((await request('/api/notifications', 'GET', undefined, 'employee')).data.some(item => item.id === reminder.data.id), 'The recipient receives the reminder');
@@ -124,6 +127,8 @@ async function main() {
     check((await request('/api/users/employee', 'PUT', { notificationPreferences: { escalations: false } }, 'employee')).status === 200, 'Notification preferences save on the server');
     check((await request('/api/auth/me', 'GET', undefined, 'employee')).data.notificationPreferences.escalations === false, 'Notification preferences survive session reload');
     check((await request('/api/users/employee', 'PUT', { notificationPreferences: { ccb: false } }, 'employee')).data.notificationPreferences.escalations === false, 'Partial preference updates preserve previous settings');
+    await m.Notification.create({ id:'required-approval-decision', type:'change_request', title:'Your change was approved', workspace_id:workspace.id, recipientId:'employee' });
+    check((await request('/api/notifications', 'GET', undefined, 'employee')).data.some(item => item.id === 'required-approval-decision'), 'Muted popups do not hide approval decisions from the inbox');
     check((await request('/api/users/employee', 'PUT', { notificationPreferences: { escalations: 'false' } }, 'employee')).status === 400, 'Preference types are validated');
     check((await request('/api/users/employee', 'PUT', { notificationPreferences: { overdue: false } }, 'manager')).status === 400, 'Another user cannot change personal notification preferences');
     const savedNodeEnv = process.env.NODE_ENV;

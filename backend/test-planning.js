@@ -42,15 +42,15 @@ async function main() {
   check(plan([]).tasks.length === 0 && plan([]).capacity[0].allocatedHours === 0, 'Empty task list');
 
   await m.sequelize.sync({ force: true });
-  for (const [id, role] of [['manager','manager'],['member','user'],['leader','leadership'],['outsider','manager']]) await m.User.create({ id, name: id, role, email: id + '@example.test', password_hash: 'test-only' });
+  for (const [id, role] of [['manager','manager'],['pmo','pmo'],['member','user'],['leader','leadership'],['outsider','manager']]) await m.User.create({ id, name: id, role, email: id + '@example.test', password_hash: 'test-only' });
   const workspace = await m.Workspace.create({ id: randomUUID(), name: 'Planning test', workspace_code: 'PLAN-TEST', created_by: 'manager' });
-  for (const user_id of ['manager','member','leader']) await m.WorkspaceMember.create({ workspace_id: workspace.id, user_id, status: 'active' });
+  for (const user_id of ['manager','pmo','member','leader']) await m.WorkspaceMember.create({ workspace_id: workspace.id, user_id, status: 'active' });
   await m.Project.create({ id: 'p', name: 'Plan', code: 'PLAN', status: 'Active', workspace_id: workspace.id, startDate: '2026-10-01', endDate: '2026-10-30', managerId: 'manager' });
   await m.Project.create({ id: 'other', name: 'Other', code: 'OTHER', status: 'Active', workspace_id: workspace.id });
   await m.Task.create(task('a', { plannedStart: '2026-10-10', deadline: '2026-10-20' }));
   await m.Task.create(task('other-task', { projectId: 'other' }));
   const app = express(); app.use(express.json());
-  app.use('/api/pmo', require('./routes/pmo')); app.use('/api/tasks', require('./routes/tasks'));
+  app.use('/api/pmo', require('./routes/pmo-dashboard')); app.use('/api/pmo', require('./routes/pmo')); app.use('/api/tasks', require('./routes/tasks'));
   const server = app.listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r));
   const base = 'http://127.0.0.1:' + server.address().port + '/api';
   const scope = '/pmo/workspaces/' + workspace.id;
@@ -59,8 +59,14 @@ async function main() {
     return { status: response.status, data: await response.json() };
   }
   try {
-    check((await request(scope + '/planning')).status === 200, 'Refresh forecast endpoint');
-    check((await request(scope + '/planning', 'GET', null, 'leader')).status === 200, 'Leadership can read planning');
+    for (const actor of ['pmo', 'manager', 'leader']) {
+      for (const endpoint of ['/planning', '/reports', '/register', '/actions', '/policy']) {
+        check((await request(scope + endpoint, 'GET', null, actor)).status === 200,
+          actor + ' can read ' + endpoint + ' after PMO dashboard router');
+      }
+    }
+    check((await request('/pmo/dashboard', 'GET', null, 'pmo')).status === 200, 'PMO dashboard still loads for PMO');
+    check((await request('/pmo/dashboard', 'GET', null, 'manager')).status === 403, 'PMO dashboard remains restricted to PMO');
     check((await request(scope + '/planning', 'GET', null, 'outsider')).status === 403, 'Nonmember cannot read planning');
     check((await request(scope + '/capacity/member', 'PUT', { weeklyCapacityHours: 37.5, unavailableDates: ['2026-10-12','2026-10-12'] })).status === 200, 'Capacity editor saves fractional hours');
     const member = await m.User.findByPk('member');

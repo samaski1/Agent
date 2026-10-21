@@ -12,7 +12,10 @@ const handle = fn => async (req, res) => {
   try { await fn(req, res); }
   catch (error) { res.status(error.status || 500).json({ error: error.status ? error.message : 'PMO dashboard request failed.' }); }
 };
-router.use(verifyToken, requireRole('PMO'));
+// Apply dashboard authorization only to dashboard endpoints. This router is
+// mounted ahead of the shared /api/pmo router, so a router-wide role check
+// would reject unrelated planning and report requests before they reach it.
+const pmoOnly = [verifyToken, requireRole('PMO')];
 
 async function dashboard(req) {
   const data = await loadOperationalData(req.user, req.query.workspaceId || null);
@@ -24,12 +27,12 @@ for (const [path, key] of [
   ['/dashboard', null], ['/overview-kpis', 'overviewKpis'], ['/projects-status', 'projectsStatus'],
   ['/workload-heatmap', 'workloadHeatmap'], ['/overdue-and-silent-failures', 'overdueAndSilentFailures'],
   ['/bottlenecks', 'bottlenecks'], ['/escalations', 'escalations'], ['/team-performance', 'teamPerformance']
-]) router.get(path, handle(async (req, res) => {
+]) router.get(path, ...pmoOnly, handle(async (req, res) => {
   const result = await dashboard(req);
   res.json(key ? { meta: result.meta, data: result[key] } : result);
 }));
 
-router.post('/actions/execute-recovery', handle(async (req, res) => {
+router.post('/actions/execute-recovery', ...pmoOnly, handle(async (req, res) => {
   const { actionId, taskId, type, targetUserId, expectedUpdatedAt, expectedStatus, requestId, reason } = req.body || {};
   if (!['reassign', 'rebalance', 'start-parallel-work', 'resolve-blocker', 'escalate-leadership'].includes(type)) throw httpError(400, 'Choose a supported recovery action.');
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(requestId || ''))) throw httpError(400, 'Provide a unique request ID.');
