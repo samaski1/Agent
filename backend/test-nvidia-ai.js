@@ -27,11 +27,11 @@ async function main() {
     let raw = '';
     for await (const chunk of req) raw += chunk;
     const body = JSON.parse(raw);
-    assert.equal(body.model, 'nvidia/nemotron-3-super-120b-a12b');
+    assert.equal(body.model, 'nvidia/nemotron-3-ultra-550b-a55b');
     assert.equal(body.stream, false);
     assert.equal(body.chat_template_kwargs.enable_thinking, true);
     assert.equal(body.chat_template_kwargs.force_nonempty_content, true);
-    assert.equal(body.reasoning_budget, 1024);
+    assert.equal('reasoning_budget' in body, false, 'NVIDIA Ultra rejects reasoning_budget');
     assert.equal(body.tools.length, 1);
     assert.equal(body.messages[0].content, 'Say ready');
     attempts++;
@@ -50,14 +50,14 @@ async function main() {
   try {
     const status = await (await fetch(`${base}/api/ai/status`)).json();
     assert.equal(status.nvidiaConfigured, true);
-    assert.equal(status.model, 'nvidia/nemotron-3-super-120b-a12b');
+    assert.equal(status.model, 'nvidia/nemotron-3-ultra-550b-a55b');
     const denied = await fetch(`${base}/api/ai/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     assert.equal(denied.status, 401);
     const headers = {
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + jwt.sign({ id: 'nvidia-test-user' }, process.env.JWT_SECRET)
     };
-    const body = JSON.stringify({ model: 'google/gemini-2.5-flash', stream: true, messages: [{ role: 'user', content: 'Say ready' }], tools: [{ type: 'function', function: { name: 'get_status', description: 'Get status', parameters: { type: 'object', properties: {} } } }] });
+    const body = JSON.stringify({ model: 'google/gemini-2.5-flash', stream: true, reasoning_budget: 1024, messages: [{ role: 'user', content: 'Say ready' }], tools: [{ type: 'function', function: { name: 'get_status', description: 'Get status', parameters: { type: 'object', properties: {} } } }] });
     const response = await fetch(`${base}/api/ai/chat`, { method: 'POST', headers, body });
     assert.equal(response.status, 200);
     assert.equal((await response.json()).choices[0].message.content, 'READY');

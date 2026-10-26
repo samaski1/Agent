@@ -1,11 +1,37 @@
 const express = require('express');
 const router = express.Router();
-const { Meeting, AuditLog } = require('../models/index');
+const { Meeting, AuditLog, User, WorkspaceMember, sequelize } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 const { accessibleWorkspaceIds, requireWorkspace } = require('../services/workspaceScope');
+const { notifyWorkflow } = require('../services/workflowNotifications');
+
+async function attendeeIds(workspaceId, attendees, transaction) {
+  if (!Array.isArray(attendees) || !attendees.length) return [];
+  const members = await WorkspaceMember.findAll({ where: { workspace_id: workspaceId, status: 'active' }, attributes: ['user_id'], transaction });
+  const users = await User.findAll({ where: { id: members.map(item => item.user_id), status: 'active' }, attributes: ['id', 'name', 'email'], transaction });
+  const names = new Map();
+  for (const user of users) {
+    for (const value of [user.name, user.email].filter(Boolean)) {
+      const key = value.trim().toLowerCase();
+      names.set(key, names.has(key) && names.get(key) !== user.id ? null : user.id);
+    }
+  }
+  return [...new Set(attendees.map(item => names.get(String(item).trim().toLowerCase())).filter(Boolean))];
+}
+
+async function notifyAttendees(meeting, ids, title, actor, transaction) {
+  await notifyWorkflow({ eventKey: `meeting:${meeting.id}:${title}:${meeting.updatedAt?.getTime?.() || meeting.createdAt?.getTime?.()}`,
+    type: 'meeting', category: 'update', title, message: `${meeting.subject} · ${meeting.date}${meeting.startTime ? ` at ${meeting.startTime}` : ''}`,
+    workspaceId: meeting.workspace_id, recipientIds: ids, sender: actor, entityType: 'meeting', entityId: meeting.id,
+    navigateTo: `/calendar?month=${encodeURIComponent(meeting.date.slice(0, 7))}`, transaction });
+}
 router.use(verifyToken, async (req, res, next) => {
   try {
     req.workspaceIds = await accessibleWorkspaceIds(req.user);
+    if (req.query.workspaceId) {
+      await requireWorkspace(req.user, req.query.workspaceId);
+      req.workspaceIds = [req.query.workspaceId];
+    }
     const id = req.path.split('/').filter(Boolean)[0];
     if (id) {
       const meeting = await Meeting.findByPk(id);
@@ -38,7 +64,8 @@ router.post('/', verifyToken, async (req, res) => {
   if ((startTime && !/^\d{2}:\d{2}$/.test(startTime)) || (endTime && !/^\d{2}:\d{2}$/.test(endTime)) || (startTime && endTime && endTime <= startTime)) return res.status(400).json({ error: 'Enter valid start/end times, with the end after the start.' });
 
   try {
-    const meeting = await Meeting.create({
+    const meeting = await sequelize.transaction(async transaction => {
+      const record = await Meeting.create({
       id: meetingId,
       workspace_id: req.body.workspace_id,
       createdById: req.user.id,
@@ -53,9 +80,9 @@ router.post('/', verifyToken, async (req, res) => {
       link,
       synced: false,
       actionItems: actionItems || []
-    });
+      }, { transaction });
 
-    await AuditLog.create({
+      await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       timestamp: new Date().toISOString(),
       userId: req.user.id,
@@ -63,6 +90,9 @@ router.post('/', verifyToken, async (req, res) => {
       entity: `Meeting (${meetingId})`,
       detail: `Scheduled meeting: "${subject}" on ${date}.`,
       ipAddress
+      }, { transaction });
+      await notifyAttendees(record, await attendeeIds(record.workspace_id, record.attendees, transaction), 'Meeting scheduled', req.user, transaction);
+      return record;
     });
 
     res.status(201).json(meeting);
@@ -75,14 +105,34 @@ router.post('/', verifyToken, async (req, res) => {
 router.put('/:id', verifyToken, async (req, res) => {
   const meetingId = req.params.id;
   const ipAddress = req.ip || req.connection.remoteAddress;
+  const { validDate } = require('../services/pmoDates');
 
   try {
     const meeting = await Meeting.findByPk(meetingId);
     if (!meeting) return res.status(404).json({ error: 'Meeting not found.' });
+    const date = req.body.date === undefined ? meeting.date : req.body.date;
+    const startTime = req.body.startTime === undefined ? meeting.startTime : req.body.startTime;
+    const endTime = req.body.endTime === undefined ? meeting.endTime : req.body.endTime;
+    if (!validDate(date) || (req.body.subject !== undefined && (typeof req.body.subject !== 'string' || !req.body.subject.trim())) ||
+      (req.body.attendees !== undefined && !Array.isArray(req.body.attendees))) return res.status(400).json({ error: 'Enter a valid meeting subject, date and attendees.' });
+    if ((startTime && !/^\d{2}:\d{2}$/.test(startTime)) || (endTime && !/^\d{2}:\d{2}$/.test(endTime)) ||
+      (startTime && endTime && endTime <= startTime)) return res.status(400).json({ error: 'Enter valid start/end times, with the end after the start.' });
 
-    await meeting.update(req.body);
+    const updated = await sequelize.transaction(async transaction => {
+      const previous = await attendeeIds(meeting.workspace_id, meeting.attendees, transaction);
+      const priorDate = meeting.date;
+      const priorStartTime = meeting.startTime;
+      const priorSubject = meeting.subject;
+      await meeting.update(req.body, { transaction });
+      const current = await attendeeIds(meeting.workspace_id, meeting.attendees, transaction);
+      const changed = priorDate !== meeting.date || priorStartTime !== meeting.startTime || priorSubject !== meeting.subject;
+      const added = current.filter(id => !previous.includes(id));
+      const removed = previous.filter(id => !current.includes(id));
+      if (added.length) await notifyAttendees(meeting, added, 'Meeting invitation', req.user, transaction);
+      if (changed) await notifyAttendees(meeting, current.filter(id => previous.includes(id)), 'Meeting updated', req.user, transaction);
+      if (removed.length) await notifyAttendees(meeting, removed, 'Meeting invitation withdrawn', req.user, transaction);
 
-    await AuditLog.create({
+      await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       timestamp: new Date().toISOString(),
       userId: req.user.id,
@@ -90,9 +140,11 @@ router.put('/:id', verifyToken, async (req, res) => {
       entity: `Meeting (${meetingId})`,
       detail: `Updated meeting: "${meeting.subject}".`,
       ipAddress
+      }, { transaction });
+      return meeting;
     });
 
-    res.json(meeting);
+    res.json(updated);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to update meeting.' });
@@ -108,9 +160,12 @@ router.delete('/:id', verifyToken, async (req, res) => {
     if (!meeting) return res.status(404).json({ error: 'Meeting not found.' });
 
     const subject = meeting.subject;
-    await meeting.destroy();
+    await sequelize.transaction(async transaction => {
+      const ids = await attendeeIds(meeting.workspace_id, meeting.attendees, transaction);
+      await notifyAttendees(meeting, ids, 'Meeting cancelled', req.user, transaction);
+      await meeting.destroy({ transaction });
 
-    await AuditLog.create({
+      await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       timestamp: new Date().toISOString(),
       userId: req.user.id,
@@ -118,6 +173,7 @@ router.delete('/:id', verifyToken, async (req, res) => {
       entity: `Meeting (${meetingId})`,
       detail: `Deleted meeting: "${subject}".`,
       ipAddress
+      }, { transaction });
     });
 
     res.json({ success: true, message: 'Meeting deleted.' });

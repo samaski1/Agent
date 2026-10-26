@@ -4,13 +4,20 @@ const router = express.Router();
 const { BudgetAllocation, Project, AuditLog } = require('../models/index');
 const { verifyToken, requireRole } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
+const projectFinancials = require('../services/projectFinancials');
 router.use(verifyToken, domainScope('BudgetAllocation'));
 
 // Financial allocations are visible only to delivery managers and leadership.
 router.get('/', verifyToken, requireRole(['Leadership', 'Manager']), async (req, res) => {
   try {
-    const budgets = await BudgetAllocation.findAll({ where: req.scopeWhere });
-    res.json(budgets);
+    const permittedIds = req.user.role.toLowerCase() === 'manager'
+      ? (await Project.findAll({ where: { id: req.scopeProjectIds, managerId: req.user.id }, attributes: ['id'] })).map(project => project.id)
+      : req.scopeProjectIds;
+    const budgets = await BudgetAllocation.findAll({ where: { projectId: permittedIds } });
+    const calculated = await projectFinancials.calculate(permittedIds);
+    const budgetById = new Map(budgets.map(row => [row.projectId, row.toJSON()]));
+    res.json(calculated.projects.map(row => ({ ...budgetById.get(row.projectId), projectId: row.projectId,
+      total: row.budgetPaise / 100, spent: row.actualPaise / 100, legacySpent: row.legacySpentPaise / 100 })));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to fetch budget allocations.' });
@@ -23,10 +30,10 @@ router.put('/:projectId', verifyToken, requireRole('Manager'), async (req, res) 
 
   let t;
   try {
-    const allowed = ['total', 'spent', 'monthlyBurn', 'monthsRemaining', 'categories'];
+    const allowed = ['total', 'monthlyBurn', 'monthsRemaining', 'categories'];
     if (Object.keys(req.body).some(key => !allowed.includes(key))) return res.status(400).json({ error: 'Only financial allocation fields can be updated.' });
     const updates = {};
-    for (const key of ['total', 'spent', 'monthlyBurn', 'monthsRemaining']) if (req.body[key] !== undefined) {
+    for (const key of ['total', 'monthlyBurn', 'monthsRemaining']) if (req.body[key] !== undefined) {
       if (req.body[key] === null || req.body[key] === '' || !Number.isSafeInteger(Number(req.body[key])) || Number(req.body[key]) < 0) return res.status(400).json({ error: 'Budget values must be non-negative whole numbers in rupees.' });
       updates[key] = Number(req.body[key]);
     }
@@ -44,7 +51,7 @@ router.put('/:projectId', verifyToken, requireRole('Manager'), async (req, res) 
     const [budgetAlloc] = await BudgetAllocation.findOrCreate({ where: { projectId }, defaults: { id: `b_${projectId}`, total: project.budget || 0, spent: project.spent || 0, monthlyBurn: 0, categories: {} }, transaction: t });
     if (updates.categories) updates.categories = { ...(budgetAlloc.categories || {}), ...updates.categories };
     await budgetAlloc.update(updates, { transaction: t });
-    await project.update({ budget: budgetAlloc.total, spent: budgetAlloc.spent }, { transaction: t });
+    await project.update({ budget: budgetAlloc.total }, { transaction: t });
 
     await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,

@@ -1,0 +1,45 @@
+.leave-billing-forecast { color: var(--text-primary); }
+.leave-billing-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.leave-billing-head h3 { margin: 0; font-size: 16px; }
+.leave-billing-head p, .leave-billing-note, .leave-billing-review p { margin: 5px 0 0; font-size: 11px; line-height: 1.5; color: var(--text-secondary); }
+.leave-billing-month { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; }
+.leave-billing-month button, .leave-billing-review-row button { border: 1px solid var(--border); border-radius: 7px; background: var(--bg-elevated); color: var(--text-primary); min-height: 32px; padding: 4px 10px; font: inherit; cursor: pointer; }
+.leave-billing-month button { min-width: 32px; font-size: 18px; line-height: 1; }
+.leave-billing-calendar { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; margin-top: 16px; }
+.leave-billing-calendar > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; background: var(--bg-elevated); font-size: 11px; }
+.leave-billing-calendar span, .leave-billing-codes span { color: var(--text-secondary); }
+.leave-billing-calendar strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.leave-billing-calendar .leave-billing-working { border-color: var(--accent, #86bc25); }
+.leave-billing-codes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.leave-billing-codes span { border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 11px; }
+.leave-billing-codes strong { margin-left: 5px; color: var(--text-primary); }
+.leave-billing-holidays { margin-top: 20px; padding: 15px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
+.leave-billing-holidays h4 { margin: 0; font-size: 13px; }
+.leave-billing-holidays p { margin: 5px 0 12px; font-size: 11px; color: var(--text-secondary); }
+.leave-billing-holidays form { display: flex; flex-wrap: wrap; gap: 8px; }
+.leave-billing-holidays input { min-height: 34px; min-width: 140px; flex: 1; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-primary); color: var(--text-primary); padding: 6px 9px; font: inherit; font-size: 12px; }
+.leave-billing-holidays button { min-height: 34px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-primary); color: var(--text-primary); padding: 6px 10px; font: inherit; font-size: 11px; cursor: pointer; }
+.leave-billing-holidays button:disabled { opacity: .55; cursor: not-allowed; }
+.leave-billing-holiday-list { margin-top: 10px; }
+.leave-billing-holiday-list > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 11px; }
+.leave-billing-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; margin: 18px 0; }
+.leave-billing-metrics > div { display: flex; flex-direction: column; gap: 7px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); padding: 13px; min-height: 98px; }
+.leave-billing-metrics span, .leave-billing-metrics small { color: var(--text-secondary); font-size: 10px; }
+.leave-billing-metrics strong { font-size: 19px; font-variant-numeric: tabular-nums; }
+.leave-billing-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 9px; }
+.leave-billing-table-wrap table { width: 100%; border-collapse: collapse; min-width: 680px; font-size: 11px; }
+.leave-billing-table-wrap th { padding: 10px; text-align: left; color: var(--text-secondary); background: var(--bg-elevated); white-space: nowrap; }
+.leave-billing-table-wrap td { padding: 10px; border-top: 1px solid var(--border); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.leave-billing-note { margin-top: 9px; }
+.leave-billing-review { margin-top: 23px; padding-top: 15px; border-top: 1px solid var(--border); }
+.leave-billing-review h4 { margin: 0 0 10px; font-size: 13px; }
+.leave-billing-review h4 span { display: inline-grid; place-items: center; min-width: 19px; height: 19px; margin-left: 5px; border-radius: 99px; color: var(--text-secondary); background: var(--bg-elevated); font-size: 10px; }
+.leave-billing-review-row { display: flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: 8px; padding: 9px; margin-top: 7px; font-size: 11px; }
+.leave-billing-review-row > div { flex: 1; min-width: 140px; }
+.leave-billing-review-row small { display: block; color: var(--text-secondary); margin-top: 3px; }
+.leave-billing-review-row input { min-width: 130px; flex: 1; min-height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-elevated); color: var(--text-primary); padding: 6px 9px; font: inherit; }
+.leave-billing-review-row button:disabled { opacity: .5; cursor: not-allowed; }
+.leave-billing-error, .leave-billing-empty { margin: 16px 0; font-size: 12px; color: var(--text-secondary); }
+.leave-billing-error { color: var(--danger); }
+@media (max-width: 900px) { .leave-billing-metrics, .leave-billing-calendar { grid-template-columns: repeat(2,minmax(0,1fr)); } .leave-billing-review-row { flex-wrap: wrap; } }
+@media (max-width: 620px) { .leave-billing-head { flex-direction: column; } .leave-billing-metrics, .leave-billing-calendar { grid-template-columns: 1fr; } }

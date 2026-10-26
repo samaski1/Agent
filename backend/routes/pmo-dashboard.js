@@ -103,7 +103,12 @@ router.post('/actions/execute-recovery', ...pmoOnly, handle(async (req, res) => 
     await action.update({ status: 'Acknowledged', nextAction: note, nextFollowUpAt: new Date(Date.now() + 86400000) }, { transaction: tx });
     await PmoActionEvent.create({ id: requestId, actionId: action.id, userId: req.user.id, type, note, occurredAt: new Date(), data: { taskId: task.id, targetUserId: targetUserId || null } }, { transaction: tx });
     await AuditLog.create({ id: 'audit_' + requestId, timestamp: new Date().toISOString(), userId: req.user.id, actionType: 'PMO_RECOVERY_' + type.toUpperCase().replaceAll('-', '_'), entity: 'PMO Action (' + action.id + ')', detail: note }, { transaction: tx });
-    if (recipientId) await Notification.create({ id: 'notif_' + requestId, type: 'pmo_recovery', title: 'PMO recovery action', message: note, projectId: project.id, taskId: task.id, workspace_id: workspace.id, recipientId, timestamp: new Date().toISOString(), navigateTo: '/tasks?taskId=' + encodeURIComponent(task.id) }, { transaction: tx });
+    if (recipientId) await Notification.create({ id: 'notif_' + requestId, type: 'pmo_recovery', title: 'PMO recovery action', message: note,
+      projectId: project.id, taskId: task.id, workspace_id: workspace.id, recipientId,
+      category: type === 'escalate-leadership' ? 'action' : 'update', actionRequired: type === 'escalate-leadership',
+      entityType: type === 'escalate-leadership' ? 'pmo_action' : 'task', entityId: type === 'escalate-leadership' ? action.id : task.id,
+      senderId: req.user.id, senderName: req.user.name, timestamp: new Date().toISOString(),
+      navigateTo: type === 'escalate-leadership' ? '/escalations' : '/tasks?taskId=' + encodeURIComponent(task.id) }, { transaction: tx });
     return { actionId: action.id, taskId: task.id, type, status: action.status };
   }));
   res.json(result);

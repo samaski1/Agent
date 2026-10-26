@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { api } from '../services/api';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { generateDailyPlan } from '../data/mockData';
 import {
@@ -151,6 +152,9 @@ export default function DailyPlan() {
   const [newItemPriority, setNewItemPriority] = useState('Medium');
   const [editingItemId, setEditingItemId] = useState(null);
   const [editingTitleText, setEditingTitleText] = useState('');
+  const [unassignedItems, setUnassignedItems] = useState([]);
+  const [showUnassignedItems, setShowUnassignedItems] = useState(false);
+  const [assigningLegacyId, setAssigningLegacyId] = useState(null);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authPlatform, setAuthPlatform] = useState('both');
   const [expandedMeetingId, setExpandedMeetingId] = useState(null);
@@ -183,6 +187,30 @@ export default function DailyPlan() {
   React.useEffect(() => {
     setSelectedUserId(currentUser?.id);
   }, [currentUser?.id]);
+
+  React.useEffect(() => {
+    let active = true;
+    if (!currentUser?.id || !state.activeWorkspaceId) return undefined;
+    api.get('/daily-plan/unassigned').then(items => {
+      if (active) setUnassignedItems(Array.isArray(items) ? items : []);
+    }).catch(() => { if (active) setUnassignedItems([]); });
+    return () => { active = false; };
+  }, [currentUser?.id, state.activeWorkspaceId]);
+
+  const assignLegacyItem = async item => {
+    setAssigningLegacyId(item.id);
+    try {
+      await api.post(`/daily-plan/${encodeURIComponent(item.id)}/assign-workspace`, { workspaceId: state.activeWorkspaceId });
+      setUnassignedItems(previous => previous.filter(entry => entry.id !== item.id));
+      const refreshed = await api.get(`/daily-plan?workspaceId=${encodeURIComponent(state.activeWorkspaceId)}`);
+      dispatch({ type: 'INITIALIZE_DATA', payload: { dailyPlanItems: refreshed } });
+      showToast('Checklist item moved to this workspace.', 'success');
+    } catch (error) {
+      showToast(error.message || 'Unable to move the checklist item.', 'error');
+    } finally {
+      setAssigningLegacyId(null);
+    }
+  };
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -694,6 +722,23 @@ export default function DailyPlan() {
       </div>
 
       {/* ── Stat Cards ── */}
+      {selectedUserId === currentUser.id && unassignedItems.length > 0 && (
+        <section style={{ padding: '16px 18px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--bg-surface)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <strong style={{ color: 'var(--text-primary)' }}>{unassignedItems.length} older personal checklist item{unassignedItems.length === 1 ? '' : 's'} need a workspace</strong>
+              <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: 13 }}>Review each item and move it into the workspace where it belongs.</p>
+            </div>
+            <button type="button" className="btn" onClick={() => setShowUnassignedItems(value => !value)}>{showUnassignedItems ? 'Hide items' : 'Review items'}</button>
+          </div>
+          {showUnassignedItems && <div style={{ display: 'grid', gap: 8, marginTop: 14 }}>
+            {unassignedItems.map(item => <div key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 8, flexWrap: 'wrap' }}>
+              <span style={{ color: 'var(--text-primary)' }}>{item.title}</span>
+              <button type="button" className="btn" disabled={assigningLegacyId === item.id} onClick={() => void assignLegacyItem(item)}>{assigningLegacyId === item.id ? 'Moving…' : 'Move to this workspace'}</button>
+            </div>)}
+          </div>}
+        </section>
+      )}
       <TaskAgenda workspaceId={state.activeWorkspaceId} currentUser={currentUser} selectedUserId={selectedUserId} revision={state.tasks} initialTeam={new URLSearchParams(location.search).get('view') === 'team'} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
         {[
@@ -731,7 +776,7 @@ export default function DailyPlan() {
                 icon={HandMetal} 
                 title="Pending Team Activity Requests" 
                 iconColor="var(--accent)" 
-                count={(rawState.activityRequests || []).filter(r => ['Pending', 'Idle'].includes(r.status)).length} 
+                count={(state.activityRequests || []).filter(r => ['Pending', 'Idle'].includes(r.status)).length}
                 isCollapsible={true}
                 isCollapsed={sectionsCollapsed.pendingRequests}
                 onToggle={() => setSectionsCollapsed(prev => ({ ...prev, pendingRequests: !prev.pendingRequests }))}
@@ -739,12 +784,12 @@ export default function DailyPlan() {
               
               {!sectionsCollapsed.pendingRequests && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {(rawState.activityRequests || []).filter(r => ['Pending', 'Idle'].includes(r.status)).length === 0 ? (
+                  {(state.activityRequests || []).filter(r => ['Pending', 'Idle'].includes(r.status)).length === 0 ? (
                     <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', borderRadius: '8px', border: '1px dashed var(--border)' }}>
                       No pending or held task or activity requests from the team.
                     </div>
                   ) : (
-                    (rawState.activityRequests || []).filter(r => ['Pending', 'Idle'].includes(r.status)).map(req => {
+                    (state.activityRequests || []).filter(r => ['Pending', 'Idle'].includes(r.status)).map(req => {
                       const reqProj = projects.find(p => p.id === req.projectId);
                       return (
                         <div key={req.id} style={{
@@ -960,7 +1005,7 @@ export default function DailyPlan() {
                 icon={HandMetal} 
                 title="My Requested Activities" 
                 iconColor="var(--accent)" 
-                count={(rawState.activityRequests || []).filter(r => r.requestedBy === currentUser.id).length} 
+                count={(state.activityRequests || []).filter(r => r.requestedBy === currentUser.id).length}
                 isCollapsible={true}
                 isCollapsed={sectionsCollapsed.myRequests}
                 onToggle={() => setSectionsCollapsed(prev => ({ ...prev, myRequests: !prev.myRequests }))}
@@ -968,12 +1013,12 @@ export default function DailyPlan() {
               
               {!sectionsCollapsed.myRequests && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {(rawState.activityRequests || []).filter(r => r.requestedBy === currentUser.id).length === 0 ? (
+                {(state.activityRequests || []).filter(r => r.requestedBy === currentUser.id).length === 0 ? (
                   <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', borderRadius: '8px', border: '1px dashed var(--border)' }}>
                     No submitted activity or focus task requests yet.
                   </div>
                 ) : (
-                  (rawState.activityRequests || []).filter(r => r.requestedBy === currentUser.id).map(req => {
+                  (state.activityRequests || []).filter(r => r.requestedBy === currentUser.id).map(req => {
                     const reqProj = projects.find(p => p.id === req.projectId);
                     return (
                       <div key={req.id} style={{

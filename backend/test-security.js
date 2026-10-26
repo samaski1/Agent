@@ -57,6 +57,27 @@ async function main() {
     check(!Object.hasOwn((await request('/api/users/employee')).data, 'request_note'), 'Direct profile lookup excludes private access notes');
     check((await request('/api/activity-requests')).data.length === 0, 'Activity requests do not leak across workspaces');
     check((await request('/api/activity-requests/request','PUT',{ status:'Approved' },'employee')).status !== 200, 'Members cannot approve private activity requests');
+    await m.WorkspaceMember.create({ workspace_id: privateWorkspace.id, user_id: 'employee' });
+    await m.WorkspaceMember.create({ workspace_id: privateWorkspace.id, user_id: 'peer' });
+    const scopedRequests = await request('/api/activity-requests?workspaceId=' + workspace.id, 'GET', undefined, 'peer');
+    check(scopedRequests.status === 200 && !scopedRequests.data.some(item => item.id === 'request'), 'Selected workspace excludes activity requests from another accessible workspace');
+    const privateNotice = await m.Notification.create({ id: 'private-workspace-notice', workspace_id: privateWorkspace.id, recipientId: 'peer', title: 'Private workspace update' });
+    check(!(await request('/api/notifications?workspaceId=' + workspace.id, 'GET', undefined, 'peer')).data.some(item => item.id === privateNotice.id), 'Selected workspace excludes notifications from another accessible workspace');
+    check((await request('/api/notifications?workspaceId=' + privateWorkspace.id, 'GET', undefined, 'peer')).data.some(item => item.id === privateNotice.id), 'Notification remains visible in its own workspace');
+    await m.DailyPlanItem.create({ id: 'private-checklist', userId: 'employee', workspaceId: privateWorkspace.id, title: 'Private checklist' });
+    await m.DailyPlanItem.create({ id: 'delivery-checklist', userId: 'employee', workspaceId: workspace.id, title: 'Delivery checklist' });
+    const teamChecklist = await request('/api/daily-plan?userId=employee&workspaceId=' + workspace.id, 'GET', undefined, 'manager');
+    check(teamChecklist.status === 200 && teamChecklist.data.some(item => item.id === 'delivery-checklist') && !teamChecklist.data.some(item => item.id === 'private-checklist'), 'Manager cannot see a coworker checklist from another workspace');
+    check((await request('/api/daily-plan/private-checklist?workspaceId=' + workspace.id, 'PUT', { title: 'Changed' }, 'employee')).status === 404, 'Checklist edits cannot cross the selected workspace');
+    await m.DailyPlanItem.create({ id: 'unassigned-checklist', userId: 'employee', title: 'Older personal item' });
+    check((await request('/api/daily-plan/unassigned', 'GET', undefined, 'employee')).data.some(item => item.id === 'unassigned-checklist'), 'Only the owner can review older unassigned checklist items');
+    check(!(await request('/api/daily-plan/unassigned', 'GET', undefined, 'manager')).data.some(item => item.id === 'unassigned-checklist'), 'Manager cannot browse another person’s unassigned checklist items');
+    check((await request('/api/daily-plan/unassigned-checklist/assign-workspace', 'POST', { workspaceId: privateWorkspace.id }, 'employee')).status === 200, 'Owner can assign an older checklist item to an accessible workspace');
+    check(!(await request('/api/daily-plan?workspaceId=' + workspace.id, 'GET', undefined, 'employee')).data.some(item => item.id === 'unassigned-checklist'), 'Reassigned checklist item stays out of other workspaces');
+    await m.AuditLog.create({ id: 'private-user-audit', actionType: 'UPDATE_CAPACITY', userId: 'outsider', entity: 'User (employee)', detail: 'Private workspace unavailable dates' });
+    check(!(await request('/api/audit-logs?workspaceId=' + workspace.id, 'GET', undefined, 'manager')).data.some(item => item.id === 'private-user-audit'), 'Coworker user audit entries cannot leak from another workspace');
+    const teammateProfile = (await request('/api/users/manager', 'GET', undefined, 'employee')).data;
+    check(!Object.hasOwn(teammateProfile, 'workload') && !Object.hasOwn(teammateProfile, 'unavailableDates') && !Object.hasOwn(teammateProfile, 'weeklyCapacityHours'), 'User role cannot read coworker capacity and leave fields');
     const forecastStart = new Date().toISOString().slice(0, 10);
     const forecastDue = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
     const sampleForecast = await request(`/api/workspaces/${workspace.id}/task-suggestions`, 'POST', { project_id:'delivery', task_type:'sample_forecast', primary_skill_id:forecastSkill.id, required_skill_ids:[], complexity:'Medium', priority:'Medium', start_date:forecastStart, due_date:forecastDue, estimated_hours:40 });
@@ -192,8 +213,9 @@ async function main() {
     check((await request('/api/budget', 'GET', undefined, 'pmo')).status === 403, 'PMO cannot read the budget API');
     check((await request('/api/projects', 'POST', { name: 'Invalid owner', workspace_id: workspace.id, managerId: 'outsider' }, 'pmo')).status === 400, 'Other nonmember project assignments still fail validation');
     await m.Project.update({ managerId: 'manager' }, { where: { id: 'delivery' } });
-    const budgetSave = await request('/api/budget/delivery', 'PUT', { total: 1000, spent: 200, monthlyBurn: 50, categories: { development: 1000 } });
-    check(budgetSave.status === 200 && Number(budgetSave.data.spent) === 200, 'Assigned manager can save a missing budget ledger');
+    check((await request('/api/budget/delivery', 'PUT', { spent: 200 })).status === 400, 'Manual spent changes are retired');
+    const budgetSave = await request('/api/budget/delivery', 'PUT', { total: 1000, monthlyBurn: 50, categories: { development: 1000 } });
+    check(budgetSave.status === 200 && Number(budgetSave.data.total) === 1000, 'Assigned manager can save a missing budget ledger');
     const memberProjects = await request('/api/workspaces/' + workspace.id + '/projects', 'GET', undefined, 'employee');
     const memberProject = await request('/api/workspaces/' + workspace.id + '/projects/delivery', 'GET', undefined, 'employee');
     const memberReport = await request('/api/workspaces/' + workspace.id + '/reports', 'GET', undefined, 'employee');
@@ -207,21 +229,21 @@ async function main() {
     check(pmoProject.status === 200 && !Object.hasOwn(pmoProject.data, 'budget') && !Object.hasOwn(pmoProject.data, 'spent'), 'PMO project detail omits financial fields');
     check(pmoReport.status === 200 && !Object.hasOwn(pmoReport.data, 'totalBudget'), 'PMO reports omit financial totals');
     check(Object.hasOwn((await request('/api/workspaces/' + workspace.id + '/reports', 'GET', undefined, 'manager')).data, 'totalBudget'), 'Authorized manager retains financial report access');
-    check(Number((await m.Project.findByPk('delivery')).spent) === 200, 'Budget updates synchronize recorded project spend');
-    check((await request('/api/budget/delivery', 'PUT', { spent: 300 }, 'peer')).status === 403, 'A peer manager cannot change another managers budget');
+    check(Number((await m.Project.findByPk('delivery')).spent || 0) === 0, 'Budget updates preserve historical manual spend');
+    check((await request('/api/budget/delivery', 'PUT', { total: 300 }, 'peer')).status === 403, 'A peer manager cannot change another managers budget');
     check((await request('/api/budget/delivery', 'PUT', { monthlyBurn: -1 })).status === 400, 'Negative monthly burn is rejected');
     check((await request('/api/budget/delivery', 'PUT', { spent: 300 }, 'pmo')).status === 403, 'PMO cannot change financial records');
     check([400, 403].includes((await request('/api/budget/delivery', 'PUT', { projectId: 'private' }, 'manager')).status), 'Budget updates cannot replace project identity');
     await m.Project.update({ baselineCapturedAt: new Date() }, { where: { id: 'delivery' } });
     check((await request('/api/budget/delivery', 'PUT', { total: 1200 }, 'manager')).status === 409, 'Approved budget increases require Change Control');
-    check((await request('/api/budget/delivery', 'PUT', { spent: 300 }, 'manager')).status === 200, 'Baseline protection still allows recording actual spend');
-    check((await request('/api/projects/delivery', 'PUT', { spent: 400 })).status === 200, 'Project editing can save spent independently of its approved budget');
-    check(Number((await m.BudgetAllocation.findOne({ where: { projectId: 'delivery' } })).spent) === 400, 'Project spent is synchronized back to its ledger');
+    check((await request('/api/budget/delivery', 'PUT', { spent: 300 }, 'manager')).status === 400, 'Baseline protection does not revive manual spend editing');
+    check((await request('/api/projects/delivery', 'PUT', { spent: 400 })).status === 400, 'Project editing cannot change manual spend');
+    check(Number((await m.BudgetAllocation.findOne({ where: { projectId: 'delivery' } })).spent || 0) === 0, 'Legacy spend stays unchanged');
     const originalBudgetAudit = m.AuditLog.create;
     m.AuditLog.create = async () => { throw new Error('Simulated budget audit failure'); };
-    try { check((await request('/api/budget/delivery', 'PUT', { spent: 500 }, 'manager')).status === 500, 'An audit failure rejects the budget save'); }
+    try { check((await request('/api/budget/delivery', 'PUT', { monthlyBurn: 80 }, 'manager')).status === 500, 'An audit failure rejects the budget save'); }
     finally { m.AuditLog.create = originalBudgetAudit; }
-    check(Number((await m.Project.findByPk('delivery')).spent) === 400 && Number((await m.BudgetAllocation.findOne({ where: { projectId: 'delivery' } })).spent) === 400, 'Failed saves roll back both project and ledger spend');
+    check(Number((await m.Project.findByPk('delivery')).spent || 0) === 0 && Number((await m.BudgetAllocation.findOne({ where: { projectId: 'delivery' } })).monthlyBurn) === 50, 'Failed saves roll back the ledger');
     check((await request('/api/projects/delivery', 'PUT', { progress: 35 }, 'pmo')).status === 200, 'PMO can manually set project progress');
     check((await request('/api/projects/delivery', 'PUT', { progress: 60 })).status === 200, 'Manager can manually set project progress');
     check((await request('/api/projects/delivery')).data.progress === 60, 'Saved progress survives a fresh API read');

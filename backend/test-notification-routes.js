@@ -45,6 +45,7 @@ async function main() {
     assert.ok((await notices('pmo')).data.some(n => n.type === 'risk' && n.recipientId === 'pmo'));
     assert.equal((await request('manager', `/risks/${risk.data.id}`, 'PUT', { status: 'Closed', resolutionNote: 'Mitigated.' })).status, 200);
     assert.ok((await notices('owner')).data.some(n => n.title === 'Risk closed'));
+    assert.ok((await notices('owner')).data.some(n => n.entityType === 'risk' && n.entityId === risk.data.id && n.actionRequired && n.resolvedAt));
 
     const issue = await request('manager', '/issues', 'POST', { projectId: 'p1', title: 'API defect', assignedToId: 'owner', severity: 'High' });
     assert.equal(issue.status, 201, JSON.stringify(issue.data));
@@ -52,18 +53,21 @@ async function main() {
     assert.ok((await notices('owner')).data.some(n => n.type === 'issue' && n.navigateTo.includes(issue.data.id)));
     assert.equal((await request('manager', `/issues/${issue.data.id}`, 'PUT', { status: 'Resolved', resolutionNote: 'Fixed.' })).status, 200);
     assert.ok((await notices('pmo')).data.some(n => n.title === 'Issue resolved'));
+    assert.ok((await notices('owner')).data.some(n => n.entityType === 'issue' && n.entityId === issue.data.id && n.actionRequired && n.resolvedAt));
 
     const assumption = await request('manager', '/assumptions', 'POST', { projectId: 'p1', text: 'Interface available', ownerId: 'owner' });
     assert.equal(assumption.status, 201, JSON.stringify(assumption.data));
     assert.ok((await notices('owner')).data.some(n => n.type === 'assumption' && n.navigateTo.includes(assumption.data.id)));
     assert.equal((await request('manager', `/assumptions/${assumption.data.id}`, 'PUT', { status: 'Validated', validationEvidence: 'Confirmed.' })).status, 200);
     assert.ok((await notices('owner')).data.some(n => n.title === 'Assumption validated'));
+    assert.ok((await notices('owner')).data.some(n => n.entityType === 'assumption' && n.entityId === assumption.data.id && n.actionRequired && n.resolvedAt));
 
     const dependency = await request('manager', '/dependencies', 'POST', { fromTaskId: 'prerequisite', toTaskId: 'downstream' });
     assert.equal(dependency.status, 201, JSON.stringify(dependency.data));
     assert.ok((await notices('owner')).data.some(n => n.type === 'dependency' && n.navigateTo.includes(dependency.data.id) && n.taskId === 'downstream'));
     assert.equal((await request('manager', `/dependencies/${dependency.data.id}`, 'PUT', { status: 'Resolved', resolutionNote: 'API delivered.' })).status, 200);
     assert.ok((await notices('owner')).data.some(n => n.title === 'Task dependency resolved'));
+    assert.ok((await notices('owner')).data.some(n => n.entityType === 'dependency' && n.entityId === dependency.data.id && n.actionRequired && n.resolvedAt));
 
     const escalation = await request('manager', '/escalations', 'POST', { projectId: 'p1', title: 'Approval needed', assignedToId: 'pmo', raisedById: 'outsider' });
     assert.equal(escalation.status, 201, JSON.stringify(escalation.data));

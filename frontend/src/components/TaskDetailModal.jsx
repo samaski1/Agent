@@ -8,6 +8,20 @@ import { plannedDateLabel, plannedTimeLabel } from '../utils/taskPlanDisplay';
 import { taskDelayAction, taskDelayActionLabel, taskDueDate } from '../utils/taskDelay';
 import { requiresStatusReason } from '../utils/taskStatus';
 
+const workbookLabels = new Set(['Activity ID', 'Source sheet', 'Phase', 'Team', 'Source owner', 'Functional SPOC', 'Technical SPOC', 'Tier', 'Last volume reference', 'Data volume', 'Consideration', 'Primary loading sequence', 'Secondary loading sequence', 'Source reference', 'Source status', 'Remarks']);
+
+function importedDescriptionFields(description) {
+  const lines = String(description || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (lines.length < 2) return null;
+  const fields = lines.map(line => {
+    const separator = line.indexOf(':');
+    if (separator < 0) return null;
+    const label = line.slice(0, separator).trim();
+    return workbookLabels.has(label) ? { label, value: line.slice(separator + 1).trim() } : null;
+  });
+  return fields.every(field => field?.value) ? fields : null;
+}
+
 export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = false, onDelayReport, activeDelayReport }) {
   const { state, dispatch } = useApp();
   const { tasks, projects, users, dependencies, currentUser, taskCompletionHistory = [] } = state;
@@ -17,6 +31,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
   const workspaceTimezone = state.workspaces?.find(workspace => workspace.id === project?.workspace_id)?.timezone || 'Asia/Kolkata';
   const planTimezone = task?.plannedTimeZone || workspaceTimezone;
   const delayAction = onDelayReport ? taskDelayAction(task, currentUser?.id, todayInTimezone(workspaceTimezone), activeDelayReport) : null;
+  const descriptionFields = useMemo(() => importedDescriptionFields(task?.description), [task?.description]);
 
   const [formData, setFormData] = useState({
     status: '',
@@ -292,10 +307,16 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
           <div className="task-detail-scroll">
             <div className="task-detail-description task-detail-description-top">
               <div className="task-detail-section-label">Description</div>
-              <p className={(task.description?.length || 0) > 240 && !descriptionExpanded ? 'task-detail-description-clamped' : ''}>{task.description || 'No description provided.'}</p>
-              {(task.description?.length || 0) > 240 && <button type="button" className="task-detail-expand" onClick={() => setDescriptionExpanded(value => !value)} aria-expanded={descriptionExpanded}>
-                {descriptionExpanded ? 'Show less' : 'Show full description'}
-              </button>}
+              {descriptionFields ? <dl className="task-detail-import-fields">
+                {descriptionFields.map(({ label, value }) => <div className={`task-detail-import-field${['Activity ID', 'Remarks', 'Consideration'].includes(label) || value.length > 95 ? ' task-detail-import-field-wide' : ''}`} key={label}>
+                  <dt>{label}</dt><dd>{value}</dd>
+                </div>)}
+              </dl> : <>
+                <p className={(task.description?.length || 0) > 240 && !descriptionExpanded ? 'task-detail-description-clamped' : ''}>{task.description || 'No description provided.'}</p>
+                {(task.description?.length || 0) > 240 && <button type="button" className="task-detail-expand" onClick={() => setDescriptionExpanded(value => !value)} aria-expanded={descriptionExpanded}>
+                  {descriptionExpanded ? 'Show less' : 'Show full description'}
+                </button>}
+              </>}
             </div>
           <fieldset className="task-detail-fieldset" disabled={readOnly}>
           <div className="modal-body task-detail-body">

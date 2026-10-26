@@ -1,6 +1,8 @@
+import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import { 
+  Bell,
   ShieldCheck, 
   Cpu, 
   LogOut
@@ -9,6 +11,34 @@ import {
 export default function AdminLayout({ children }) {
   const { state } = useApp();
   const { currentUser } = state;
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const loadNotifications = useCallback(async () => {
+    try {
+      const records = await api.get('/notifications');
+      if (Array.isArray(records)) setNotifications(records);
+    } catch { /* The account request screen handles expired admin sessions. */ }
+  }, []);
+
+  useEffect(() => {
+    if (!currentUser?.id) return undefined;
+    void loadNotifications();
+    const source = typeof EventSource === 'function' ? new EventSource(`${import.meta.env.VITE_API_URL || '/api'}/data/events`, { withCredentials: true }) : null;
+    const onNotification = () => { void loadNotifications(); window.dispatchEvent(new Event('pmo-admin-requests-changed')); };
+    source?.addEventListener('notification', onNotification);
+    const fallback = window.setInterval(() => { if (!source || source.readyState !== 1) void loadNotifications(); }, 60000);
+    return () => { source?.close(); window.clearInterval(fallback); };
+  }, [currentUser?.id, loadNotifications]);
+
+  const openNotification = async item => {
+    if (!item.read) {
+      try { await api.put(`/notifications/${item.id}/read`); } catch { /* The inbox remains usable. */ }
+      void loadNotifications();
+    }
+    setShowNotifications(false);
+    window.dispatchEvent(new Event('pmo-admin-requests-changed'));
+  };
+  const unread = notifications.filter(item => !item.read).length;
 
   const handleAdminLogout = async () => {
     try {
@@ -89,6 +119,20 @@ export default function AdminLayout({ children }) {
 
         {/* Admin Actions & User Profile */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ position: 'relative' }}>
+            <button type="button" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={showNotifications}
+              onClick={() => setShowNotifications(value => !value)}
+              style={{ display: 'flex', alignItems: 'center', gap: 7, background: '#18181b', color: '#fafafa', border: '1px solid #3f3f46', borderRadius: 8, padding: '7px 10px', cursor: 'pointer' }}>
+              <Bell size={16} /> Notifications {unread > 0 && <span style={{ background: '#86bc25', color: '#111', borderRadius: 12, padding: '1px 6px', fontSize: 11, fontWeight: 700 }}>{unread}</span>}
+            </button>
+            {showNotifications && <div role="region" aria-label="Admin notifications" style={{ position: 'absolute', right: 0, top: 42, width: 'min(360px, calc(100vw - 40px))', maxHeight: 390, overflowY: 'auto', background: '#18181b', border: '1px solid #3f3f46', borderRadius: 10, boxShadow: '0 16px 40px #0009', zIndex: 100, padding: 8 }}>
+              <strong style={{ display: 'block', padding: '8px 10px', fontSize: 13 }}>Account notifications</strong>
+              {notifications.length ? notifications.slice(0, 30).map(item => <button type="button" key={item.id} onClick={() => void openNotification(item)}
+                style={{ width: '100%', textAlign: 'left', display: 'grid', gap: 4, padding: 10, border: 0, borderRadius: 7, color: '#fafafa', background: item.read ? 'transparent' : '#252c1b', cursor: 'pointer' }}>
+                <strong style={{ fontSize: 12 }}>{item.title}</strong><span style={{ color: '#a1a1aa', fontSize: 11 }}>{item.message}</span>
+              </button>) : <p style={{ color: '#a1a1aa', padding: 10, fontSize: 12 }}>No notifications yet.</p>}
+            </div>}
+          </div>
           {currentUser && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <div style={{

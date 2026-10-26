@@ -7,6 +7,7 @@ const { verifyToken } = require('../middleware/auth');
 const { domainScope, accessibleProjects, requireProject, memberUsers } = require('../services/workspaceScope');
 const { completeTask } = require('../services/taskCompletion');
 const multer = require('multer');
+const path = require('path');
 const { parseWorkbook, sameTask, predecessor } = require('../services/kanbanImport');
 const { dateKey, validDate, workspaceDateTime } = require('../services/pmoDates');
 router.use(verifyToken, domainScope('Task'));
@@ -14,18 +15,26 @@ const { scoreAndRankCandidates, getScoringWeights } = require('../utils/candidat
 const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
 const importPreviews = new Map();
 const importError = (status, message) => Object.assign(new Error(message), { status });
+const canImport = user => ['manager', 'pmo', 'leadership'].includes(String(user?.role || '').toLowerCase());
+const importProject = (user, id) => requireProject(user, id, String(user?.role || '').toLowerCase() !== 'leadership');
 const importHandle = fn => async (req, res) => {
   try { await fn(req, res); }
   catch (error) { res.status(error.status || 500).json({ error: error.status ? error.message : 'Could not import workbook.' }); }
 };
 
+router.get('/import/template', (req, res) => {
+  if (!canImport(req.user)) return res.status(403).json({ error: 'Manager, PMO, or Leadership access required.' });
+  const filename = 'PMO_Kanban_Plan_Template_v3.xlsx';
+  return res.download(path.join(__dirname, '..', 'templates', filename), filename);
+});
+
 router.post('/import/preview', (req, res, next) => importUpload.single('file')(req, res, error => {
   if (!error) return next();
   res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ error: error.code === 'LIMIT_FILE_SIZE' ? 'Workbook must be under 10 MB.' : 'Could not upload workbook.' });
 }), importHandle(async (req, res) => {
-  if (!['manager', 'pmo'].includes(String(req.user.role).toLowerCase())) throw importError(403, 'Manager or PMO access required.');
+  if (!canImport(req.user)) throw importError(403, 'Manager, PMO, or Leadership access required.');
   if (!req.file || !/\.(xlsx|xls|csv)$/i.test(req.file.originalname)) throw importError(400, 'Choose an Excel or CSV file.');
-  const project = await requireProject(req.user, req.body.projectId, true);
+  const project = await importProject(req.user, req.body.projectId);
   const [users, existing] = await Promise.all([memberUsers(project.workspace_id), Task.findAll({ where: { projectId: project.id } })]);
   let preview;
   try { preview = parseWorkbook(req.file.buffer, req.file.originalname, users, existing, { dateOrder: req.body.dateOrder || null }); }
@@ -34,14 +43,16 @@ router.post('/import/preview', (req, res, next) => importUpload.single('file')(r
   if (importPreviews.size >= 100) importPreviews.delete(importPreviews.keys().next().value);
   const token = randomUUID();
   importPreviews.set(token, { ...preview, filename: preview.filename.slice(0, 200).replace(/[\r\n]/g, ' '), projectId: project.id, userId: req.user.id, expires: Date.now() + 30 * 60 * 1000 });
-  res.json({ token, projectId: project.id, rows: preview.rows, warnings: preview.warnings, expiresInMinutes: 30 });
+  res.json({ token, projectId: project.id, rows: preview.rows, warnings: preview.warnings,
+    members: users.filter(user => user.status === 'active').map(user => ({ id: user.id, name: user.name })).sort((a, b) => a.name.localeCompare(b.name)),
+    expiresInMinutes: 30 });
 }));
 
 router.post('/import/commit', importHandle(async (req, res) => {
-  if (!['manager', 'pmo'].includes(String(req.user.role).toLowerCase())) throw importError(403, 'Manager or PMO access required.');
+  if (!canImport(req.user)) throw importError(403, 'Manager, PMO, or Leadership access required.');
   const preview = importPreviews.get(req.body.token);
   if (!preview || preview.expires < Date.now() || preview.userId !== req.user.id) throw importError(409, 'Import preview expired. Upload the workbook again.');
-  const project = await requireProject(req.user, preview.projectId, true);
+  const project = await importProject(req.user, preview.projectId);
   const workspace = await Workspace.findByPk(project.workspace_id);
   const selected = req.body.selectedKeys;
   if (!Array.isArray(selected) || selected.length === 0 || selected.length > 1000 || selected.some(value => typeof value !== 'string')) throw importError(400, 'Select at least one valid task.');
@@ -60,6 +71,12 @@ router.post('/import/commit', importHandle(async (req, res) => {
   const members = await memberUsers(project.workspace_id);
   const allowedAssignees = new Set(members.filter(member => member.status === 'active').map(member => member.id));
   if (chosen.some(row => row.assigneeId && !allowedAssignees.has(row.assigneeId))) throw importError(409, 'A matched owner is no longer an active workspace member. Preview again.');
+  const ownerAssignments = req.body.ownerAssignments || {};
+  const unmatchedOwners = new Set(preview.rows.filter(row => row.ownerText && !row.assigneeId).map(row => row.ownerText));
+  if (!ownerAssignments || typeof ownerAssignments !== 'object' || Array.isArray(ownerAssignments) || Object.keys(ownerAssignments).length > 100 ||
+    Object.entries(ownerAssignments).some(([name, id]) => !unmatchedOwners.has(name) || !allowedAssignees.has(id)))
+    throw importError(400, 'Choose active workspace members for the workbook owner mappings.');
+  const assignedUser = row => row.assigneeId || (Object.hasOwn(ownerAssignments, row.ownerText) ? ownerAssignments[row.ownerText] : null);
   const result = await deliveryTransaction(async transaction => {
     const existing = await Task.findAll({ where: { projectId: project.id }, transaction });
     const knownTasks = [...existing];
@@ -83,8 +100,9 @@ router.post('/import/commit', importHandle(async (req, res) => {
         continue;
       }
       const id = 't_' + randomUUID();
+      const assigneeId = assignedUser(row);
       const record = await Task.create({ id, projectId: project.id, title: row.title, description: row.description,
-        status: row.status, priority: row.priority, assigneeId: row.assigneeId,
+        status: row.status, priority: row.priority, assigneeId,
         plannedStart: row.plannedStart, plannedStartTime: row.plannedStartTime, plannedEndTime: row.plannedEndTime,
         plannedTimeZone: row.plannedTimeZone || workspace?.timezone || 'Asia/Kolkata',
         baselineStart: row.plannedStart, deadline: row.deadline, baselineDeadline: row.deadline,
@@ -96,8 +114,9 @@ router.post('/import/commit', importHandle(async (req, res) => {
       knownTasks.push(record);
       ids.set(row.sourceKey, id);
       referenceIds.set(row.sourceKey, id);
-      if (row.assigneeId && row.status !== 'Completed') await Notification.create({ id: 'notif_' + randomUUID(), type: 'task_update', title: 'Task Assigned',
-        message: `Imported task: ${row.title}`, projectId: project.id, taskId: id, recipientId: row.assigneeId,
+      if (assigneeId && row.status !== 'Completed') await Notification.create({ id: 'notif_' + randomUUID(), type: 'task_update', title: 'Task Assigned',
+        message: `Imported task: ${row.title}`, projectId: project.id, taskId: id, recipientId: assigneeId,
+        workspace_id: project.workspace_id, category: 'action', actionRequired: true, entityType: 'task_assignment', entityId: id,
         timestamp: new Date().toISOString(), navigateTo: '/tasks?taskId=' + encodeURIComponent(id) }, { transaction });
       if (['Blocked', 'Paused', 'On Hold'].includes(row.status)) {
         const timestamp = new Date().toISOString();
@@ -105,13 +124,15 @@ router.post('/import/commit', importHandle(async (req, res) => {
           from_status: null, to_status: row.status, blocked_cause: row.status === 'Blocked' ? 'unknown' : null,
           reason: row.reason, changed_by: req.user.id, occurred_at: timestamp }, { transaction });
         const recipients = new Set([project.managerId, project.pmoId]);
-        if (row.status === 'On Hold') recipients.add(row.assigneeId);
+        if (row.status === 'On Hold') recipients.add(assigneeId);
         recipients.delete(req.user.id);
         recipients.delete(null);
         recipients.delete(undefined);
         for (const recipientId of recipients) await Notification.create({ id: 'notif_' + randomUUID(), type: 'task_update',
           title: `Task ${row.status}`, message: `Imported task "${row.title}" is ${row.status.toLowerCase()}. Reason: ${row.reason}`,
           projectId: project.id, taskId: id, workspace_id: project.workspace_id, recipientId,
+          category: row.status === 'Blocked' ? 'action' : 'update', actionRequired: row.status === 'Blocked',
+          entityType: row.status === 'Blocked' ? 'task_blocker' : 'task', entityId: id,
           timestamp, priority: row.status === 'Blocked' ? 'High' : 'Normal',
           navigateTo: `/tasks?workspaceId=${encodeURIComponent(project.workspace_id)}&taskId=${encodeURIComponent(id)}` }, { transaction });
       }
@@ -180,6 +201,8 @@ async function notifyManagers(projectId, taskId, title, message, priority, navig
       taskId,
       timestamp: new Date().toISOString(),
       priority: priority || 'Normal',
+      category: /blocked|review|overdue|delay/i.test(title) ? 'action' : 'update',
+      actionRequired: /blocked|review|overdue|delay/i.test(title), entityType: 'task', entityId: taskId,
       read: false,
       recipientId,
       navigateTo: navigateTo || '/daily-plan'
@@ -349,7 +372,7 @@ router.post('/', verifyToken, async (req, res) => {
     // Create Audit Log
     const ipAddress = req.ip || req.connection.remoteAddress;
       await logAudit(req.user.id, 'CREATE_TASK', `Task (${taskId})`, `Task "${title}" created under project ${projectId}.`, ipAddress, transaction);
-      if (assigneeId) await Notification.create({ id: 'notif_' + require('crypto').randomUUID(), type: 'task_update', title: 'Task Assigned', message: 'You have been assigned: ' + title, projectId, taskId, recipientId: assigneeId, timestamp: new Date().toISOString(), navigateTo: '/daily-plan' }, { transaction });
+      if (assigneeId) await Notification.create({ id: 'notif_' + require('crypto').randomUUID(), type: 'task_update', title: 'Task Assigned', message: 'You have been assigned: ' + title, projectId, taskId, recipientId: assigneeId, workspace_id: project.workspace_id, category: 'action', actionRequired: true, entityType: 'task_assignment', entityId: taskId, timestamp: new Date().toISOString(), navigateTo: `/tasks?taskId=${encodeURIComponent(taskId)}` }, { transaction });
       return record;
     });
 
@@ -522,6 +545,7 @@ router.post('/:id/assign', verifyToken, async (req, res) => {
         type: 'task_update',
         title: 'Task Assigned',
         message: `You have been assigned the task: "${task.title}".`,
+        category: 'action', actionRequired: true, entityType: 'task_assignment', entityId: task.id,
         projectId: task.projectId,
         taskId: task.id,
         timestamp: new Date().toISOString(),

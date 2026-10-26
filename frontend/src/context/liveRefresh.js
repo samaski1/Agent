@@ -37,12 +37,16 @@ const CORE_ENDPOINTS = {
   issues: '/issues'
 };
 
-export function liveRefreshPlan(resources, path, workspaceId) {
+export function canReadChangeRequests(role) {
+  return ['manager', 'pmo', 'leadership'].includes(String(role || '').toLowerCase());
+}
+
+export function liveRefreshPlan(resources, path, workspaceId, role = 'user') {
   if (!resources.length || resources.some(resource => !Object.hasOwn(RESOURCE_KEYS, resource))) return null;
   const routeKeys = new Set(routeExtraKeys(path));
   const keys = new Set(resources.flatMap(resource => RESOURCE_KEYS[resource]));
   if (routeKeys.has('auditLog')) keys.add('auditLog');
-  return [...keys].filter(key => Object.hasOwn(CORE_ENDPOINTS, key) || routeKeys.has(key)).map(key => ({
+  return [...keys].filter(key => (key !== 'changeRequests' || canReadChangeRequests(role)) && (Object.hasOwn(CORE_ENDPOINTS, key) || routeKeys.has(key))).map(key => ({
     key,
     endpoint: Object.hasOwn(CORE_ENDPOINTS, key)
       ? `${CORE_ENDPOINTS[key]}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ''}`

@@ -55,7 +55,8 @@ function domainScope(modelName) {
       const projectId = modelName === 'Project' ? entity?.id : entity?.projectId;
       const targetId = req.body?.projectId || req.params.projectId || (modelName === 'BudgetAllocation' ? pathId : null);
       if (['POST', 'PUT', 'DELETE'].includes(req.method)) {
-        if (normRole(req.user.role) === 'leadership' && modelName !== 'ChangeRequest') throw httpError(403, 'Leadership has read-only delivery access.');
+        const leadershipKanbanImport = modelName === 'Task' && req.method === 'POST' && ['/import/preview', '/import/commit'].includes(req.path);
+        if (normRole(req.user.role) === 'leadership' && modelName !== 'ChangeRequest' && !leadershipKanbanImport) throw httpError(403, 'Leadership has read-only delivery access.');
         if (normRole(req.user.role) === 'user') {
           const ownTask = modelName === 'Task' && entity?.assigneeId === req.user.id && !req.body?.assigneeId && !req.body?.projectId && req.method !== 'DELETE';
           if (!ownTask && modelName !== 'ActivityFeed') throw httpError(403, 'A Manager or PMO must change this delivery record.');
@@ -115,17 +116,20 @@ function workspaceEntityScope(modelName) {
   return async (req, res, next) => {
     try {
       const workspaceIds = await accessibleWorkspaceIds(req.user);
-      req.workspaceWhere = normRole(req.user.role) === 'pmo' ? { [Op.or]: [{ workspace_id: { [Op.in]: workspaceIds } }, { workspace_id: null }] } : { workspace_id: { [Op.in]: workspaceIds } };
+      const selectedWorkspaceId = req.query.workspaceId || null;
+      if (selectedWorkspaceId) await requireWorkspace(req.user, selectedWorkspaceId);
+      req.workspaceWhere = selectedWorkspaceId ? { workspace_id: selectedWorkspaceId } : normRole(req.user.role) === 'pmo' ? { [Op.or]: [{ workspace_id: { [Op.in]: workspaceIds } }, { workspace_id: null }] } : { workspace_id: { [Op.in]: workspaceIds } };
       const model = require('../models/index')[modelName];
       const id = req.path.split('/').filter(Boolean)[0];
       if (id) {
         const record = await model.findOne({ where: { [Op.and]: [req.workspaceWhere, { id }] } });
         if (!record) throw httpError(404, 'Record not found in your workspace.');
-        if (req.body.workspace_id !== undefined && req.body.workspace_id !== record.workspace_id) throw httpError(400, 'Records cannot move to another workspace.');
-        for (const key of ['id','createdAt','updatedAt','workspace_id']) delete req.body[key];
+        if (req.body?.workspace_id !== undefined && req.body.workspace_id !== record.workspace_id) throw httpError(400, 'Records cannot move to another workspace.');
+        for (const key of ['id','createdAt','updatedAt','workspace_id']) if (req.body) delete req.body[key];
       }
       if (req.method !== 'GET') {
         if (!['pmo','manager'].includes(normRole(req.user.role))) throw httpError(403, 'Manager or PMO access required.');
+        if (selectedWorkspaceId && !id && req.body?.workspace_id !== selectedWorkspaceId) throw httpError(400, 'Choose the selected workspace for this record.');
         if (!id && req.body.workspace_id) await requireWorkspace(req.user, req.body.workspace_id, true);
       }
       next();

@@ -41,6 +41,8 @@ const RecommendationStatusLog = require('./RecommendationStatusLog');
 const TaskReviewEvent = require('./TaskReviewEvent');
 const TaskDelayReport = require('./TaskDelayReport');
 const { ExpenseClaim, ExpenseAuditEvent, ExpenseReceipt, ExpenseBudget, ExpensePolicy, ExpenseDelegation, ExpenseCounter } = require('./Expense');
+const { BillingTerms, BillingTimeCharge, BillingDocument, BilledSource, BillingEvent, BillingAllocation, ExtraExpenditure, BillingPayment } = require('./Billing');
+const { LeaveRequest, LeaveEvent, LeaveMonthPlan, WorkspaceHoliday } = require('./LeavePlanning');
 
 // Workspace Management Models
 const Workspace = require('./Workspace');
@@ -259,6 +261,18 @@ module.exports = {
   ExpensePolicy,
   ExpenseDelegation,
   ExpenseCounter,
+  BillingTerms,
+  BillingTimeCharge,
+  BillingDocument,
+  BilledSource,
+  BillingEvent,
+  BillingAllocation,
+  ExtraExpenditure,
+  BillingPayment,
+  LeaveRequest,
+  LeaveEvent,
+  LeaveMonthPlan,
+  WorkspaceHoliday,
   Workspace,
   WorkspaceMember,
   WorkspaceAccessRequest,

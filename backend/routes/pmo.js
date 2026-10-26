@@ -11,6 +11,7 @@ const { transaction: withTransaction } = require('../services/transactions');
 const { stripFinancialFields } = require('../services/operationalSerialization');
 const { decorateRegister } = require('../services/raidRegister');
 const { notifyRecipients } = require('../services/notifyRecipients');
+const { resolveWorkflowActions } = require('../services/workflowNotifications');
 
 const route = handler => async (req, res) => {
   try { await handler(req, res); }
@@ -23,10 +24,21 @@ const note = value => {
   if (typeof value !== 'string' || !value.trim() || value.length > 4000) throw httpError(400, 'Enter a note of 1 to 4000 characters.');
   return value.trim();
 };
+async function visibleReport(report, user, workspaceId) {
+  const value = report?.toJSON ? report.toJSON() : report;
+  const role = normRole(user.role);
+  if (role === 'leadership') return value;
+  if (role !== 'manager') return stripFinancialFields(value);
+  const owned = new Set((await Project.findAll({ where: { workspace_id: workspaceId, managerId: user.id }, attributes: ['id'] })).map(project => project.id));
+  if (!value?.snapshot) return value;
+  const projects = (value.snapshot.projects || []).map(project => owned.has(project.id) ? project : stripFinancialFields(project));
+  const total = (key) => projects.filter(project => owned.has(project.id)).reduce((sum, project) => sum + Number(project[key] || 0), 0);
+  return { ...value, snapshot: { ...value.snapshot, projects, totals: { ...value.snapshot.totals, budget: total('budget'), spent: total('spent') } } };
+}
 router.use(verifyToken);
 router.use((req, res, next) => {
   const sendJson = res.json.bind(res);
-  res.json = payload => sendJson(stripFinancialFields(payload));
+  res.json = payload => sendJson(['manager', 'leadership'].includes(normRole(req.user?.role)) ? payload : stripFinancialFields(payload));
   next();
 });
 router.param('workspaceId', async (req, res, next, id) => {
@@ -100,6 +112,7 @@ for (const verb of ['respond', 'snooze']) {
       if (action.status === 'Resolved') throw httpError(409, 'The source condition is already resolved.');
       const now = new Date();
       await action.update({ status: verb === 'snooze' ? 'Snoozed' : 'Acknowledged', nextFollowUpAt: new Date(now.getTime() + hours * 3600000) }, { transaction });
+      await resolveWorkflowActions({ entityType: 'pmo_action', entityId: action.id, recipientIds: [req.user.id], transaction });
       await event(action, verb, response, now, transaction, req.user.id);
     }));
     res.json(action);
@@ -118,12 +131,13 @@ router.get('/workspaces/:workspaceId/reports/:reportId', route(async (req, res) 
   if (!['pmo', 'manager', 'leadership'].includes(normRole(req.user.role))) throw httpError(403, 'Leadership, Manager or PMO access required.');
   const report = await PmoReport.findOne({ where: { id: req.params.reportId, workspace_id: req.workspace.id } });
   if (!report) throw httpError(404, 'Report not found.');
-  res.json(report);
+  res.json(await visibleReport(report, req.user, req.workspace.id));
 }));
 router.post('/workspaces/:workspaceId/reports', route(async (req, res) => {
   if (!['pmo', 'manager'].includes(normRole(req.user.role))) throw httpError(403, 'A Manager or PMO must create a report.');
   await runWorkspaceCycle(req.workspace.id);
-  res.status(201).json(await createReport(req.workspace.id, req.user.id));
+  const report = await createReport(req.workspace.id, req.user.id);
+  res.status(201).json(await visibleReport(report, req.user, req.workspace.id));
 }));
 router.post('/workspaces/:workspaceId/reports/:reportId/sign-off', route(async (req, res) => {
   if (!['pmo', 'manager', 'leadership'].includes(normRole(req.user.role))) throw httpError(403, 'Reporting approval access required.');
@@ -140,7 +154,7 @@ router.post('/workspaces/:workspaceId/reports/:reportId/sign-off', route(async (
       navigateTo: '/reports', transaction });
     return record;
   }));
-  res.json(report);
+  res.json(await visibleReport(report, req.user, req.workspace.id));
 }));
 
 router.get('/workspaces/:workspaceId/planning', route(async (req, res) => {

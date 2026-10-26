@@ -74,6 +74,7 @@ async function changedWorkspaceId(req) {
   }
   if (segments[0] === 'projects' && segments[1]) projectId = segments[1];
   if (segments[0] === 'budget' && segments[1]) projectId = segments[1];
+  if (segments[0] === 'billing' && segments[1] === 'projects' && segments[2]) projectId = segments[2];
   if (projectId) {
     const project = await models.Project.findByPk(projectId, { attributes: ['workspace_id'] });
     if (project) return project.workspace_id;
@@ -335,7 +336,7 @@ async function sendNvidiaAI(targetUrl, apiKey, payload) {
 
 app.get('/api/ai/status', (req, res) => {
   const nvidiaKey = process.env.NVIDIA_API_KEY || '';
-  const nvidiaModel = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-super-120b-a12b';
+  const nvidiaModel = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
   const mode = nvidiaKey && gatewayHealth.isLive !== false ? 'live' : 'unavailable';
 
   res.json({
@@ -353,7 +354,7 @@ app.post('/api/ai/chat', verifyToken, expensiveLimit, async (req, res) => {
   const nvidiaKey = process.env.NVIDIA_API_KEY || '';
   const nvidiaBase = (process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
   const nvidiaUrl = nvidiaBase.endsWith('/chat/completions') ? nvidiaBase : `${nvidiaBase}/chat/completions`;
-  const nvidiaModel = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-super-120b-a12b';
+  const nvidiaModel = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
   const maxTokens = Math.max(256, Math.min(Number(req.body.max_tokens) || 2048, 4096));
   const payload = {
     ...req.body,
@@ -375,7 +376,6 @@ app.post('/api/ai/chat', verifyToken, expensiveLimit, async (req, res) => {
       temperature: 1,
       top_p: 0.95,
       max_tokens: maxTokens,
-      reasoning_budget: Math.min(1024, Math.floor(maxTokens / 2)),
       chat_template_kwargs: {
         enable_thinking: Array.isArray(payload.tools) && payload.tools.length > 0
           ? true
@@ -383,6 +383,8 @@ app.post('/api/ai/chat', verifyToken, expensiveLimit, async (req, res) => {
         ...(Array.isArray(payload.tools) && payload.tools.length > 0 ? { force_nonempty_content: true } : {})
       }
     };
+    // NVIDIA Ultra's hosted runner rejects this legacy parameter even if a client sends it.
+    delete nvidiaPayload.reasoning_budget;
     const result = await sendNvidiaAI(nvidiaUrl, nvidiaKey, nvidiaPayload);
     gatewayHealth = { lastChecked: Date.now(), isLive: true, activeGateway: 'NVIDIA NIM' };
     return res.status(result.status).type('application/json').send(result.data);
@@ -831,6 +833,8 @@ function mountRoutes() {
   app.use('/api/escalations', escalationsRoutes);
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/budget', budgetRoutes);
+  app.use('/api/billing', require('./routes/billing'));
+  app.use('/api/leave', require('./routes/leave-planning'));
   app.use('/api/expenses', require('./routes/expenses'));
   app.use('/api/audit-logs', auditLogsRoutes);
   app.use('/api/knowledge-base', knowledgeBaseRoutes);

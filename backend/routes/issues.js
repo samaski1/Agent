@@ -7,6 +7,7 @@ const { dateKey } = require('../services/pmoDates');
 const { Project, Workspace } = require('../models/index');
 const { transaction } = require('../services/transactions');
 const { notifyRecipients } = require('../services/notifyRecipients');
+const { resolveWorkflowActions } = require('../services/workflowNotifications');
 router.use(verifyToken, domainScope('Issue'));
 router.use((req, res, next) => {
   if (req.body.status !== undefined && !['Open', 'Resolved'].includes(req.body.status)) return res.status(400).json({ error: 'Invalid issue status.' });
@@ -100,6 +101,8 @@ router.put('/:id', verifyToken, async (req, res) => {
       detail: `Updated issue details. ${previousStatus} to ${item.status}. ${item.status === 'Resolved' ? 'Resolution: ' + item.resolutionNote : ''}`,
       ipAddress
       }, { transaction: tx });
+      if (item.assignedToId !== previousOwnerId && previousOwnerId) await resolveWorkflowActions({ entityType: 'issue', entityId: id, recipientIds: [previousOwnerId], transaction: tx });
+      if (item.status === 'Resolved') await resolveWorkflowActions({ entityType: 'issue', entityId: id, transaction: tx });
       if (item.assignedToId && item.assignedToId !== previousOwnerId) await notifyRecipients({
         eventKey: `issue:${id}:owner:${item.assignedToId}:${item.updatedAt.getTime()}`, type: 'issue', title: 'Issue assigned to you',
         message: `You now own “${item.title}”.`, recipientIds: [item.assignedToId], projectId: item.projectId,
@@ -129,6 +132,7 @@ router.delete('/:id', verifyToken, async (req, res) => {
 
     const title = item.title;
     await item.destroy();
+    await resolveWorkflowActions({ entityType: 'issue', entityId: id });
 
     await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,

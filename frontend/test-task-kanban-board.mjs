@@ -11,10 +11,10 @@ assert.equal(taskBoardStage({ status: 'Paused', progress: 0 }), 'To Do');
 assert.equal(taskBoardStage({ status: 'On Hold', startedAt: '2026-10-19T08:00:00Z' }), 'In Progress');
 assert.equal(taskBoardStage({ status: 'Review' }), 'Review');
 assert.equal(taskBoardStage({ status: 'Completed' }), 'Completed');
-assert.deepEqual(taskViewDefaults('manager'), { scope: 'team', date: 'all', view: 'list' });
+assert.deepEqual(taskViewDefaults('manager'), { scope: 'team', date: 'all', view: 'board' });
 assert.deepEqual(taskViewDefaults('pmo'), { scope: 'team', date: 'all', view: 'board' });
-assert.deepEqual(taskViewDefaults('leadership'), { scope: 'team', date: 'all', view: 'list' });
-assert.deepEqual(taskViewDefaults('user'), { scope: 'mine', date: 'pending', view: 'list' });
+assert.deepEqual(taskViewDefaults('leadership'), { scope: 'team', date: 'all', view: 'board' });
+assert.deepEqual(taskViewDefaults('user'), { scope: 'mine', date: 'pending', view: 'board' });
 
 const completed = { id: 'done', status: 'Completed', deadline: '2026-10-19' };
 const inProgress = { ...completed, status: 'In Progress' };

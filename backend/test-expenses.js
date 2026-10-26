@@ -52,7 +52,9 @@ async function main() {
   const pmoSubmitted = await expenses.submitClaim(pmoDraft.id, pmo);
   assert.equal(pmoSubmitted.status, 'PENDING_MANAGER_APPROVAL');
   assert.equal(pmoSubmitted.assignedManagerId, manager.id);
-  assert.ok(await Notification.findOne({ where: { recipientId: manager.id, navigateTo: `/expenses?claimId=${pmoDraft.id}` } }));
+  const approvalNotice = await Notification.findOne({ where: { recipientId: manager.id, entityType: 'expense_claim', entityId: pmoDraft.id } });
+  assert.ok(approvalNotice?.navigateTo.startsWith(`/expenses?claimId=${pmoDraft.id}&workspaceId=`));
+  assert.equal(approvalNotice.category, 'action');
   await fails(expenses.decide(pmoDraft.id, leader, 'approve', pmoSubmitted.version), 403);
   await fails(expenses.decide(pmoDraft.id, pmo, 'approve', pmoSubmitted.version), 403);
   await assert.rejects(ExpenseClaim.update({ status: 'APPROVED', finalApproverId: managerB.id }, { where: { id: pmoDraft.id } }));

@@ -6,6 +6,7 @@ const { domainScope, httpError } = require('../services/workspaceScope');
 const { validateDependency } = require('../services/dependencyGraph');
 const { serialized } = require('../services/pmoOperations');
 const { notifyRecipients } = require('../services/notifyRecipients');
+const { resolveWorkflowActions } = require('../services/workflowNotifications');
 router.use(verifyToken, domainScope('Dependency'));
 const handle = fn => async (req, res) => {
   try { await fn(req, res); }
@@ -77,6 +78,8 @@ router.put('/:id', handle(async (req, res) => {
     }
     await record.update(fields, { transaction });
     await audit(req, record.id, 'Updated dependency ' + record.fromTaskId + ' to ' + record.toTaskId + ': ' + record.status + (fields.resolutionNote ? '. ' + fields.resolutionNote : ''), transaction);
+    if (record.ownerId !== previousOwnerId && previousOwnerId) await resolveWorkflowActions({ entityType: 'dependency', entityId: record.id, recipientIds: [previousOwnerId], transaction });
+    if (record.status === 'Resolved') await resolveWorkflowActions({ entityType: 'dependency', entityId: record.id, transaction });
     if (record.status !== previousStatus || record.ownerId !== previousOwnerId) await notifyRecipients({
       eventKey: `dependency:${record.id}:${record.updatedAt.getTime()}`, type: 'dependency',
       title: record.status === 'Resolved' ? 'Task dependency resolved' : 'Task dependency updated',
@@ -95,6 +98,7 @@ router.delete('/:id', handle(async (req, res) => {
     const task = await Task.findByPk(dep.toTaskId, { transaction });
     if (task) await task.update({ dependsOn: (task.dependsOn || []).filter(id => id !== dep.fromTaskId) }, { transaction });
     await dep.destroy({ transaction });
+    await resolveWorkflowActions({ entityType: 'dependency', entityId: dep.id, transaction });
     await audit(req, dep.id, 'Removed ' + dep.fromTaskId + ' to ' + dep.toTaskId, transaction);
   }));
   res.json({ success: true });

@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { TimeEntry, Task, Project, Workspace, WorkspaceMember, User, sequelize } = require('../models/index');
+const { TimeEntry, BillingTimeCharge, Task, Project, Workspace, WorkspaceMember, User, sequelize } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 
 router.use(verifyToken);
@@ -63,6 +63,7 @@ router.patch('/:id', async (req, res) => {
       await User.findByPk(req.user.id, { transaction, lock: transaction.LOCK.UPDATE });
       const entry = await TimeEntry.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
       if (!entry || entry.user_id !== req.user.id) return { status: 404, error: 'Time entry not found.' };
+      if (await BillingTimeCharge.findByPk(entry.id, { transaction })) return { status: 409, error: 'Reopen the approved billing charge before editing these hours.' };
       const task = await checkTask(req.user.id, entry.task_id, entry.workspace_id, transaction);
       if (!task) return { status: 404, error: 'Task not found in an active workspace membership.' };
       const current = Number(await TimeEntry.sum('hours', { where: { user_id: req.user.id, entry_date }, transaction }) || 0);

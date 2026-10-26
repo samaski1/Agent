@@ -5,6 +5,7 @@ const { verifyToken } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
 const { transaction } = require('../services/transactions');
 const { notifyRecipients } = require('../services/notifyRecipients');
+const { resolveWorkflowActions } = require('../services/workflowNotifications');
 router.use(verifyToken, domainScope('Escalation'));
 
 router.get('/', verifyToken, async (req, res) => {
@@ -86,6 +87,7 @@ router.put('/:id', verifyToken, async (req, res) => {
       detail: `Updated escalation item: "${escalation.title}".`,
       ipAddress
       }, { transaction: tx });
+      if (escalation.assignedToId !== previousAssignee && previousAssignee) await resolveWorkflowActions({ entityType: 'escalation', entityId: escId, recipientIds: [previousAssignee], transaction: tx });
       if (escalation.assignedToId && escalation.assignedToId !== previousAssignee) await notifyRecipients({
         eventKey: `escalation:${escId}:assignee:${escalation.updatedAt.getTime()}`, type: 'escalation', title: 'Escalation assigned to you',
         message: `“${escalation.title}” needs your response.`, recipientIds: [escalation.assignedToId],
@@ -127,6 +129,7 @@ router.post('/:id/resolve', verifyToken, async (req, res) => {
       detail: `Resolved escalation: "${escalation.title}".`,
       ipAddress
       }, { transaction: tx });
+      await resolveWorkflowActions({ entityType: 'escalation', entityId: escId, transaction: tx });
       await notifyRecipients({ eventKey: `escalation:${escId}:resolved`, type: 'escalation', title: 'Escalation resolved',
         message: `“${escalation.title}” was resolved: ${req.body.note.trim().slice(0, 160)}`,
         recipientIds: [escalation.raisedById, escalation.assignedToId], projectId: escalation.projectId,

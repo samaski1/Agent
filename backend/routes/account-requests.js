@@ -4,6 +4,7 @@ const { Op } = require('sequelize');
 const { User, sequelize } = require('../models/index');
 const { verifyToken, isAllowedRequestOrigin } = require('../middleware/auth');
 const { recordAudit } = require('../services/audit');
+const { resolveWorkflowActions, notifyAccountDecision } = require('../services/workflowNotifications');
 
 const VALID_ROLES = ['user', 'manager', 'pmo', 'leadership'];
 
@@ -243,6 +244,9 @@ router.post('/:userId/approve', verifyToken, requireApprover, verifyOrigin, asyn
         transaction
       });
 
+      await resolveWorkflowActions({ entityType: 'account_request', entityId: userId, transaction });
+      await notifyAccountDecision({ applicantId: userId, decision: 'approved', approver: req.approver, transaction });
+
       return { success: true };
     });
 
@@ -350,6 +354,10 @@ router.post('/:userId/decline', verifyToken, requireApprover, verifyOrigin, asyn
         },
         transaction
       });
+
+      await resolveWorkflowActions({ entityType: 'account_request', entityId: userId, transaction });
+      await notifyAccountDecision({ applicantId: userId, decision: 'declined', reason: trimmedReason,
+        approver: req.approver, transaction });
 
       return { success: true };
     });

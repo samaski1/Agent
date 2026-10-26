@@ -15,7 +15,9 @@ const category = item => ({
   escalation: 'Escalation', pmo_follow_up: 'PMO follow-up', task_update: 'Task',
   risk: 'Risk', issue: 'Issue', assumption: 'Assumption', dependency: 'Dependency',
   deadline: 'Deadline', overdue: 'Overdue', reminder: 'Reminder',
-  change_request: 'Approval', expense: 'Expense', workspace_request: 'Workspace'
+  change_request: 'Approval', expense: 'Expense', workspace_request: 'Workspace',
+  billing: 'Billing', leave: 'Leave', account_request: 'Account access', meeting: 'Meeting',
+  report: 'Report', document: 'Document', collaboration: 'Collaboration'
 }[item.type] || (item.type || 'Update').replaceAll('_', ' '));
 
 function destination(item, role) {
@@ -27,7 +29,7 @@ function destination(item, role) {
     else if (item.type === 'change_request') path = '/governance';
     else path = '/notifications';
   }
-  if (role === 'user' && ['/resources', '/dependencies', '/risks', '/raid', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck'].includes(path.split('?')[0])) {
+  if (role === 'user' && ['/resources', '/dependencies', '/risks', '/raid', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck', '/planning', '/governance'].includes(path.split('?')[0])) {
     return item.taskId ? `/tasks?taskId=${encodeURIComponent(item.taskId)}` : '/notifications';
   }
   return path;
@@ -43,23 +45,27 @@ export default function Notifications() {
   const [range, setRange] = useState({ from: '', to: '' });
   const [display, setDisplay] = useState({ key: '', limit: NOTIFICATIONS_PER_PAGE });
   const [showReminderModal, setShowReminderModal] = useState(false);
-  const notifications = state.notifications || EMPTY_NOTIFICATIONS;
+  const allNotifications = state.notifications || EMPTY_NOTIFICATIONS;
   const user = state.currentUser;
+  const notifications = useMemo(() => allNotifications.filter(item => !item.recipientId || item.recipientId === user?.id), [allNotifications, user?.id]);
   const timezone = rawState.workspaces?.find(item => item.id === rawState.activeWorkspaceId)?.timezone || 'Asia/Kolkata';
   const unread = notifications.filter(item => !item.read).length;
-  const urgent = notifications.filter(item => !item.read && important(item)).length;
   const priorityCount = notifications.filter(important).length;
-  const sorted = useMemo(() => sortNotifications(notifications), [notifications]);
+  const actionCount = notifications.filter(item => item.actionRequired && !item.resolvedAt).length;
+  const decisionCount = notifications.filter(item => item.category === 'decision').length;
+  const sorted = useMemo(() => sortNotifications(tab === 'sent' ? allNotifications : notifications), [allNotifications, notifications, tab]);
   const visible = useMemo(() => sorted.filter(item => {
     if (tab === 'unread' && item.read) return false;
     if (tab === 'important' && !important(item)) return false;
+    if (tab === 'actions' && (!item.actionRequired || item.resolvedAt)) return false;
+    if (tab === 'decisions' && item.category !== 'decision') return false;
     if (tab === 'sent' && !(item.type === 'reminder' && item.senderId === user?.id)) return false;
     return matchesNotificationDate(item, dateFilter, range, timezone);
   }), [sorted, tab, user?.id, dateFilter, range, timezone]);
   const filterKey = `${tab}|${dateFilter}|${range.from}|${range.to}`;
   const limit = display.key === filterKey ? display.limit : NOTIFICATIONS_PER_PAGE;
   const displayed = visible.slice(0, limit);
-  const selected = notifications.find(item => item.id === searchParams.get('notificationId'));
+  const selected = allNotifications.find(item => item.id === searchParams.get('notificationId'));
   const projects = rawState.projects || [];
 
   const openItem = item => {
@@ -83,7 +89,7 @@ export default function Notifications() {
         <div>
           <div className="notification-eyebrow"><span className="notification-live-dot" /> YOUR WORKSPACE</div>
           <h1>Notifications</h1>
-          <p>Task updates, decisions, reminders and escalations in one place.</p>
+          <p>Your approvals, decisions, tasks and updates in one place.</p>
         </div>
         <div className="notification-header-actions">
           {user?.role === 'manager' && <button type="button" className="notification-action-button" onClick={() => setShowReminderModal(true)}><Send size={15} /> Send reminder</button>}
@@ -94,7 +100,7 @@ export default function Notifications() {
       <div className="notification-overview" aria-label="Notification summary">
         <div className="notification-overview-item"><span className="notification-overview-icon"><Bell size={17} /></span><div><strong>{notifications.length}</strong><span>Total</span></div></div>
         <div className="notification-overview-item"><span className="notification-overview-icon is-green"><BellRing size={17} /></span><div><strong>{unread}</strong><span>Unread</span></div></div>
-        <div className="notification-overview-item"><span className="notification-overview-icon is-amber"><ShieldAlert size={17} /></span><div><strong>{urgent}</strong><span>Priority alerts</span></div></div>
+        <div className="notification-overview-item"><span className="notification-overview-icon is-amber"><ShieldAlert size={17} /></span><div><strong>{actionCount}</strong><span>Needs your action</span></div></div>
       </div>
 
       <section className="notification-inbox" aria-label="Notification inbox">
@@ -102,6 +108,8 @@ export default function Notifications() {
           <div className="notification-tabs" role="tablist" aria-label="Notification status">
             {[
               ['all', 'All', notifications.length],
+              ['actions', 'Needs my action', actionCount],
+              ['decisions', 'Decisions', decisionCount],
               ['unread', 'Unread', unread],
               ['important', 'Priority', priorityCount],
               ...(user?.role === 'manager' ? [['sent', 'Sent reminders', null]] : [])
@@ -117,7 +125,7 @@ export default function Notifications() {
             return <article key={item.id} className={`notification-row${item.read ? '' : ' is-unread'}`}>
               <span className="notification-row-marker" aria-hidden="true" />
               <button type="button" className="notification-row-content" onClick={() => openItem(item)}>
-                <span className="notification-row-top"><span className="notification-row-category">{category(item)}</span>{important(item) && <span className={`notification-priority${item.priority === 'Critical' ? ' is-critical' : ''}`}>{item.priority}</span>}<time><Clock3 size={13} /> {formatNotificationTime(item, timezone, true)}</time></span>
+                <span className="notification-row-top"><span className="notification-row-category">{category(item)}</span>{item.actionRequired && !item.resolvedAt && <span className="notification-priority">Action needed</span>}{important(item) && <span className={`notification-priority${item.priority === 'Critical' ? ' is-critical' : ''}`}>{item.priority}</span>}<time><Clock3 size={13} /> {formatNotificationTime(item, timezone, true)}</time></span>
                 <strong>{item.title}</strong>
                 <span className="notification-row-message">{item.message || 'Open to see details.'}</span>
                 {project && <span className="notification-row-project">{project.name}</span>}
@@ -136,7 +144,7 @@ export default function Notifications() {
         <section className="notification-detail" role="dialog" aria-modal="true" aria-label={selected.title}>
           <header><div><span className="notification-eyebrow">NOTIFICATION DETAIL</span><h2>{selected.title}</h2></div><button type="button" aria-label="Close notification" onClick={closeItem}><X size={18} /></button></header>
           <div className="notification-detail-body">
-            <div className="notification-detail-meta"><span>{category(selected)}</span>{important(selected) && <span className={`notification-priority${selected.priority === 'Critical' ? ' is-critical' : ''}`}>{selected.priority}</span>}<time>{formatNotificationTime(selected, timezone, true)}</time></div>
+            <div className="notification-detail-meta"><span>{category(selected)}</span>{selected.actionRequired && <span>{selected.resolvedAt ? 'Action completed' : 'Action needed'}</span>}{important(selected) && <span className={`notification-priority${selected.priority === 'Critical' ? ' is-critical' : ''}`}>{selected.priority}</span>}<time>{formatNotificationTime(selected, timezone, true)}</time></div>
             <p>{selected.message || 'No additional details were recorded.'}</p>
             {projects.find(project => project.id === selected.projectId) && <small>Project · {projects.find(project => project.id === selected.projectId)?.name}</small>}
           </div>

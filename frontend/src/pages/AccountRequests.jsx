@@ -75,6 +75,12 @@ export default function AccountRequests() {
     fetchRequests();
   }, [fetchRequests]);
 
+  useEffect(() => {
+    const refresh = () => { void fetchRequests(); };
+    window.addEventListener('pmo-admin-requests-changed', refresh);
+    return () => window.removeEventListener('pmo-admin-requests-changed', refresh);
+  }, [fetchRequests]);
+
   // For anyone who is not the access admin, display standard Not Found page
   if (!isAccessAdmin) {
     return (

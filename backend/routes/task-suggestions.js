@@ -6,6 +6,7 @@ const { verifyToken } = require('../middleware/auth');
 const { Workspace, WorkspaceMember, Project, Task, User, Skill, TaskType, TaskSkill, TimeEntry, OrgLeave, OrgLeaveImport, TaskSuggestion, TaskCompletionHistory } = require('../models/index');
 const { forecastV1 } = require('../services/forecastV1');
 const { forecastSampleInput } = require('../services/forecastSample');
+const { availabilityFractions } = require('../services/leavePlanning');
 const ROLE_LABELS = require('../../shared/role-labels.json');
 
 const router = express.Router();
@@ -91,6 +92,9 @@ router.post('/:workspaceId/task-suggestions', verifyToken, async (req, res) => {
     const leaveStatus = !imports.length ? 'unknown' : requestedAt - new Date(imports[0].imported_at) > 86400000 ? 'stale' : 'current';
     const leaveRows = await OrgLeave.findAll({ where: { imported_at: { [Op.lte]: requestedAt } } });
     const datesMissing = !start || !due;
+    const leaveHorizonEnd = new Date(requestedAt.getTime() + 120 * 86400000).toISOString().slice(0, 10);
+    const appLeave = await availabilityFractions(workspace.id, requestedAt.toISOString().slice(0, 10), leaveHorizonEnd);
+    const leaveFractions = [...appLeave].flatMap(([userId, dates]) => Object.entries(dates).map(([date, fraction]) => ({ user_id: userId, date, fraction })));
     const ranked = qualified.slice(0, 20).map(user => {
       const personTasks = tasks.filter(task => task.assigneeId === user.id && isOpen(task.status));
       let currentLoad = 0, committed = 0, unknownHours = 0;
@@ -114,7 +118,7 @@ router.post('/:workspaceId/task-suggestions', verifyToken, async (req, res) => {
         for (let cursor = Date.parse(start + 'T00:00:00Z'); cursor <= Date.parse(due + 'T00:00:00Z'); cursor += 86400000) {
           const day = new Date(cursor).toISOString().slice(0, 10);
           const weekday = new Date(cursor).getUTCDay();
-          if (weekday > 0 && weekday < 6 && leaveRows.some(row => (row.user_id === user.id || row.email_lower === String(user.email).toLowerCase()) && row.start_date <= day && row.end_date >= day)) leaveDays++;
+          if (weekday > 0 && weekday < 6) leaveDays += Number(appLeave.get(user.id)?.[day] || 0);
         }
         capacity = Math.max(0, capacity - leaveDays * 8);
       } else if (leaveStatus === 'unknown') capacity = null;
@@ -146,7 +150,7 @@ router.post('/:workspaceId/task-suggestions', verifyToken, async (req, res) => {
     if (!datesMissing) {
       const allSkills = await Skill.findAll();
       const timeEntries = await TimeEntry.findAll({ where: { workspace_id: workspace.id } });
-      const forecastInput = { as_of: requestedAt, timezone: workspace.timezone || 'Asia/Kolkata', start_date: start, due_date: due, primary_skill_id: draft.primary_skill_id, projects: projects.map(item => item.toJSON()), tasks: tasks.map(item => item.toJSON()), task_skills: taskSkills.map(item => item.toJSON()), time_entries: timeEntries.map(item => item.toJSON()), members: activeMembers.map(item => item.toJSON()), users: members.map(item => item.toJSON()), skills: allSkills.map(item => item.toJSON()), org_leave: leaveRows.map(item => item.toJSON()), org_leave_imports: imports.map(item => item.toJSON()) };
+      const forecastInput = { as_of: requestedAt, timezone: workspace.timezone || 'Asia/Kolkata', start_date: start, due_date: due, primary_skill_id: draft.primary_skill_id, projects: projects.map(item => item.toJSON()), tasks: tasks.map(item => item.toJSON()), task_skills: taskSkills.map(item => item.toJSON()), time_entries: timeEntries.map(item => item.toJSON()), members: activeMembers.map(item => item.toJSON()), users: members.map(item => item.toJSON()), skills: allSkills.map(item => item.toJSON()), org_leave: leaveRows.map(item => item.toJSON()), leave_fraction: leaveFractions, org_leave_imports: imports.map(item => item.toJSON()) };
       const liveForecast = forecastV1(forecastInput);
       const sampleData = liveForecast.weeks.some(week => week.status === 'Not shown');
       const displayInput = sampleData ? forecastSampleInput(forecastInput, skills.find(skill => skill.id === draft.primary_skill_id).name) : forecastInput;

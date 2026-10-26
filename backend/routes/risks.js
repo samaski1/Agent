@@ -5,6 +5,7 @@ const { verifyToken } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
 const { transaction } = require('../services/transactions');
 const { notifyRecipients } = require('../services/notifyRecipients');
+const { resolveWorkflowActions } = require('../services/workflowNotifications');
 router.use(verifyToken, domainScope('Risk'));
 router.use((req, res, next) => {
   const { validDate } = require('../services/pmoDates');
@@ -106,6 +107,8 @@ router.put('/:id', verifyToken, async (req, res) => {
       detail: `Updated risk item: "${risk.title}". ${previousStatus} to ${status}. ${status === 'Closed' ? 'Closure: ' + risk.resolutionNote : ''}`,
       ipAddress
       }, { transaction: tx });
+      if (risk.ownerId !== previousOwnerId && previousOwnerId) await resolveWorkflowActions({ entityType: 'risk', entityId: riskId, recipientIds: [previousOwnerId], transaction: tx });
+      if (risk.status === 'Closed') await resolveWorkflowActions({ entityType: 'risk', entityId: riskId, transaction: tx });
       if (risk.ownerId && risk.ownerId !== previousOwnerId) await notifyRecipients({
         eventKey: `risk:${riskId}:owner:${risk.ownerId}:${risk.updatedAt.getTime()}`, type: 'risk', title: 'Risk assigned to you',
         message: `You now own “${risk.title}”.`, recipientIds: [risk.ownerId], projectId: risk.projectId,

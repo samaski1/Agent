@@ -5,6 +5,7 @@ const { verifyToken } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
 const { transaction } = require('../services/transactions');
 const { notifyRecipients } = require('../services/notifyRecipients');
+const { resolveWorkflowActions } = require('../services/workflowNotifications');
 router.use(verifyToken, domainScope('Assumption'));
 router.use((req, res, next) => {
   const { validDate } = require('../services/pmoDates');
@@ -91,6 +92,8 @@ router.put('/:id', verifyToken, async (req, res) => {
       detail: `Updated assumption. ${previousStatus} to ${item.status}. ${['Validated', 'Rejected'].includes(item.status) ? 'Evidence: ' + item.validationEvidence : ''}`,
       ipAddress
       }, { transaction: tx });
+      if (item.ownerId !== previousOwnerId && previousOwnerId) await resolveWorkflowActions({ entityType: 'assumption', entityId: id, recipientIds: [previousOwnerId], transaction: tx });
+      if (['Validated', 'Rejected'].includes(item.status)) await resolveWorkflowActions({ entityType: 'assumption', entityId: id, transaction: tx });
       if (item.ownerId && item.ownerId !== previousOwnerId) await notifyRecipients({
         eventKey: `assumption:${id}:owner:${item.ownerId}:${item.updatedAt.getTime()}`, type: 'assumption', title: 'Assumption assigned to you',
         message: item.text.slice(0, 160), recipientIds: [item.ownerId], projectId: item.projectId,
@@ -119,6 +122,7 @@ router.delete('/:id', verifyToken, async (req, res) => {
 
     const text = item.text;
     await item.destroy();
+    await resolveWorkflowActions({ entityType: 'assumption', entityId: id });
 
     await AuditLog.create({
       id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,

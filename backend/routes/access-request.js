@@ -3,6 +3,7 @@ const router = express.Router();
 const { User, sequelize } = require('../models/index');
 const { verifyToken, isAllowedRequestOrigin } = require('../middleware/auth');
 const { recordAudit } = require('../services/audit');
+const { notifyAccessAdmins, resolveWorkflowActions } = require('../services/workflowNotifications');
 
 const ALLOWED_REQUEST_ROLES = ['user', 'manager', 'pmo', 'leadership'];
 
@@ -117,6 +118,10 @@ router.post('/', verifyToken, async (req, res) => {
           transaction
         });
       }
+
+      await resolveWorkflowActions({ entityType: 'account_request', entityId: user.id, transaction });
+      await notifyAccessAdmins({ applicantId: user.id, applicantName: freshUser.name || freshUser.email,
+        requestedRole, transaction });
 
       return { success: true, requested_role: requestedRole };
     });

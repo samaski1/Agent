@@ -1,4 +1,3 @@
-import { formatRupees } from '../utils/currency.js';
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
@@ -341,7 +340,6 @@ export default function WorkspaceList() {
                   <th style={{ padding: '12px 16px' }}>Members</th>
                   <th style={{ padding: '12px 16px' }}>Pending Reqs</th>
                   <th style={{ padding: '12px 16px' }}>Projects</th>
-                  <th style={{ padding: '12px 16px' }}>Financials (Spent / Budget)</th>
                   <th style={{ padding: '12px 16px' }}>Health</th>
                   <th style={{ padding: '12px 16px' }}>Activity Signal</th>
                   <th style={{ padding: '12px 16px', textAlign: 'right' }}>Actions</th>
@@ -349,7 +347,6 @@ export default function WorkspaceList() {
               </thead>
               <tbody>
                 {portfolioData.map(ws => {
-                  const spentPct = ws.totalBudget > 0 ? Math.round((ws.totalSpent / ws.totalBudget) * 100) : 0;
                   return (
                     <tr
                       key={ws.id}
@@ -378,11 +375,6 @@ export default function WorkspaceList() {
                       </td>
                       <td style={{ padding: '12px 16px', fontWeight: 600 }}>
                         {ws.projectCount}
-                      </td>
-                      <td style={{ padding: '12px 16px' }}>
-                        <div style={{ fontSize: '11.5px', color: 'var(--text-primary)' }}>
-                          {formatRupees(ws.totalSpent, { unit: 'lakh' })} / {formatRupees(ws.totalBudget, { unit: 'lakh' })} ({spentPct}%)
-                        </div>
                       </td>
                       <td style={{ padding: '12px 16px' }}>
                         <span className={`badge ${ws.overallHealth === 'On Track' ? 'badge-success' : ws.overallHealth === 'At Risk' ? 'badge-warning' : 'badge-danger'}`} style={{ fontSize: '11px' }}>

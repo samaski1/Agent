@@ -20,7 +20,6 @@ export default function EditProjectModal({ isOpen, onClose, onDeleted, project }
     startDate: '',
     endDate: '',
     budget: '',
-    spent: '',
     progress: 0,
     clientName: ''
   });
@@ -38,7 +37,6 @@ export default function EditProjectModal({ isOpen, onClose, onDeleted, project }
         startDate: project.startDate || '',
         endDate: project.endDate || '',
         budget: project.budget ?? 0,
-        spent: project.spent ?? 0,
         progress: project.progress ?? 0,
         clientName: project.clientName || ''
       });
@@ -54,8 +52,8 @@ export default function EditProjectModal({ isOpen, onClose, onDeleted, project }
     if (formData.progress === '' || !Number.isInteger(Number(formData.progress)) || Number(formData.progress) < 0 || Number(formData.progress) > 100) {
       setError('Project progress must be a whole percentage from 0 to 100.'); return;
     }
-    if (canEditFinancials && [formData.budget, formData.spent].some(value => value === '' || !Number.isSafeInteger(Number(value)) || Number(value) < 0)) {
-      setError('Budget and spent must be non-negative whole rupee amounts.');
+    if (canEditFinancials && (formData.budget === '' || !Number.isSafeInteger(Number(formData.budget)) || Number(formData.budget) < 0)) {
+      setError('Budget must be a non-negative whole rupee amount.');
       return;
     }
 
@@ -65,7 +63,7 @@ export default function EditProjectModal({ isOpen, onClose, onDeleted, project }
       description: formData.description,
       status: formData.status,
       priority: formData.priority,
-      ...(canEditFinancials ? { budget: Number(formData.budget), spent: Number(formData.spent) } : {}),
+      ...(canEditFinancials ? { budget: Number(formData.budget) } : {}),
       progress: Number(formData.progress),
       startDate: formData.startDate,
       endDate: formData.endDate,
@@ -186,10 +184,6 @@ export default function EditProjectModal({ isOpen, onClose, onDeleted, project }
                 {project.baselineCapturedAt && <small style={{ color: 'var(--text-secondary)' }}>Approved budget changes require Change Control.</small>}
               </div>
 
-              <div className="form-group">
-                <label className="form-label">Spent (₹)</label>
-                <input type="number" className="form-input" required min="0" step="1" value={formData.spent} onChange={e => setFormData({ ...formData, spent: e.target.value })} />
-              </div>
             </div>}
 
             <div className="grid-2">

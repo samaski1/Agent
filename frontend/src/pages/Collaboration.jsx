@@ -82,7 +82,7 @@ export default function Collaboration() {
 
   useEffect(() => {
     let active = true;
-    setProjectId('');
+    setProjectId(new URLSearchParams(window.location.search).get('projectId') || '');
     setText('');
     setFeedSearch('');
     setFeed([]);

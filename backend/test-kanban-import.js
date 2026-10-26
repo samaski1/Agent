@@ -26,12 +26,13 @@ async function main() {
   await m.User.bulkCreate([
     { id: 'manager', name: 'Manager', email: 'manager@test.invalid', role: 'manager', password_hash: 'test' },
     { id: 'pmo', name: 'PMO', email: 'pmo@test.invalid', role: 'pmo', password_hash: 'test' },
+    { id: 'leader', name: 'Leader', email: 'leader@test.invalid', role: 'leadership', password_hash: 'test' },
     { id: 'member', name: 'Alice Rao', email: 'alice@test.invalid', role: 'user', password_hash: 'test' },
     { id: 'outsider', name: 'Outsider', email: 'outsider@test.invalid', role: 'manager', password_hash: 'test' }
   ]);
   const workspaceId = randomUUID();
   await m.Workspace.create({ id: workspaceId, name: 'Test workspace', workspace_code: 'KANBAN-TEST', status: 'active', created_by: 'manager' });
-  await m.WorkspaceMember.bulkCreate(['manager', 'pmo', 'member'].map(user_id => ({ workspace_id: workspaceId, user_id, status: 'active' })));
+  await m.WorkspaceMember.bulkCreate(['manager', 'pmo', 'leader', 'member'].map(user_id => ({ workspace_id: workspaceId, user_id, status: 'active' })));
   await m.Project.create({ id: 'project-one', name: 'Test project', code: 'KBT', status: 'Active', workspace_id: workspaceId, managerId: 'manager', pmoId: 'pmo' });
   const file = workbook([
     ['WBS', 'Task Title', 'Owner', 'Start Date', 'Start Time (IST)', 'Due Date', 'End Time', 'Estimated Hours', 'Status', 'Depends On', 'Remarks'],
@@ -106,11 +107,29 @@ async function main() {
     const response = await fetch(base + '/preview', { method: 'POST', headers: auth(user), body: data });
     return { status: response.status, body: await response.json() };
   }
-  async function commit(token, selectedKeys, user = 'manager', completionDates = {}) {
-    const response = await fetch(base + '/commit', { method: 'POST', headers: { ...auth(user), 'Content-Type': 'application/json' }, body: JSON.stringify({ token, selectedKeys, completionDates }) });
+  async function commit(token, selectedKeys, user = 'manager', completionDates = {}, ownerAssignments = {}) {
+    const response = await fetch(base + '/commit', { method: 'POST', headers: { ...auth(user), 'Content-Type': 'application/json' }, body: JSON.stringify({ token, selectedKeys, completionDates, ownerAssignments }) });
     return { status: response.status, body: await response.json() };
   }
   try {
+    const templateResponse = await fetch(base + '/template', { headers: auth('leader') });
+    assert.equal(templateResponse.status, 200, 'Leadership can download the blank workbook');
+    assert.match(templateResponse.headers.get('content-disposition') || '', /PMO_Kanban_Plan_Template_v3\.xlsx/);
+    const templateBytes = Buffer.from(await templateResponse.arrayBuffer());
+    const templateBook = XLSX.read(templateBytes, { type: 'buffer' });
+    const templateSheet = templateBook.Sheets.Sheet1;
+    const templateRows = XLSX.utils.sheet_to_json(templateSheet, { header: 1, defval: '' });
+    assert.equal(templateRows[0][8], 'Activity Description');
+    assert.equal(templateRows.slice(1).filter(row => String(row[8] || '').trim()).length, 0, 'template contains no client task data');
+    const exampleRows = XLSX.utils.sheet_to_json(templateBook.Sheets.Examples, { header: 1, defval: '' });
+    assert.equal(exampleRows.length, 11, 'separate examples sheet contains ten real uploaded tasks');
+    assert.equal(exampleRows[1][7], 'Master / FICO / Cost Centre / Extraction');
+    assert.equal(exampleRows[1][8], 'Extraction');
+    assert.equal(exampleRows[1][10], 'Vinayak B');
+    assert.throws(() => parseWorkbook(templateBytes, 'template.xlsx'), /No task rows found/, 'example rows are never imported');
+    const exampleCopiedToPlan = sheetsWorkbook({ Sheet1: [templateRows[0], exampleRows[1]], Examples: exampleRows });
+    assert.equal(parseWorkbook(exampleCopiedToPlan, 'copied.xlsx').rows.length, 1, 'a sample copied into Sheet1 can be imported');
+    assert.equal((await fetch(base + '/template', { headers: auth('member') })).status, 403);
     assert.equal((await preview('member')).status, 403, 'Team member cannot import tasks');
     assert.equal((await preview('outsider')).status, 403, 'Other workspace cannot preview project');
     assert.equal((await preview('manager', 'missing')).status, 404, 'Missing project is rejected');
@@ -241,6 +260,31 @@ async function main() {
     assert.equal(dateKey((await m.Task.findByPk(completedTask.id)).completedAt, 'America/Los_Angeles'), '2026-10-17');
     const empty = await preview('manager', 'project-one', Buffer.from('not an xlsx'));
     assert.equal(empty.status, 400, 'Corrupt workbook is rejected');
+    const formatRow = Array(28).fill('');
+    formatRow[7] = 'MASTER-001'; formatRow[8] = 'Review migration plan'; formatRow[10] = 'External Team';
+    formatRow[11] = 0; formatRow[13] = '2026-11-02'; formatRow[14] = 10 / 24;
+    formatRow[16] = '2026-11-02'; formatRow[17] = 11 / 24;
+    formatRow[25] = 'Not Started'; formatRow[26] = 'KRC / plan review';
+    const suppliedFormat = workbook([templateRows[0], formatRow]);
+    const leaderPreview = await preview('leader', 'project-one', suppliedFormat);
+    assert.equal(leaderPreview.status, 200, JSON.stringify(leaderPreview.body));
+    assert.equal(leaderPreview.body.rows[0].assigneeId, null);
+    assert.ok(leaderPreview.body.rows[0].issues.includes('Owner is not a workspace member'));
+    assert.ok(leaderPreview.body.members.some(member => member.id === 'member'));
+    assert.equal(leaderPreview.body.rows[0].plannedStartTime, '10:00');
+    assert.equal(leaderPreview.body.rows[0].plannedEndTime, '11:00');
+    assert.match(leaderPreview.body.rows[0].description, /Last volume reference: 0/);
+    assert.match(leaderPreview.body.rows[0].description, /Source reference: KRC \/ plan review/);
+    const invalidOwner = await commit(leaderPreview.body.token, [leaderPreview.body.rows[0].sourceKey], 'leader', {}, { 'External Team': 'outsider' });
+    assert.equal(invalidOwner.status, 400, 'Owner mapping rejects users outside the active workspace');
+    const leaderSaved = await commit(leaderPreview.body.token, [leaderPreview.body.rows[0].sourceKey], 'leader', {}, { 'External Team': 'member' });
+    assert.equal(leaderSaved.status, 201, JSON.stringify(leaderSaved.body));
+    assert.equal(leaderSaved.body.created.length, 1);
+    assert.equal((await m.Task.findByPk(leaderSaved.body.created[0].id)).assigneeId, 'member');
+    const leadershipEdit = await fetch(`http://127.0.0.1:${server.address().port}/api/tasks/${leaderSaved.body.created[0].id}`, {
+      method: 'PUT', headers: { ...auth('leader'), 'Content-Type': 'application/json' }, body: JSON.stringify({ progress: 50 })
+    });
+    assert.equal(leadershipEdit.status, 403, 'Leadership import access does not grant general task editing');
     console.log('Excel-to-Kanban preview, authorization, import, dependencies, duplicates and invalid rows passed.');
   } finally {
     await new Promise(resolve => server.close(resolve));

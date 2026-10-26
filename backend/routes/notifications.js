@@ -9,8 +9,12 @@ const { publishNotificationChange } = require('../services/notificationEvents');
 const serialize = (record, userId) => ({ ...record.toJSON(), read: record.read || record.senderId === userId || (record.readBy || []).includes(userId) });
 router.use(verifyToken, async (req, res, next) => {
   try {
-    const projectIds = (await accessibleProjects(req.user)).map(project => project.id);
-    const workspaceIds = await accessibleWorkspaceIds(req.user);
+    const selectedWorkspaceId = req.query.workspaceId || null;
+    if (selectedWorkspaceId) await requireWorkspace(req.user, selectedWorkspaceId);
+    const projectIds = (await accessibleProjects(req.user))
+      .filter(project => !selectedWorkspaceId || project.workspace_id === selectedWorkspaceId)
+      .map(project => project.id);
+    const workspaceIds = selectedWorkspaceId ? [selectedWorkspaceId] : await accessibleWorkspaceIds(req.user);
     req.notificationWhere = { [Op.and]: [
       { [Op.or]: [{ projectId: { [Op.in]: projectIds } }, { workspace_id: { [Op.in]: workspaceIds } }, { projectId: null, workspace_id: null, recipientId: req.user.id }] },
       { [Op.or]: [{ recipientId: null }, { recipientId: req.user.id }, { senderId: req.user.id }] }

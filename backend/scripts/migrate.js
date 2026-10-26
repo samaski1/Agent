@@ -19,6 +19,13 @@ const pmoDashboardMigration = require('../migrations/20261022_pmo_dashboard');
 const raidResolutionMigration = require('../migrations/20261023_raid_resolution');
 const changeControlReviewMigration = require('../migrations/20261024_change_control_review');
 const taskPlanTimesMigration = require('../migrations/20261025_task_plan_times');
+const billingMigration = require('../migrations/20261026_billing');
+const leavePlanningMigration = require('../migrations/20261027_leave_planning');
+const billingCalendarMigration = require('../migrations/20261028_billing_calendar');
+const billingAllocationsMigration = require('../migrations/20261029_billing_allocations');
+const notificationWorkflowsMigration = require('../migrations/20261030_notification_workflows');
+const projectFinancialsMigration = require('../migrations/20261031_project_financials');
+const dailyPlanWorkspaceMigration = require('../migrations/20261101_daily_plan_workspace');
 
 const BASE_VERSION = '20261006_pmo_cloud_preferences';
 
@@ -56,7 +63,7 @@ async function runUp() {
       accountApprovalMigration, roleRequestMigration, taskForecastMigration,
       masterDataSkillsMigration, masterDataCapabilitiesMigration, postProjectReviewMigration,
       dailyTaskPlanMigration, taskDelayReportsMigration, taskDateChangeControlMigration,
-      taskStatusReasonsMigration, expenseMigration, expenseManagerRoutingMigration, pmoDashboardMigration, raidResolutionMigration, changeControlReviewMigration, taskPlanTimesMigration
+      taskStatusReasonsMigration, expenseMigration, expenseManagerRoutingMigration, pmoDashboardMigration, raidResolutionMigration, changeControlReviewMigration, taskPlanTimesMigration, billingMigration, leavePlanningMigration, billingCalendarMigration, billingAllocationsMigration, notificationWorkflowsMigration, projectFinancialsMigration, dailyPlanWorkspaceMigration
     ]) {
       const [applied] = await db.query('SELECT version FROM pmo_schema_migrations WHERE version = :version', { replacements: { version: migration.VERSION }, type: QueryTypes.SELECT });
       if (applied) continue;
@@ -189,11 +196,53 @@ async function runUp() {
       await taskPlanTimesMigration.up(db, transaction);
       await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: taskPlanTimesMigration.VERSION }, transaction });
     }
+    const appliedBilling = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: billingMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedBilling.length) {
+      await billingMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: billingMigration.VERSION }, transaction });
+    }
+    const appliedLeavePlanning = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: leavePlanningMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedLeavePlanning.length) {
+      await leavePlanningMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: leavePlanningMigration.VERSION }, transaction });
+    }
+    const appliedBillingCalendar = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: billingCalendarMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedBillingCalendar.length) {
+      await billingCalendarMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: billingCalendarMigration.VERSION }, transaction });
+    }
+    const appliedBillingAllocations = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: billingAllocationsMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedBillingAllocations.length) {
+      await billingAllocationsMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: billingAllocationsMigration.VERSION }, transaction });
+    }
+    const appliedNotificationWorkflows = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: notificationWorkflowsMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedNotificationWorkflows.length) {
+      await notificationWorkflowsMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: notificationWorkflowsMigration.VERSION }, transaction });
+    }
+    const appliedProjectFinancials = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: projectFinancialsMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedProjectFinancials.length) {
+      await projectFinancialsMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: projectFinancialsMigration.VERSION }, transaction });
+    }
+    const appliedDailyPlanWorkspace = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: dailyPlanWorkspaceMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedDailyPlanWorkspace.length) {
+      await dailyPlanWorkspaceMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: dailyPlanWorkspaceMigration.VERSION }, transaction });
+    }
   });
 }
 
 async function runDown() {
   if (db.getDialect() !== 'postgres') {
+    await dailyPlanWorkspaceMigration.down(db);
+    await projectFinancialsMigration.down(db);
+    await notificationWorkflowsMigration.down(db);
+    await billingAllocationsMigration.down(db);
+    await billingCalendarMigration.down(db);
+    await leavePlanningMigration.down(db);
+    await billingMigration.down(db);
     await taskPlanTimesMigration.down(db);
     await changeControlReviewMigration.down(db);
     await raidResolutionMigration.down(db);
@@ -215,6 +264,41 @@ async function runDown() {
 
   await db.transaction(async transaction => {
     await db.query('SELECT pg_advisory_xact_lock(710062026)', { transaction });
+    const appliedDailyPlanWorkspace = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: dailyPlanWorkspaceMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedDailyPlanWorkspace.length) {
+      await dailyPlanWorkspaceMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: dailyPlanWorkspaceMigration.VERSION }, transaction });
+    }
+    const appliedProjectFinancials = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: projectFinancialsMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedProjectFinancials.length) {
+      await projectFinancialsMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: projectFinancialsMigration.VERSION }, transaction });
+    }
+    const appliedNotificationWorkflows = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: notificationWorkflowsMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedNotificationWorkflows.length) {
+      await notificationWorkflowsMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: notificationWorkflowsMigration.VERSION }, transaction });
+    }
+    const appliedBillingAllocations = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: billingAllocationsMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedBillingAllocations.length) {
+      await billingAllocationsMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: billingAllocationsMigration.VERSION }, transaction });
+    }
+    const appliedBillingCalendar = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: billingCalendarMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedBillingCalendar.length) {
+      await billingCalendarMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: billingCalendarMigration.VERSION }, transaction });
+    }
+    const appliedLeavePlanning = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: leavePlanningMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedLeavePlanning.length) {
+      await leavePlanningMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: leavePlanningMigration.VERSION }, transaction });
+    }
+    const appliedBilling = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: billingMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedBilling.length) {
+      await billingMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: billingMigration.VERSION }, transaction });
+    }
     const appliedTaskPlanTimes = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: taskPlanTimesMigration.VERSION }, type: QueryTypes.SELECT, transaction });
     if (appliedTaskPlanTimes.length) {
       await taskPlanTimesMigration.down(db, transaction);

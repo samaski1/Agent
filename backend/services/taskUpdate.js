@@ -1,9 +1,10 @@
-const { Task, Project, Workspace, Notification, AuditLog, TaskReviewEvent } = require('../models/index');
+const { Task, Project, Workspace, AuditLog, TaskReviewEvent } = require('../models/index');
 const { randomUUID } = require('crypto');
 const { transaction } = require('./transactions');
 const { validDate, dateKey } = require('./pmoDates');
 const { completeTask } = require('./taskCompletion');
 const { httpError } = require('./workspaceScope');
+const { notifyWorkflow, resolveWorkflowActions } = require('./workflowNotifications');
 async function updateTask(id, user, body, ipAddress) {
   const fields = ['title','description','status','priority','assigneeId','deadline','plannedStart','progress','estimatedHours','loggedHours','remainingHours','tags','complexity','taskType','delayReason','blocked_cause','progressNotes','approvalStatus'];
   const current = await Task.findByPk(id);
@@ -66,7 +67,14 @@ async function updateTask(id, user, body, ipAddress) {
     if (body.assigneeId && body.assigneeId !== previousAssignee) await TaskReviewEvent.create({ id: randomUUID(), task_id: id, project_id: task.projectId,
       event_type: 'assignment', occurred_at: now }, { transaction: tx });
     await AuditLog.create({ id: 'audit_' + randomUUID(), userId: user.id, timestamp: now, actionType: 'UPDATE_TASK', entity: 'Task (' + id + ')', detail: `Updated fields: ${Object.keys(body).join(', ')}${statusChanged ? `. Status: ${previousStatus} to ${body.status}.` : ''}${statusReason ? ` Reason: ${statusReason}` : ''}`, ipAddress }, { transaction: tx });
-    if (body.assigneeId && body.assigneeId !== previousAssignee) await Notification.create({ id: 'notif_' + randomUUID(), type: 'task_update', title: 'Task Assigned', message: 'You have been assigned: ' + task.title, projectId: task.projectId, taskId: id, timestamp: now, recipientId: body.assigneeId, navigateTo: '/daily-plan' }, { transaction: tx });
+    if (body.assigneeId && body.assigneeId !== previousAssignee) {
+      if (previousAssignee) await resolveWorkflowActions({ entityType: 'task_assignment', entityId: id, recipientIds: [previousAssignee], transaction: tx });
+      await notifyWorkflow({ eventKey: `task:${id}:assigned:${body.assigneeId}:${now}`, type: 'task_update', category: 'action',
+        title: 'Task Assigned', message: 'You have been assigned: ' + task.title, projectId: task.projectId, taskId: id,
+        recipientIds: [body.assigneeId], sender: user, entityType: 'task_assignment', entityId: id,
+        navigateTo: `/tasks?taskId=${encodeURIComponent(id)}`, transaction: tx });
+    }
+    if (statusChanged && previousStatus === 'Blocked' && body.status !== 'Blocked') await resolveWorkflowActions({ entityType: 'task_blocker', entityId: id, transaction: tx });
     if (statusReason) {
       const project = await Project.findByPk(task.projectId, { transaction: tx });
       const recipients = new Set([project?.managerId, project?.pmoId]);
@@ -74,13 +82,13 @@ async function updateTask(id, user, body, ipAddress) {
       recipients.delete(user.id);
       recipients.delete(null);
       recipients.delete(undefined);
-      for (const recipientId of recipients) await Notification.create({
-        id: 'notif_' + randomUUID(), type: 'task_update', title: `Task ${body.status}`,
+      await notifyWorkflow({ eventKey: `task:${id}:status:${body.status}:${now}`, type: 'task_update',
+        category: body.status === 'Blocked' ? 'action' : 'update', title: `Task ${body.status}`,
         message: `${user.name || 'A team member'} marked "${task.title}" ${body.status.toLowerCase()}. Reason: ${statusReason}`,
-        projectId: task.projectId, taskId: id, workspace_id: project?.workspace_id || null,
-        timestamp: now, priority: body.status === 'Blocked' ? 'High' : 'Normal', recipientId,
-        navigateTo: `/tasks?workspaceId=${encodeURIComponent(project?.workspace_id || '')}&taskId=${encodeURIComponent(id)}`
-      }, { transaction: tx });
+        projectId: task.projectId, taskId: id, workspaceId: project?.workspace_id || null,
+        priority: body.status === 'Blocked' ? 'High' : 'Normal', recipientIds: [...recipients], sender: user,
+        entityType: body.status === 'Blocked' ? 'task_blocker' : 'task', entityId: id,
+        navigateTo: `/tasks?workspaceId=${encodeURIComponent(project?.workspace_id || '')}&taskId=${encodeURIComponent(id)}`, transaction: tx });
     }
     return task;
   });

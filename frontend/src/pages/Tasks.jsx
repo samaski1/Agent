@@ -191,9 +191,9 @@ export default function Tasks() {
           <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>Task Board</h1>
           <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>Track deliverables across workflow stages. Drag and drop cards to update status.</p>
         </div>
-        {['manager', 'pmo'].includes(String(currentUser?.role || '').toLowerCase()) && (<div style={{ display: 'flex', gap: 8 }}>
+        {['manager', 'pmo', 'leadership'].includes(String(currentUser?.role || '').toLowerCase()) && (<div style={{ display: 'flex', gap: 8 }}>
           <button type="button" className="btn btn-ghost" onClick={() => setImportModalOpen(true)}><FileSpreadsheet size={15} /> Import Excel</button>
-          <button 
+          {['manager', 'pmo'].includes(String(currentUser?.role || '').toLowerCase()) && <button
             onClick={() => setCreateModalOpen(true)}
             style={{
               display: 'inline-flex',
@@ -222,7 +222,7 @@ export default function Tasks() {
             }}
           >
             <Plus size={14} /> Add Task
-          </button>
+          </button>}
         </div>)}
       </div>
 

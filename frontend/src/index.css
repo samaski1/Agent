@@ -1622,6 +1622,36 @@ body.light-theme .modal-header {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.task-detail-import-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 10px 0 0;
+  padding: 1px;
+  border-radius: 11px;
+  background: var(--border);
+  overflow: hidden;
+}
+.task-detail-import-field {
+  min-width: 0;
+  padding: 10px 13px;
+  background: var(--bg-elevated);
+}
+.task-detail-import-field-wide { grid-column: 1 / -1; }
+.task-detail-import-field dt {
+  margin: 0 0 3px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.task-detail-import-field dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
 .task-detail-description-clamped {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -1822,6 +1852,7 @@ body.light-theme .modal-header {
   .task-detail-modal { width: calc(100vw - 16px); max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
   .task-detail-modal .modal-header { padding: 16px; }
   .task-detail-description-top { padding: 18px 16px 0; }
+  .task-detail-import-fields { grid-template-columns: minmax(0, 1fr); }
   .task-detail-modal .task-detail-body { padding: 18px 16px 24px; }
   .task-detail-edit-fields, .task-detail-tracking { grid-template-columns: minmax(0, 1fr); }
   .task-detail-log-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }

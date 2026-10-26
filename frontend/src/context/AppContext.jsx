@@ -2,12 +2,13 @@ import React, { createContext, useContext, useReducer, useEffect, useState, useC
 import FullPageLoader from '../components/FullPageLoader';
 import { api } from '../services/api';
 import { routeExtraEndpoint, routeExtraKeys } from './routeData';
-import { liveRefreshPlan } from './liveRefresh';
+import { canReadChangeRequests, liveRefreshPlan } from './liveRefresh';
 
 const AppContext = createContext();
 
 const STORAGE_KEY_STATE = 'pmo_state_linear_v2';
 const STORAGE_KEY_USER = 'pmo_user_linear_v2';
+const workspaceEndpoint = (path, workspaceId) => workspaceId ? `${path}?workspaceId=${encodeURIComponent(workspaceId)}` : path;
 
 const defaultState = {
   currentUser: null,
@@ -930,6 +931,7 @@ export function AppProvider({ children }) {
     const selectedExtras = new Set(routeExtraKeys(page));
     const extra = key => selectedExtras.has(key);
     const workspaceQuery = state.activeWorkspaceId ? '?workspaceId=' + encodeURIComponent(state.activeWorkspaceId) : '';
+    const failedRequests = [];
     let startedRequests = 0;
     let completedRequests = 0;
     const reportProgress = percentage => {
@@ -937,7 +939,10 @@ export function AppProvider({ children }) {
     };
     const safeGet = endpoint => {
       startedRequests += 1;
-      const response = api.get(endpoint);
+      const response = api.get(endpoint).catch(error => {
+        failedRequests.push({ endpoint: endpoint.split('?')[0], status: error.status || 'network' });
+        throw error;
+      });
       if (!onProgress) return response;
       return response.finally(() => {
         completedRequests += 1;
@@ -949,24 +954,24 @@ export function AppProvider({ children }) {
       const responses = await Promise.allSettled([
         safeGet('/projects' + workspaceQuery),
         safeGet('/tasks' + workspaceQuery),
-        safeGet('/users'),
+        safeGet('/users' + workspaceQuery),
         safeGet('/risks' + workspaceQuery),
         safeGet('/escalations' + workspaceQuery),
-        safeGet('/notifications'),
+        safeGet('/notifications' + workspaceQuery),
         safeGet('/dependencies' + workspaceQuery),
         (extra('activityFeed') ? safeGet('/activity-feed' + workspaceQuery) : Promise.resolve([])),
-        (extra('auditLog') ? safeGet('/audit-logs') : Promise.resolve([])),
-        (extra('knowledgeBase') ? safeGet('/knowledge-base') : Promise.resolve([])),
+        (extra('auditLog') ? safeGet('/audit-logs' + workspaceQuery) : Promise.resolve([])),
+        (extra('knowledgeBase') ? safeGet('/knowledge-base' + workspaceQuery) : Promise.resolve([])),
         (['manager', 'leadership'].includes(String(state.currentUser?.role || '').toLowerCase()) ? safeGet('/budget' + workspaceQuery) : Promise.resolve([])),
-        (extra('vendors') ? safeGet('/vendors') : Promise.resolve([])),
-        safeGet('/change-requests' + workspaceQuery),
-        (extra('meetings') ? safeGet('/meetings') : Promise.resolve([])),
-        (extra('dailyPlanItems') ? safeGet('/daily-plan') : Promise.resolve([])),
+        (extra('vendors') ? safeGet('/vendors' + workspaceQuery) : Promise.resolve([])),
+        (canReadChangeRequests(state.currentUser?.role) ? safeGet('/change-requests' + workspaceQuery) : Promise.resolve([])),
+        (extra('meetings') ? safeGet('/meetings' + workspaceQuery) : Promise.resolve([])),
+        (extra('dailyPlanItems') ? safeGet('/daily-plan' + workspaceQuery) : Promise.resolve([])),
         safeGet('/task-history' + workspaceQuery),
-        (extra('activityRequests') ? safeGet('/activity-requests') : Promise.resolve([])),
+        (extra('activityRequests') ? safeGet('/activity-requests' + workspaceQuery) : Promise.resolve([])),
         safeGet('/assumptions' + workspaceQuery),
         safeGet('/issues' + workspaceQuery),
-        (extra('programs') ? safeGet('/programs') : Promise.resolve([])),
+        (extra('programs') ? safeGet('/programs' + workspaceQuery) : Promise.resolve([])),
         (extra('benefits') ? safeGet('/benefits' + workspaceQuery) : Promise.resolve([])),
         (extra('documents') ? safeGet('/documents' + workspaceQuery) : Promise.resolve([])),
         (extra('contracts') ? safeGet('/contracts' + workspaceQuery) : Promise.resolve([])),
@@ -976,7 +981,11 @@ export function AppProvider({ children }) {
       const failedCore = [0, 1, 23].some(index => responses[index].status === 'rejected');
       if (failedCore) throw new Error('Projects, tasks, or workspaces could not be loaded. Please retry.');
       const failedOptional = responses.filter((result, index) => ![0, 1, 23].includes(index) && result.status === 'rejected').length;
-      if (failedOptional && request === dataSequence.current) setDataError(`${failedOptional} workspace section${failedOptional === 1 ? '' : 's'} could not be refreshed. Retry to load the missing data.`);
+      if (failedOptional && request === dataSequence.current) {
+        console.warn('[AppContext] Workspace requests failed:', failedRequests);
+        const section = failedRequests[0]?.endpoint?.slice(1).replaceAll('-', ' ') || 'workspace data';
+        setDataError(`${section} could not be refreshed${failedRequests[0]?.status ? ` (${failedRequests[0].status})` : ''}. Retry loading.`);
+      }
       const [
         projects,
         tasks,
@@ -1037,7 +1046,8 @@ export function AppProvider({ children }) {
           if (b && b.projectId) {
             budgetData[b.projectId] = {
               total: parseInt(b.total || 0),
-              spent: parseInt(b.spent || 0),
+              spent: Number(b.spent || 0),
+              legacySpent: Number(b.legacySpent || 0),
               monthlyBurn: parseInt(b.monthlyBurn || 0),
               monthsRemaining: b.monthsRemaining || 0,
               categories: b.categories || []
@@ -1045,6 +1055,9 @@ export function AppProvider({ children }) {
           }
         });
       }
+      const financialProjects = safeProjects.map(project => budgetData[project.id]
+        ? { ...project, spent: budgetData[project.id].spent, budget: budgetData[project.id].total, legacySpent: budgetData[project.id].legacySpent }
+        : project);
 
       console.log('[fetchAllData] Results - projects:', safeProjects.length, 'tasks:', safeTasks.length, 'users:', safeUsers.length, 'workspaces:', safeWorkspaces.length);
 
@@ -1090,7 +1103,7 @@ export function AppProvider({ children }) {
       const update = {
         type: 'INITIALIZE_DATA',
         payload: {
-          projects: safeProjects,
+          projects: financialProjects,
           tasks: safeTasks,
           users: safeUsers,
           risks: safeRisks,
@@ -1150,7 +1163,7 @@ export function AppProvider({ children }) {
   }, [state.activeWorkspaceId]);
 
   const fetchChangedData = useCallback(async resources => {
-    const plan = liveRefreshPlan(resources, window.location.pathname, state.activeWorkspaceId);
+    const plan = liveRefreshPlan(resources, window.location.pathname, state.activeWorkspaceId, state.currentUser?.role);
     if (plan === null) return fetchAllData(undefined, true);
     if (!plan.length) return { success: true };
     const request = dataSequence.current;
@@ -1166,9 +1179,17 @@ export function AppProvider({ children }) {
       React.startTransition(() => dispatch({ type: 'INITIALIZE_DATA', payload }));
     }
     const failed = results.filter(result => result.status === 'rejected').length;
-    if (failed) setDataError(`${failed} workspace section${failed === 1 ? '' : 's'} could not be refreshed. Retry to load the missing data.`);
+    if (failed) {
+      const problem = results.findIndex(result => result.status === 'rejected');
+      const section = plan[problem].key.replace(/([A-Z])/g, ' $1').toLowerCase();
+      const status = results[problem].reason?.status;
+      console.warn('[AppContext] Live refresh failed:', plan[problem].endpoint, status || results[problem].reason?.message);
+      setDataError(`${section} could not be refreshed${status ? ` (${status})` : ''}. Retry loading.`);
+    } else {
+      setDataError('');
+    }
     return { success: failed === 0 };
-  }, [fetchAllData, state.activeWorkspaceId, waitForScrollIdle]);
+  }, [fetchAllData, state.activeWorkspaceId, state.currentUser?.role, waitForScrollIdle]);
 
   // Sync state modifications for UI-only variables to localStorage
   useEffect(() => {
@@ -1321,7 +1342,7 @@ export function AppProvider({ children }) {
       do {
         notificationAgain = false;
         try {
-          const records = await api.get('/notifications');
+          const records = await api.get(workspaceEndpoint('/notifications', state.activeWorkspaceId));
           if (!disposed && Array.isArray(records)) {
             React.startTransition(() => dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: records } }));
           }
@@ -1438,14 +1459,14 @@ export function AppProvider({ children }) {
           const updated = await api.put(`/tasks/${id}`, updates);
           dispatch({ type: 'UPDATE_TASK', payload: updated });
           if (['Blocked', 'Paused', 'On Hold'].includes(updates.status)) {
-            api.get('/notifications').then(notifs => dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs } })).catch(() => {});
+            api.get(workspaceEndpoint('/notifications', state.activeWorkspaceId)).then(notifs => dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs } })).catch(() => {});
           }
           break;
         }
         case 'START_TASK': {
           const updated = await api.post(`/tasks/${action.payload.taskId}/start`);
           dispatch({ type: 'UPDATE_TASK', payload: updated });
-          const [notifs, logs] = await Promise.all([api.get('/notifications'), api.get('/audit-logs')]);
+          const [notifs, logs] = await Promise.all([api.get(workspaceEndpoint('/notifications', state.activeWorkspaceId)), api.get(workspaceEndpoint('/audit-logs', state.activeWorkspaceId))]);
           dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs, auditLog: logs } });
           break;
         }
@@ -1455,7 +1476,7 @@ export function AppProvider({ children }) {
             note: action.payload.note
           });
           dispatch({ type: 'UPDATE_TASK', payload: updated });
-          const [notifs, logs] = await Promise.all([api.get('/notifications'), api.get('/audit-logs')]);
+          const [notifs, logs] = await Promise.all([api.get(workspaceEndpoint('/notifications', state.activeWorkspaceId)), api.get(workspaceEndpoint('/audit-logs', state.activeWorkspaceId))]);
           dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs, auditLog: logs } });
           break;
         }
@@ -1463,8 +1484,8 @@ export function AppProvider({ children }) {
           const updated = await api.post(`/tasks/${action.payload.taskId}/complete`);
           dispatch({ type: 'UPDATE_TASK', payload: updated });
           const [notifs, logs, history] = await Promise.all([
-            api.get('/notifications'),
-            api.get('/audit-logs'),
+            api.get(workspaceEndpoint('/notifications', state.activeWorkspaceId)),
+            api.get(workspaceEndpoint('/audit-logs', state.activeWorkspaceId)),
             api.get('/task-history')
           ]);
           dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs, auditLog: logs, taskCompletionHistory: history } });
@@ -1473,7 +1494,7 @@ export function AppProvider({ children }) {
         case 'PAUSE_TASK': {
           const updated = await api.post(`/tasks/${action.payload.taskId}/pause`, { reason: action.payload.reason });
           dispatch({ type: 'UPDATE_TASK', payload: updated });
-          const [notifs, logs] = await Promise.allSettled([api.get('/notifications'), api.get('/audit-logs')]);
+          const [notifs, logs] = await Promise.allSettled([api.get(workspaceEndpoint('/notifications', state.activeWorkspaceId)), api.get(workspaceEndpoint('/audit-logs', state.activeWorkspaceId))]);
           dispatch({ type: 'INITIALIZE_DATA', payload: {
             ...(notifs.status === 'fulfilled' ? { notifications: notifs.value } : {}),
             ...(logs.status === 'fulfilled' ? { auditLog: logs.value } : {})
@@ -1483,7 +1504,7 @@ export function AppProvider({ children }) {
         case 'RESUME_TASK': {
           const updated = await api.post(`/tasks/${action.payload.taskId}/resume`);
           dispatch({ type: 'UPDATE_TASK', payload: updated });
-          const [notifs, logs] = await Promise.all([api.get('/notifications'), api.get('/audit-logs')]);
+          const [notifs, logs] = await Promise.all([api.get(workspaceEndpoint('/notifications', state.activeWorkspaceId)), api.get(workspaceEndpoint('/audit-logs', state.activeWorkspaceId))]);
           dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs, auditLog: logs } });
           break;
         }
@@ -1496,7 +1517,7 @@ export function AppProvider({ children }) {
           });
           dispatch({ type: 'UPDATE_TASK', payload: updated });
           if (['Blocked', 'Paused', 'On Hold'].includes(action.payload.status)) {
-            api.get('/notifications').then(notifs => dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs } })).catch(() => {});
+            api.get(workspaceEndpoint('/notifications', state.activeWorkspaceId)).then(notifs => dispatch({ type: 'INITIALIZE_DATA', payload: { notifications: notifs } })).catch(() => {});
           }
           if (action.payload.status === 'Completed') {
             api.get('/task-history')
@@ -1543,7 +1564,7 @@ export function AppProvider({ children }) {
           break;
         }
         case 'MARK_ALL_NOTIFICATIONS_READ': {
-          await api.put('/notifications/read-all');
+          await api.put(workspaceEndpoint('/notifications/read-all', state.activeWorkspaceId));
           dispatch(action);
           break;
         }
@@ -1584,12 +1605,12 @@ export function AppProvider({ children }) {
           break;
         }
         case 'UPDATE_PLAN_ITEM': {
-          const updated = await api.put(`/daily-plan/${action.payload.id}`, action.payload);
+          const updated = await api.put(workspaceEndpoint(`/daily-plan/${action.payload.id}`, state.activeWorkspaceId), action.payload);
           dispatch({ type: 'UPDATE_PLAN_ITEM', payload: updated });
           break;
         }
         case 'DELETE_PLAN_ITEM': {
-          await api.delete(`/daily-plan/${action.payload}`);
+          await api.delete(workspaceEndpoint(`/daily-plan/${action.payload}`, state.activeWorkspaceId));
           dispatch(action);
           break;
         }
@@ -1758,7 +1779,7 @@ export function AppProvider({ children }) {
           break;
         }
         case 'ADD_AUDIT_LOG': {
-          const logs = await api.get('/audit-logs');
+          const logs = await api.get(workspaceEndpoint('/audit-logs', state.activeWorkspaceId));
           dispatch({ type: 'INITIALIZE_DATA', payload: { auditLog: logs } });
           break;
         }
@@ -2086,31 +2107,33 @@ export function selectUsers(state) {
 
 export function selectDailyPlanItems(state) {
   if (!state) return [];
-  const { currentUser, dailyPlanItems } = state;
+  const { currentUser, dailyPlanItems, activeWorkspaceId } = state;
   const safeDailyPlanItems = Array.isArray(dailyPlanItems) ? dailyPlanItems : [];
   if (!currentUser) return safeDailyPlanItems;
-  return safeDailyPlanItems.filter(item => item.userId === currentUser.id);
+  return safeDailyPlanItems.filter(item => item.userId === currentUser.id && (!activeWorkspaceId || item.workspaceId === activeWorkspaceId));
 }
 
-const notificationSelectionCache = new WeakMap();
+export function selectActivityRequests(state) {
+  if (!state) return [];
+  const requests = Array.isArray(state.activityRequests) ? state.activityRequests : [];
+  if (!state.activeWorkspaceId) return requests;
+  const projectIds = new Set((state.projects || []).filter(project => project.workspace_id === state.activeWorkspaceId).map(project => project.id));
+  return requests.filter(request => projectIds.has(request.projectId));
+}
 
 export function selectNotifications(state) {
   if (!state) return [];
-  const { currentUser, notifications } = state;
+  const { currentUser, notifications, activeWorkspaceId, projects } = state;
   const safeNotifications = Array.isArray(notifications) ? notifications : [];
   if (!currentUser) return safeNotifications;
-  const cacheKey = `${currentUser.role}:${currentUser.id}`;
-  let selections = notificationSelectionCache.get(safeNotifications);
-  if (selections?.has(cacheKey)) return selections.get(cacheKey);
-  const scopedNotifications = safeNotifications.filter(n =>
-    !n.recipientId || n.recipientId === currentUser.id || n.senderId === currentUser.id
-  );
-  if (!selections) {
-    selections = new Map();
-    notificationSelectionCache.set(safeNotifications, selections);
-  }
-  selections.set(cacheKey, scopedNotifications);
-  return scopedNotifications;
+  const projectIds = new Set((projects || []).filter(project => project.workspace_id === activeWorkspaceId).map(project => project.id));
+  return safeNotifications.filter(notification => {
+    if (notification.recipientId && notification.recipientId !== currentUser.id && notification.senderId !== currentUser.id) return false;
+    if (!activeWorkspaceId) return true;
+    if (notification.workspace_id) return notification.workspace_id === activeWorkspaceId;
+    if (notification.projectId) return projectIds.has(notification.projectId);
+    return true;
+  });
 }
 
 export function selectDependencies(state) {
@@ -2135,7 +2158,7 @@ export function selectActivityFeed(state) {
   const wsProjectIds = new Set(
     (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
   );
-  return safeFeed.filter(act => !act.projectId || wsProjectIds.has(act.projectId));
+  return safeFeed.filter(act => wsProjectIds.has(act.projectId));
 }
 
 export function selectBudgetData(state) {
@@ -2149,8 +2172,9 @@ export function selectBudgetData(state) {
     totalBudget += Number(p.budget) || 0;
     totalSpent += Number(p.spent) || 0;
   });
+  const scopedBudgets = Object.fromEntries(wsProjects.filter(project => budgetData?.[project.id]).map(project => [project.id, budgetData[project.id]]));
   return {
-    ...(budgetData || {}),
+    ...scopedBudgets,
     totalBudget,
     totalSpent,
     variance: totalBudget - totalSpent
@@ -2209,7 +2233,7 @@ export function selectDocuments(state) {
   const wsProjectIds = new Set(
     (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
   );
-  return safeDocs.filter(d => !d.projectId || wsProjectIds.has(d.projectId));
+  return safeDocs.filter(d => wsProjectIds.has(d.projectId));
 }
 
 export function selectContracts(state) {
@@ -2220,7 +2244,7 @@ export function selectContracts(state) {
   const wsProjectIds = new Set(
     (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
   );
-  return safeContracts.filter(c => !c.projectId || wsProjectIds.has(c.projectId));
+  return safeContracts.filter(c => wsProjectIds.has(c.projectId));
 }
 
 export function selectKnowledgeBase(state) {
@@ -2228,22 +2252,23 @@ export function selectKnowledgeBase(state) {
   const { knowledgeBase, activeWorkspaceId } = state;
   const safeKB = Array.isArray(knowledgeBase) ? knowledgeBase : [];
   if (!activeWorkspaceId) return safeKB;
-  return safeKB.filter(kb => !kb.workspace_id || kb.workspace_id === activeWorkspaceId);
+  return safeKB.filter(kb => kb.workspace_id === activeWorkspaceId);
+}
+
+export function selectWorkspaceRecords(state, key) {
+  if (!state) return [];
+  const records = Array.isArray(state[key]) ? state[key] : [];
+  if (!state.activeWorkspaceId) return records;
+  return records.filter(record => record.workspace_id === state.activeWorkspaceId);
 }
 
 export function selectAuditLog(state) {
   if (!state) return [];
-  const { currentUser, auditLog, activeWorkspaceId, projects } = state;
+  const { currentUser, auditLog, activeWorkspaceId } = state;
   const safeAudit = Array.isArray(auditLog) ? auditLog : [];
   if (!currentUser) return safeAudit;
-  if (currentUser.role === 'pmo') {
-    return safeAudit; // PMO retains cross-workspace audit logs
-  }
   if (!activeWorkspaceId) return safeAudit;
-  const wsProjectIds = new Set(
-    (projects || []).filter(p => p.workspace_id === activeWorkspaceId).map(p => p.id)
-  );
-  return safeAudit.filter(a => !a.workspace_id && !a.projectId ? true : a.workspace_id === activeWorkspaceId || wsProjectIds.has(a.projectId));
+  return safeAudit.filter(entry => entry.scopeWorkspaceId === activeWorkspaceId);
 }
 
 const scopedStateCache = new WeakMap();
@@ -2266,6 +2291,7 @@ export function useApp() {
       escalations: selectEscalations(state),
       users: selectUsers(state),
       dailyPlanItems: selectDailyPlanItems(state),
+      activityRequests: selectActivityRequests(state),
       notifications: selectNotifications(state),
       dependencies: selectDependencies(state),
       activityFeed: selectActivityFeed(state),
@@ -2277,6 +2303,8 @@ export function useApp() {
       documents: selectDocuments(state),
       contracts: selectContracts(state),
       knowledgeBase: selectKnowledgeBase(state),
+      vendors: selectWorkspaceRecords(state, 'vendors'),
+      programs: selectWorkspaceRecords(state, 'programs'),
       auditLog: selectAuditLog(state),
     };
     scopedStateCache.set(state, scopedState);

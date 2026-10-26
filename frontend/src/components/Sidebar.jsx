@@ -80,7 +80,7 @@ export default function Sidebar() {
       title: 'Enterprise',
       links: [
         { path: '/budget', label: 'Budget', icon: IndianRupee },
-        { path: '/expenses', label: 'Project Expenses', icon: IndianRupee },
+        { path: '/expenses', label: ['user', 'team member', 'pmo'].includes(String(currentUser?.role || '').toLowerCase()) ? 'Expenses & Billability' : 'Project Expenses', icon: IndianRupee },
         { path: '/analytics', label: 'Analytics', icon: BarChart3 },
         { path: '/reports', label: 'Reports', icon: FileSpreadsheet },
         { path: '/silent-monitor', label: 'Silent Monitor', icon: Eye, dot: '#86bc25' },

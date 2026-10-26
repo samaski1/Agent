@@ -347,7 +347,7 @@ export default function ProjectDetail() {
       {activeTab === 'Budget' && canViewFinancials && projectBudget && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="card-title">Budget Allocation vs Outlay</span>{canEdit && <button className="btn" onClick={() => setEditModalOpen(true)}>Edit spent</button>}</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="card-title">Approved budget vs actual expenditure</span></div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', margin: '8px 0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
                 <span>Budget Spent Utilizations</span>

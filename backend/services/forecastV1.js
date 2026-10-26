@@ -170,6 +170,12 @@ function forecastV1(input) {
   const latestImport = (input.org_leave_imports || []).filter(row => new Date(row.imported_at) <= asOf).sort((a, b) => new Date(b.imported_at) - new Date(a.imported_at))[0];
   const leaveStatus = !latestImport ? 'unknown' : asOf - new Date(latestImport.imported_at) > DAY ? 'stale' : 'current';
   const leave = (input.org_leave || []).filter(row => new Date(row.imported_at) <= asOf && dateOk(row.start_date) && dateOk(row.end_date));
+  const appLeave = new Map();
+  for (const row of input.leave_fraction || []) {
+    if (!row.user_id || !dateOk(row.date) || !Number.isFinite(Number(row.fraction))) continue;
+    const key = `${row.user_id}:${row.date}`;
+    appLeave.set(key, Math.max(appLeave.get(key) || 0, Math.min(1, Math.max(0, Number(row.fraction)))));
+  }
   const weekRows = weeks.map((week, index) => {
     if (notShown) return { week_start: week, status: 'Not shown' };
     const horizon = Math.max(1, Math.round((epoch(week) - epoch(monday(today))) / (7 * DAY)) + 1);
@@ -186,7 +192,8 @@ function forecastV1(input) {
       let absentDays = 0;
       for (let day = week; day <= addDays(week, 6); day = addDays(day, 1)) {
         if (!weekday(day)) continue;
-        if (leave.some(row => (row.user_id === user.id || row.email_lower === String(user.email || '').toLowerCase()) && row.start_date <= day && row.end_date >= day)) absentDays++;
+        const imported = leave.some(row => (row.user_id === user.id || row.email_lower === String(user.email || '').toLowerCase()) && row.start_date <= day && row.end_date >= day) ? 1 : 0;
+        absentDays += Math.max(imported, appLeave.get(`${user.id}:${day}`) || 0);
       }
       supply += Math.max(0, 40 * 0.85 - absentDays * 8) / personSkills.length;
     }
@@ -201,7 +208,7 @@ function forecastV1(input) {
       confidence
     };
   });
-  const material = { as_of: asOf.toISOString(), timezone, selectedSkill, observed, series, weeks, projects: projects.map(p => [p.id, p.status]).sort(), tasks: tasks.map(t => [t.id, t.status, t.start_date, t.due_date, t.estimatedHours, t.ai_estimate_hours]).sort(), task_skills: [...primaryByTask].sort(), skills: [...skillById].sort(), entries: entries.map(e => [e.task_id, e.user_id, e.entry_date, e.hours]).sort(), members: members.map(m => [m.user_id, m.status]).sort(), users: users.map(u => [u.id, [...new Set((Array.isArray(u.skills) ? u.skills : String(u.skills || '').split(',')).flatMap(value => String(value).split(',').map(name => name.trim().toLowerCase())))].sort(), u.email]).sort(), leave: leave.map(l => [l.user_id, l.email_lower, l.start_date, l.end_date]).sort(), latestImport: latestImport?.imported_at, draft: draft ? [draft.primary_skill_id, draft.start_date, draft.due_date, draft.estimated_hours] : null };
+  const material = { as_of: asOf.toISOString(), timezone, selectedSkill, observed, series, weeks, projects: projects.map(p => [p.id, p.status]).sort(), tasks: tasks.map(t => [t.id, t.status, t.start_date, t.due_date, t.estimatedHours, t.ai_estimate_hours]).sort(), task_skills: [...primaryByTask].sort(), skills: [...skillById].sort(), entries: entries.map(e => [e.task_id, e.user_id, e.entry_date, e.hours]).sort(), members: members.map(m => [m.user_id, m.status]).sort(), users: users.map(u => [u.id, [...new Set((Array.isArray(u.skills) ? u.skills : String(u.skills || '').split(',')).flatMap(value => String(value).split(',').map(name => name.trim().toLowerCase())))].sort(), u.email]).sort(), leave: leave.map(l => [l.user_id, l.email_lower, l.start_date, l.end_date]).sort(), appLeave: [...appLeave].sort(), latestImport: latestImport?.imported_at, draft: draft ? [draft.primary_skill_id, draft.start_date, draft.due_date, draft.estimated_hours] : null };
   return { version: 'forecast-v1', as_of: asOf.toISOString(), timezone, skill_id: selectedSkill, weeks: weekRows, confidence, method: choice.method, scores: choice.scores, observed_weeks: observed.length, excluded_unknown_hours: excludedUnknown, excluded_invalid_dates: excludedInvalid, leave_status: leaveStatus, leave_last_synced: latestImport?.imported_at || null, inputs_hash: hash(material) };
 }
 

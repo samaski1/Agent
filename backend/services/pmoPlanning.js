@@ -43,6 +43,7 @@ function buildPlan(projects, tasks, dependencies, users, now = new Date(), timez
       }
       const dailyCapacity = Number(user.weeklyCapacityHours) / 5;
       const leave = new Set(Array.isArray(user.unavailableDates) ? user.unavailableDates : []);
+      const holidays = new Set(Array.isArray(user.holidayDates) ? user.holidayDates : []);
       const allocation = bookings.get(user.id) || new Map();
       bookings.set(user.id, allocation);
       let outstanding = hours;
@@ -50,8 +51,9 @@ function buildPlan(projects, tasks, dependencies, users, now = new Date(), timez
       // Finite planning horizon: unknown is surfaced rather than manufacturing a date.
       for (let day = 0; day < 730; day++, cursor = addDays(cursor, 1)) {
         const weekday = new Date(cursor).getUTCDay();
-        if (weekday === 0 || weekday === 6 || leave.has(cursor)) continue;
-        const free = Math.max(0, dailyCapacity - (allocation.get(cursor) || 0));
+        if (weekday === 0 || weekday === 6 || holidays.has(cursor)) continue;
+        const leaveFraction = Math.max(leave.has(cursor) ? 1 : 0, Number(user.leaveFractions?.[cursor] || 0));
+        const free = Math.max(0, dailyCapacity * (1 - leaveFraction) - (allocation.get(cursor) || 0));
         if (free === 0) continue;
         const used = Math.min(free, outstanding);
         allocation.set(cursor, (allocation.get(cursor) || 0) + used);
@@ -71,7 +73,11 @@ function buildPlan(projects, tasks, dependencies, users, now = new Date(), timez
     let availableHours = 0;
     let allocatedHours = 0;
     for (let date = today; date < nextWeek; date = addDays(date, 1)) {
-      if (![0, 6].includes(new Date(date).getUTCDay()) && user.available !== false && !(Array.isArray(user.unavailableDates) ? user.unavailableDates : []).includes(date)) availableHours += Math.max(0, Math.min(80, Number(user.weeklyCapacityHours) || 0)) / 5;
+      if (![0, 6].includes(new Date(date).getUTCDay()) && !user.holidayDates?.includes(date) && user.available !== false) {
+        const legacyUnavailable = Array.isArray(user.unavailableDates) && user.unavailableDates.includes(date) ? 1 : 0;
+        const leaveFraction = Math.max(legacyUnavailable, Number(user.leaveFractions?.[date] || 0));
+        availableHours += Math.max(0, Math.min(80, Number(user.weeklyCapacityHours) || 0)) / 5 * (1 - leaveFraction);
+      }
       allocatedHours += bookings.get(user.id)?.get(date) || 0;
     }
     const assigned = tasks.filter(t => t.assigneeId === user.id && !complete(projectMap.get(t.projectId)?.status));
@@ -79,7 +85,7 @@ function buildPlan(projects, tasks, dependencies, users, now = new Date(), timez
     const outstandingHours = assigned.reduce((sum, t) => sum + (remaining(t) || 0), 0);
     return { ...user, unavailableDates: Array.isArray(user.unavailableDates) ? user.unavailableDates : [], availableHours, allocatedHours, outstandingHours, missingEffortTasks, utilization: availableHours ? Math.round(allocatedHours / availableHours * 100) : 0 };
   });
-  return { asOf: now.toISOString(), today, timezone, assumptions: 'Forecast uses recorded remaining effort, shared weekday capacity, leave and dependencies. An unfinished prerequisite reserves its finish day; dependent work starts on the next working day. Working hours are spread across five weekdays; holidays must be entered as unavailable dates. Missing effort is not treated as zero. Scope and effort changes can alter the forecast.', tasks: [...results.values()], projects: projects.map(project => {
+  return { asOf: now.toISOString(), today, timezone, assumptions: 'Forecast uses recorded remaining effort, shared weekday capacity, workspace holidays, leave and dependencies. An unfinished prerequisite reserves its finish day; dependent work starts on the next working day. Working hours are spread across five weekdays. Missing effort is not treated as zero. Scope and effort changes can alter the forecast.', tasks: [...results.values()], projects: projects.map(project => {
     const entries = [...results.values()].filter(t => t.projectId === project.id && !complete(t.status));
     const dates = entries.map(t => t.forecastFinish).filter(Boolean).sort();
     const actuals = [...results.values()].filter(t => t.projectId === project.id && complete(t.status)).map(t => t.forecastFinish).filter(Boolean).sort();

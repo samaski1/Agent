@@ -98,7 +98,7 @@ async function main() {
     check(Number(changed.budget) === 1100 && changed.endDate === '2026-11-01' && changed.baselineEndDate === '2026-10-30', 'Approval applies target changes while preserving original baseline');
     check((await request('/change-requests/' + cr.data.id + '/approve', 'POST', { approved: true, rationale: 'Retry approval' }, 'pmo')).status === 409 && Number((await m.Project.findByPk('p1')).budget) === 1100, 'Approval cannot apply the same impact twice');
     check((await request('/budget/p1', 'PUT', { spent: 250 }, 'pmo')).status === 403, 'PMO cannot change financial allocations');
-    check((await request('/budget/p1', 'PUT', { spent: 250 }, 'manager')).status === 200 && Number((await m.Project.findByPk('p1')).spent) === 250, 'Manager budget and report spending remain synchronized');
+    check((await request('/budget/p1', 'PUT', { spent: 250 }, 'manager')).status === 400 && Number((await m.Project.findByPk('p1')).spent) === 100, 'Manual spent is preserved as legacy reference only');
     const risk = await request('/risks', 'POST', { projectId: 'p1', title: 'Delivery dependency', probability: 1, impact: 1, ownerId: 'manager', mitigation: 'Track the dependency.', reviewDate: '2026-10-09' });
     check(risk.data.score === 10, 'Risk scores consistently use the 0–10 scale');
     check((await request('/projects/p1', 'PUT', { progress: 37 })).status === 200, 'Manager sets manual progress for reports');
@@ -108,12 +108,13 @@ async function main() {
     const report = await createReport(w1.id, 'manager', new Date(), true);
     check(report.snapshot.projects.find(p => p.id === 'p1').progress === 37, 'New report uses manual project progress rather than task averages');
     const snapshot = JSON.stringify(report.snapshot);
-    check(report.snapshot.totals.spent === 250 && report.snapshot.projects.every(p => p.id === 'p1'), 'Saved report reflects actual scoped delivery and spending');
+    check(report.snapshot.totals.spent === 0 && report.snapshot.projects.every(p => p.id === 'p1'), 'Saved report uses approved actual cost and scoped projects');
     const safeReports = await request(ws + '/reports');
     check(typeof safeReports.data[0].generatedAt === 'string' && !JSON.stringify(safeReports.data).includes('"budget"') && !JSON.stringify(safeReports.data).includes('"spent"'), 'PMO report API keeps dates while removing finance fields');
     check(safeReports.data[0].snapshot === undefined && safeReports.data[0].id === report.id, 'Report list transfers summary metadata instead of full snapshots');
     const reportDetail = await request(ws + '/reports/' + report.id);
-    check(reportDetail.status === 200 && reportDetail.data.snapshot.projects.some(project => project.id === 'p1') && !JSON.stringify(reportDetail.data).includes('"budget"'), 'Selected report detail is scoped and excludes finance fields');
+    check(reportDetail.status === 200 && reportDetail.data.snapshot.projects.some(project => project.id === 'p1') && reportDetail.data.snapshot.totals.spent === 0, 'Manager report detail uses approved actual cost');
+    check(!JSON.stringify((await request(ws + '/reports/' + report.id, 'GET', undefined, 'pmo')).data).includes('"budget"'), 'PMO report detail excludes finance fields');
     check((await request(ws + '/reports/' + report.id, 'GET', undefined, 'outsider')).status === 403, 'Non-member cannot read report detail');
     const privateReport = await createReport(w2.id, 'outsider', new Date(), true);
     check((await request(ws + '/reports/' + privateReport.id)).status === 404, 'Report detail cannot be opened through another workspace');

@@ -12,6 +12,7 @@ const aliases = {
   object: ['data object', 'workstream'],
   owner: ['activity owner', 'assignee', 'assigned to', 'owner', 'resource'],
   team: ['team responsible', 'team'],
+  lastVolumeRef: ['last volume ref', 'last volume reference'],
   start: ['revise planned start date', 'revised planned start date', 'planned start date', 'start date'],
   startTime: ['start time ist', 'planned start time ist', 'start time', 'planned start time'],
   due: ['end date', 'due date', 'deadline', 'planned end date', 'target date'],
@@ -136,7 +137,7 @@ function parseWorkbook(buffer, filename, users = [], existing = [], options = {}
   const rows = [];
   const warnings = [];
   for (const [sheetIndex, sheetName] of workbook.SheetNames.entries()) {
-    if (/^(cover|instructions?|readme|metadata)$/i.test(clean(sheetName))) continue;
+    if (/^(cover|instructions?|readme|metadata|examples?)$/i.test(clean(sheetName))) continue;
     const sheet = workbook.Sheets[sheetName];
     if (!sheet?.['!ref']) continue;
     const firstRow = XLSX.utils.decode_range(sheet['!ref']).s.r;
@@ -145,6 +146,7 @@ function parseWorkbook(buffer, filename, users = [], existing = [], options = {}
     if (headerIndex < 0) { warnings.push(`Skipped ${sheetName}: no task or activity column.`); continue; }
     const headers = grid[headerIndex];
     const cols = Object.fromEntries(Object.keys(aliases).map(name => [name, column(headers, name)]));
+    const sourceReferenceColumn = key(headers[7]) === 'activityid' && key(headers[25]) === 'status' && !clean(headers[26]) && key(headers[27]) === 'remarks' ? 26 : -1;
     const plannedTimeZone = [cols.startTime, cols.endTime].some(index => index >= 0 && /\bIST\b/i.test(String(headers[index]))) ? 'Asia/Kolkata' : null;
     let context = {};
     let compactRowNumber = grid.slice(0, headerIndex + 1).filter(cells => cells.some(value => clean(value))).length;
@@ -206,7 +208,7 @@ function parseWorkbook(buffer, filename, users = [], existing = [], options = {}
       if (['Blocked', 'Paused', 'On Hold'].includes(status) && (note.length < 10 || note.length > 1000)) issues.push('Blocked, paused, or on hold requires a reason of 10 to 1000 characters');
       if (needsCompletionDate && actualEnd) issues.push('Existing completed task has no completion date; select to repair it');
       else if (duplicate && !needsCompletionDate) issues.push('Matching task already exists');
-      const sourceDetails = [['Activity ID', activityId], ['Source sheet', sheetName], ['Phase', context.phase], ['Team', clean(get('team'))], ['Source owner', ownerText && matched.length !== 1 ? ownerText : ''], ['Functional SPOC', clean(get('functionalSpoc'))], ['Technical SPOC', clean(get('technicalSpoc'))], ['Tier', clean(get('tier'))], ['Data volume', clean(get('volume'))], ['Consideration', clean(get('consideration'))], ['Primary loading sequence', clean(get('primarySequence'))], ['Secondary loading sequence', clean(get('secondarySequence'))], ['Source status', rawStatus], ['Remarks', note]];
+      const sourceDetails = [['Activity ID', activityId], ['Source sheet', sheetName], ['Phase', context.phase], ['Team', clean(get('team'))], ['Source owner', ownerText && matched.length !== 1 ? ownerText : ''], ['Functional SPOC', clean(get('functionalSpoc'))], ['Technical SPOC', clean(get('technicalSpoc'))], ['Tier', clean(get('tier'))], ['Last volume reference', clean(get('lastVolumeRef'))], ['Data volume', clean(get('volume'))], ['Consideration', clean(get('consideration'))], ['Primary loading sequence', clean(get('primarySequence'))], ['Secondary loading sequence', clean(get('secondarySequence'))], ['Source reference', sourceReferenceColumn >= 0 ? clean(cells[sourceReferenceColumn]) : ''], ['Source status', rawStatus], ['Remarks', note]];
       rows.push({ sourceKey, sheet: sheetName, rowNumber, externalCode: activityId,
         title, description: sourceDetails.filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join('\n'),
         phase: context.phase || null, module: context.module || null, dataObject: context.object || null,

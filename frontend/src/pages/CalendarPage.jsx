@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Plus, RefreshCw, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import TaskDetailModal from '../components/TaskDetailModal';
@@ -13,6 +13,11 @@ import './CalendarPage.css';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const HOURS = Array.from({ length: 24 }, (_, index) => index);
+const linkedMonth = () => {
+  if (typeof window === 'undefined') return null;
+  const value = new URLSearchParams(window.location.search).get('month');
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value || '') ? `${value}-01` : null;
+};
 
 function dateObject(date) {
   return new Date(`${date}T12:00:00Z`);
@@ -43,7 +48,7 @@ export default function CalendarPage() {
   } = state;
   const timezone = activeWorkspace?.timezone || workspaces.find(workspace => workspace.id === activeWorkspaceId)?.timezone || 'Asia/Kolkata';
   const [today, setToday] = useState(() => workspaceToday(timezone));
-  const [viewDate, setViewDate] = useState(() => workspaceToday(timezone));
+  const [viewDate, setViewDate] = useState(() => linkedMonth() || workspaceToday(timezone));
   const [viewMode, setViewMode] = useState('month');
   const [kind, setKind] = useState('both');
   const [scope, setScope] = useState(() => ['manager', 'pmo', 'leadership'].includes(String(currentUser?.role).toLowerCase()) ? 'team' : 'mine');
@@ -56,7 +61,46 @@ export default function CalendarPage() {
   const [activeReports, setActiveReports] = useState([]);
   const [meetingFormOpen, setMeetingFormOpen] = useState(false);
   const [meetingError, setMeetingError] = useState('');
+  const [showLeave, setShowLeave] = useState(true);
+  const [leavePanelOpen, setLeavePanelOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('leave') === '1');
+  const [leaveFormOpen, setLeaveFormOpen] = useState(false);
+  const [leaveEditingId, setLeaveEditingId] = useState(null);
+  const [leaveData, setLeaveData] = useState(null);
+  const [leaveError, setLeaveError] = useState('');
+  const [leaveNeedsUpdatedServer, setLeaveNeedsUpdatedServer] = useState(false);
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  const [selectedLeave, setSelectedLeave] = useState(null);
+  const [leaveDecisionNote, setLeaveDecisionNote] = useState('');
+  const [leaveForm, setLeaveForm] = useState({ startDate: today, endDate: today, dayPart: 'FULL', reviewerId: '', note: '' });
   const [form, setForm] = useState({ subject: '', date: today, startTime: '11:00', endTime: '12:00', platform: 'In-app', attendees: '', description: '' });
+  const leaveMonth = viewDate.slice(0, 7);
+  const openUpdatedLeaveApp = () => {
+    const target = new URL(window.location.href);
+    target.port = '5107';
+    target.pathname = '/calendar';
+    target.searchParams.set('leave', '1');
+    target.searchParams.set('month', leaveMonth);
+    window.location.assign(target.toString());
+  };
+
+  const loadLeave = useCallback(async (workspaceId, month, active = () => true) => {
+    if (!workspaceId || !month) { if (active()) { setLeaveData(null); setLeaveNeedsUpdatedServer(false); } return; }
+    try {
+      const result = await api.get(`/leave?workspaceId=${encodeURIComponent(workspaceId)}&month=${encodeURIComponent(month)}`);
+      if (active()) { setLeaveData(result); setLeaveError(''); setLeaveNeedsUpdatedServer(false); }
+    } catch (error) { if (active()) {
+      const outdatedLocalServer = error.status === 404 && error.message === 'Not found' && typeof window !== 'undefined'
+        && ['localhost', '127.0.0.1'].includes(window.location.hostname) && ['5103', '5106'].includes(window.location.port);
+      setLeaveData(null);
+      setLeaveNeedsUpdatedServer(outdatedLocalServer);
+      setLeaveError(outdatedLocalServer ? 'This calendar is connected to an older PMO server. Leave approvals are in the updated app.' : error.message);
+    } }
+  }, []);
+  useEffect(() => {
+    let active = true;
+    void loadLeave(activeWorkspaceId, leaveMonth, () => active);
+    return () => { active = false; };
+  }, [activeWorkspaceId, leaveMonth, loadLeave]);
 
   useEffect(() => {
     const update = () => setToday(workspaceToday(timezone));
@@ -66,7 +110,7 @@ export default function CalendarPage() {
   }, [timezone]);
 
   useEffect(() => {
-    setViewDate(workspaceToday(timezone));
+    setViewDate(linkedMonth() || workspaceToday(timezone));
     setProjectId('all');
     setAssigneeId('all');
     setSelectedTaskId(null);
@@ -85,8 +129,53 @@ export default function CalendarPage() {
   const canSeeTeam = ['manager', 'pmo', 'leadership'].includes(String(currentUser?.role).toLowerCase());
   const canCreateMeeting = ['manager', 'pmo'].includes(String(currentUser?.role).toLowerCase());
   const selectedScope = canSeeTeam && scope === 'team' ? 'team' : 'mine';
+  const pendingLeaveReviews = leaveData?.review?.filter(item => item.status === 'PENDING') || [];
+  const holidaysByDate = useMemo(() => new Map((leaveData?.calendar?.holidays || []).map(item => [item.date, item])), [leaveData]);
   const projectById = new Map(projects.map(project => [project.id, project]));
   const userById = new Map(users.map(user => [user.id, user]));
+  const leaveAction = async (request, success) => {
+    if (leaveBusy) return;
+    setLeaveBusy(true); setLeaveError('');
+    try {
+      await request();
+      await loadLeave(activeWorkspaceId, leaveMonth);
+      setLeaveFormOpen(false); setLeaveEditingId(null); setSelectedLeave(null);
+      if (success) setLeavePanelOpen(true);
+    } catch (error) { setLeaveError(error.message); }
+    finally { setLeaveBusy(false); }
+  };
+  const submitLeave = event => {
+    event.preventDefault();
+    void leaveAction(() => leaveEditingId
+      ? api.patch(`/leave/${leaveEditingId}`, { workspaceId: activeWorkspaceId, ...leaveForm })
+      : api.post('/leave', { workspaceId: activeWorkspaceId, ...leaveForm }), true);
+  };
+  const openLeaveForm = date => {
+    setLeaveError('');
+    setLeaveEditingId(null);
+    setLeaveForm({ startDate: date, endDate: date, dayPart: 'FULL', reviewerId: leaveData?.reviewers?.[0]?.id || '', note: '' });
+    setLeaveFormOpen(true);
+  };
+  const editLeave = item => {
+    setLeaveError(''); setLeaveEditingId(item.id);
+    setLeaveForm({ startDate: item.startDate, endDate: item.endDate, dayPart: item.dayPart, reviewerId: item.reviewerId, note: item.note || '' });
+    setLeaveFormOpen(true);
+  };
+  const leaveEventsByDate = useMemo(() => {
+    const grouped = new Map();
+    if (!showLeave || !leaveData) return grouped;
+    const mine = leaveData.own.filter(item => ['PENDING', 'CONFIRMED'].includes(item.status));
+    const entries = [...mine, ...(selectedScope === 'team' ? leaveData.team : [])];
+    for (const item of entries) {
+      let date = item.startDate;
+      for (let days = 0; date <= item.endDate && days < 64; days++, date = shiftCalendarDate(date, 1)) {
+        if ([0, 6].includes(dateObject(date).getUTCDay()) || holidaysByDate.has(date)) continue;
+        if (!grouped.has(date)) grouped.set(date, []);
+        grouped.get(date).push(item);
+      }
+    }
+    return grouped;
+  }, [showLeave, leaveData, selectedScope, holidaysByDate]);
 
   const visibleTasks = useMemo(() => filterCalendarTasks(tasks, {
     userId: currentUser?.id, scope: selectedScope, projectId, assigneeId, status: taskStatus
@@ -172,10 +261,21 @@ export default function CalendarPage() {
     <span className="calendar-event-title">{meeting.subject}</span>
     <span className="calendar-event-meta">{meeting.startTime}{compact ? '' : `–${meeting.endTime} · ${meeting.platform}`}</span>
   </button>;
+  const renderLeave = (item, compact = false) => <button key={item.id} type="button" className={`calendar-event calendar-leave${item.status === 'PENDING' ? ' calendar-leave-pending' : ''}`} onClick={click => { click.stopPropagation(); setSelectedLeave(item); setLeavePanelOpen(true); }} title={`${item.userName || 'My'} leave · ${item.status.toLowerCase()} · ${item.startDate} to ${item.endDate}`}>
+    <span className="calendar-event-title">{item.userId === currentUser?.id ? 'My leave' : item.userName + ' · leave'}</span>
+    {!compact && <span className="calendar-event-meta">{item.dayPart === 'FULL' ? 'All day' : item.dayPart === 'AM' ? 'Morning' : 'Afternoon'} · {item.status === 'PENDING' ? 'Expected' : 'Confirmed'}</span>}
+  </button>;
+  const renderHoliday = date => {
+    const holiday = showLeave && holidaysByDate.get(date);
+    return holiday ? <span className="calendar-holiday" title={`Workspace holiday · ${holiday.name}`}>{holiday.name}</span> : null;
+  };
   const renderDateItems = (date, limit = Infinity) => {
     const dayTasks = taskEventsByDate.get(date) || [];
     const dayMeetings = meetingsByDate.get(date) || [];
+    const dayLeave = leaveEventsByDate.get(date) || [];
     const items = [
+      ...(showLeave && holidaysByDate.has(date) ? [{ key: 'holiday:' + date, node: renderHoliday(date) }] : []),
+      ...dayLeave.map(item => ({ key: 'leave:' + item.id, node: renderLeave(item, limit !== Infinity) })),
       ...dayTasks.map(event => ({ key: event.key, node: renderTask(event, limit !== Infinity) })),
       ...dayMeetings.map(meeting => ({ key: meeting.id, node: renderMeeting(meeting, limit !== Infinity) }))
     ];
@@ -188,6 +288,7 @@ export default function CalendarPage() {
   const hasExternalCalendar = integrations.teamsConnected || integrations.outlookConnected;
   const dayTasks = taskEventsByDate.get(viewDate) || [];
   const dayMeetings = meetingsByDate.get(viewDate) || [];
+  const dayLeave = leaveEventsByDate.get(viewDate) || [];
   const datedTaskIds = new Set(taskEvents.map(event => event.task.id));
   const undatedTasks = kind === 'meetings' ? 0 : visibleTasks.filter(task => !datedTaskIds.has(task.id)).length;
 
@@ -201,6 +302,8 @@ export default function CalendarPage() {
       </div>
       <div className="calendar-heading-actions">
         {hasExternalCalendar && <button className="btn btn-ghost" type="button" onClick={() => window.dispatchEvent(new CustomEvent('pmo-action-error', { detail: 'External calendar synchronization is not configured.' }))}><RefreshCw size={14} /> Sync Calendar</button>}
+        <button className="btn btn-ghost" type="button" onClick={() => leaveNeedsUpdatedServer ? openUpdatedLeaveApp() : setLeavePanelOpen(open => !open)}>{leaveNeedsUpdatedServer ? 'Open leave approvals' : pendingLeaveReviews.length ? `Leave approvals (${pendingLeaveReviews.length})` : 'Leave planning'}</button>
+        <button className="btn btn-ghost" type="button" onClick={() => leaveNeedsUpdatedServer ? openUpdatedLeaveApp() : openLeaveForm(viewDate)}><Plus size={14} /> Expected leave</button>
         {canCreateMeeting && <button className="btn btn-primary" type="button" onClick={() => openMeetingForm(viewDate)}><Plus size={14} /> New Meeting</button>}
       </div>
     </div>
@@ -223,9 +326,26 @@ export default function CalendarPage() {
       <label>Project<select value={projectId} onChange={event => setProjectId(event.target.value)}><option value="all">All projects</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
       {canSeeTeam && selectedScope === 'team' && <label>Assignee<select value={assigneeId} onChange={event => setAssigneeId(event.target.value)}><option value="all">All assignees</option>{users.map(user => <option key={user.id} value={user.id}>{user.name}</option>)}</select></label>}
       <label>Status<select value={taskStatus} onChange={event => setTaskStatus(event.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="blocked">Blocked / paused</option><option value="completed">Completed</option></select></label>
+      <label className="calendar-leave-switch"><input type="checkbox" checked={showLeave} onChange={event => setShowLeave(event.target.checked)} /><span>Show leave</span></label>
     </div>
 
-    <div className="calendar-legend"><span><i className="calendar-legend-task" /> Planned task</span><span><i className="calendar-legend-due" /> Task deadline</span><span><i className="calendar-legend-meeting" /> Meeting</span>{undatedTasks > 0 && <span className="calendar-undated">{undatedTasks} task{undatedTasks === 1 ? '' : 's'} without a calendar date</span>}</div>
+    {leaveNeedsUpdatedServer && <div className="calendar-leave-review-banner" role="alert"><span><strong>Leave approvals need the updated app</strong><small>{leaveError}</small></span><button type="button" onClick={openUpdatedLeaveApp}>Open updated app</button></div>}
+    {pendingLeaveReviews.length > 0 && !leavePanelOpen && <div className="calendar-leave-review-banner" role="status"><span><strong>{pendingLeaveReviews.length} leave request{pendingLeaveReviews.length === 1 ? '' : 's'} need your review</strong><small>Review expected leave before it changes team capacity.</small></span><button type="button" onClick={() => setLeavePanelOpen(true)}>Review requests</button></div>}
+    {leaveData && leaveMonth === today.slice(0, 7) && Number(today.slice(8)) <= 5 && !leaveData.response && <div className="calendar-leave-reminder"><span>Plan your availability for {displayDate(`${leaveMonth}-01`)}.</span><button type="button" onClick={() => openLeaveForm(today)}>Add expected leave</button><button type="button" disabled={leaveBusy} onClick={() => void leaveAction(() => api.post('/leave/no-leave', { workspaceId: activeWorkspaceId, month: leaveMonth }), true)}>No leave expected</button></div>}
+    {leavePanelOpen && <section className="calendar-leave-panel" aria-label="Leave planning">
+      <div className="calendar-leave-panel-head"><div><strong>Leave planning · {displayDate(`${leaveMonth}-01`)}</strong><span>{leaveData?.response === 'NONE' ? 'No leave expected recorded' : leaveData?.response === 'PLANNED' ? 'Monthly plan recorded' : leaveData?.response === 'IMPORTED' ? 'Imported leave on file' : 'Monthly response not recorded'}</span></div><button className="btn btn-ghost" type="button" onClick={() => setLeavePanelOpen(false)} aria-label="Close leave planning"><X size={15} /></button></div>
+      {leaveData?.calendar && <p className="calendar-workday-summary">{leaveData.calendar.workingDays} working days · {leaveData.calendar.weekendDays} Saturdays/Sundays · {leaveData.calendar.holidayDays} office holidays. Leave on weekends and holidays is not counted.</p>}
+      {selectedLeave && <p className="calendar-leave-selected">{selectedLeave.userName || 'My leave'} · {selectedLeave.startDate} to {selectedLeave.endDate} · {selectedLeave.status.toLowerCase()}</p>}
+      {leaveError && !leaveNeedsUpdatedServer && <p className="calendar-form-error" role="alert">{leaveError}</p>}
+      <div className="calendar-leave-columns"><div><h3>My requests</h3>{leaveData?.own?.length ? leaveData.own.map(item => <div className="calendar-leave-row" key={item.id}><span><strong>{item.startDate}{item.endDate !== item.startDate ? ` – ${item.endDate}` : ''}</strong><small>{item.source === 'imported' ? 'Imported leave' : `${item.dayPart === 'FULL' ? 'Full day' : item.dayPart === 'AM' ? 'Morning' : 'Afternoon'} · ${item.status.toLowerCase()}`}</small></span>{item.status === 'PENDING' && <button type="button" disabled={leaveBusy} onClick={() => editLeave(item)}>Edit</button>}{!item.source && ['PENDING', 'CONFIRMED'].includes(item.status) && <button type="button" disabled={leaveBusy} onClick={() => void leaveAction(() => api.post(`/leave/${item.id}/cancel`, { workspaceId: activeWorkspaceId }), true)}>Cancel</button>}</div>) : <p>No leave entered for this month.</p>}</div>
+        {canSeeTeam && <div><h3>Needs my review</h3>{leaveData?.review?.filter(item => item.status === 'PENDING').length ? leaveData.review.filter(item => item.status === 'PENDING').map(item => <div className="calendar-leave-review" key={item.id}><strong>{item.userName}</strong><small>{item.startDate} – {item.endDate} · {item.dayPart === 'FULL' ? 'Full day' : 'Half day'}</small>{item.note && <p>{item.note}</p>}<input aria-label={`Decision note for ${item.userName}`} placeholder="Reason if declining" value={selectedLeave?.id === item.id ? leaveDecisionNote : ''} onFocus={() => { if (selectedLeave?.id !== item.id) { setSelectedLeave(item); setLeaveDecisionNote(''); } }} onChange={event => setLeaveDecisionNote(event.target.value)} /><div><button type="button" disabled={leaveBusy} onClick={() => void leaveAction(() => api.post(`/leave/${item.id}/decision`, { workspaceId: activeWorkspaceId, decision: 'decline', note: selectedLeave?.id === item.id ? leaveDecisionNote : '' }), true)}>Decline</button><button type="button" disabled={leaveBusy} onClick={() => void leaveAction(() => api.post(`/leave/${item.id}/decision`, { workspaceId: activeWorkspaceId, decision: 'confirm', note: selectedLeave?.id === item.id ? leaveDecisionNote : '' }), true)}>Confirm for planning</button></div></div>) : <p>No requests waiting for you.</p>}</div>}
+      </div>
+      {leaveData?.history?.length > 0 && <details className="calendar-leave-history"><summary>Request activity · {leaveData.history.length}</summary><div>{leaveData.history.map(item => <p key={item.id}><strong>{item.action.toLowerCase()}</strong><span>{new Date(item.createdAt).toLocaleString()}</span></p>)}</div></details>}
+      <div className="calendar-leave-panel-foot"><button type="button" onClick={() => openLeaveForm(viewDate)}>Add leave</button>{leaveData?.response !== 'NONE' && !leaveData?.own?.some(item => ['PENDING', 'CONFIRMED'].includes(item.status)) && <button type="button" disabled={leaveBusy} onClick={() => void leaveAction(() => api.post('/leave/no-leave', { workspaceId: activeWorkspaceId, month: leaveMonth }), true)}>No leave expected</button>}</div>
+    </section>}
+    {!leavePanelOpen && leaveError && !leaveNeedsUpdatedServer && <p className="calendar-form-error" role="alert">{leaveError}</p>}
+
+    <div className="calendar-legend"><span><i className="calendar-legend-task" /> Planned task</span><span><i className="calendar-legend-due" /> Task deadline</span><span><i className="calendar-legend-meeting" /> Meeting</span>{showLeave && <><span><i className="calendar-legend-leave" /> Leave</span><span><i className="calendar-legend-holiday" /> Office holiday</span></>}{undatedTasks > 0 && <span className="calendar-undated">{undatedTasks} task{undatedTasks === 1 ? '' : 's'} without a calendar date</span>}</div>
 
     {viewMode === 'month' && <div className="calendar-month-wrap"><div className="calendar-month">
       {WEEKDAYS.map(day => <div key={day} className="calendar-weekday">{day}</div>)}
@@ -239,7 +359,7 @@ export default function CalendarPage() {
       <div className="calendar-time-heading">Time</div>
       {weekDates.map(date => <button key={date} type="button" className={`calendar-week-date${date === today ? ' today' : ''}`} onClick={() => { setViewDate(date); setViewMode('day'); }}>{displayDate(date, { weekday: 'short', day: 'numeric' })}</button>)}
       <div className="calendar-all-day-label">All day</div>
-      {weekDates.map(date => <div key={date} className="calendar-all-day-cell">{(taskEventsByDate.get(date) || []).map(event => renderTask(event, true))}</div>)}
+      {weekDates.map(date => <div key={date} className="calendar-all-day-cell">{renderHoliday(date)}{(leaveEventsByDate.get(date) || []).map(item => renderLeave(item, true))}{(taskEventsByDate.get(date) || []).map(event => renderTask(event, true))}</div>)}
       {HOURS.map(hour => <div key={hour} className="calendar-hour-row">
         <div className="calendar-hour-label">{String(hour).padStart(2, '0')}:00</div>
         {weekDates.map(date => <div key={date} className="calendar-hour-cell" onClick={() => openMeetingForm(date)}>{(meetingsByDate.get(date) || []).filter(meeting => meetingHour(meeting.startTime) === hour).map(meeting => renderMeeting(meeting, true))}</div>)}
@@ -249,13 +369,14 @@ export default function CalendarPage() {
     {viewMode === 'day' && <div className="calendar-day-layout">
       <div className="calendar-day-timeline">
         <div className="calendar-day-subhead">Schedule for {displayDate(viewDate, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-        <div className="calendar-day-all-day"><span>Planned / due</span><div>{dayTasks.length ? dayTasks.map(event => renderTask(event)) : <p>No dated tasks for this day.</p>}</div></div>
+        <div className="calendar-day-all-day"><span>All-day items</span><div>{renderHoliday(viewDate)}{dayLeave.map(item => renderLeave(item))}{dayTasks.map(event => renderTask(event))}{dayLeave.length + dayTasks.length === 0 && !holidaysByDate.has(viewDate) && <p>No all-day items for this date.</p>}</div></div>
         {HOURS.map(hour => <div key={hour} className="calendar-day-hour" onClick={() => openMeetingForm(viewDate)}><span>{String(hour).padStart(2, '0')}:00</span><div>{dayMeetings.filter(meeting => meetingHour(meeting.startTime) === hour).map(meeting => renderMeeting(meeting))}</div></div>)}
       </div>
-      <aside className="calendar-day-agenda"><h2>Day overview</h2><p>{dayTasks.length} task item{dayTasks.length === 1 ? '' : 's'} · {dayMeetings.length} meeting{dayMeetings.length === 1 ? '' : 's'}</p>
+      <aside className="calendar-day-agenda"><h2>Day overview</h2><p>{dayTasks.length} task item{dayTasks.length === 1 ? '' : 's'} · {dayMeetings.length} meeting{dayMeetings.length === 1 ? '' : 's'}{dayLeave.length ? ` · ${dayLeave.length} leave` : ''}</p>
+        {dayLeave.map(item => <div key={item.id}>{renderLeave(item)}</div>)}
         {dayTasks.map(event => <div key={event.key}>{renderTask(event)}</div>)}
         {dayMeetings.map(meeting => <div key={meeting.id}>{renderMeeting(meeting)}</div>)}
-        {dayTasks.length + dayMeetings.length === 0 && <div className="calendar-empty">Nothing scheduled on this date.</div>}
+        {dayTasks.length + dayMeetings.length + dayLeave.length === 0 && <div className="calendar-empty">Nothing scheduled on this date.</div>}
       </aside>
     </div>}
 
@@ -265,6 +386,19 @@ export default function CalendarPage() {
         {selectedMeeting.link && <a className="btn btn-primary" href={selectedMeeting.link} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Join meeting</a>}
         {selectedMeeting.actionItems?.length > 0 && <div><h3>Action items</h3>{selectedMeeting.actionItems.map(item => <div key={item.id} className="calendar-action-item"><span>{item.title}</span><button className="btn btn-ghost" type="button" onClick={() => importAction(selectedMeeting, item)}>Add to checklist</button></div>)}</div>}
       </div><div className="modal-footer"><button className="btn btn-ghost" type="button" onClick={() => setSelectedMeeting(null)}>Close</button></div>
+    </div></div>}
+
+    {leaveFormOpen && <div className="modal-overlay" onClick={() => setLeaveFormOpen(false)}><div className="modal calendar-modal" onClick={event => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="Expected leave">
+      <div className="modal-header"><span className="modal-title">{leaveEditingId ? 'Edit expected leave' : 'Add expected leave'}</span><button type="button" className="btn btn-ghost btn-icon" onClick={() => setLeaveFormOpen(false)} aria-label="Close"><X size={16} /></button></div>
+      <form onSubmit={submitLeave}><div className="modal-body calendar-form">
+        <p className="calendar-leave-form-intro">Share the dates you expect to be unavailable. Your reviewer will confirm them for delivery planning.</p>
+        <div className="calendar-form-row calendar-leave-date-row"><label>From<input className="form-input" type="date" required value={leaveForm.startDate} onChange={event => setLeaveForm(current => ({ ...current, startDate: event.target.value, endDate: current.dayPart === 'FULL' && current.endDate >= event.target.value ? current.endDate : event.target.value }))} /></label><label>To<input className="form-input" type="date" min={leaveForm.startDate} required disabled={leaveForm.dayPart !== 'FULL'} value={leaveForm.endDate} onChange={event => setLeaveForm(current => ({ ...current, endDate: event.target.value }))} /></label></div>
+        <label>Duration<select className="form-select" value={leaveForm.dayPart} onChange={event => setLeaveForm(current => ({ ...current, dayPart: event.target.value, endDate: event.target.value === 'FULL' ? current.endDate : current.startDate }))}><option value="FULL">Full day</option><option value="AM">Morning half day</option><option value="PM">Afternoon half day</option></select></label>
+        <label>Planning reviewer<select className="form-select" required value={leaveForm.reviewerId} onChange={event => setLeaveForm(current => ({ ...current, reviewerId: event.target.value }))}><option value="">Choose a reviewer</option>{(leaveData?.reviewers || []).map(item => <option key={item.id} value={item.id}>{item.name} · {item.role}</option>)}</select></label>
+        {!leaveData?.reviewers?.length && <p className="calendar-form-error">No eligible reviewer is in this workspace. Ask a workspace administrator to add a Manager or Leadership member.</p>}
+        <label>Note <small>Optional</small><textarea className="form-textarea" maxLength="500" value={leaveForm.note} onChange={event => setLeaveForm(current => ({ ...current, note: event.target.value }))} placeholder="Only include details needed for planning" /></label>
+        {leaveError && <p className="calendar-form-error" role="alert">{leaveError}</p>}
+      </div><div className="modal-footer"><button className="btn btn-ghost" type="button" onClick={() => setLeaveFormOpen(false)}>Cancel</button><button className="btn btn-primary" type="submit" disabled={leaveBusy || !leaveData?.reviewers?.length}>{leaveBusy ? 'Saving…' : leaveEditingId ? 'Save request' : 'Send to reviewer'}</button></div></form>
     </div></div>}
 
     {meetingFormOpen && <div className="modal-overlay" onClick={() => setMeetingFormOpen(false)}><div className="modal calendar-modal" onClick={event => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="New meeting">

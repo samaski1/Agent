@@ -22,11 +22,13 @@ test('page-only data stays page-only and unknown writes use the full refresh', (
 });
 
 test('change approval updates its project and task views', () => {
-  assert.deepEqual(liveRefreshPlan(['change-requests'], '/governance', 'ws').map(item => item.key), ['changeRequests', 'projects', 'tasks']);
+  assert.deepEqual(liveRefreshPlan(['change-requests'], '/governance', 'ws', 'manager').map(item => item.key), ['changeRequests', 'projects', 'tasks']);
+  assert.deepEqual(liveRefreshPlan(['change-requests'], '/overview', 'ws', 'user').map(item => item.key), ['projects', 'tasks']);
 });
 
 test('date approvals refresh tasks, while expenses retain the full refresh for budget effects', () => {
-  assert.deepEqual(liveRefreshPlan(['task-delay-reports'], '/tasks', 'ws').map(item => item.key), ['tasks', 'changeRequests']);
+  assert.deepEqual(liveRefreshPlan(['task-delay-reports'], '/tasks', 'ws', 'pmo').map(item => item.key), ['tasks', 'changeRequests']);
+  assert.deepEqual(liveRefreshPlan(['task-delay-reports'], '/tasks', 'ws', 'user').map(item => item.key), ['tasks']);
   assert.equal(liveRefreshPlan(['expenses'], '/expenses', 'ws'), null);
 });
 

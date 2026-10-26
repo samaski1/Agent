@@ -5,6 +5,7 @@ const { randomUUID } = require('crypto');
 const { DailyPlanItem, AuditLog, Project, Task, Dependency, User, WorkspaceMember } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 const { requireWorkspace } = require('../services/workspaceScope');
+const { transaction } = require('../services/transactions');
 const { validDateOnly, workspaceDate, buildDailyOverview } = require('../services/dailyPlanOverview');
 
 const teamRole = user => ['manager', 'pmo', 'leadership'].includes(String(user.role || '').toLowerCase());
@@ -71,14 +72,15 @@ router.put('/tasks/:taskId/plan', verifyToken, handleOverview(async (req, res) =
 router.get('/', verifyToken, async (req, res) => {
   try {
     const targetUserId = req.query.userId && teamRole(req.user) ? String(req.query.userId) : req.user.id;
+    const workspaceId = req.query.workspaceId || null;
+    if (workspaceId) await requireWorkspace(req.user, workspaceId);
     if (targetUserId !== req.user.id) {
-      if (!req.query.workspaceId) return res.status(400).json({ error: 'Choose a workspace to view a team member’s checklist.' });
-      const workspace = await requireWorkspace(req.user, req.query.workspaceId);
-      const member = await WorkspaceMember.findOne({ where: { workspace_id: workspace.id, user_id: targetUserId, status: 'active' } });
+      if (!workspaceId) return res.status(400).json({ error: 'Choose a workspace to view a team member’s checklist.' });
+      const member = await WorkspaceMember.findOne({ where: { workspace_id: workspaceId, user_id: targetUserId, status: 'active' } });
       if (!member) return res.status(403).json({ error: 'This user is outside the workspace.' });
     }
     const items = await DailyPlanItem.findAll({
-      where: { userId: targetUserId },
+      where: { userId: targetUserId, ...(workspaceId ? { workspaceId } : {}) },
       order: [['createdAt', 'ASC']]
     });
     
@@ -95,6 +97,33 @@ router.get('/', verifyToken, async (req, res) => {
   }
 });
 
+router.get('/unassigned', verifyToken, async (req, res) => {
+  try {
+    const items = await DailyPlanItem.findAll({ where: { userId: req.user.id, workspaceId: null }, order: [['createdAt', 'ASC']] });
+    res.json(items);
+  } catch {
+    res.status(500).json({ error: 'Unable to load older personal checklist items.' });
+  }
+});
+
+router.post('/:id/assign-workspace', verifyToken, async (req, res) => {
+  try {
+    const workspace = await requireWorkspace(req.user, req.body.workspaceId);
+    const item = await transaction(async tx => {
+      const record = await DailyPlanItem.findOne({ where: { id: req.params.id, userId: req.user.id, workspaceId: null }, transaction: tx, lock: tx.LOCK.UPDATE });
+      if (!record) return null;
+      await record.update({ workspaceId: workspace.id }, { transaction: tx });
+      await AuditLog.create({ id: 'audit_' + randomUUID(), timestamp: new Date().toISOString(), userId: req.user.id,
+        actionType: 'ASSIGN_PLAN_ITEM_WORKSPACE', entity: `DailyPlanItem (${record.id})`, detail: `Assigned personal checklist item to workspace ${workspace.id}.` }, { transaction: tx });
+      return record;
+    });
+    if (!item) return res.status(404).json({ error: 'Unassigned personal checklist item not found.' });
+    res.json(item);
+  } catch (error) {
+    res.status(error.status || 500).json({ error: error.status ? error.message : 'Unable to assign the checklist item.' });
+  }
+});
+
 // POST create custom item
 router.post('/', verifyToken, async (req, res) => {
   const { id, title, priority, completed, status } = req.body;
@@ -104,10 +133,12 @@ router.post('/', verifyToken, async (req, res) => {
   const isCompleted = completed === true || status === 'Completed';
 
   try {
-    const workspace = req.body.workspaceId ? await requireWorkspace(req.user, req.body.workspaceId) : null;
+    if (!req.body.workspaceId) return res.status(400).json({ error: 'Choose a workspace for this checklist item.' });
+    const workspace = await requireWorkspace(req.user, req.body.workspaceId);
     const item = await DailyPlanItem.create({
       id: itemId,
       userId: req.user.id,
+      workspaceId: workspace.id,
       title,
       priority: priority || 'Medium',
       completed: isCompleted,
@@ -144,6 +175,10 @@ router.put('/:id', verifyToken, async (req, res) => {
       where: { id: itemId, userId: req.user.id }
     });
     if (!item) return res.status(404).json({ error: 'Checklist item not found.' });
+    if (req.query.workspaceId) {
+      await requireWorkspace(req.user, req.query.workspaceId);
+      if (item.workspaceId !== req.query.workspaceId) return res.status(404).json({ error: 'Checklist item not found in this workspace.' });
+    }
 
     const updates = { ...req.body };
     if (req.body.status !== undefined) {
@@ -155,6 +190,7 @@ router.put('/:id', verifyToken, async (req, res) => {
 
     delete updates.id;
     delete updates.userId;
+    delete updates.workspaceId;
     updates.completedAt = updates.completed === true ? item.completedAt || new Date() : updates.completed === false ? null : item.completedAt;
     await item.update(updates);
 
@@ -187,6 +223,10 @@ router.delete('/:id', verifyToken, async (req, res) => {
       where: { id: itemId, userId: req.user.id }
     });
     if (!item) return res.status(404).json({ error: 'Checklist item not found.' });
+    if (req.query.workspaceId) {
+      await requireWorkspace(req.user, req.query.workspaceId);
+      if (item.workspaceId !== req.query.workspaceId) return res.status(404).json({ error: 'Checklist item not found in this workspace.' });
+    }
 
     const title = item.title;
     await item.destroy();

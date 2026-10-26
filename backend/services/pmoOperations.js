@@ -1,11 +1,12 @@
 const { Op, Transaction } = require('sequelize');
 const { randomUUID } = require('crypto');
 const models = require('../models/index');
-const { sequelize, Workspace, Project, Task, Milestone, Risk, Issue, Assumption, Dependency, ChangeRequest, BudgetAllocation, ExpenseBudget, PmoAction, PmoActionEvent, PmoPolicy, PmoReport, Escalation, AuditLog, OrgLeave, TaskReviewEvent } = models;
+const { sequelize, Workspace, Project, Task, Milestone, Risk, Issue, Assumption, Dependency, ChangeRequest, BudgetAllocation, ExpenseBudget, PmoAction, PmoActionEvent, PmoPolicy, PmoReport, Escalation, AuditLog, OrgLeave, WorkspaceHoliday, TaskReviewEvent } = models;
 const { dateKey, addDays, weekStart, complete, DAY } = require('./pmoDates');
 const { memberUsers } = require('./workspaceScope');
 const { buildPlan } = require('./pmoPlanning');
 const { findOrCreateNotification } = require('./notificationDelivery');
+const { resolveWorkflowActions } = require('./workflowNotifications');
 
 async function loadWorkspaceData(workspaceId, transaction) {
   const projects = await Project.findAll({ where: { workspace_id: workspaceId }, transaction });
@@ -16,7 +17,15 @@ async function loadWorkspaceData(workspaceId, transaction) {
   ]);
   const ids = new Set(tasks.map(t => t.id));
   const plain = rows => rows.map(r => r.toJSON ? r.toJSON() : r);
-  return { projects: plain(projects), tasks: plain(tasks), milestones: plain(milestones), risks: plain(risks), issues: plain(issues), assumptions: plain(assumptions), changes: plain(changes), budgets: plain(budgets), expenseBudgets: plain(expenseBudgets), dependencies: plain(allEdges.filter(d => ids.has(d.toTaskId))), users: plain(users), escalations: plain(escalations) };
+  const utcToday = new Date().toISOString().slice(0, 10);
+  const from = addDays(utcToday, -1); const to = addDays(utcToday, 731);
+  const [leave, holidays] = await Promise.all([
+    require('./leavePlanning').availabilityFractions(workspaceId, from, to, transaction),
+    WorkspaceHoliday.findAll({ where: { workspaceId, date: { [Op.between]: [from, to] } }, attributes: ['date'], transaction })
+  ]);
+  const holidayDates = holidays.map(item => item.date);
+  const availableUsers = plain(users).map(user => ({ ...user, leaveFractions: leave.get(user.id) || {}, holidayDates }));
+  return { projects: plain(projects), tasks: plain(tasks), milestones: plain(milestones), risks: plain(risks), issues: plain(issues), assumptions: plain(assumptions), changes: plain(changes), budgets: plain(budgets), expenseBudgets: plain(expenseBudgets), dependencies: plain(allEdges.filter(d => ids.has(d.toTaskId))), users: availableUsers, escalations: plain(escalations) };
 }
 
 function detectActions(data, policy, now = new Date(), workspace) {
@@ -75,7 +84,7 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
       if (!changed) continue;
       await TaskReviewEvent.create({ task_id: task.id, project_id: task.projectId, event_type: 'status_change', from_status: 'Blocked', to_status: 'To Do', blocked_cause: 'dependency', reason: 'All recorded prerequisites completed; forecast can be recalculated.', changed_by: null, occurred_at: now }, { transaction });
       await AuditLog.create({ id: 'audit_' + randomUUID(), timestamp: now.toISOString(), userId: 'pmo-automation', actionType: 'AUTO_RESOLVED_UPSTREAM_CLEARED', entity: 'Task (' + task.id + ')', detail: 'Recorded prerequisites completed. Task is ready to start; working deadline remains subject to date approval.' }, { transaction });
-      if (task.assigneeId) await findOrCreateNotification({ where: { id: 'pmo_ready_' + task.id + '_' + started }, defaults: { type: 'dependency_cleared', title: 'Task is ready to start', message: task.title, projectId: task.projectId, taskId: task.id, workspace_id: workspaceId, recipientId: task.assigneeId, timestamp: now.toISOString(), navigateTo: '/tasks?taskId=' + encodeURIComponent(task.id) }, transaction });
+      if (task.assigneeId) await findOrCreateNotification({ where: { id: 'pmo_ready_' + task.id + '_' + started }, defaults: { type: 'dependency_cleared', title: 'Task is ready to start', message: task.title, projectId: task.projectId, taskId: task.id, workspace_id: workspaceId, recipientId: task.assigneeId, category: 'update', timestamp: now.toISOString(), navigateTo: '/tasks?taskId=' + encodeURIComponent(task.id) }, transaction });
       task.status = 'To Do'; task.blocked_cause = null; task.plannedStart = started; task.lastActivityAt = now.toISOString();
     }
     const detected = detectActions(data, policy, now, workspace);
@@ -110,7 +119,7 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
           if (assignee) {
             const label = nextStage === 1 ? 'Assignee reminder' : nextStage === 2 ? 'Manager escalation' : 'PMO escalation';
             const notificationId = 'pmo_stage_' + action.id + '_' + action.generation + '_' + nextStage;
-            await findOrCreateNotification({ where: { id: notificationId }, defaults: { type: 'escalation', title: label + ': ' + action.title, message: action.nextAction, projectId: action.projectId, taskId: action.taskId, recipientId: assignee, workspace_id: workspaceId, priority: action.severity, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
+            await findOrCreateNotification({ where: { id: notificationId }, defaults: { type: 'escalation', title: label + ': ' + action.title, message: action.nextAction, projectId: action.projectId, taskId: action.taskId, recipientId: assignee, workspace_id: workspaceId, priority: action.severity, category: 'action', actionRequired: true, entityType: 'pmo_action', entityId: action.id, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
             if (nextStage >= 2) {
               const escalationId = action.escalationId || 'pmo_esc_' + action.id + '_' + action.generation;
               const [escalation] = await Escalation.findOrCreate({ where: { id: escalationId }, defaults: { projectId: action.projectId, title: action.title, detail: action.nextAction, level: nextStage === 2 ? 'Manager' : 'PMO', status: 'Open', raisedById: workspace.created_by, assignedToId: assignee, priority: action.severity, raisedDate: dateKey(now, policy.timezone), dueDate: addDays(dateKey(now, policy.timezone), 2) }, transaction });
@@ -129,7 +138,7 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
       if (['Snoozed', 'Acknowledged'].includes(action.status)) await action.update({ status: 'Open' }, { transaction });
       if (action.ownerId && followUpDue) {
         const id = 'pmo_' + action.id + '_' + action.generation + '_' + action.reminderCount;
-        await findOrCreateNotification({ where: { id }, defaults: { type: 'pmo_follow_up', title: action.title, message: action.nextAction, projectId: action.projectId, taskId: action.taskId, recipientId: action.ownerId, priority: action.severity, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
+        await findOrCreateNotification({ where: { id }, defaults: { type: 'pmo_follow_up', title: action.title, message: action.nextAction, projectId: action.projectId, taskId: action.taskId, workspace_id: workspaceId, recipientId: action.ownerId, priority: action.severity, category: 'action', actionRequired: true, entityType: 'pmo_action', entityId: action.id, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
         await action.update({ reminderCount: action.reminderCount + 1, lastReminderAt: now, nextFollowUpAt: new Date(now.getTime() + policy.reminderHours * 3600000) }, { transaction });
         await event(action, 'reminder', 'In-app follow-up delivered to the action owner.', now, transaction, null, { recipientId: action.ownerId });
         stats.reminded++;
@@ -141,7 +150,7 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
         if (recipient) {
           const id = 'pmo_esc_' + action.id + '_' + action.generation;
           await Escalation.findOrCreate({ where: { id }, defaults: { projectId: action.projectId, title: action.title, detail: action.nextAction + '\nEvidence: ' + JSON.stringify(action.evidence), level: 'Manager', status: 'Open', raisedById: workspace.created_by, assignedToId: recipient, priority: action.severity, raisedDate: dateKey(now, policy.timezone), dueDate: addDays(dateKey(now, policy.timezone), 2) }, transaction });
-          await findOrCreateNotification({ where: { id: id + '_notification' }, defaults: { type: 'escalation', title: 'PMO follow-up escalated', message: action.title, projectId: action.projectId, recipientId: recipient, priority: 'High', timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
+          await findOrCreateNotification({ where: { id: id + '_notification' }, defaults: { type: 'escalation', title: 'PMO follow-up escalated', message: action.title, projectId: action.projectId, workspace_id: workspaceId, recipientId: recipient, priority: 'High', category: 'action', actionRequired: true, entityType: 'pmo_action', entityId: action.id, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
           await action.update({ escalatedAt: now, escalationId: id }, { transaction });
           await event(action, 'escalated', 'Escalated to the project decision owner.', now, transaction, null, { recipientId: recipient });
           stats.escalated++;
@@ -150,6 +159,7 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
     }
     for (const action of stored.filter(a => a.status !== 'Resolved' && !activeKeys.has(a.fingerprint))) {
       await action.update({ status: 'Resolved', resolvedAt: now, nextFollowUpAt: null, resolutionNote: 'The monitored source condition has cleared.' }, { transaction });
+      await resolveWorkflowActions({ entityType: 'pmo_action', entityId: action.id, transaction });
       if (action.escalationId) await Escalation.update({ status: 'Resolved', resolvedAt: now, resolutionNote: 'The monitored source condition has cleared.' }, { where: { id: action.escalationId }, transaction });
       await event(action, 'resolved', 'The monitored source condition has cleared.', now, transaction);
       stats.resolved++;
@@ -173,6 +183,8 @@ async function createReport(workspaceId, userId = null, now = new Date(), automa
     const actions = (await PmoAction.findAll({ where: { workspace_id: workspaceId, status: { [Op.ne]: 'Resolved' } }, transaction })).map(a => a.toJSON());
     const previous = await PmoReport.findOne({ where: { workspace_id: workspaceId, periodStart: { [Op.lt]: periodStart } }, order: [['periodStart', 'DESC'], ['generatedAt', 'DESC']], transaction });
     const plan = buildPlan(data.projects, data.tasks, data.dependencies, data.users, now, timezone);
+    const financialRows = (await require('./projectFinancials').calculate(data.projects.map(project => project.id), null, { transaction })).projects;
+    const financialById = new Map(financialRows.map(row => [row.projectId, row]));
     const today = dateKey(now, timezone);
     const projects = plan.projects.map(project => {
       const tasks = data.tasks.filter(t => t.projectId === project.id);
@@ -182,10 +194,9 @@ async function createReport(workspaceId, userId = null, now = new Date(), automa
       const projectActions = actions.filter(a => a.projectId === project.id);
       const health = blocked || (project.varianceDays || 0) > 7 ? 'Delayed' : overdue || projectActions.length || project.incompleteForecast || (project.varianceDays || 0) > 0 ? 'At Risk' : 'On Track';
       const budget = data.budgets.find(b => b.projectId === project.id);
-      const expenseSpent = Number(data.expenseBudgets.find(b => b.projectId === project.id)?.postedPaise || 0) / 100;
-      const recordedSpent = Number(budget?.spent ?? project.spent ?? 0);
+      const actualSpent = Number(financialById.get(project.id)?.actualPaise || 0) / 100;
       const previousProject = previous?.snapshot?.projects?.find(p => p.id === project.id);
-      return { id: project.id, name: project.name, code: project.code, status: project.status, progress, health, healthReasons: [blocked ? blocked + ' blocked tasks' : null, overdue ? overdue + ' overdue tasks' : null, project.incompleteForecast ? 'Forecast needs owner or capacity data' : null, project.varianceDays > 0 ? project.varianceDays + ' days beyond baseline' : null].filter(Boolean), endDate: project.endDate, baselineEndDate: project.baselineEndDate, forecastFinish: project.forecastFinish, varianceDays: project.varianceDays, taskCount: tasks.length, completedTasks: tasks.filter(t => complete(t.status)).length, blockedTasks: blocked, overdueTasks: overdue, completedThisWeek: tasks.filter(t => complete(t.status) && t.completedAt && dateKey(t.completedAt, timezone) >= periodStart && dateKey(t.completedAt, timezone) <= today).length, progressChange: previousProject ? progress - previousProject.progress : null, previousHealth: previousProject?.health || null, budget: Number(budget?.total ?? project.budget ?? 0), recordedSpent, expenseSpent, spent: recordedSpent + expenseSpent, sourceUpdatedAt: project.updatedAt };
+      return { id: project.id, name: project.name, code: project.code, status: project.status, progress, health, healthReasons: [blocked ? blocked + ' blocked tasks' : null, overdue ? overdue + ' overdue tasks' : null, project.incompleteForecast ? 'Forecast needs owner or capacity data' : null, project.varianceDays > 0 ? project.varianceDays + ' days beyond baseline' : null].filter(Boolean), endDate: project.endDate, baselineEndDate: project.baselineEndDate, forecastFinish: project.forecastFinish, varianceDays: project.varianceDays, taskCount: tasks.length, completedTasks: tasks.filter(t => complete(t.status)).length, blockedTasks: blocked, overdueTasks: overdue, completedThisWeek: tasks.filter(t => complete(t.status) && t.completedAt && dateKey(t.completedAt, timezone) >= periodStart && dateKey(t.completedAt, timezone) <= today).length, progressChange: previousProject ? progress - previousProject.progress : null, previousHealth: previousProject?.health || null, budget: Number(budget?.total ?? project.budget ?? 0), recordedSpent: actualSpent, expenseSpent: 0, spent: actualSpent, sourceUpdatedAt: project.updatedAt };
     });
     const snapshot = { workspace: { id: workspace.id, name: workspace.name }, timezone, asOf: now.toISOString(), previousReportId: previous?.id || null, previousPeriodStart: previous?.periodStart || null, assumptions: plan.assumptions, projects, tasks: data.tasks, milestones: data.milestones, risks: data.risks.filter(r => !['Closed', 'Resolved', 'Mitigated'].includes(r.status)).sort((a, b) => Number(b.score) - Number(a.score)), issues: data.issues.filter(i => i.status !== 'Resolved'), assumptionsRegister: data.assumptions, decisions: data.changes.filter(c => c.status === 'Pending Review'), actions, capacity: plan.capacity, totals: { projects: projects.length, completedThisWeek: projects.reduce((s, p) => s + p.completedThisWeek, 0), overdueTasks: projects.reduce((s, p) => s + p.overdueTasks, 0), blockedTasks: projects.reduce((s, p) => s + p.blockedTasks, 0), openActions: actions.length, budget: projects.reduce((s, p) => s + p.budget, 0), spent: projects.reduce((s, p) => s + p.spent, 0) } };
     const report = await PmoReport.create({ id, workspace_id: workspaceId, periodStart, periodEnd: addDays(periodStart, 6), generatedAt: now, generatedBy: userId || 'pmo-automation', snapshot }, { transaction });
@@ -212,6 +223,8 @@ async function runAutomationTick(now = new Date()) {
     }
     try { await require('./expenses').processExpenseEscalations(now); }
     catch (error) { console.error('[Expense Automation]', error.message); }
+    try { await require('./leavePlanning').sendMonthlyReminders(now); }
+    catch (error) { console.error('[Leave Reminders]', error.message); }
   } catch (outerErr) {
     console.warn('[PMO Automation Tick Error]:', outerErr.message);
   } finally {

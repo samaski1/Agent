@@ -718,7 +718,7 @@ export default function PMOAIAgent({ embedded = false }) {
       ? (isWorkbook(attachment) ? attachment : null)
       : [...(currentSession.messages || [])].reverse().find(message => isWorkbook(message.attachment))?.attachment;
     if (workbook && (!text || wantsKanbanImport(text))) {
-      const allowed = ['manager', 'pmo'].includes(String(currentUser?.role || '').toLowerCase());
+      const allowed = ['manager', 'pmo', 'leadership'].includes(String(currentUser?.role || '').toLowerCase());
       let file = uploadedWorkbookRef.current?.url === workbook.url ? uploadedWorkbookRef.current.file : null;
       let importError = '';
       if (allowed && !file) {
@@ -735,7 +735,7 @@ export default function PMOAIAgent({ embedded = false }) {
         id: `msg_ai_${Date.now()}`,
         sender: 'assistant',
         text: !allowed
-          ? 'Workbook imports require a PMO or manager login. Ask a PMO or manager to import these tasks into the project.'
+          ? 'Workbook imports require a PMO, Manager, or Leadership login. Ask one of them to import these tasks into the project.'
           : importError || 'I opened the workbook import preview. Choose the destination project, review all rows, then save the tasks you want. Nothing is imported until you confirm.',
         timestamp: new Date().toISOString()
       };

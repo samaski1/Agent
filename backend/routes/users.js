@@ -3,27 +3,31 @@ const { Op } = require('sequelize');
 const { User, AuditLog } = require('../models/index');
 const { verifyToken } = require('../middleware/auth');
 const { visibleUserIds } = require('../services/userScope');
+const { normRole } = require('../services/workspaceScope');
 const { transaction } = require('../services/transactions');
 const { randomUUID } = require('crypto');
 const DIRECTORY_FIELDS = ['id', 'name', 'email', 'role', 'status', 'avatar', 'avatar_url', 'workload', 'weeklyCapacityHours', 'unavailableDates', 'department', 'skills', 'available', 'job_title'];
+const MEMBER_FIELDS = DIRECTORY_FIELDS.filter(field => !['workload', 'weeklyCapacityHours', 'unavailableDates'].includes(field));
+const directoryFields = (requester, targetId = null) => normRole(requester.role) === 'user' && targetId !== requester.id ? MEMBER_FIELDS : DIRECTORY_FIELDS;
 const publicProfile = user => Object.fromEntries(DIRECTORY_FIELDS.map(field => [field, user[field]]));
 // Real account directories are available only after sign-in.
 router.get('/login-profiles', (req, res) => res.json([]));
 router.use(verifyToken);
 router.get('/', async (req, res) => {
   try {
-    const ids = await visibleUserIds(req.user);
-    res.json(await User.findAll({ where: ids ? { id: { [Op.in]: ids } } : {}, attributes: DIRECTORY_FIELDS }));
-  } catch { res.status(503).json({ error: 'Unable to load the team directory.' }); }
+    const ids = await visibleUserIds(req.user, req.query.workspaceId);
+    const users = await User.findAll({ where: ids ? { id: { [Op.in]: ids } } : {}, attributes: DIRECTORY_FIELDS });
+    res.json(normRole(req.user.role) === 'user' ? users.map(user => user.id === req.user.id ? user : Object.fromEntries(MEMBER_FIELDS.map(field => [field, user[field]]))) : users);
+  } catch (error) { res.status(error.status || 503).json({ error: error.status ? error.message : 'Unable to load the team directory.' }); }
 });
 router.get('/:id', async (req, res) => {
   try {
-    const ids = await visibleUserIds(req.user);
+    const ids = await visibleUserIds(req.user, req.query.workspaceId);
     if (ids && !ids.includes(req.params.id)) return res.status(404).json({ error: 'User not found.' });
-    const user = await User.findByPk(req.params.id, { attributes: DIRECTORY_FIELDS });
+    const user = await User.findByPk(req.params.id, { attributes: directoryFields(req.user, req.params.id) });
     if (!user) return res.status(404).json({ error: 'User not found.' });
     res.json(user);
-  } catch { res.status(503).json({ error: 'Unable to load the profile.' }); }
+  } catch (error) { res.status(error.status || 503).json({ error: error.status ? error.message : 'Unable to load the profile.' }); }
 });
 router.put('/:id', async (req, res) => {
   try {

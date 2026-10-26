@@ -21,13 +21,15 @@ const isAllowedRequestOrigin = origin => !origin || allowedRequestOrigins.has(or
 async function verifyToken(req, res, next) {
   const currentUrl = req.originalUrl || req.url || '';
   const isAdminEndpoint = currentUrl.startsWith('/api/account-requests') || currentUrl.startsWith('/api/auth/admin/');
+  const isPrivateAdminFeed = currentUrl === '/api/notifications' || currentUrl.startsWith('/api/notifications/')
+    || currentUrl.startsWith('/api/data/events');
   // Local HTTP uses an unprefixed cookie; production uses a Secure host cookie.
   const sessionCookie = process.env.NODE_ENV === 'production'
     ? req.cookies?.['__Host-session']
     : (req.cookies?.pmo_session || req.cookies?.['__Host-session']);
   const selectedCookie = isAdminEndpoint
     ? (req.cookies?.pmo_admin_session || (process.env.NODE_ENV === 'test' ? sessionCookie : null))
-    : sessionCookie;
+    : (sessionCookie || (isPrivateAdminFeed ? req.cookies?.pmo_admin_session : null));
   const rawToken = selectedCookie ||
                    /^Bearer (.+)$/i.exec(req.headers.authorization || '')?.[1] ||
                    req.headers['x-auth-token'] ||
@@ -101,7 +103,7 @@ async function verifyToken(req, res, next) {
       }
     }
 
-    // access_admin may call only profile, logout, and account-request routes.
+    // Access Admin may also read its private notification feed and live signal.
     // Every other route returns 403 to them.
     if (user.role === 'access_admin') {
       const isMeRoute = (req.method === 'GET') && (
@@ -115,8 +117,11 @@ async function verifyToken(req, res, next) {
         || currentUrl === '/api/auth/admin/logout'
       );
       const isAccountRequestsRoute = currentUrl.startsWith('/api/account-requests');
+      const isPrivateNotificationRoute = (req.method === 'GET' || req.method === 'PUT' || req.method === 'DELETE')
+        && (currentUrl === '/api/notifications' || currentUrl.startsWith('/api/notifications/'));
+      const isPrivateEventStream = req.method === 'GET' && currentUrl.startsWith('/api/data/events');
 
-      if (!isMeRoute && !isLogoutRoute && !isAccountRequestsRoute) {
+      if (!isMeRoute && !isLogoutRoute && !isAccountRequestsRoute && !isPrivateNotificationRoute && !isPrivateEventStream) {
         return res.status(403).json({ error: 'Forbidden: Access admin cannot access work routes.' });
       }
     }

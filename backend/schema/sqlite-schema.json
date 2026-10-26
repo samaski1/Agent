@@ -1,7 +1,85 @@
 {
   "format": 1,
-  "schemaHash": "91e95ea16d11db619110c817366802621412ef93da4f44267f7cd4273b0c9210",
+  "schemaHash": "4969fb9ce125aac0042c2edfaa6570d5248ce2e02fc0951c957da4f721e320a4",
   "objects": [
+    {
+      "type": "index",
+      "name": "billed_sources_project_id",
+      "tableName": "billed_sources",
+      "sql": "CREATE INDEX `billed_sources_project_id` ON `billed_sources` (`projectId`)"
+    },
+    {
+      "type": "index",
+      "name": "billed_sources_source_type_source_id",
+      "tableName": "billed_sources",
+      "sql": "CREATE UNIQUE INDEX `billed_sources_source_type_source_id` ON `billed_sources` (`sourceType`, `sourceId`)"
+    },
+    {
+      "type": "index",
+      "name": "billing_allocations_project_id_user_id_month",
+      "tableName": "billing_allocations",
+      "sql": "CREATE UNIQUE INDEX `billing_allocations_project_id_user_id_month` ON `billing_allocations` (`projectId`, `userId`, `month`)"
+    },
+    {
+      "type": "index",
+      "name": "billing_allocations_user_id_month_status",
+      "tableName": "billing_allocations",
+      "sql": "CREATE INDEX `billing_allocations_user_id_month_status` ON `billing_allocations` (`userId`, `month`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "billing_allocations_workspace_id_month",
+      "tableName": "billing_allocations",
+      "sql": "CREATE INDEX `billing_allocations_workspace_id_month` ON `billing_allocations` (`workspaceId`, `month`)"
+    },
+    {
+      "type": "index",
+      "name": "billing_documents_project_id_status",
+      "tableName": "billing_documents",
+      "sql": "CREATE INDEX `billing_documents_project_id_status` ON `billing_documents` (`projectId`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "billing_events_project_id_created_at",
+      "tableName": "billing_events",
+      "sql": "CREATE INDEX `billing_events_project_id_created_at` ON `billing_events` (`projectId`, `createdAt`)"
+    },
+    {
+      "type": "index",
+      "name": "billing_payments_document_id_paid_date",
+      "tableName": "billing_payments",
+      "sql": "CREATE INDEX `billing_payments_document_id_paid_date` ON `billing_payments` (`documentId`, `paidDate`)"
+    },
+    {
+      "type": "index",
+      "name": "billing_payments_project_id_reference",
+      "tableName": "billing_payments",
+      "sql": "CREATE UNIQUE INDEX `billing_payments_project_id_reference` ON `billing_payments` (`projectId`, `reference`)"
+    },
+    {
+      "type": "index",
+      "name": "billing_terms_project_id_status",
+      "tableName": "billing_terms",
+      "sql": "CREATE INDEX `billing_terms_project_id_status` ON `billing_terms` (`projectId`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "billing_terms_project_id_version",
+      "tableName": "billing_terms",
+      "sql": "CREATE UNIQUE INDEX `billing_terms_project_id_version` ON `billing_terms` (`projectId`, `version`)"
+    },
+    {
+      "type": "index",
+      "name": "billing_time_charges_project_id_billing_document_id",
+      "tableName": "billing_time_charges",
+      "sql": "CREATE INDEX `billing_time_charges_project_id_billing_document_id` ON `billing_time_charges` (`projectId`, `billingDocumentId`)"
+    },
+    {
+      "type": "index",
+      "name": "daily_plan_items_workspace_user_idx",
+      "tableName": "daily_plan_items",
+      "sql": "CREATE INDEX `daily_plan_items_workspace_user_idx` ON `daily_plan_items` (`workspaceId`, `userId`)"
+    },
     {
       "type": "index",
       "name": "expense_audit_logs_expense_claim_id_created_at",
@@ -55,6 +133,54 @@
       "name": "expense_receipts_sha256",
       "tableName": "expense_receipts",
       "sql": "CREATE INDEX `expense_receipts_sha256` ON `expense_receipts` (`sha256`)"
+    },
+    {
+      "type": "index",
+      "name": "extra_expenditures_project_id_reference",
+      "tableName": "extra_expenditures",
+      "sql": "CREATE UNIQUE INDEX `extra_expenditures_project_id_reference` ON `extra_expenditures` (`projectId`, `reference`)"
+    },
+    {
+      "type": "index",
+      "name": "extra_expenditures_project_id_spend_date",
+      "tableName": "extra_expenditures",
+      "sql": "CREATE INDEX `extra_expenditures_project_id_spend_date` ON `extra_expenditures` (`projectId`, `spendDate`)"
+    },
+    {
+      "type": "index",
+      "name": "leave_events_leave_request_id_created_at",
+      "tableName": "leave_events",
+      "sql": "CREATE INDEX `leave_events_leave_request_id_created_at` ON `leave_events` (`leaveRequestId`, `createdAt`)"
+    },
+    {
+      "type": "index",
+      "name": "leave_month_plans_workspace_id_user_id_month",
+      "tableName": "leave_month_plans",
+      "sql": "CREATE UNIQUE INDEX `leave_month_plans_workspace_id_user_id_month` ON `leave_month_plans` (`workspaceId`, `userId`, `month`)"
+    },
+    {
+      "type": "index",
+      "name": "leave_requests_workspace_id_reviewer_id_status",
+      "tableName": "leave_requests",
+      "sql": "CREATE INDEX `leave_requests_workspace_id_reviewer_id_status` ON `leave_requests` (`workspaceId`, `reviewerId`, `status`)"
+    },
+    {
+      "type": "index",
+      "name": "leave_requests_workspace_id_user_id_start_date",
+      "tableName": "leave_requests",
+      "sql": "CREATE INDEX `leave_requests_workspace_id_user_id_start_date` ON `leave_requests` (`workspaceId`, `userId`, `startDate`)"
+    },
+    {
+      "type": "index",
+      "name": "notifications_entity_idx",
+      "tableName": "notifications",
+      "sql": "CREATE INDEX `notifications_entity_idx` ON `notifications` (`entityType`, `entityId`)"
+    },
+    {
+      "type": "index",
+      "name": "notifications_recipient_created_idx",
+      "tableName": "notifications",
+      "sql": "CREATE INDEX `notifications_recipient_created_idx` ON `notifications` (`recipientId`, `createdAt`)"
     },
     {
       "type": "index",
@@ -208,6 +334,12 @@
     },
     {
       "type": "index",
+      "name": "workspace_holidays_workspace_id_date",
+      "tableName": "workspace_holidays",
+      "sql": "CREATE UNIQUE INDEX `workspace_holidays_workspace_id_date` ON `workspace_holidays` (`workspaceId`, `date`)"
+    },
+    {
+      "type": "index",
       "name": "workspace_members_workspace_id_user_id",
       "tableName": "workspace_members",
       "sql": "CREATE UNIQUE INDEX `workspace_members_workspace_id_user_id` ON `workspace_members` (`workspace_id`, `user_id`)"
@@ -262,6 +394,48 @@
     },
     {
       "type": "table",
+      "name": "billed_sources",
+      "tableName": "billed_sources",
+      "sql": "CREATE TABLE `billed_sources` (`id` UUID PRIMARY KEY, `documentId` UUID NOT NULL, `projectId` VARCHAR(255) NOT NULL, `sourceType` VARCHAR(20) NOT NULL, `sourceId` VARCHAR(255) NOT NULL, `amountPaise` BIGINT NOT NULL, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "billing_allocations",
+      "tableName": "billing_allocations",
+      "sql": "CREATE TABLE `billing_allocations` (`id` UUID PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL, `workspaceId` UUID NOT NULL, `userId` VARCHAR(255) NOT NULL, `month` VARCHAR(7) NOT NULL, `status` VARCHAR(20) NOT NULL DEFAULT 'DRAFT', `dailyHours` JSON NOT NULL DEFAULT '{}', `termsId` UUID NOT NULL, `levelCode` VARCHAR(20) NOT NULL, `wbsCode` VARCHAR(40) NOT NULL, `netRatePaise` BIGINT NOT NULL, `costRatePaise` BIGINT NOT NULL, `note` VARCHAR(500), `updatedById` VARCHAR(255) NOT NULL, `confirmedById` VARCHAR(255), `confirmedAt` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "billing_documents",
+      "tableName": "billing_documents",
+      "sql": "CREATE TABLE `billing_documents` (`id` UUID PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL, `termsId` UUID NOT NULL, `status` VARCHAR(20) NOT NULL DEFAULT 'DRAFT', `lines` JSON NOT NULL DEFAULT '[]', `totalPaise` BIGINT NOT NULL, `preparedById` VARCHAR(255) NOT NULL, `submittedAt` DATETIME, `approvedById` VARCHAR(255), `approvedAt` DATETIME, `invoiceReference` VARCHAR(100) UNIQUE, `issuedAt` DATETIME, `paymentReference` VARCHAR(100), `paidAt` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `periodMonth` VARCHAR(7), `externalInvoiceTotalPaise` BIGINT)"
+    },
+    {
+      "type": "table",
+      "name": "billing_events",
+      "tableName": "billing_events",
+      "sql": "CREATE TABLE `billing_events` (`id` UUID PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL, `entityType` VARCHAR(30) NOT NULL, `entityId` VARCHAR(255) NOT NULL, `action` VARCHAR(40) NOT NULL, `actorId` VARCHAR(255) NOT NULL, `detail` JSON NOT NULL DEFAULT '{}', `createdAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "billing_payments",
+      "tableName": "billing_payments",
+      "sql": "CREATE TABLE `billing_payments` (`id` UUID PRIMARY KEY, `documentId` UUID NOT NULL, `projectId` VARCHAR(255) NOT NULL, `paidDate` DATE NOT NULL, `amountPaise` BIGINT NOT NULL, `reference` VARCHAR(120) NOT NULL, `recordedById` VARCHAR(255) NOT NULL, `reversedAt` DATETIME, `reversedById` VARCHAR(255), `reversalReason` VARCHAR(500), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "billing_terms",
+      "tableName": "billing_terms",
+      "sql": "CREATE TABLE `billing_terms` (`id` UUID PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL, `version` INTEGER NOT NULL, `status` VARCHAR(20) NOT NULL DEFAULT 'PENDING', `contractType` VARCHAR(20) NOT NULL, `contractValuePaise` BIGINT NOT NULL DEFAULT 0, `levels` JSON NOT NULL DEFAULT '[]', `submittedById` VARCHAR(255) NOT NULL, `decidedById` VARCHAR(255), `decidedAt` DATETIME, `decisionReason` TEXT, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `wbsCode` VARCHAR(40), `costCenterCode` VARCHAR(40))"
+    },
+    {
+      "type": "table",
+      "name": "billing_time_charges",
+      "tableName": "billing_time_charges",
+      "sql": "CREATE TABLE `billing_time_charges` (`timeEntryId` UUID PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL, `termsId` UUID NOT NULL, `userId` VARCHAR(255) NOT NULL, `levelCode` VARCHAR(20) NOT NULL, `hours` DECIMAL(5,2) NOT NULL, `listRatePaise` BIGINT NOT NULL, `discountBps` INTEGER NOT NULL, `billRatePaise` BIGINT NOT NULL, `costRatePaise` BIGINT NOT NULL, `billAmountPaise` BIGINT NOT NULL, `costAmountPaise` BIGINT NOT NULL, `approvedById` VARCHAR(255) NOT NULL, `approvedAt` DATETIME NOT NULL, `billingDocumentId` UUID, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `wbsCode` VARCHAR(40))"
+    },
+    {
+      "type": "table",
       "name": "budget_allocations",
       "tableName": "budget_allocations",
       "sql": "CREATE TABLE `budget_allocations` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL UNIQUE REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `total` BIGINT DEFAULT 0, `spent` BIGINT DEFAULT 0, `monthlyBurn` BIGINT DEFAULT 0, `monthsRemaining` INTEGER DEFAULT 0, `categories` JSON DEFAULT '{}', `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
@@ -294,7 +468,7 @@
       "type": "table",
       "name": "daily_plan_items",
       "tableName": "daily_plan_items",
-      "sql": "CREATE TABLE `daily_plan_items` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `userId` VARCHAR(255) NOT NULL REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `completed` TINYINT(1) DEFAULT 0, `priority` VARCHAR(255) DEFAULT 'Medium', `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `plannedDate` VARCHAR(255), `completedAt` DATETIME)"
+      "sql": "CREATE TABLE `daily_plan_items` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `userId` VARCHAR(255) NOT NULL REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `completed` TINYINT(1) DEFAULT 0, `priority` VARCHAR(255) DEFAULT 'Medium', `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `plannedDate` VARCHAR(255), `completedAt` DATETIME, `workspaceId` UUID)"
     },
     {
       "type": "table",
@@ -370,6 +544,12 @@
     },
     {
       "type": "table",
+      "name": "extra_expenditures",
+      "tableName": "extra_expenditures",
+      "sql": "CREATE TABLE `extra_expenditures` (`id` UUID PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL, `spendDate` DATE NOT NULL, `category` VARCHAR(60) NOT NULL, `description` VARCHAR(500) NOT NULL, `amountPaise` BIGINT NOT NULL, `reference` VARCHAR(120), `evidence` VARCHAR(500), `postedById` VARCHAR(255) NOT NULL, `reversedAt` DATETIME, `reversedById` VARCHAR(255), `reversalReason` VARCHAR(500), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
       "name": "issues",
       "tableName": "issues",
       "sql": "CREATE TABLE `issues` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `title` VARCHAR(255) NOT NULL, `detail` TEXT, `status` VARCHAR(255) DEFAULT 'Open', `severity` VARCHAR(255) DEFAULT 'Medium', `raisedById` VARCHAR(255), `assignedToId` VARCHAR(255), `resolutionPlan` TEXT, `dateRaised` VARCHAR(255), `dateResolved` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `resolutionNote` TEXT)"
@@ -379,6 +559,24 @@
       "name": "knowledge_articles",
       "tableName": "knowledge_articles",
       "sql": "CREATE TABLE `knowledge_articles` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `title` VARCHAR(255) NOT NULL, `category` VARCHAR(255), `type` VARCHAR(255), `preview` TEXT, `content` TEXT, `author` VARCHAR(255), `tags` JSON DEFAULT '[]', `views` INTEGER DEFAULT 0, `createdDate` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `workspace_id` UUID)"
+    },
+    {
+      "type": "table",
+      "name": "leave_events",
+      "tableName": "leave_events",
+      "sql": "CREATE TABLE `leave_events` (`id` UUID PRIMARY KEY, `leaveRequestId` UUID NOT NULL, `actorId` VARCHAR(255) NOT NULL, `action` VARCHAR(24) NOT NULL, `detail` JSON NOT NULL DEFAULT '{}', `createdAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "leave_month_plans",
+      "tableName": "leave_month_plans",
+      "sql": "CREATE TABLE `leave_month_plans` (`id` UUID PRIMARY KEY, `workspaceId` UUID NOT NULL, `userId` VARCHAR(255) NOT NULL, `month` VARCHAR(7) NOT NULL, `response` VARCHAR(12) NOT NULL, `submittedAt` DATETIME NOT NULL, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "leave_requests",
+      "tableName": "leave_requests",
+      "sql": "CREATE TABLE `leave_requests` (`id` UUID PRIMARY KEY, `workspaceId` UUID NOT NULL, `userId` VARCHAR(255) NOT NULL, `reviewerId` VARCHAR(255) NOT NULL, `startDate` DATE NOT NULL, `endDate` DATE NOT NULL, `dayPart` VARCHAR(8) NOT NULL DEFAULT 'FULL', `status` VARCHAR(16) NOT NULL DEFAULT 'PENDING', `note` VARCHAR(500), `decisionNote` VARCHAR(500), `decidedAt` DATETIME, `cancelledAt` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
     },
     {
       "type": "table",
@@ -402,7 +600,7 @@
       "type": "table",
       "name": "notifications",
       "tableName": "notifications",
-      "sql": "CREATE TABLE `notifications` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `type` VARCHAR(255), `title` VARCHAR(255) NOT NULL, `message` TEXT, `projectId` VARCHAR(255), `taskId` VARCHAR(255), `timestamp` VARCHAR(255), `priority` VARCHAR(255), `read` TINYINT(1) DEFAULT 0, `readBy` JSON DEFAULT '[]', `recipientId` VARCHAR(255), `navigateTo` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `workspace_id` UUID, `dismissedBy` JSON, `senderId` VARCHAR(255), `senderName` VARCHAR(255))"
+      "sql": "CREATE TABLE `notifications` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `type` VARCHAR(255), `title` VARCHAR(255) NOT NULL, `message` TEXT, `projectId` VARCHAR(255), `taskId` VARCHAR(255), `timestamp` VARCHAR(255), `priority` VARCHAR(255), `read` TINYINT(1) DEFAULT 0, `readBy` JSON DEFAULT '[]', `recipientId` VARCHAR(255), `navigateTo` VARCHAR(255), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, `workspace_id` UUID, `dismissedBy` JSON, `senderId` VARCHAR(255), `senderName` VARCHAR(255), `category` VARCHAR(255) NOT NULL DEFAULT 'update', `actionRequired` TINYINT(1) NOT NULL DEFAULT 0, `resolvedAt` DATETIME, `entityType` VARCHAR(255), `entityId` VARCHAR(255))"
     },
     {
       "type": "table",
@@ -583,6 +781,12 @@
       "name": "workspace_activities",
       "tableName": "workspace_activities",
       "sql": "CREATE TABLE `workspace_activities` (`id` UUID PRIMARY KEY, `workspace_id` UUID NOT NULL REFERENCES `workspaces` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `user_id` VARCHAR(255) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `action` VARCHAR(255) NOT NULL, `metadata` JSON DEFAULT '{}', `created_at` DATETIME NOT NULL, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "workspace_holidays",
+      "tableName": "workspace_holidays",
+      "sql": "CREATE TABLE `workspace_holidays` (`id` UUID PRIMARY KEY, `workspaceId` UUID NOT NULL, `date` DATE NOT NULL, `name` VARCHAR(100) NOT NULL, `createdById` VARCHAR(255) NOT NULL, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
     },
     {
       "type": "table",

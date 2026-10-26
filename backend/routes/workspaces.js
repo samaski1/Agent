@@ -23,6 +23,7 @@ const { Op } = require('sequelize');
 const { transaction: deliveryTransaction } = require('../services/transactions');
 const { deleteWorkspace } = require('../services/deleteDelivery');
 const { stripFinancialFields } = require('../services/operationalSerialization');
+const { resolveWorkflowActions } = require('../services/workflowNotifications');
 
 const canViewFinancials = user => ['manager', 'leadership'].includes(String(user.role || '').toLowerCase());
 
@@ -663,6 +664,7 @@ router.post('/request-by-code', async (req, res) => {
         message: `${req.user.name || 'A user'} requested access to "${workspace.name}"`,
         recipientId: workspace.created_by,
         priority: 'Medium',
+        category: 'action', actionRequired: true, entityType: 'workspace_access', entityId: String(newRequest.id),
         navigateTo: `/workspaces/${workspace.id}`
       });
     } catch (notifErr) {
@@ -773,6 +775,7 @@ router.put('/:id/archive', async (req, res) => {
       preq.reviewed_by = req.user.id;
       preq.reviewed_at = new Date();
       await preq.save();
+      await resolveWorkflowActions({ entityType: 'workspace_access', entityId: String(preq.id) });
 
       try {
         await Notification.create({
@@ -781,7 +784,7 @@ router.put('/:id/archive', async (req, res) => {
           title: 'Workspace Access Request Cancelled',
           message: `Your request to join "${workspace.name}" was cancelled because the workspace was archived.`,
           recipientId: preq.user_id,
-          priority: 'Medium'
+          priority: 'Medium', category: 'decision', entityType: 'workspace_access', entityId: String(preq.id)
         });
       } catch (nErr) {}
     }
@@ -877,6 +880,7 @@ router.post('/:id/transfer-ownership', async (req, res) => {
         message: `You are now the owner of workspace "${workspace.name}".`,
         recipientId: newOwner.id,
         priority: 'High',
+        category: 'update', entityType: 'workspace', entityId: workspace.id,
         navigateTo: `/workspaces/${workspace.id}`
       });
     } catch (nErr) {}
@@ -1062,6 +1066,7 @@ router.post('/:id/request-access', async (req, res) => {
         message: `${req.user.name || 'A user'} requested access to "${workspace.name}"`,
         recipientId: workspace.created_by,
         priority: 'Medium',
+        category: 'action', actionRequired: true, entityType: 'workspace_access', entityId: String(newRequest.id),
         navigateTo: `/workspaces/${workspace.id}`
       });
     } catch (notifErr) {
@@ -1202,6 +1207,7 @@ router.post('/:id/requests/:requestId/approve', async (req, res) => {
     });
 
     // Notify approved user
+    await resolveWorkflowActions({ entityType: 'workspace_access', entityId: String(request.id) });
     try {
       await Notification.create({
         id: `notif_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
@@ -1210,6 +1216,7 @@ router.post('/:id/requests/:requestId/approve', async (req, res) => {
         message: `Your request to join "${workspace.name}" has been approved!`,
         recipientId: request.user_id,
         priority: 'High',
+        category: 'decision', entityType: 'workspace_access', entityId: String(request.id),
         navigateTo: `/workspaces/${workspace.id}`
       });
     } catch (notifErr) {
@@ -1268,6 +1275,7 @@ router.post('/:id/requests/:requestId/reject', async (req, res) => {
     request.reviewed_by = req.user.id;
     request.reviewed_at = new Date();
     await request.save();
+    await resolveWorkflowActions({ entityType: 'workspace_access', entityId: String(request.id) });
 
     // Log access_rejected activity
     await WorkspaceActivity.create({
@@ -1290,7 +1298,7 @@ router.post('/:id/requests/:requestId/reject', async (req, res) => {
         title: 'Workspace Access Declined',
         message: `Your request to join "${workspace.name}" was declined: ${rejectionReason}`,
         recipientId: request.user_id,
-        priority: 'Medium'
+        priority: 'Medium', category: 'decision', entityType: 'workspace_access', entityId: String(request.id)
       });
     } catch (notifErr) {
       console.warn('[Workspace Notification] Non-blocking notification error:', notifErr.message);
@@ -1419,7 +1427,7 @@ router.delete('/:id/members/:userId', async (req, res) => {
         title: 'Removed from Workspace',
         message: `You have been removed from workspace "${workspace.name}".`,
         recipientId: req.params.userId,
-        priority: 'Medium'
+        priority: 'Medium', category: 'update', entityType: 'workspace', entityId: workspace.id
       });
     } catch (notifErr) {
       console.warn('[Workspace Notification] Non-blocking notification error:', notifErr.message);
@@ -1584,6 +1592,8 @@ router.get('/:id/projects', async (req, res) => {
       ],
       order: [['createdAt', 'DESC']]
     });
+    const financialIds = projects.filter(project => String(req.user.role || '').toLowerCase() === 'leadership' || String(req.user.role || '').toLowerCase() === 'manager' && project.managerId === req.user.id).map(project => project.id);
+    const financialById = new Map((await require('../services/projectFinancials').calculate(financialIds)).projects.map(row => [row.projectId, row]));
 
     const formatted = projects.map(p => {
       const data = p.toJSON();
@@ -1592,10 +1602,11 @@ router.get('/:id/projects', async (req, res) => {
       data.completedTaskCount = (data.taskList || []).filter(t => t.status === 'Completed').length;
       delete data.milestoneList;
       delete data.taskList;
-      return data;
+      const finance = financialById.get(data.id);
+      return finance ? { ...data, budget: finance.budgetPaise / 100, spent: finance.actualPaise / 100, legacySpent: finance.legacySpentPaise / 100 } : stripFinancialFields(data);
     });
 
-    return res.json(canViewFinancials(req.user) ? formatted : stripFinancialFields(formatted));
+    return res.json(formatted);
   } catch (err) {
     console.error('[Workspace Projects API] Error fetching projects:', err);
     return res.status(500).json({ error: 'Failed to fetch workspace projects.', detail: err.message });
@@ -1635,7 +1646,10 @@ router.get('/:id/projects/:projectId', async (req, res) => {
     const formatted = project.toJSON();
     formatted.milestones = formatted.milestoneList || [];
     delete formatted.milestoneList;
-    return res.json(canViewFinancials(req.user) ? formatted : stripFinancialFields(formatted));
+    const role = String(req.user.role || '').toLowerCase();
+    const canSeeFinance = role === 'leadership' || role === 'manager' && project.managerId === req.user.id;
+    const finance = canSeeFinance ? (await require('../services/projectFinancials').calculate([project.id])).projects[0] : null;
+    return res.json(finance ? { ...formatted, budget: finance.budgetPaise / 100, spent: finance.actualPaise / 100, legacySpent: finance.legacySpentPaise / 100 } : stripFinancialFields(formatted));
   } catch (err) {
     console.error('[Workspace Projects API] Error:', err);
     return res.status(500).json({ error: 'Failed to fetch project.' });
@@ -1697,8 +1711,10 @@ router.get('/:id/reports', async (req, res) => {
       ]
     });
 
-    let totalBudget = 0;
-    let totalSpent = 0;
+    const financialIds = String(req.user.role || '').toLowerCase() === 'manager' ? projects.filter(p => p.managerId === req.user.id).map(p => p.id) : projects.map(p => p.id);
+    const financials = canViewFinancials(req.user) ? await require('../services/projectFinancials').calculate(financialIds) : null;
+    const totalBudget = financials?.totals.budgetPaise / 100 || 0;
+    const totalSpent = financials?.totals.actualPaise / 100 || 0;
     let totalTasks = 0;
     let completedTasks = 0;
     let totalMilestones = 0;
@@ -1710,8 +1726,6 @@ router.get('/:id/reports', async (req, res) => {
     const statusBreakdown = { 'Planning': 0, 'In Progress': 0, 'Completed': 0, 'On Hold': 0 };
 
     projects.forEach(p => {
-      totalBudget += Number(p.budget) || 0;
-      totalSpent += Number(p.spent) || 0;
       if (healthBreakdown[p.health] !== undefined) healthBreakdown[p.health]++;
       if (statusBreakdown[p.status] !== undefined) statusBreakdown[p.status]++;
 

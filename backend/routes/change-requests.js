@@ -6,7 +6,7 @@ const { ChangeRequest, Project, BudgetAllocation, Task, TaskDelayReport, Milesto
 const { verifyToken } = require('../middleware/auth');
 const { domainScope, httpError } = require('../services/workspaceScope');
 const { validDate, dateKey, addDays } = require('../services/pmoDates');
-const { notifyRecipients } = require('../services/notifyRecipients');
+const { notifyWorkflow, resolveWorkflowActions } = require('../services/workflowNotifications');
 
 router.use(verifyToken, domainScope('ChangeRequest'));
 const handle = fn => async (req, res) => {
@@ -46,7 +46,9 @@ async function audit(req, id, type, detail, transaction) {
     actionType: type, entity: 'ChangeRequest (' + id + ')', detail, ipAddress: req.ip }, { transaction });
 }
 async function notify(transaction, project, recipientId, sender, title, message, changeRequestId) {
-  await notifyRecipients({ type: 'change_request', title, message, recipientIds: [recipientId], sender,
+  const category = /needs|assigned to you|updated|review resumed/i.test(title) ? 'action' : 'decision';
+  await notifyWorkflow({ type: 'change_request',
+    category, entityType: 'change_request', entityId: changeRequestId, title, message, recipientIds: [recipientId], sender,
     workspaceId: project.workspace_id, projectId: project.id, priority: 'High', transaction,
     navigateTo: '/governance?workspaceId=' + encodeURIComponent(project.workspace_id) +
       (changeRequestId ? '&changeRequestId=' + encodeURIComponent(changeRequestId) : '') });
@@ -216,10 +218,12 @@ router.post('/:id/reassign', handle(async (req, res) => {
       updatedChain[currentIndex] = { ...chain[currentIndex], userId: next.id, role: label(next),
         status: cr.status === 'On Hold' ? 'On Hold' : 'Pending', approved: false };
     }
+    const previousReviewerId = cr.reviewerId;
     await cr.update({ reviewerId: next.id, reviewerRole: label(next), approvalChain: updatedChain,
       reviewHistory: [...(cr.reviewHistory || []), event('reassigned', req.user.id,
         'Review reassigned to an active project authority.', { reviewerId: next.id, reviewerRole: label(next) })] }, { transaction });
     await audit(req, cr.id, 'REASSIGN_CHANGE_REQUEST', 'Assigned reviewer: ' + next.id, transaction);
+    if (previousReviewerId && previousReviewerId !== next.id) await resolveWorkflowActions({ entityType: 'change_request', entityId: cr.id, recipientIds: [previousReviewerId], transaction });
     await notify(transaction, project, next.id, req.user, 'Change request assigned to you',
       `Please review “${cr.title}” for ${project.name}.`, cr.id);
     return cr;
@@ -277,6 +281,7 @@ async function decide(req, res, decision) {
       await cr.update({ status: 'On Hold', holdReason: rationale, reviewerId: assigned.id, reviewerRole: label(assigned),
         approvalChain: chain, reviewHistory: history }, { transaction });
       await audit(req, cr.id, 'HOLD_CHANGE_REQUEST', rationale, transaction);
+      await resolveWorkflowActions({ entityType: 'change_request', entityId: cr.id, transaction });
       await notify(transaction, project, cr.submittedById, req.user, 'Change request put on hold', `${req.user.name} put “${cr.title}” on hold: ${rationale.slice(0, 160)}`, cr.id);
       return cr;
     }
@@ -289,6 +294,7 @@ async function decide(req, res, decision) {
         reviewDueDate: addDays(today, 3), reviewHistory: [...history, event('forwarded', req.user.id,
           `Forwarded to ${label(nextReviewer)} for final approval.`, { reviewerId: nextReviewer.id, reviewerRole: label(nextReviewer) })] }, { transaction });
       await audit(req, cr.id, 'FORWARD_CHANGE_REQUEST', rationale + '; next reviewer: ' + nextReviewer.id, transaction);
+      await resolveWorkflowActions({ entityType: 'change_request', entityId: cr.id, transaction });
       await notify(transaction, project, nextReviewer.id, req.user, 'Change request needs final approval', `${req.user.name} reviewed “${cr.title}” and forwarded it to you.`, cr.id);
       await notify(transaction, project, cr.submittedById, req.user, 'Change request forwarded', `“${cr.title}” passed the first review and awaits ${label(nextReviewer)} approval.`, cr.id);
       return cr;
@@ -348,6 +354,7 @@ async function decide(req, res, decision) {
     }
     await audit(req, cr.id, decision === 'approve' ? 'APPROVE_CHANGE_REQUEST' : 'REJECT_CHANGE_REQUEST',
       JSON.stringify({ rationale, before, after: { endDate: project.endDate, budget: project.budget }, decision }), transaction);
+    await resolveWorkflowActions({ entityType: 'change_request', entityId: cr.id, transaction });
     await notify(transaction, project, cr.submittedById, req.user, `Change request ${finalStatus.toLowerCase()}`,
       `${req.user.name} ${finalStatus.toLowerCase()} “${cr.title}”: ${rationale.slice(0, 160)}`, cr.id);
     return cr;

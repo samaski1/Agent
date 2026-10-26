@@ -1,13 +1,15 @@
 const { randomUUID } = require('crypto');
 const { Op } = require('sequelize');
 const {
-  User, Workspace, WorkspaceMember, Project, Notification, OrgLeave,
+  User, Workspace, WorkspaceMember, Project, OrgLeave,
   ExpenseClaim, ExpenseAuditEvent, ExpenseReceipt, ExpenseBudget, ExpensePolicy,
   ExpenseDelegation, ExpenseCounter
 } = require('../models/index');
 const { transaction } = require('./transactions');
 const { dateKey, validDate, daysBetween } = require('./pmoDates');
 const { accessibleWorkspaceIds, httpError } = require('./workspaceScope');
+const { notifyWorkflow, resolveWorkflowActions } = require('./workflowNotifications');
+const { calculate: projectFinancials } = require('./projectFinancials');
 
 const CATEGORIES = new Set(['FOOD', 'TRAVEL', 'LODGING', 'CLIENT_ENTERTAINMENT', 'PROJECT_SUPPLIES', 'OTHER']);
 const PENDING_MANAGER = 'PENDING_MANAGER_APPROVAL';
@@ -37,12 +39,12 @@ async function audit(claim, actor, action, previousStatus, comments, tx) {
 }
 
 async function notify(claim, recipientIds, title, message, tx) {
-  for (const recipientId of new Set(recipientIds.filter(Boolean))) {
-    await Notification.create({ id: 'notif_' + randomUUID(), type: 'expense', title, message,
-      projectId: claim.projectId, workspace_id: claim.workspaceId, recipientId,
-      timestamp: new Date().toISOString(), priority: 'Normal',
-      navigateTo: `/expenses?claimId=${encodeURIComponent(claim.id)}` }, { transaction: tx });
-  }
+  const category = /needed|needs|reassigned|rerouted|exception/i.test(title) ? 'action'
+    : /approved|rejected|needs info|escalated/i.test(title) ? 'decision' : 'reminder';
+  await notifyWorkflow({ eventKey: `expense:${claim.id}:${claim.version}:${title}`, type: 'expense', title, message,
+    projectId: claim.projectId, workspaceId: claim.workspaceId, recipientIds, category,
+    entityType: 'expense_claim', entityId: claim.id, priority: category === 'action' ? 'High' : 'Normal',
+    navigateTo: `/expenses?claimId=${encodeURIComponent(claim.id)}`, transaction: tx });
 }
 
 async function leadershipIds(workspaceId, tx) {
@@ -153,6 +155,8 @@ async function policyCheck(claim, workspace, tx) {
   }
   const budget = await ExpenseBudget.findByPk(claim.projectId, { transaction: tx });
   if (budget?.limitPaise != null && asNumber(budget.postedPaise) + asNumber(claim.amountPaise) > asNumber(budget.limitPaise)) flags.push('BUDGET_OVERFLOW');
+  const projectFinancial = (await projectFinancials([claim.projectId], null, { transaction: tx })).projects[0];
+  if (projectFinancial?.budgetPaise > 0 && projectFinancial.actualPaise + asNumber(claim.amountPaise) > projectFinancial.budgetPaise) flags.push('PROJECT_BUDGET_OVERFLOW');
   if (flags.length && (!claim.justification || claim.justification.trim().length < 10)) throw httpError(400, 'Explain the policy warning in at least 10 characters before submitting.');
   return flags;
 }
@@ -260,10 +264,12 @@ async function decide(id, user, action, expectedVersion, comment) {
     if (managerTier && (!['user', 'pmo'].includes(normRole(currentClaimant?.role)) || project.managerId === claim.claimantId)) {
       await claim.update({ status: PENDING_LEADERSHIP, claimantRole: normRole(currentClaimant?.role), requiredApproverRole: 'leadership', version: claim.version + 1 }, { transaction: tx });
       await audit(claim, user, 'ROUTED_TO_LEADERSHIP', prior, 'Claimant role or project ownership changed during approval.', tx);
+      await resolveWorkflowActions({ entityType: 'expense_claim', entityId: claim.id, transaction: tx });
       await notify(claim, await leadershipIds(claim.workspaceId, tx), 'Expense rerouted to Leadership', claim.claimNumber, tx);
       return { claim: publicClaim(claim), rerouted: true };
     }
     if (managerTier && project?.managerId !== claim.assignedManagerId) {
+      await resolveWorkflowActions({ entityType: 'expense_claim', entityId: claim.id, transaction: tx });
       if (!project?.managerId) {
         await claim.update({ status: 'ESCALATED', requiredApproverRole: 'leadership', escalatedAt: new Date(), version: claim.version + 1 }, { transaction: tx });
         await audit(claim, user, 'AUTO_ESCALATED', prior, 'The project has no current manager.', tx);
@@ -295,12 +301,15 @@ async function decide(id, user, action, expectedVersion, comment) {
       await audit(claim, user, 'REJECTED', prior, note, tx);
     } else if (managerTier) {
       const budget = await ExpenseBudget.findByPk(claim.projectId, { transaction: tx, lock: tx.LOCK.UPDATE });
+      const projectFinancial = (await projectFinancials([claim.projectId], null, { transaction: tx })).projects[0];
       const exceeds = budget?.limitPaise != null && asNumber(budget.postedPaise) + asNumber(claim.amountPaise) > asNumber(budget.limitPaise);
-      if (exceeds || (claim.policyFlags || []).includes('BUDGET_OVERFLOW')) {
+      const exceedsProject = projectFinancial?.budgetPaise > 0 && projectFinancial.actualPaise + asNumber(claim.amountPaise) > projectFinancial.budgetPaise;
+      if (exceeds || exceedsProject || (claim.policyFlags || []).includes('BUDGET_OVERFLOW') || (claim.policyFlags || []).includes('PROJECT_BUDGET_OVERFLOW')) {
         await claim.update({ status: PENDING_LEADERSHIP, requiredApproverRole: 'leadership',
-          policyStatus: 'BUDGET_OVERFLOW', policyFlags: [...new Set([...(claim.policyFlags || []), 'BUDGET_OVERFLOW'])],
+          policyStatus: exceedsProject ? 'PROJECT_BUDGET_OVERFLOW' : 'BUDGET_OVERFLOW', policyFlags: [...new Set([...(claim.policyFlags || []), exceedsProject ? 'PROJECT_BUDGET_OVERFLOW' : 'BUDGET_OVERFLOW'])],
           managerVerifiedById: user.id, managerVerifiedAt: new Date(), version: claim.version + 1 }, { transaction: tx });
         await audit(claim, user, 'ROUTED_TO_LEADERSHIP', prior, 'Project expense allocation exceeded.', tx);
+        await resolveWorkflowActions({ entityType: 'expense_claim', entityId: claim.id, transaction: tx });
         await notify(claim, await leadershipIds(claim.workspaceId, tx), 'Expense exception needs Leadership', claim.claimNumber, tx);
         return { claim: publicClaim(claim) };
       }
@@ -312,6 +321,7 @@ async function decide(id, user, action, expectedVersion, comment) {
       await claim.update({ status: 'APPROVED', finalApproverId: user.id, approvedAt: new Date(), budgetPostedAt: new Date(), version: claim.version + 1 }, { transaction: tx });
       await audit(claim, user, 'APPROVED', prior, note, tx);
     }
+    await resolveWorkflowActions({ entityType: 'expense_claim', entityId: claim.id, transaction: tx });
     await notify(claim, [claim.claimantId], `Expense ${claim.status.toLowerCase().replaceAll('_', ' ')}`, `${claim.claimNumber}: ${note || claim.title}`, tx);
     return { claim: publicClaim(claim) };
   });

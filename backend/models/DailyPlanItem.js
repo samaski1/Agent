@@ -13,6 +13,10 @@ const DailyPlanItem = sequelize.define('DailyPlanItem', {
     type: DataTypes.STRING,
     allowNull: false
   },
+  workspaceId: {
+    type: DataTypes.UUID,
+    allowNull: true
+  },
   title: {
     type: DataTypes.STRING,
     allowNull: false

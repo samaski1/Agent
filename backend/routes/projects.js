@@ -5,6 +5,7 @@ const { Project, ProjectReview, BudgetAllocation, AuditLog, Milestone, Notificat
 const { verifyToken, requireRole } = require('../middleware/auth');
 const { domainScope } = require('../services/workspaceScope');
 const { stripFinancialFields } = require('../services/operationalSerialization');
+const projectFinancials = require('../services/projectFinancials');
 const { deleteProject } = require('../services/deleteDelivery');
 router.use(verifyToken, domainScope('Project'));
 
@@ -16,13 +17,17 @@ router.get('/', verifyToken, async (req, res) => {
       include: [{ model: Milestone, as: 'milestoneList' }],
       order: [['createdAt', 'DESC']]
     });
+    const role = String(req.user.role || '').toLowerCase();
+    const financialIds = projects.filter(project => role === 'leadership' || role === 'manager' && project.managerId === req.user.id).map(project => project.id);
+    const financialById = new Map((await projectFinancials.calculate(financialIds)).projects.map(row => [row.projectId, row]));
     
     // Format to match frontend expected nested array structure
     const formatted = projects.map(p => {
       const data = p.toJSON();
       data.milestones = data.milestoneList || [];
       delete data.milestoneList;
-      return ['manager', 'leadership'].includes(String(req.user.role || '').toLowerCase()) ? data : stripFinancialFields(data);
+      const finance = financialById.get(data.id);
+      return finance ? { ...data, budget: finance.budgetPaise / 100, spent: finance.actualPaise / 100, legacySpent: finance.legacySpentPaise / 100 } : stripFinancialFields(data);
     });
     
     res.json(formatted);
@@ -44,7 +49,10 @@ router.get('/:id', verifyToken, async (req, res) => {
     formatted.milestones = formatted.milestoneList || [];
     delete formatted.milestoneList;
     
-    res.json(['manager', 'leadership'].includes(String(req.user.role || '').toLowerCase()) ? formatted : stripFinancialFields(formatted));
+    const role = String(req.user.role || '').toLowerCase();
+    const canSeeFinance = role === 'leadership' || role === 'manager' && project.managerId === req.user.id;
+    const finance = canSeeFinance ? (await projectFinancials.calculate([project.id])).projects[0] : null;
+    res.json(finance ? { ...formatted, budget: finance.budgetPaise / 100, spent: finance.actualPaise / 100, legacySpent: finance.legacySpentPaise / 100 } : stripFinancialFields(formatted));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to fetch project.' });
@@ -54,6 +62,7 @@ router.get('/:id', verifyToken, async (req, res) => {
 // POST create project (PMO / Manager / Leadership) (TRANSACTION RULE)
 async function createProject(req, res) {
   const { id, name, code, description, status, health, priority, budget, spent, startDate, endDate, managerId, pmoId, clientName, tags, teamIds } = req.body;
+  if (Number(spent || 0) !== 0) return res.status(400).json({ error: 'Manual spend is retired. Record actual cost through approved time, claims or Extra expenditure.' });
   if (String(req.user.role || '').toLowerCase() === 'pmo' && (Number(budget || 0) > 0 || Number(spent || 0) > 0)) return res.status(403).json({ error: 'Project financials are managed by the project manager.' });
   const projectId = id || `p_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   const ipAddress = req.ip || req.connection.remoteAddress;
@@ -198,7 +207,7 @@ router.createProject = createProject;
 
 // PUT update project (PMO / Manager only)
 router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res) => {
-  if (String(req.user.role || '').toLowerCase() === 'pmo' && (req.body.budget !== undefined || req.body.spent !== undefined)) return res.status(403).json({ error: 'Project financials are managed by the project manager.' });
+  if (String(req.user.role || '').toLowerCase() === 'pmo' && req.body.budget !== undefined) return res.status(403).json({ error: 'Project financials are managed by the project manager.' });
   const projectId = req.params.id;
   const ipAddress = req.ip || req.connection.remoteAddress;
 
@@ -210,6 +219,10 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
       await t.rollback();
       return res.status(404).json({ error: 'Project not found.' });
     }
+    if (req.body.spent !== undefined && Number(req.body.spent) !== Number(project.spent || 0)) {
+      await t.rollback(); return res.status(400).json({ error: 'Manual spend is retired. Use the expenditure ledger.' });
+    }
+    delete req.body.spent;
 
     for (const key of ['id', 'baselineEndDate', 'baselineStartDate', 'baselineCapturedAt', 'baseline_end_date', 'completed_at', 'cancelled_at']) {
       const same = key === 'baselineCapturedAt' ? new Date(req.body[key]).getTime() === new Date(project[key]).getTime() : String(req.body[key] ?? '') === String(project[key] ?? '');
@@ -225,7 +238,7 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
     const previousProgress = project.progress;
     if (req.body.progress !== undefined) req.body.progress = Number(req.body.progress);
     for (const key of ['startDate', 'endDate']) if (req.body[key] && !validDate(req.body[key])) { await t.rollback(); return res.status(400).json({ error: key + ' must use YYYY-MM-DD.' }); }
-    for (const key of ['budget', 'spent']) if (req.body[key] !== undefined && (req.body[key] === null || req.body[key] === '' || !Number.isSafeInteger(Number(req.body[key])) || Number(req.body[key]) < 0)) { await t.rollback(); return res.status(400).json({ error: 'Enter a non-negative whole rupee amount for ' + key + '.' }); }
+    for (const key of ['budget']) if (req.body[key] !== undefined && (req.body[key] === null || req.body[key] === '' || !Number.isSafeInteger(Number(req.body[key])) || Number(req.body[key]) < 0)) { await t.rollback(); return res.status(400).json({ error: 'Enter a non-negative whole rupee amount for ' + key + '.' }); }
     if (project.baselineCapturedAt && ((req.body.endDate !== undefined && req.body.endDate !== project.endDate) || (req.body.budget !== undefined && Number(req.body.budget) !== Number(project.budget)))) {
       await t.rollback(); return res.status(409).json({ error: 'Use Change Control to change the agreed project end date or budget.' });
     }
@@ -241,11 +254,10 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
     await project.update({ ...req.body, ...transitions }, { transaction: t });
 
     // Sync budget allocation if budget total changed
-    if (req.body.budget !== undefined || req.body.spent !== undefined) {
+    if (req.body.budget !== undefined) {
       const [budgetAlloc] = await BudgetAllocation.findOrCreate({ where: { projectId }, defaults: { id: `b_${projectId}`, total: project.budget || 0, spent: project.spent || 0, monthlyBurn: 0, categories: {} }, transaction: t });
         await budgetAlloc.update({
-          ...(req.body.budget !== undefined ? { total: Number(req.body.budget) } : {}),
-          ...(req.body.spent !== undefined ? { spent: Number(req.body.spent) } : {})
+          ...(req.body.budget !== undefined ? { total: Number(req.body.budget) } : {})
         }, { transaction: t });
     }
 

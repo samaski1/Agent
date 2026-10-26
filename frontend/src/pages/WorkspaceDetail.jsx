@@ -745,9 +745,9 @@ export default function WorkspaceDetail() {
 
                   <div style={{ paddingTop: '10px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11.5px', color: 'var(--text-muted)' }}>
                     <span>{p.taskCount || 0} tasks ({p.completedTaskCount || 0} done)</span>
-                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                    {p.budget != null && ['manager', 'leadership'].includes(String(currentUser?.role || '').toLowerCase()) && <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                       {formatRupees(p.budget, { unit: 'lakh' })} budget
-                    </span>
+                    </span>}
                   </div>
                 </div>
               ))}
@@ -834,7 +834,7 @@ export default function WorkspaceDetail() {
             <>
               {/* Stat Cards */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
-                <SpotlightCard className="metric-card">
+                {['manager', 'leadership'].includes(String(currentUser?.role || '').toLowerCase()) && <SpotlightCard className="metric-card">
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span className="metric-label">Total Budget</span>
                     <IndianRupee size={16} style={{ color: 'var(--brand-primary)' }} />
@@ -853,7 +853,7 @@ export default function WorkspaceDetail() {
                       background: 'var(--brand-primary)' 
                     }} />
                   </div>
-                </SpotlightCard>
+                </SpotlightCard>}
 
                 <SpotlightCard className="metric-card">
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

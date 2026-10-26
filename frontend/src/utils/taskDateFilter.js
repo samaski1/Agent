@@ -9,7 +9,7 @@ export function taskViewDefaults(role) {
   return {
     scope: teamView ? 'team' : 'mine',
     date: teamView ? 'all' : 'pending',
-    view: normalizedRole === 'pmo' ? 'board' : 'list',
+    view: 'board',
   };
 }
 

@@ -52,6 +52,11 @@ const Notification = sequelize.define('Notification', {
   dismissedBy: { type: DataTypes.JSON, defaultValue: [] },
   senderId: { type: DataTypes.STRING, allowNull: true },
   senderName: { type: DataTypes.STRING, allowNull: true },
+  category: { type: DataTypes.STRING, allowNull: false, defaultValue: 'update' },
+  actionRequired: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  resolvedAt: { type: DataTypes.DATE, allowNull: true },
+  entityType: { type: DataTypes.STRING, allowNull: true },
+  entityId: { type: DataTypes.STRING, allowNull: true },
   navigateTo: {
     type: DataTypes.STRING,
     allowNull: true
