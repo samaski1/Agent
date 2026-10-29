@@ -1,4 +1,5 @@
 // AI requests go through the backend, which uses NVIDIA exclusively.
+import { tabFetch } from './api';
 const BACKEND_PROXY_URL = '/api/ai/chat';
 
 // Define tools available to the NVIDIA model.
@@ -604,7 +605,7 @@ async function executeUpstreamRequest(url, headers, body, timeoutMs = 6500) {
   const abortController = new AbortController();
   const abortTimer = setTimeout(() => abortController.abort(), timeoutMs);
   try {
-    const response = await fetch(url, {
+    const response = await tabFetch(url, {
       method: 'POST',
       credentials: 'include',
       headers,

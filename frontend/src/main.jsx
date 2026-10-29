@@ -6,7 +6,9 @@ import { ToastProvider } from './components/Toast';
 import App from './App';
 import './index.css';
 
-// Client-side console diagnostic bridge to backend
+// Forward browser diagnostics only during development. Normal builds keep
+// console output local instead of adding requests to the startup queue.
+if (import.meta.env.DEV) {
 const originalWarn = console.warn;
 const originalError = console.error;
 const originalLog = console.log;
@@ -47,6 +49,7 @@ console.log = (...args) => {
   originalLog(...args);
   sendLogToServer('LOG', args);
 };
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

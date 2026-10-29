@@ -1,5 +1,28 @@
 .task-board-page { min-width: 0; }
 
+.task-board-view-switch { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.task-board-view-switch .is-active { border-color: var(--brand-primary); color: var(--brand-primary); background: var(--bg-subtle); }
+.task-board-calendar { padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-surface); }
+.task-board-calendar-heading { margin-bottom: 12px; }
+.task-board-calendar-heading h2 { margin: 0 0 4px; font-size: 16px; color: var(--text-primary); }
+.task-board-calendar-heading p { margin: 0; font-size: 12px; color: var(--text-secondary); }
+.task-board-calendar-results { display: grid; gap: 8px; }
+.task-board-calendar-results > strong { font-size: 13px; color: var(--text-primary); }
+.task-board-calendar-results > strong span { color: var(--text-muted); }
+.task-board-calendar-task { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-left-width: 4px; border-radius: 7px; background: var(--bg-elevated); color: var(--text-primary); text-align: left; cursor: pointer; }
+.task-board-calendar-task:hover, .task-board-calendar-task:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.task-board-calendar-task > span:first-child { display: grid; gap: 3px; min-width: 0; }
+.task-board-calendar-task > span:first-child strong { overflow-wrap: anywhere; font-size: 13px; }
+.task-board-calendar-task small { color: var(--text-muted); font-size: 11px; }
+.task-board-calendar-task.is-overdue { border-left-color: var(--danger); }
+.task-board-calendar-task.is-completed { border-left-color: var(--success); }
+.task-board-calendar-task.is-due { border-left-color: var(--text-muted); }
+.task-board-calendar-task-status { flex-shrink: 0; font-size: 11px; font-weight: 700; }
+.task-board-calendar-task.is-overdue .task-board-calendar-task-status { color: var(--danger); }
+.task-board-calendar-task.is-completed .task-board-calendar-task-status { color: var(--success); }
+.task-board-calendar-empty { margin: 0; padding: 12px; color: var(--text-muted); font-size: 12px; }
+@media (max-width: 600px) { .task-board-calendar { padding: 10px; } .task-board-calendar-task { align-items: flex-start; flex-direction: column; gap: 5px; } }
+
 .task-board-page .pmo-board-attention {
   display: grid;
   gap: 10px;

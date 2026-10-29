@@ -2,13 +2,15 @@ const router = require('express').Router();
 const { Op } = require('sequelize');
 const { randomUUID } = require('crypto');
 const { verifyToken } = require('../middleware/auth');
-const { sequelize, PmoAction, PmoActionEvent, PmoPolicy, PmoReport, Project, Task, Milestone, User, WorkspaceMember, AuditLog } = require('../models/index');
+const { sequelize, PmoAction, PmoActionEvent, PmoPolicy, PmoReport, Project, Task, Milestone, User, WorkspaceMember, AuditLog, ExternalDelivery } = require('../models/index');
 const { requireWorkspace, httpError, normRole } = require('../services/workspaceScope');
 const { loadWorkspaceData, runWorkspaceCycle, createReport, event, serialized } = require('../services/pmoOperations');
 const { buildPlan } = require('../services/pmoPlanning');
 const { validDate, complete } = require('../services/pmoDates');
 const { transaction: withTransaction } = require('../services/transactions');
 const { stripFinancialFields } = require('../services/operationalSerialization');
+const { visibleReport, renderReportPdf } = require('../services/reportPresentation');
+const { queueReport } = require('../services/externalDelivery');
 const { decorateRegister } = require('../services/raidRegister');
 const { notifyRecipients } = require('../services/notifyRecipients');
 const { resolveWorkflowActions } = require('../services/workflowNotifications');
@@ -24,17 +26,6 @@ const note = value => {
   if (typeof value !== 'string' || !value.trim() || value.length > 4000) throw httpError(400, 'Enter a note of 1 to 4000 characters.');
   return value.trim();
 };
-async function visibleReport(report, user, workspaceId) {
-  const value = report?.toJSON ? report.toJSON() : report;
-  const role = normRole(user.role);
-  if (role === 'leadership') return value;
-  if (role !== 'manager') return stripFinancialFields(value);
-  const owned = new Set((await Project.findAll({ where: { workspace_id: workspaceId, managerId: user.id }, attributes: ['id'] })).map(project => project.id));
-  if (!value?.snapshot) return value;
-  const projects = (value.snapshot.projects || []).map(project => owned.has(project.id) ? project : stripFinancialFields(project));
-  const total = (key) => projects.filter(project => owned.has(project.id)).reduce((sum, project) => sum + Number(project[key] || 0), 0);
-  return { ...value, snapshot: { ...value.snapshot, projects, totals: { ...value.snapshot.totals, budget: total('budget'), spent: total('spent') } } };
-}
 router.use(verifyToken);
 router.use((req, res, next) => {
   const sendJson = res.json.bind(res);
@@ -132,6 +123,44 @@ router.get('/workspaces/:workspaceId/reports/:reportId', route(async (req, res) 
   const report = await PmoReport.findOne({ where: { id: req.params.reportId, workspace_id: req.workspace.id } });
   if (!report) throw httpError(404, 'Report not found.');
   res.json(await visibleReport(report, req.user, req.workspace.id));
+}));
+router.get('/workspaces/:workspaceId/reports/:reportId/pdf', route(async (req, res) => {
+  if (!['pmo', 'manager', 'leadership'].includes(normRole(req.user.role))) throw httpError(403, 'Report access required.');
+  const report = await PmoReport.findOne({ where: { id: req.params.reportId, workspace_id: req.workspace.id } });
+  if (!report) throw httpError(404, 'Report not found.');
+  const pdf = await renderReportPdf(await visibleReport(report, req.user, req.workspace.id));
+  res.set('Content-Type', 'application/pdf');
+  res.set('Content-Disposition', `attachment; filename="PMO_Status_${report.periodStart}.pdf"`);
+  res.send(pdf);
+}));
+router.get('/workspaces/:workspaceId/report-recipients', route(async (req, res) => {
+  if (!['pmo', 'manager'].includes(normRole(req.user.role))) throw httpError(403, 'Report distribution access required.');
+  const memberships = await WorkspaceMember.findAll({ where: { workspace_id: req.workspace.id, status: 'active' }, attributes: ['user_id'] });
+  const recipients = await User.findAll({ where: { id: { [Op.in]: memberships.map(item => item.user_id) }, status: 'active' }, attributes: ['id', 'name', 'email', 'role'] });
+  res.json(recipients.filter(user => ['pmo', 'manager', 'leadership'].includes(normRole(user.role)) && user.email));
+}));
+router.post('/workspaces/:workspaceId/reports/:reportId/send', route(async (req, res) => {
+  if (!['pmo', 'manager'].includes(normRole(req.user.role))) throw httpError(403, 'Only PMO or Manager can send reports.');
+  const report = await PmoReport.findOne({ where: { id: req.params.reportId, workspace_id: req.workspace.id } });
+  if (!report) throw httpError(404, 'Report not found.');
+  if (report.status !== 'Approved') throw httpError(409, 'Sign off the report before emailing it.');
+  const ids = req.body?.recipientIds;
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 25 || ids.some(id => typeof id !== 'string') || new Set(ids).size !== ids.length) throw httpError(400, 'Choose 1 to 25 unique recipients.');
+  const memberships = await WorkspaceMember.findAll({ where: { workspace_id: req.workspace.id, user_id: { [Op.in]: ids }, status: 'active' }, attributes: ['user_id'] });
+  if (memberships.length !== ids.length) throw httpError(400, 'Every recipient must be an active workspace member.');
+  const recipients = await User.findAll({ where: { id: { [Op.in]: ids }, status: 'active' } });
+  if (recipients.length !== ids.length || recipients.some(user => !user.email || !['pmo', 'manager', 'leadership'].includes(normRole(user.role)))) throw httpError(400, 'Recipients must have report access and an email address.');
+  const deliveries = await queueReport({ report, recipients, sender: req.user });
+  await AuditLog.create({ id: 'audit_' + randomUUID(), timestamp: new Date().toISOString(), userId: req.user.id,
+    actionType: 'PMO_REPORT_EMAIL_REQUESTED', entity: `PMO Report (${report.id})`, detail: `${deliveries.filter(item => item.status === 'queued').length} queued; ${deliveries.length} workspace recipients selected.` });
+  res.status(202).json({ deliveries: deliveries.map(item => ({ id: item.id, recipientId: item.recipientId, status: item.status })) });
+}));
+router.get('/workspaces/:workspaceId/reports/:reportId/deliveries', route(async (req, res) => {
+  if (!['pmo', 'manager'].includes(normRole(req.user.role))) throw httpError(403, 'Report distribution access required.');
+  const report = await PmoReport.findOne({ where: { id: req.params.reportId, workspace_id: req.workspace.id } });
+  if (!report) throw httpError(404, 'Report not found.');
+  const deliveries = await ExternalDelivery.findAll({ where: { reportId: report.id, workspaceId: req.workspace.id, kind: 'report' }, order: [['createdAt', 'DESC']] });
+  res.json(deliveries.map(item => ({ id: item.id, recipientId: item.recipientId, status: item.status, acceptedAt: item.acceptedAt, errorCode: item.errorCode })));
 }));
 router.post('/workspaces/:workspaceId/reports', route(async (req, res) => {
   if (!['pmo', 'manager'].includes(normRole(req.user.role))) throw httpError(403, 'A Manager or PMO must create a report.');

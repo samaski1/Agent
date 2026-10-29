@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useEffectEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { tabFetch } from '../services/api';
 import { useToast } from './Toast';
 import { callGeminiAgent } from '../services/geminiService';
 import { buildToolHandlers } from '../services/agentTools';
@@ -325,7 +326,7 @@ function AIChatLoadingBubble() {
   );
 }
 
-const sessionFetch = (url, options = {}) => fetch(url, { ...options, credentials: 'include' });
+const sessionFetch = tabFetch;
 export default function PMOAIAgent({ embedded = false }) {
   const { state, dispatch } = useApp();
   const { currentUser } = state;

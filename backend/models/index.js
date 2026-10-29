@@ -54,6 +54,9 @@ const PmoAction = require('./PmoAction');
 const PmoActionEvent = require('./PmoActionEvent');
 const PmoPolicy = require('./PmoPolicy');
 const PmoReport = require('./PmoReport');
+const ExternalDelivery = require('./ExternalDelivery');
+const { OutlookIntake, OutlookSyncState } = require('./OutlookIntake');
+const OutlookIntakeCopy = require('./OutlookIntakeCopy');
 const { Skill, TaskType, TaskSkill, TimeEntry, OrgLeave, OrgLeaveImport, TaskSuggestion, AssignmentDecision } = require('./ForecastData');
 
 PmoAction.hasMany(PmoActionEvent, { foreignKey: 'actionId', as: 'events', onDelete: 'CASCADE' });
@@ -282,6 +285,10 @@ module.exports = {
   PmoActionEvent,
   PmoPolicy,
   PmoReport,
+  ExternalDelivery,
+  OutlookIntake,
+  OutlookIntakeCopy,
+  OutlookSyncState,
   Skill,
   TaskType,
   TaskSkill,

@@ -32,6 +32,12 @@ function destination(item, role) {
   if (role === 'user' && ['/resources', '/dependencies', '/risks', '/raid', '/escalations', '/budget', '/reports', '/audit-log', '/analytics', '/board-deck', '/planning', '/governance'].includes(path.split('?')[0])) {
     return item.taskId ? `/tasks?taskId=${encodeURIComponent(item.taskId)}` : '/notifications';
   }
+  if (item.workspace_id && ['/budget', '/calendar'].includes(path.split('?')[0])) {
+    const [pathname, query = ''] = path.split('?');
+    const params = new URLSearchParams(query);
+    if (!params.has('workspaceId')) params.set('workspaceId', item.workspace_id);
+    path = `${pathname}?${params}`;
+  }
   return path;
 }
 

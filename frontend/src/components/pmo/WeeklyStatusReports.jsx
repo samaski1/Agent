@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, Download, Plus } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Download, Plus, Search } from 'lucide-react';
 import { api } from '../../services/api';
 import { useApp } from '../../context/AppContext';
 import { useWorkspaceData, WorkspaceRequired, PmoError, PmoLoading, Badge, Metric, DateTime } from './PmoUI';
 import { reportWithSnapshot } from './reportSnapshot';
+import ReportEmailActions from './ReportEmailActions';
 
 function reportDate(value) {
   if (!value) return 'No due date';
@@ -20,6 +21,19 @@ function reportText(report, focus) {
 }
 
 const EMPTY_REPORTS = [];
+const DETAIL_PAGE_SIZE = 8;
+
+function actionCategory(action) {
+  const title = String(action?.title || '');
+  const separator = title.indexOf(':');
+  return separator > 0 ? title.slice(0, separator).trim() : 'Other';
+}
+
+function actionSubject(action) {
+  const title = String(action?.title || 'Untitled action');
+  const separator = title.indexOf(':');
+  return separator > 0 ? title.slice(separator + 1).trim() || title : title;
+}
 
 export default function WeeklyStatusReports({ board = false, hidden = false, compact = false }) {
 
@@ -31,15 +45,21 @@ export default function WeeklyStatusReports({ board = false, hidden = false, com
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showDetails, setShowDetails] = useState(false);
+  const [detailTab, setDetailTab] = useState('actions');
+  const [actionQuery, setActionQuery] = useState('');
+  const [actionFilter, setActionFilter] = useState('all');
+  const [visibleCount, setVisibleCount] = useState(DETAIL_PAGE_SIZE);
   const [reportDetail, setReportDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
-  useEffect(() => { setSelectedId(null); setReviewNote(''); setFocus(''); setError(''); setShowDetails(false); }, [query.workspaceId]);
+  useEffect(() => { setSelectedId(null); setReviewNote(''); setFocus(''); setError(''); setShowDetails(false); setDetailTab('actions'); setActionQuery(''); setActionFilter('all'); setVisibleCount(DETAIL_PAGE_SIZE); }, [query.workspaceId]);
   const reports = query.data || EMPTY_REPORTS;
   const selectedReport = reports.find(r => r.id === selectedId) || reports[0];
   const fullReport = reportWithSnapshot(selectedReport, reportDetail, query.workspaceId);
   const report = fullReport || selectedReport;
   const snapshot = fullReport?.snapshot;
+  const actions = snapshot?.actions || [];
+  const actionCategories = [...new Set(actions.map(actionCategory))].sort((a, b) => a.localeCompare(b));
   const role = String(state.currentUser?.role || '').toLowerCase();
   const canCreate = ['manager', 'pmo'].includes(role);
   const canSignOff = ['manager', 'pmo', 'leadership'].includes(role);
@@ -63,6 +83,11 @@ export default function WeeklyStatusReports({ board = false, hidden = false, com
     const user = [...(state.users || []), state.currentUser].find(item => item && String(item.id) === String(id));
     return user?.name || user?.fullName || 'Owner unavailable';
   };
+  const matchingActions = actions.filter(item => {
+    const matchesCategory = actionFilter === 'all' || actionCategory(item) === actionFilter;
+    const search = actionQuery.trim().toLocaleLowerCase();
+    return matchesCategory && (!search || [item.title, item.nextAction, userName(item.ownerId)].some(value => String(value || '').toLocaleLowerCase().includes(search)));
+  });
   const perform = async fn => {
     setBusy(true); setError('');
     try { const result = await fn(); if (result?.id) { setSelectedId(result.id); setReportDetail({ workspaceId: query.workspaceId, report: result }); } await query.reload(); }
@@ -79,13 +104,14 @@ export default function WeeklyStatusReports({ board = false, hidden = false, com
   if (compact) return <section className="reports-status">
     <div className="reports-controls pmo-no-print">
       <label className="reports-picker" htmlFor="reports-snapshot">Reporting period
-        <select id="reports-snapshot" value={report?.id || ''} disabled={!reports.length} onChange={event => { setSelectedId(event.target.value); setReviewNote(''); setShowDetails(false); }}>
+        <select id="reports-snapshot" value={report?.id || ''} disabled={!reports.length} onChange={event => { setSelectedId(event.target.value); setReviewNote(''); setShowDetails(false); setDetailTab('actions'); setActionQuery(''); setActionFilter('all'); setVisibleCount(DETAIL_PAGE_SIZE); }}>
           {!reports.length && <option value="">No snapshots yet</option>}
           {reports.map(item => <option key={item.id} value={item.id}>{item.periodStart} to {item.periodEnd} · {new Date(item.generatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} / {item.status}</option>)}
         </select>
       </label>
       <div className="reports-control-actions">
         <button type="button" className="reports-button reports-button-quiet" disabled={!snapshot} onClick={() => window.print()}><Download size={16} aria-hidden="true" />Save PDF</button>
+        {snapshot && <ReportEmailActions base={query.base} report={report} canSend={canCreate} />}
         {canCreate && <button type="button" className="reports-button reports-button-primary" disabled={busy} onClick={() => perform(() => api.post(query.base + '/reports', {}))}><Plus size={16} aria-hidden="true" />Create report</button>}
       </div>
     </div>
@@ -111,14 +137,44 @@ export default function WeeklyStatusReports({ board = false, hidden = false, com
 
       <button type="button" className="reports-expand pmo-no-print" aria-expanded={showDetails} aria-controls="reports-full" onClick={() => setShowDetails(open => !open)}>{showDetails ? 'Hide full report' : 'View full report'}<ChevronDown size={16} className={showDetails ? 'open' : ''} aria-hidden="true" /></button>
       <div id="reports-full" className={'reports-full' + (showDetails ? ' is-open' : '')}>
-      <section className="reports-panel reports-details">
-        <div className="reports-details-body">
-          {snapshot.decisions.length > 0 && <section className="reports-detail-section"><h3>Decisions needed <span>{snapshot.decisions.length}</span></h3><ul>{snapshot.decisions.map(item => <li key={item.id}><Link to="/governance">{item.title}</Link><span>{item.authorityLevelRequired ? `${item.authorityLevelRequired} approval` : 'Approval pending'} · {reportDate(item.reviewDueDate)}</span></li>)}</ul></section>}
-          {snapshot.actions.length > 0 && <section className="reports-detail-section"><h3>Follow-up actions <span>{snapshot.actions.length}</span></h3><ul>{snapshot.actions.map(item => <li key={item.id}><Link to="/pmo-actions">{item.title}</Link><span>{item.nextAction}</span><small>Owner: {userName(item.ownerId)}</small></li>)}</ul></section>}
-          {snapshot.milestones.length > 0 && <section className="reports-detail-section"><h3>Milestones <span>{snapshot.milestones.length}</span></h3><ul>{snapshot.milestones.map(item => <li key={item.id}><strong>{item.title}</strong><span>{reportDate(item.dueDate)} · {item.status}</span></li>)}</ul></section>}
-          {snapshot.risks.length > 0 && <section className="reports-detail-section"><h3>Risks <span>{snapshot.risks.length}</span></h3><ul>{snapshot.risks.map(item => <li key={item.id}><strong>{item.title}</strong><span>{item.score}/10 · {item.mitigation || 'Mitigation missing'}</span></li>)}</ul></section>}
-          {snapshot.assumptions && <section className="reports-detail-section"><h3>Planning assumptions</h3><p>{snapshot.assumptions}</p></section>}
-          {!snapshot.decisions.length && !snapshot.actions.length && !snapshot.milestones.length && !snapshot.risks.length && !snapshot.assumptions && <p className="reports-no-details">No supporting details recorded for this period.</p>}
+      <section className="reports-panel reports-details" aria-label="Report details">
+        <div className="reports-details-heading">
+          <div><span className="reports-eyebrow">REPORT INTELLIGENCE</span><h3>Focus for this period</h3><p>Choose an area to review. Open the source record when you need to act.</p></div>
+          <span className="reports-detail-total">{snapshot.decisions.length + actions.length + snapshot.milestones.length + snapshot.risks.length} items in snapshot</span>
+        </div>
+        <nav className="reports-detail-tabs pmo-no-print" aria-label="Report detail sections">
+          {[
+            ['actions', 'Follow-ups', actions.length],
+            ['decisions', 'Decisions', snapshot.decisions.length],
+            ['milestones', 'Milestones', snapshot.milestones.length],
+            ['risks', 'Risks', snapshot.risks.length],
+            ['assumptions', 'Assumptions', snapshot.assumptions ? 1 : 0]
+          ].map(([key, label, count]) => <button key={key} type="button" className={detailTab === key ? 'is-active' : ''} aria-current={detailTab === key ? 'page' : undefined} onClick={() => setDetailTab(key)}>{label}<span>{count}</span></button>)}
+        </nav>
+        <div className="reports-detail-content pmo-no-print">
+          {detailTab === 'actions' && <section aria-label="Follow-up actions">
+            <div className="reports-section-title"><div><h4>Follow-up actions</h4><p>{actions.length} recorded in this snapshot · {matchingActions.length} matching</p></div><Link to="/pmo-actions" className="reports-source-link">Open action inbox <ArrowUpRight size={15} aria-hidden="true" /></Link></div>
+            {actions.length > 0 && <div className="reports-action-filters">
+              <label className="reports-action-search"><Search size={16} aria-hidden="true" /><input type="search" value={actionQuery} onChange={event => { setActionQuery(event.target.value); setVisibleCount(DETAIL_PAGE_SIZE); }} placeholder="Search action, next step or owner" aria-label="Search follow-up actions" /></label>
+              <label className="reports-action-category">Type<select value={actionFilter} onChange={event => { setActionFilter(event.target.value); setVisibleCount(DETAIL_PAGE_SIZE); }}><option value="all">All types</option>{actionCategories.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+            </div>}
+            {matchingActions.length ? <><div className="reports-action-list">{matchingActions.slice(0, visibleCount).map(item => <article className="reports-action-card" key={item.id}>
+              <div className="reports-action-main"><span className="reports-action-type">{actionCategory(item)}</span><Link to="/pmo-actions">{actionSubject(item)}</Link><p>{item.nextAction || 'Next step not recorded'}</p></div>
+              <div className="reports-action-meta"><span>Owner <strong>{userName(item.ownerId)}</strong></span><span className="reports-action-status">{item.status || 'Open'}</span></div>
+            </article>)}</div>
+            {matchingActions.length > visibleCount && <button type="button" className="reports-show-more" onClick={() => setVisibleCount(count => count + DETAIL_PAGE_SIZE)}>Show next {Math.min(DETAIL_PAGE_SIZE, matchingActions.length - visibleCount)} <span>{visibleCount} of {matchingActions.length} shown</span><ChevronDown size={16} aria-hidden="true" /></button>}</> : <p className="reports-detail-empty">{actions.length ? 'No actions match these filters.' : 'No follow-up actions in this snapshot.'}</p>}
+          </section>}
+          {detailTab === 'decisions' && <section aria-label="Decisions needed"><div className="reports-section-title"><div><h4>Decisions needed</h4><p>Requests awaiting a decision or approval.</p></div><Link to="/governance" className="reports-source-link">Open governance <ArrowUpRight size={15} aria-hidden="true" /></Link></div>{snapshot.decisions.length ? <div className="reports-tile-grid">{snapshot.decisions.map(item => <article className="reports-detail-tile" key={item.id}><span className="reports-tile-label">DECISION</span><Link to="/governance">{item.title}</Link><div><span>{item.authorityLevelRequired ? `${item.authorityLevelRequired} approval` : 'Approval pending'}</span><span>{reportDate(item.reviewDueDate)}</span></div></article>)}</div> : <p className="reports-detail-empty">No decisions pending in this snapshot.</p>}</section>}
+          {detailTab === 'milestones' && <section aria-label="Milestones"><div className="reports-section-title"><div><h4>Milestones</h4><p>Key delivery dates captured for this period.</p></div></div>{snapshot.milestones.length ? <div className="reports-tile-grid">{snapshot.milestones.map(item => <article className="reports-detail-tile" key={item.id}><span className="reports-tile-label">MILESTONE</span><strong>{item.title}</strong><div><span>{item.status}</span><span>{reportDate(item.dueDate)}</span></div></article>)}</div> : <p className="reports-detail-empty">No milestones recorded.</p>}</section>}
+          {detailTab === 'risks' && <section aria-label="Risks"><div className="reports-section-title"><div><h4>Risks</h4><p>Recorded severity and mitigation at the time of the snapshot.</p></div></div>{snapshot.risks.length ? <div className="reports-tile-grid">{snapshot.risks.map(item => <article className="reports-detail-tile" key={item.id}><span className="reports-tile-label">RISK · {item.score}/10</span><strong>{item.title}</strong><p>{item.mitigation || 'Mitigation missing'}</p></article>)}</div> : <p className="reports-detail-empty">No open risks recorded.</p>}</section>}
+          {detailTab === 'assumptions' && <section aria-label="Planning assumptions"><div className="reports-section-title"><div><h4>Planning assumptions</h4><p>The context used when this snapshot was created.</p></div></div><p className="reports-assumptions">{snapshot.assumptions || 'No planning assumptions recorded.'}</p></section>}
+        </div>
+        <div className="reports-print-detail">
+          <h3>Decisions needed ({snapshot.decisions.length})</h3>{snapshot.decisions.map(item => <p key={item.id}>{item.title} · {item.authorityLevelRequired || 'Approval pending'} · {reportDate(item.reviewDueDate)}</p>)}
+          <h3>Follow-up actions ({actions.length})</h3>{actions.map(item => <p key={item.id}>{item.title} · {item.nextAction} · Owner: {userName(item.ownerId)}</p>)}
+          <h3>Milestones ({snapshot.milestones.length})</h3>{snapshot.milestones.map(item => <p key={item.id}>{item.title} · {reportDate(item.dueDate)} · {item.status}</p>)}
+          <h3>Risks ({snapshot.risks.length})</h3>{snapshot.risks.map(item => <p key={item.id}>{item.title} · {item.score}/10 · {item.mitigation || 'Mitigation missing'}</p>)}
+          <h3>Planning assumptions</h3><p>{snapshot.assumptions || 'None recorded'}</p>
         </div>
       </section>
 
@@ -132,7 +188,7 @@ export default function WeeklyStatusReports({ board = false, hidden = false, com
   return <section className="pmo-page" hidden={hidden}>
     <div className="pmo-heading"><div><h1>{board ? 'Board Review' : 'Weekly Status Packs'}</h1><p>Saved workspace snapshots with delivery changes, risks and decisions.</p></div><div className="pmo-toolbar pmo-no-print">{canCreate && <button className="btn btn-primary" disabled={busy} onClick={() => perform(() => api.post(query.base + '/reports', {}))}>Create status snapshot</button>}<button className="btn" disabled={query.loading} onClick={query.reload}>Refresh</button></div></div>
     <PmoError error={error || query.error || detailError} /><PmoLoading loading={query.loading || detailLoading} />
-    {reports.length > 0 && <div className="pmo-toolbar pmo-no-print"><label>Saved report <select aria-label="Saved report" value={report?.id || ''} onChange={e => { setSelectedId(e.target.value); setReviewNote(''); }}>{reports.map(r => <option key={r.id} value={r.id}>{r.periodStart} · {new Date(r.generatedAt).toLocaleString('en-IN')} · {r.status}</option>)}</select></label><button className="btn" disabled={!snapshot} onClick={() => exportReport('md')}>Export Markdown</button><button className="btn" disabled={!snapshot} onClick={() => exportReport('json')}>Export source snapshot</button><button className="btn" disabled={!snapshot} onClick={() => window.print()}>Print / Save PDF</button></div>}
+    {reports.length > 0 && <div className="pmo-toolbar pmo-no-print"><label>Saved report <select aria-label="Saved report" value={report?.id || ''} onChange={e => { setSelectedId(e.target.value); setReviewNote(''); }}>{reports.map(r => <option key={r.id} value={r.id}>{r.periodStart} · {new Date(r.generatedAt).toLocaleString('en-IN')} · {r.status}</option>)}</select></label><button className="btn" disabled={!snapshot} onClick={() => exportReport('md')}>Export Markdown</button><button className="btn" disabled={!snapshot} onClick={() => exportReport('json')}>Export source snapshot</button>{snapshot && <ReportEmailActions base={query.base} report={report} canSend={canCreate} />}</div>}
     {!snapshot && !query.loading && !detailLoading && !detailError && !report && <div className="pmo-empty">Create a status snapshot to start reporting. A weekly draft is also saved automatically while workspace monitoring is running.</div>}
     {snapshot && <div className="pmo-report">
       <div className="pmo-card"><div className="pmo-heading"><h2>{snapshot.workspace.name} · {report.periodStart} to {report.periodEnd}</h2><Badge>{report.status}</Badge></div><p className="pmo-muted">Data captured <DateTime value={report.generatedAt} />. This saved snapshot does not change when the live project changes. {snapshot.previousPeriodStart ? 'Compared with the report from ' + snapshot.previousPeriodStart + '.' : 'No earlier reporting period is available for comparison.'}</p>{board && <label className="pmo-no-print">Discussion focus<textarea value={focus} onChange={e => setFocus(e.target.value)} placeholder="Add the decisions or topics for this board discussion." /></label>}{focus && <p>Discussion focus: {focus}</p>}</div>

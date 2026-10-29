@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ClipboardList, Download, FolderKanban, ShieldAlert, UsersRound } from 'lucide-react';
 import WeeklyStatusReports from '../components/pmo/WeeklyStatusReports';
+import OutlookActionInbox from '../components/pmo/OutlookActionInbox';
 import { useApp } from '../context/AppContext';
 import { downloadCSV, downloadWord, downloadPDF } from '../utils/exportUtils';
 import { reportExportRows } from './reportExportRows';
@@ -58,9 +59,11 @@ export default function Reports() {
     <nav className="reports-tabs pmo-no-print" aria-label="Report views">
       <button type="button" className={view === 'status' ? 'active' : ''} aria-current={view === 'status' ? 'page' : undefined} onClick={() => setView('status')}>Weekly status</button>
       <button type="button" className={view === 'exports' ? 'active' : ''} aria-current={view === 'exports' ? 'page' : undefined} onClick={() => setView('exports')}>Data exports</button>
+      {String(state.currentUser?.role).toLowerCase() === 'pmo' && <button type="button" className={view === 'outlook' ? 'active' : ''} aria-current={view === 'outlook' ? 'page' : undefined} onClick={() => setView('outlook')}>Outlook actions</button>}
     </nav>
 
     {view === 'status' && <WeeklyStatusReports compact />}
+    {view === 'outlook' && String(state.currentUser?.role).toLowerCase() === 'pmo' && <OutlookActionInbox />}
     {view === 'exports' && <section className="reports-library pmo-no-print" aria-label="Data exports">
       <div className="reports-library-list">
         {reports.map(report => {

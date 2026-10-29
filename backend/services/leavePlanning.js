@@ -4,6 +4,7 @@ const { sequelize, Workspace, WorkspaceMember, User, LeaveRequest, LeaveEvent, L
 const { dateKey } = require('./pmoDates');
 const { findOrCreateNotification } = require('./notificationDelivery');
 const { notifyWorkflow, resolveWorkflowActions } = require('./workflowNotifications');
+const { billingDayHours, discountedRatePaise } = require('./billingPolicy');
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const role = user => String(user?.role || '').toLowerCase();
@@ -85,7 +86,7 @@ async function notify(workspaceId, recipientId, title, message, transaction, id 
     priority: meta.category === 'action' ? 'High' : 'Normal', transaction,
     navigateTo: '/calendar?leave=1' + (month ? '&month=' + encodeURIComponent(month) : '') });
   const fields = { id: id || 'notif_' + randomUUID(), type: 'leave', title, message, recipientId, workspace_id: workspaceId,
-    category: 'reminder', timestamp: new Date().toISOString(), priority: 'Normal', navigateTo: '/calendar?leave=1' + (month ? '&month=' + encodeURIComponent(month) : '') };
+    category: 'reminder', timestamp: new Date().toISOString(), priority: 'Normal', navigateTo: '/calendar?leave=1' + (month ? '&month=' + encodeURIComponent(month) : '') + '&workspaceId=' + encodeURIComponent(workspaceId) };
   if (id) await findOrCreateNotification({ where: { id }, defaults: fields, transaction });
   else await Notification.create(fields, { transaction });
 }
@@ -249,7 +250,7 @@ async function notifyAffectedManagers(request, decidingManagerId, transaction) {
     await Notification.create({ id: 'notif_' + randomUUID(), type: 'billing', title: 'Monthly billing allocation needs review',
       message: `${request.startDate} to ${request.endDate}: team availability changed`, recipientId: project.managerId,
       projectId: project.id, workspace_id: project.workspace_id, timestamp: new Date().toISOString(), priority: 'Normal',
-      navigateTo: '/budget?projectId=' + encodeURIComponent(project.id) + '&billingTab=allocations&month=' + encodeURIComponent(affectedAllocations.find(item => item.projectId === project.id)?.month || request.startDate.slice(0, 7)) }, { transaction });
+      navigateTo: '/budget?projectId=' + encodeURIComponent(project.id) + '&billingTab=allocations&month=' + encodeURIComponent(affectedAllocations.find(item => item.projectId === project.id)?.month || request.startDate.slice(0, 7)) + '&workspaceId=' + encodeURIComponent(project.workspace_id) }, { transaction });
   }
 }
 
@@ -263,7 +264,7 @@ async function notifyHolidayAllocationManagers(workspaceId, date, transaction) {
     if (!member) continue;
     await Notification.create({ id: 'notif_' + randomUUID(), type: 'billing', title: 'Monthly allocation needs review',
       message: `Office holiday added on ${date}`, recipientId: project.managerId, projectId: project.id, workspace_id: workspaceId,
-      timestamp: new Date().toISOString(), priority: 'Normal', navigateTo: '/budget?projectId=' + encodeURIComponent(project.id) + '&billingTab=allocations&month=' + encodeURIComponent(date.slice(0, 7)) }, { transaction });
+      timestamp: new Date().toISOString(), priority: 'Normal', navigateTo: '/budget?projectId=' + encodeURIComponent(project.id) + '&billingTab=allocations&month=' + encodeURIComponent(date.slice(0, 7)) + '&workspaceId=' + encodeURIComponent(workspaceId) }, { transaction });
   }
 }
 
@@ -347,7 +348,7 @@ async function forecast(user, workspaceId, month) {
     const entryMonth = new Map(entryRows.map(item => [item.id, item.entry_date?.slice(0, 7)]));
     const people = members.map(member => {
       const level = terms.levels.find(item => item.userIds.includes(member.id));
-      const daily = Math.max(0, Number(member.weeklyCapacityHours || 0)) / 5;
+      const daily = billingDayHours(member);
       let workingHours = 0; let holidayHours = 0; let leaveHours = 0; let legacyUnavailableHours = 0; let futureCapacityHours = 0;
       const dailyCapacity = new Map();
       const legacy = new Set(Array.isArray(member.unavailableDates) ? member.unavailableDates : []);
@@ -364,7 +365,7 @@ async function forecast(user, workspaceId, month) {
           dailyCapacity.set(date, freeHours);
         }
       }
-      const rate = Math.round(Number(level.listRatePaise) * (10000 - Number(level.discountBps)) / 10000);
+      const rate = discountedRatePaise(level);
       const actual = charges.filter(charge => charge.userId === member.id && entryMonth.get(charge.timeEntryId) === month);
       const demandByDate = new Map();
       for (const task of taskRows.filter(item => item.assigneeId === member.id && item.plannedStart && item.deadline && item.plannedStart <= end && item.deadline >= start)) {
@@ -382,8 +383,8 @@ async function forecast(user, workspaceId, month) {
       const forecastHours = [...demandByDate].reduce((sum, [date, demand]) => sum + Math.min(demand, dailyCapacity.get(date) || 0), 0);
       return { userId: member.id, name: member.name, levelCode: level.code, levelName: level.name, workingHours, holidayHours, leaveHours, legacyUnavailableHours,
         availableHours: Math.max(0, workingHours - holidayHours - leaveHours - legacyUnavailableHours), futureCapacityHours, plannedRemainingHours: planned,
-        forecastHours, netRatePaise: rate, costRatePaise: Number(level.costRatePaise), forecastPaise: terms.contractType === 'TIME_MATERIALS' ? Math.round(forecastHours * rate) : null,
-        forecastCostPaise: Math.round(forecastHours * Number(level.costRatePaise)),
+        forecastHours, netRatePaise: rate, costRatePaise: rate, forecastPaise: terms.contractType === 'TIME_MATERIALS' ? Math.round(forecastHours * rate) : null,
+        forecastCostPaise: Math.round(forecastHours * rate),
         approvedActualHours: actual.reduce((sum, item) => sum + Number(item.hours), 0), approvedActualPaise: actual.reduce((sum, item) => sum + Number(item.billAmountPaise), 0) };
     });
     results.push({ project: plain(project), contractType: terms.contractType, wbsCode: terms.wbsCode || null, costCenterCode: terms.costCenterCode || null, people,

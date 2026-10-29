@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Cpu, AlertCircle, ArrowRight } from 'lucide-react';
-import { api } from '../services/api';
+import { api, beginTabLogin } from '../services/api';
 import { Spotlight } from '../components/ui/spotlight';
 import { SparklesCore } from '../components/ui/sparkles';
 
@@ -104,10 +104,11 @@ export default function SignUp() {
     }
   };
 
-  const handleMicrosoftSignIn = () => {
+  const handleMicrosoftSignIn = async () => {
     // Suggest the submitted address and ask Microsoft to let the person choose
     // the correct account, since approval is tied to that exact identity.
-    window.location.assign(`/auth/microsoft?login_hint=${encodeURIComponent(trimmedEmail)}`);
+    const tabId = await beginTabLogin();
+    window.location.assign(`/auth/microsoft?login_hint=${encodeURIComponent(trimmedEmail)}&tabId=${encodeURIComponent(tabId || '')}`);
   };
 
   return (

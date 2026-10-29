@@ -1,5 +1,6 @@
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
+if (process.env.NODE_ENV !== 'test') require('dotenv').config({ path: path.join(__dirname, '.env.local') });
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
@@ -832,6 +833,7 @@ function mountRoutes() {
   app.use('/api/risks', risksRoutes);
   app.use('/api/escalations', escalationsRoutes);
   app.use('/api/notifications', notificationsRoutes);
+  app.use('/api/outlook', require('./routes/outlook'));
   app.use('/api/budget', budgetRoutes);
   app.use('/api/billing', require('./routes/billing'));
   app.use('/api/leave', require('./routes/leave-planning'));
@@ -936,6 +938,7 @@ async function initDatabase() {
   if (dialect === 'sqlite') {
     await require('./scripts/migrate').migrate();
     if (await User.count() === 0) await require('./seeders/seed').seedDatabase({ force: false });
+    await require('./services/localAccessAdmin').ensureLocalAccessAdmin();
   } else {
     const drift = await require('./services/schema').schemaDrift();
     if (drift.length) throw new Error('Database schema is out of date. Run npm run db:migrate. ' + drift.join('; '));
@@ -1026,6 +1029,7 @@ async function bootstrap() {
   // A secondary local instance may serve the same SQLite data while the
   // primary instance owns scheduled PMO scans and backups.
   if (process.env.PMO_AUTOMATION_ENABLED !== 'false') require('./services/pmoOperations').startAutomation();
+  require('./services/outlookWorker').startOutlookWorker();
 }
 
 if (require.main === module) bootstrap();

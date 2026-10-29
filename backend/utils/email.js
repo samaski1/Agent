@@ -1,6 +1,12 @@
 const nodemailer = require('nodemailer');
 
 const APP_URL = process.env.APP_URL || 'http://localhost:5173';
+const htmlEscape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+
+function realSmtpConfigured() {
+  return Boolean(process.env.SMTP_USER && process.env.SMTP_PASS &&
+    (process.env.SMTP_HOST || process.env.SMTP_SERVICE === 'gmail'));
+}
 
 let activeTransporter = null;
 let etherealTransporterPromise = null;
@@ -262,7 +268,7 @@ async function sendAccessRequestReceivedEmail(email, name, roleRequested) {
         <div class="content">
           <p>Hello <strong>${name}</strong>,</p>
           <p>We have successfully received your request for access to the Deloitte PMO Platform for the requested role: <strong style="color: #86BC25;">${roleRequested}</strong>.</p>
-          <p>Your request has been routed to our PMO Governance Administrators for review. Once approved, you will receive an activation email with a secure link to set your password and access your workspace.</p>
+          <p>Your request has been routed to our PMO Governance Administrators for review. Once approved, you will receive a confirmation email and can sign in with Microsoft.</p>
         </div>
         <div class="footer">
           <p>Deloitte PMO Platform Access Governance.</p>
@@ -404,11 +410,42 @@ async function sendAccessRejectedEmail(email, name, rejectionReason) {
   return { success: true };
 }
 
+// Approval is a transactional account message, sent by the durable delivery
+// worker after the database transaction commits. Never use the Ethereal test
+// inbox for this message: the applicant must receive it at their real address.
+async function sendAccountApprovalConfirmation({ email, name, role }) {
+  if (!realSmtpConfigured()) throw Object.assign(new Error('SMTP is not configured.'), { status: 503, beforeSend: true });
+  const { transporter, isRealSmtp, fromAddress } = await getTransporter();
+  if (!transporter || !isRealSmtp) throw Object.assign(new Error('A real SMTP connection is required.'), { status: 503, beforeSend: true });
+  const roleName = { user: 'Team Member', manager: 'Manager', pmo: 'PMO', leadership: 'Leadership' }[String(role).toLowerCase()] || role;
+  const signInLink = `${APP_URL.replace(/\/+$/, '')}/login`;
+  const subject = 'Your Deloitte PMO access has been approved';
+  const text = `Hello ${name},\n\nYour access to the Deloitte PMO Platform has been approved as ${roleName}. Sign in with Microsoft using ${email}: ${signInLink}\n\nIf you did not request access, contact your PMO administrator.`;
+  const html = `<p>Hello ${htmlEscape(name)},</p><p>Your access to the Deloitte PMO Platform has been approved as <strong>${htmlEscape(roleName)}</strong>.</p><p><a href="${htmlEscape(signInLink)}">Sign in with Microsoft</a> using ${htmlEscape(email)}.</p><p>If you did not request access, contact your PMO administrator.</p>`;
+  try {
+    return await transporter.sendMail({ from: fromAddress, to: email, subject, text, html });
+  } catch (error) {
+    if (['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET', 'EAUTH'].includes(error.code)) {
+      error.beforeSend = true;
+      error.status = 503;
+    }
+    if (Number.isInteger(error.responseCode)) {
+      error.smtpResponseCode = error.responseCode;
+      // An explicit temporary SMTP rejection is safe to retry. A permanent
+      // rejection remains failed rather than sending again.
+      error.status = error.responseCode >= 400 && error.responseCode < 500 ? 503 : 400;
+    }
+    throw error;
+  }
+}
+
 module.exports = {
   sendVerificationEmail,
   sendResetEmail,
   sendAccessRequestReceivedEmail,
   sendAccessApprovedEmail,
-  sendAccessRejectedEmail
+  sendAccessRejectedEmail,
+  realSmtpConfigured,
+  sendAccountApprovalConfirmation
 };
 

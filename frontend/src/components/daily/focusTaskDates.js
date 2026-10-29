@@ -14,6 +14,21 @@ export const shiftDateKey = (key, days) => {
   return date.toISOString().slice(0, 10);
 };
 
+export const isOverdueFocusTask = (task, today) => {
+  const due = taskDeadline(task);
+  return Boolean(due && due < today && task.status !== 'Completed' && task.approvalStatus !== 'Rejected');
+};
+
+export const summarizeFocusTasksByDate = (tasks, today) => tasks.reduce((dates, task) => {
+  const due = taskDeadline(task);
+  if (!due) return dates;
+  const counts = dates[due] || (dates[due] = { completed: 0, overdue: 0, other: 0 });
+  if (task.status === 'Completed') counts.completed += 1;
+  else if (isOverdueFocusTask(task, today)) counts.overdue += 1;
+  else counts.other += 1;
+  return dates;
+}, {});
+
 export const filterFocusTasks = (tasks, projectId, period, today) => {
   const tomorrow = shiftDateKey(today, 1);
   return tasks.filter(task => {

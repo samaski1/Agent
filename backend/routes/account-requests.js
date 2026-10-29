@@ -1,12 +1,22 @@
 const express = require('express');
 const router = express.Router();
+const { randomUUID } = require('crypto');
 const { Op } = require('sequelize');
-const { User, sequelize } = require('../models/index');
+const { User, Notification, ExternalDelivery, sequelize } = require('../models/index');
 const { verifyToken, isAllowedRequestOrigin } = require('../middleware/auth');
 const { recordAudit } = require('../services/audit');
 const { resolveWorkflowActions, notifyAccountDecision } = require('../services/workflowNotifications');
+const { config: outlookConfig } = require('../services/outlookGraph');
+const personalSender = require('../services/outlookPersonal');
+const { realSmtpConfigured } = require('../utils/email');
 
 const VALID_ROLES = ['user', 'manager', 'pmo', 'leadership'];
+const approvalSenderConfigured = () => {
+  const settings = outlookConfig();
+  const personal = personalSender.config();
+  return personal.enabled ? personal.connected && Boolean(process.env.PUBLIC_APP_URL)
+    : settings.configured || (!settings.approvalOnly && realSmtpConfigured());
+};
 
 // Middleware: Approver Verification
 // For anyone who is not the active access_admin approver (or if no approver is set),
@@ -47,6 +57,78 @@ function verifyOrigin(req, res, next) {
   }
   next();
 }
+
+const pendingOutlookConnections = new Map();
+
+router.get('/outlook-sender', verifyToken, requireApprover, async (_req, res) => {
+  const settings = personalSender.config();
+  let sender = null;
+  if (settings.connected) {
+    try { sender = personalSender.loadConnection().email; } catch { /* Reconnect when the key or token file is invalid. */ }
+  }
+  return res.json({ mode: 'personal', enabled: settings.enabled, connected: Boolean(sender), sender,
+    linkConfigured: Boolean(process.env.PUBLIC_APP_URL),
+    taskAssignmentsEnabled: process.env.OUTLOOK_TASK_ASSIGNMENT_EMAILS === 'true' });
+});
+
+router.post('/outlook-sender/connect', verifyToken, requireApprover, verifyOrigin, async (req, res) => {
+  const settings = personalSender.config();
+  if (!settings.enabled || !settings.keyValid) return res.status(503).json({ error: 'Personal Outlook sender storage is not configured on this server.' });
+  const clientId = String(req.body?.clientId || '').trim();
+  const senderEmail = String(req.body?.senderEmail || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail)) return res.status(400).json({ error: 'Enter the Outlook sender email address.' });
+  try {
+    const challenge = await personalSender.beginDeviceCode(clientId);
+    for (const [id, pending] of pendingOutlookConnections) {
+      if (pending.adminId === req.approver.id || pending.expiresAt < Date.now()) pendingOutlookConnections.delete(id);
+    }
+    const id = randomUUID();
+    const intervalMs = Math.max(5000, Number(challenge.interval || 5) * 1000);
+    pendingOutlookConnections.set(id, { adminId: req.approver.id, clientId, senderEmail,
+      deviceCode: challenge.device_code, intervalMs, nextPollAt: Date.now() + intervalMs,
+      expiresAt: Date.now() + Number(challenge.expires_in || 900) * 1000, status: 'pending' });
+    return res.status(202).json({ id, userCode: challenge.user_code,
+      verificationUrl: challenge.verification_uri, expiresAt: new Date(pendingOutlookConnections.get(id).expiresAt).toISOString() });
+  } catch (error) {
+    return res.status(error.status === 400 ? 400 : 502).json({ error: error.message });
+  }
+});
+
+router.get('/outlook-sender/connect/:id', verifyToken, requireApprover, async (req, res) => {
+  const pending = pendingOutlookConnections.get(req.params.id);
+  if (!pending || pending.adminId !== req.approver.id) return res.status(404).json({ error: 'Connection attempt not found.' });
+  if (pending.status !== 'pending') return res.json({ status: pending.status, error: pending.error || null,
+    sender: pending.status === 'connected' ? pending.senderEmail : null });
+  if (Date.now() >= pending.expiresAt) {
+    pending.status = 'expired';
+    pending.deviceCode = null;
+    return res.json({ status: 'expired' });
+  }
+  if (Date.now() < pending.nextPollAt) return res.json({ status: 'pending' });
+  pending.nextPollAt = Date.now() + pending.intervalMs;
+  try {
+    const result = await personalSender.pollDeviceCode(pending.clientId, pending.deviceCode);
+    if (result.status === 'slow_down') pending.intervalMs += 5000;
+    if (result.status === 'authorized') {
+      await personalSender.finishDeviceCode(pending.clientId, pending.senderEmail, result.token);
+      pending.status = 'connected';
+      pending.deviceCode = null;
+      try {
+        await recordAudit({ actor: req.approver.email || req.approver.id, user_id: req.approver.id,
+          event: 'outlook_personal_sender_connected', result: 'success', metadata: { sender: pending.senderEmail } });
+      } catch (auditError) {
+        console.error('[Outlook sender] Connection audit failed:', auditError);
+      }
+      if (process.env.NODE_ENV !== 'test') setImmediate(() => void require('../services/outlookWorker').tick());
+    }
+    return res.json({ status: pending.status, sender: pending.status === 'connected' ? pending.senderEmail : null });
+  } catch (error) {
+    pending.status = 'failed';
+    pending.error = error.message;
+    pending.deviceCode = null;
+    return res.json({ status: 'failed', error: pending.error });
+  }
+});
 
 // =========================================================================
 // 1. GET /api/account-requests?status=pending|approved|declined
@@ -123,9 +205,34 @@ router.get('/', verifyToken, requireApprover, async (req, res) => {
       approverMap = Object.fromEntries(approverUsers.map(u => [u.id, u.name]));
     }
 
+    const approvedIds = requests.filter(item => item.status === 'active').map(item => item.id);
+    const latestApproval = new Map();
+    if (approvedIds.length) {
+      const notifications = await Notification.findAll({ where: {
+        recipientId: { [Op.in]: approvedIds }, type: 'account_request', title: 'Account request approved',
+        entityType: 'account_request', entityId: { [Op.in]: approvedIds }
+      }, attributes: ['id', 'recipientId', 'entityId', 'workspace_id', 'projectId', 'createdAt'],
+      order: [['createdAt', 'DESC']] });
+      for (const notification of notifications) {
+        if (notification.entityId === notification.recipientId && !notification.workspace_id && !notification.projectId
+          && !latestApproval.has(notification.recipientId)) latestApproval.set(notification.recipientId, notification.id);
+      }
+    }
+    const deliveryByNotification = new Map();
+    if (latestApproval.size) {
+      const deliveries = await ExternalDelivery.findAll({ where: { notificationId: { [Op.in]: [...latestApproval.values()] } },
+        attributes: ['notificationId', 'recipientId', 'channel', 'status', 'acceptedAt', 'errorCode'] });
+      for (const delivery of deliveries) deliveryByNotification.set(delivery.notificationId, delivery);
+    }
+    const mailReady = approvalSenderConfigured();
+
     return res.json({
       success: true,
-      requests: requests.map(r => ({
+      approvalEmailConfigured: mailReady,
+      requests: requests.map(r => {
+        const latestDelivery = deliveryByNotification.get(latestApproval.get(r.id));
+        const delivery = latestDelivery?.recipientId === r.id ? latestDelivery : null;
+        return {
         id: r.id,
         name: r.name,
         email: r.email,
@@ -139,8 +246,14 @@ router.get('/', verifyToken, requireApprover, async (req, res) => {
         decided_at: r.decided_at,
         decided_by: r.decided_by,
         decided_by_name: approverMap[r.decided_by] || r.decided_by || null,
-        decision_reason: r.decision_reason
-      }))
+        decision_reason: r.decision_reason,
+        ...(r.status === 'active' ? { emailDeliveryStatus: delivery ? delivery.status === 'queued' && !mailReady
+            ? 'awaiting_configuration' : delivery.status : 'not_queued',
+          emailDeliveryChannel: delivery?.channel || null,
+          emailAcceptedAt: delivery?.acceptedAt || null,
+          emailErrorCode: delivery?.errorCode || null } : {})
+        };
+      })
     });
   } catch (err) {
     console.error('[Account Requests] Get requests error:', err);
@@ -245,9 +358,9 @@ router.post('/:userId/approve', verifyToken, requireApprover, verifyOrigin, asyn
       });
 
       await resolveWorkflowActions({ entityType: 'account_request', entityId: userId, transaction });
-      await notifyAccountDecision({ applicantId: userId, decision: 'approved', approver: req.approver, transaction });
+      const notification = await notifyAccountDecision({ applicantId: userId, decision: 'approved', approver: req.approver, transaction });
 
-      return { success: true };
+      return { success: true, notificationId: notification.id };
     });
 
     if (result.notFound) {
@@ -261,14 +374,52 @@ router.post('/:userId/approve', verifyToken, requireApprover, verifyOrigin, asyn
       });
     }
 
+    let delivery = null;
+    try {
+      delivery = await ExternalDelivery.findOne({ where: { notificationId: result.notificationId, recipientId: userId } });
+    } catch (lookupError) {
+      console.error('[Account Requests] Approval email status lookup failed:', lookupError);
+    }
+    if (delivery && process.env.NODE_ENV !== 'test') setImmediate(() => void require('../services/outlookWorker').tick());
+
     return res.json({
       success: true,
-      message: `Account approved successfully with role '${targetRole}'.`
+      message: `Account approved successfully with role '${targetRole}'.`,
+      emailDelivery: delivery ? (approvalSenderConfigured() ? 'queued' : 'awaiting_configuration') : 'unavailable'
     });
 
   } catch (err) {
     console.error('[Account Requests] Approve error:', err);
     return res.status(500).json({ error: 'Failed to process account approval.' });
+  }
+});
+
+// A definite provider rejection may be retried after fixing the mailbox
+// setup. Unknown outcomes stay uncertain to avoid duplicate inbox messages.
+router.post('/:userId/confirmation/retry', verifyToken, requireApprover, verifyOrigin, async (req, res) => {
+  try {
+    if (!approvalSenderConfigured()) return res.status(503).json({ error: 'Outlook approval email is not configured.' });
+    const target = await User.findOne({ where: { id: req.params.userId, status: 'active',
+      requested_role: { [Op.ne]: null }, entra_oid: { [Op.ne]: null }, decided_at: { [Op.ne]: null },
+      is_access_approver: false } });
+    if (!target) return res.status(404).json({ error: 'Approved account not found.' });
+    const notifications = await Notification.findAll({ where: { recipientId: target.id,
+      type: 'account_request', title: 'Account request approved', entityType: 'account_request', entityId: target.id },
+      order: [['createdAt', 'DESC']] });
+    const notification = notifications.find(item => !item.workspace_id && !item.projectId);
+    if (!notification) return res.status(404).json({ error: 'Approval confirmation not found.' });
+    const delivery = await ExternalDelivery.findOne({ where: { notificationId: notification.id, recipientId: target.id } });
+    if (!delivery) return res.status(404).json({ error: 'Approval email record not found.' });
+    if (delivery.status !== 'failed') return res.status(409).json({ error: 'Only failed confirmation emails can be retried.' });
+    const [changed] = await ExternalDelivery.update({ status: 'queued', attemptCount: 0,
+      lastAttemptAt: null, acceptedAt: null, errorCode: null, scheduledAt: new Date() },
+    { where: { id: delivery.id, status: 'failed' } });
+    if (!changed) return res.status(409).json({ error: 'This confirmation is already being retried.' });
+    if (process.env.NODE_ENV !== 'test') setImmediate(() => void require('../services/outlookWorker').tick());
+    return res.status(202).json({ success: true, emailDelivery: 'queued' });
+  } catch (error) {
+    console.error('[Account Requests] Retry approval email error:', error);
+    return res.status(500).json({ error: 'Failed to retry the approval email.' });
   }
 });
 

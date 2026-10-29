@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { api } from '../services/api';
+import { api, tabFetch } from '../services/api';
 import { ShieldCheck, Send, LogOut } from 'lucide-react';
 
 export default function RequestAccess() {
@@ -65,7 +65,7 @@ export default function RequestAccess() {
 
   const handleSignOut = async () => {
     try {
-      await fetch('/auth/logout', {
+      await tabFetch('/auth/logout', {
         method: 'POST',
         credentials: 'include',
         headers: {

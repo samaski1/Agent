@@ -1,14 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
+import { api } from '../services/api';
 import { 
-  User, Shield, Bell, Link2, Calendar, Video, RefreshCw,
+  User, Shield, Bell, Link2, RefreshCw,
   Moon, Sun, Database, Check, Save, Sparkles, Sliders
 } from 'lucide-react';
 
 export default function Settings() {
   const { state, dispatch } = useApp();
-  const { currentUser, theme = 'dark', integrations = { teamsConnected: false, outlookConnected: false }, lastSyncTime } = state;
+  const { currentUser, theme = 'dark' } = state;
   const { showToast } = useToast();
   
   const [activeTab, setActiveTab] = useState('Profile');
@@ -25,6 +26,9 @@ export default function Settings() {
   const [notifDailyPlan, setNotifDailyPlan] = useState(true);
   const [notifOverdue, setNotifOverdue] = useState(true);
   const [notifCCB, setNotifCCB] = useState(true);
+  const [emailImmediate, setEmailImmediate] = useState(true);
+  const [emailDigest, setEmailDigest] = useState(true);
+  const [outlookStatus, setOutlookStatus] = useState(null);
   const [savingPreferences, setSavingPreferences] = useState(false);
   useEffect(() => {
     const prefs = currentUser?.notificationPreferences || {};
@@ -32,7 +36,15 @@ export default function Settings() {
     setNotifDailyPlan(prefs.dailyPlan !== false);
     setNotifOverdue(prefs.overdue !== false);
     setNotifCCB(prefs.ccb !== false);
+    setEmailImmediate(prefs.emailImmediate !== false);
+    setEmailDigest(prefs.emailDigest !== false);
   }, [currentUser?.notificationPreferences]);
+  useEffect(() => {
+    if (activeTab !== 'Integrations') return;
+    let active = true;
+    api.get('/outlook/status').then(value => { if (active) setOutlookStatus(value); }).catch(() => { if (active) setOutlookStatus(null); });
+    return () => { active = false; };
+  }, [activeTab]);
   const saveNotificationPreference = async (key, value) => {
     setSavingPreferences(true);
     try {
@@ -93,29 +105,6 @@ export default function Settings() {
       dispatch({ type: 'TOGGLE_THEME' });
       showToast(`Switched to ${newTheme === 'dark' ? 'Dark Mode (Zinc)' : 'Light Mode (Clean)'}`, 'info');
     }
-  };
-
-  const handleConnectClick = () => {
-    showToast('Microsoft calendar and Teams sync is not set up in this app. Contact your app administrator.', 'info');
-  };
-
-  const handleDisconnectClick = (platform) => {
-    dispatch({ type: 'DISCONNECT_INTEGRATION', payload: platform });
-    dispatch({
-      type: 'ADD_AUDIT_LOG',
-      payload: {
-        action: 'INTEGRATION_DISCONNECT',
-        entity: 'USER',
-        entityId: currentUser.id,
-        detail: `User disconnected Microsoft ${platform} integration.`
-      }
-    });
-    showToast(`Disconnected Microsoft ${platform === 'teams' ? 'Teams' : 'Outlook'}`, 'warning');
-  };
-
-  const handleSyncNow = () => {
-    dispatch({ type: 'SYNC_EXTERNAL_CALENDAR' });
-    showToast('Microsoft calendar synchronization awaits organization credentials.', 'info');
   };
 
   const tabsConfig = [
@@ -433,91 +422,42 @@ export default function Settings() {
               </div>
             </div>
           </div>
+          <div className="card" style={{ gap: '14px' }}>
+            <span className="card-title" style={{ fontSize: '14px', fontWeight: 700 }}>Outlook email</span>
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Email delivery starts when the PMO mailbox is configured by an administrator. In-app notifications continue independently.</span>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}><input type="checkbox" checked={emailImmediate} disabled={savingPreferences} onChange={e => void saveNotificationPreference('emailImmediate', e.target.checked)} /> Urgent assignments and escalations</label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}><input type="checkbox" checked={emailDigest} disabled={savingPreferences} onChange={e => void saveNotificationPreference('emailDigest', e.target.checked)} /> Daily due and overdue digest</label>
+          </div>
         </div>
       )}
 
       {/* 4. INTEGRATIONS TAB */}
       {activeTab === 'Integrations' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '600px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <span className="card-title" style={{ display: 'block', fontSize: '14px', fontWeight: 600 }}>External Enterprise Integrations</span>
-              <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Connect third-party enterprise tools to sync calendar, mail, and meetings.</span>
-            </div>
-            {(integrations.outlookConnected || integrations.teamsConnected) && (
-              <button className="btn btn-ghost" onClick={handleSyncNow} style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-primary)' }}>
-                <RefreshCw size={12} /> Sync Calendars
-              </button>
-            )}
+        <div style={{ display: 'grid', gap: '14px', maxWidth: '720px' }}>
+          <div>
+            <h2 style={{ fontSize: '17px', margin: 0 }}>Microsoft delivery</h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>A workspace administrator configures the dedicated PMO mailbox on the server. Your Microsoft sign-in is separate.</p>
           </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '16px' }}>
-            {/* Outlook Card */}
-            <div className="card" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '20px' }}>
-              <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
-                <div style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)', padding: '10px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Calendar size={24} />
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>Microsoft Outlook Calendar</span>
-                    {integrations.outlookConnected ? (
-                      <span className="badge badge-success" style={{ fontSize: '9px' }}>ACTIVE SYNC</span>
-                    ) : (
-                      <span className="badge" style={{ fontSize: '9px' }}>OFFLINE</span>
-                    )}
-                  </div>
-                  <span style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
-                    Synchronize Outlook events, meetings, and push action-item reminders directly to the Daily Plan.
-                  </span>
-                  {integrations.outlookConnected && (
-                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-                      Last sync: {lastSyncTime ? new Date(lastSyncTime).toLocaleTimeString() : 'Just now'} · Connected as {currentUser.email}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div>
-                {integrations.outlookConnected ? (
-                  <button className="btn btn-danger" onClick={() => handleDisconnectClick('outlook')}>Disconnect</button>
-                ) : (
-                  <button className="btn btn-primary" onClick={() => handleConnectClick('outlook')}>Connect</button>
-                )}
-              </div>
+          <div className="card" style={{ padding: '18px', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+              <strong>Outlook email</strong><span className={outlookStatus?.emailEnabled ? 'badge badge-success' : 'badge'}>{outlookStatus?.emailEnabled ? 'Configured' : 'Not configured'}</span>
             </div>
-
-            {/* Teams Card */}
-            <div className="card" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '20px' }}>
-              <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
-                <div style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)', padding: '10px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Video size={24} />
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>Microsoft Teams Meetings</span>
-                    {integrations.teamsConnected ? (
-                      <span className="badge badge-success" style={{ fontSize: '9px' }}>CONNECTED</span>
-                    ) : (
-                      <span className="badge" style={{ fontSize: '9px' }}>DISCONNECTED</span>
-                    )}
-                  </div>
-                  <span style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
-                    Schedule Microsoft Teams conference links directly from the AI chat console and join video calls.
-                  </span>
-                </div>
-              </div>
-              <div>
-                {integrations.teamsConnected ? (
-                  <button className="btn btn-danger" onClick={() => handleDisconnectClick('teams')}>Disconnect</button>
-                ) : (
-                  <button className="btn btn-primary" onClick={() => handleConnectClick('teams')}>Connect</button>
-                )}
-              </div>
+            <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>Urgent task alerts, daily digests and approved PMO report PDFs are sent from the dedicated mailbox.</span>
+            {outlookStatus?.queued != null && <span style={{ fontSize: '12px' }}>{outlookStatus.queued} queued deliveries</span>}
+          </div>
+          <div className="card" style={{ padding: '18px', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+              <strong>PMO Action Intake</strong><span className={outlookStatus?.intakeEnabled ? 'badge badge-success' : 'badge'}>{outlookStatus?.intakeEnabled ? 'Enabled' : 'Not configured'}</span>
             </div>
+            <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>Mail in the dedicated Outlook folder appears in Reports for PMO review before it becomes a task.</span>
+            {outlookStatus?.lastIntakeAt && <span style={{ fontSize: '12px' }}>Last checked: {new Date(outlookStatus.lastIntakeAt).toLocaleString()}</span>}
+          </div>
+          <div className="card" style={{ padding: '18px', gap: '8px' }}>
+            <strong>Microsoft Teams</strong>
+            <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>Teams alerts are planned for a later phase. No Teams delivery is active yet.</span>
           </div>
         </div>
       )}
-
       {/* 5. DATABASE & SECURITY TAB */}
       {activeTab === 'Security' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 520px)', gap: '20px' }}>

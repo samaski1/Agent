@@ -88,9 +88,15 @@ async function revokeAllUserSessions(userId, transaction = null) {
   );
 }
 
-function setSessionCookie(res, rawToken) {
+const isValidTabId = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+
+function sessionCookieName(tabId) {
+  const prefix = process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'test' ? '__Host-' : 'pmo_';
+  return isValidTabId(tabId) ? `${prefix}session_${tabId}` : `${prefix}session`;
+}
+
+function setSessionCookie(res, rawToken, tabId) {
   const isProd = process.env.NODE_ENV === 'production';
-  const cookieName = isProd || process.env.NODE_ENV === 'test' ? '__Host-session' : 'pmo_session';
   const cookieOptions = {
     httpOnly: true,
     secure: isProd || process.env.NODE_ENV === 'test',
@@ -98,28 +104,22 @@ function setSessionCookie(res, rawToken) {
     path: '/',
     maxAge: ABSOLUTE_LIFETIME_MS
   };
-  res.cookie(cookieName, rawToken, cookieOptions);
+  res.cookie(sessionCookieName(tabId), rawToken, cookieOptions);
 }
 
-function clearSessionCookie(res) {
+function clearSessionCookie(res, tabId) {
   const isProd = process.env.NODE_ENV === 'production';
-  const cookieName = isProd || process.env.NODE_ENV === 'test' ? '__Host-session' : 'pmo_session';
-  res.clearCookie(cookieName, {
+  res.clearCookie(sessionCookieName(tabId), {
     path: '/',
     httpOnly: true,
     secure: isProd || process.env.NODE_ENV === 'test',
     sameSite: 'lax'
   });
-  res.clearCookie('pmo_token', {
-    path: '/',
-    httpOnly: true,
-    sameSite: 'lax'
-  });
-  res.clearCookie('token', {
-    path: '/',
-    httpOnly: true,
-    sameSite: 'lax'
-  });
+  if (!tabId) {
+    for (const legacyName of ['pmo_token', 'token']) {
+      res.clearCookie(legacyName, { path: '/', httpOnly: true, sameSite: 'lax' });
+    }
+  }
 }
 
 // The access console has its own browser session so a Microsoft sign-in in
@@ -154,5 +154,7 @@ module.exports = {
   clearAdminSessionCookie,
   hashToken,
   setCustomClock,
-  getNow
+  getNow,
+  isValidTabId,
+  sessionCookieName
 };

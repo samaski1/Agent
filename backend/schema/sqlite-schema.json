@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "schemaHash": "4969fb9ce125aac0042c2edfaa6570d5248ce2e02fc0951c957da4f721e320a4",
+  "schemaHash": "bcecf347cf321cbdda35ad9e76810d33eb614a9d7158b6851cd86fd599df458e",
   "objects": [
     {
       "type": "index",
@@ -136,6 +136,30 @@
     },
     {
       "type": "index",
+      "name": "external_deliveries_queue_idx",
+      "tableName": "external_deliveries",
+      "sql": "CREATE INDEX `external_deliveries_queue_idx` ON `external_deliveries` (`status`, `scheduledAt`)"
+    },
+    {
+      "type": "index",
+      "name": "external_deliveries_recipient_id_created_at",
+      "tableName": "external_deliveries",
+      "sql": "CREATE INDEX `external_deliveries_recipient_id_created_at` ON `external_deliveries` (`recipientId`, `createdAt`)"
+    },
+    {
+      "type": "index",
+      "name": "external_deliveries_recipient_idx",
+      "tableName": "external_deliveries",
+      "sql": "CREATE INDEX `external_deliveries_recipient_idx` ON `external_deliveries` (`recipientId`, `createdAt`)"
+    },
+    {
+      "type": "index",
+      "name": "external_deliveries_status_scheduled_at",
+      "tableName": "external_deliveries",
+      "sql": "CREATE INDEX `external_deliveries_status_scheduled_at` ON `external_deliveries` (`status`, `scheduledAt`)"
+    },
+    {
+      "type": "index",
       "name": "extra_expenditures_project_id_reference",
       "tableName": "extra_expenditures",
       "sql": "CREATE UNIQUE INDEX `extra_expenditures_project_id_reference` ON `extra_expenditures` (`projectId`, `reference`)"
@@ -187,6 +211,30 @@
       "name": "org_leave_user_id_start_date_end_date",
       "tableName": "org_leave",
       "sql": "CREATE INDEX `org_leave_user_id_start_date_end_date` ON `org_leave` (`user_id`, `start_date`, `end_date`)"
+    },
+    {
+      "type": "index",
+      "name": "outlook_intake_copies_intake_id_active",
+      "tableName": "outlook_intake_copies",
+      "sql": "CREATE INDEX `outlook_intake_copies_intake_id_active` ON `outlook_intake_copies` (`intakeId`, `active`)"
+    },
+    {
+      "type": "index",
+      "name": "outlook_intake_copies_intake_idx",
+      "tableName": "outlook_intake_copies",
+      "sql": "CREATE INDEX `outlook_intake_copies_intake_idx` ON `outlook_intake_copies` (`intakeId`, `active`)"
+    },
+    {
+      "type": "index",
+      "name": "outlook_intake_status_idx",
+      "tableName": "outlook_intake",
+      "sql": "CREATE INDEX `outlook_intake_status_idx` ON `outlook_intake` (`status`, `receivedAt`)"
+    },
+    {
+      "type": "index",
+      "name": "outlook_intake_status_received_at",
+      "tableName": "outlook_intake",
+      "sql": "CREATE INDEX `outlook_intake_status_received_at` ON `outlook_intake` (`status`, `receivedAt`)"
     },
     {
       "type": "index",
@@ -544,6 +592,12 @@
     },
     {
       "type": "table",
+      "name": "external_deliveries",
+      "tableName": "external_deliveries",
+      "sql": "CREATE TABLE `external_deliveries` (`id` UUID PRIMARY KEY, `dedupeKey` VARCHAR(255) NOT NULL UNIQUE, `channel` VARCHAR(16) NOT NULL, `kind` VARCHAR(24) NOT NULL, `notificationId` VARCHAR(255), `reportId` VARCHAR(255), `workspaceId` UUID, `recipientId` VARCHAR(255) NOT NULL, `requestedBy` VARCHAR(255), `status` VARCHAR(20) NOT NULL DEFAULT 'queued', `scheduledAt` DATETIME NOT NULL, `attemptCount` INTEGER NOT NULL DEFAULT 0, `lastAttemptAt` DATETIME, `acceptedAt` DATETIME, `errorCode` VARCHAR(120), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
       "name": "extra_expenditures",
       "tableName": "extra_expenditures",
       "sql": "CREATE TABLE `extra_expenditures` (`id` UUID PRIMARY KEY, `projectId` VARCHAR(255) NOT NULL, `spendDate` DATE NOT NULL, `category` VARCHAR(60) NOT NULL, `description` VARCHAR(500) NOT NULL, `amountPaise` BIGINT NOT NULL, `reference` VARCHAR(120), `evidence` VARCHAR(500), `postedById` VARCHAR(255) NOT NULL, `reversedAt` DATETIME, `reversedById` VARCHAR(255), `reversalReason` VARCHAR(500), `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
@@ -613,6 +667,24 @@
       "name": "org_leave_imports",
       "tableName": "org_leave_imports",
       "sql": "CREATE TABLE `org_leave_imports` (`id` UUID PRIMARY KEY, `imported_at` DATETIME NOT NULL, `row_count` INTEGER NOT NULL, `unmatched_count` INTEGER NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "outlook_intake",
+      "tableName": "outlook_intake",
+      "sql": "CREATE TABLE `outlook_intake` (`id` UUID PRIMARY KEY, `mailbox` VARCHAR(255) NOT NULL, `graphId` TEXT NOT NULL, `messageKey` VARCHAR(128) NOT NULL UNIQUE, `internetMessageId` TEXT, `sender` VARCHAR(255), `subject` VARCHAR(500) NOT NULL, `snippet` TEXT, `webLink` TEXT, `receivedAt` DATETIME, `status` VARCHAR(20) NOT NULL DEFAULT 'pending', `workspaceId` UUID, `taskId` VARCHAR(255), `reviewedBy` VARCHAR(255), `reviewedAt` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "outlook_intake_copies",
+      "tableName": "outlook_intake_copies",
+      "sql": "CREATE TABLE `outlook_intake_copies` (`graphKey` VARCHAR(64) PRIMARY KEY, `intakeId` UUID NOT NULL, `mailbox` VARCHAR(255) NOT NULL, `graphId` TEXT NOT NULL, `active` TINYINT(1) NOT NULL DEFAULT 1, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "outlook_sync_state",
+      "tableName": "outlook_sync_state",
+      "sql": "CREATE TABLE `outlook_sync_state` (`id` VARCHAR(80) PRIMARY KEY, `mailbox` VARCHAR(255) NOT NULL, `folder` VARCHAR(255) NOT NULL, `deltaLink` TEXT, `startedAt` DATETIME NOT NULL, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
     },
     {
       "type": "table",
@@ -762,7 +834,7 @@
       "type": "table",
       "name": "users",
       "tableName": "users",
-      "sql": "CREATE TABLE `users` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `name` VARCHAR(255) NOT NULL, `email` VARCHAR(255) NOT NULL UNIQUE, `password_hash` VARCHAR(255) NOT NULL, `role` VARCHAR(255) NOT NULL, `avatar` VARCHAR(255), `workload` INTEGER DEFAULT 0, `department` VARCHAR(255), `skills` JSON DEFAULT '[]', `available` TINYINT(1) DEFAULT 1, `external_id` VARCHAR(255) UNIQUE, `external_provider` VARCHAR(255) DEFAULT 'microsoft', `avatar_url` TEXT, `job_title` VARCHAR(255), `last_login` DATETIME, `is_verified` TINYINT(1) DEFAULT 1, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending', access_requested_at DATETIME, last_sign_in_attempt_at DATETIME, decided_at DATETIME, decided_by VARCHAR(255), decision_reason VARCHAR(500), is_access_approver BOOLEAN NOT NULL DEFAULT 0, entra_oid VARCHAR(255), entra_tid VARCHAR(255), upn VARCHAR(255), requested_role VARCHAR(50), requested_at DATETIME, request_note VARCHAR(300), `weeklyCapacityHours` FLOAT, `unavailableDates` JSON, `notificationPreferences` JSON)"
+      "sql": "CREATE TABLE \"users\" (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `name` VARCHAR(255) NOT NULL, `email` VARCHAR(255) NOT NULL UNIQUE, `password_hash` VARCHAR(255), `role` VARCHAR(255), `avatar` VARCHAR(255), `workload` INTEGER DEFAULT 0, `department` VARCHAR(255), `skills` JSON DEFAULT '[]', `available` TINYINT(1) DEFAULT 1, `external_id` VARCHAR(255) UNIQUE, `external_provider` VARCHAR(255) DEFAULT 'microsoft', `avatar_url` TEXT, `job_title` VARCHAR(255), `last_login` DATETIME, `is_verified` TINYINT(1) DEFAULT 1, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending', access_requested_at DATETIME, last_sign_in_attempt_at DATETIME, decided_at DATETIME, decided_by VARCHAR(255), decision_reason VARCHAR(500), is_access_approver BOOLEAN NOT NULL DEFAULT 0, entra_oid VARCHAR(255), entra_tid VARCHAR(255), upn VARCHAR(255), requested_role VARCHAR(50), requested_at DATETIME, request_note VARCHAR(300), `weeklyCapacityHours` FLOAT, `unavailableDates` JSON, `notificationPreferences` JSON)"
     },
     {
       "type": "table",

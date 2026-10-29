@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
+import { createElement } from 'react';
+import { jsx, jsxs, Fragment } from 'react/jsx-runtime';
+import { jsxDEV } from 'react/jsx-dev-runtime';
 import { renderToString } from 'react-dom/server';
 
 const key = '__pmoPlanningControlsTest';
@@ -9,7 +12,12 @@ const person = { id: 'u', name: 'Member', role: 'user', weeklyCapacityHours: 37.
 const plan = { projects: [project], tasks: [task], capacity: [person], milestones: [], cycles: [], today: '2026-10-08', timezone: 'Asia/Kolkata', assumptions: 'Recorded capacity' };
 let checks = 0;
 const check = (value, message) => { assert.ok(value, message); checks++; };
-const runtime = globalThis[key] = { slots: [], refs: [], index: 0, refIndex: 0, role: 'Manager', calls: [], mutation: null, fail: false, refreshFail: false };
+const runtime = globalThis[key] = { slots: [], refs: [], index: 0, refIndex: 0, role: 'Manager', activeWorkspaceId: 'w', locationSearch: '', calls: [], mutation: null, fail: false, refreshFail: false };
+runtime.createElement = createElement;
+runtime.jsx = jsx;
+runtime.jsxs = jsxs;
+runtime.jsxDEV = jsxDEV;
+runtime.Fragment = Fragment;
 const query = runtime.query = {
   data: plan, workspaceId: 'w', base: '/pmo/workspaces/w', loading: false, error: '',
   reload: async () => { runtime.calls.push(['refresh']); return runtime.refreshFail ? { success: false, error: 'Offline refresh' } : { success: true }; }
@@ -23,8 +31,11 @@ runtime.send = async (method, path, body) => {
 runtime.dispatch = async action => { runtime.calls.push(['dispatch', action]); return { success: true }; };
 
 const server = await createServer({
+  configFile: false,
   cacheDir: 'node_modules/.vite-tests/planning',
   server: { middlewareMode: true },
+  ssr: { external: ['react', 'react-dom'] },
+  esbuild: { jsx: 'automatic' },
   optimizeDeps: { noDiscovery: true, entries: [], include: [] },
   plugins: [{
     name: 'planning-control-fixtures',
@@ -41,6 +52,9 @@ const server = await createServer({
         '../context/AppContext': '\0planning-context',
         '../services/api': '\0planning-api',
         '../components/pmo/PmoUI': '\0planning-query',
+        'lucide-react': '\0planning-icons',
+        'react/jsx-dev-runtime': '\0planning-jsx-runtime',
+        'react/jsx-runtime': '\0planning-jsx-runtime',
         'planning-test-router': '\0planning-router'
       })[source];
     },
@@ -52,10 +66,12 @@ const server = await createServer({
         'export const useState = initial => { const r=' + r + ',i=r.index++; if (!(i in r.slots)) r.slots[i]=initial; return [r.slots[i],value => r.slots[i]=typeof value==="function" ? value(r.slots[i]) : value]; };',
         'export const useRef = value => { const r=' + r + ',i=r.refIndex++; return r.refs[i] ||= {current:value}; };'
       ].join('\n');
-      if (id === '\0planning-context') return 'export const useApp=()=>({state:{currentUser:{role:' + r + '.role}},dispatch:' + r + '.dispatch});';
+      if (id === '\0planning-context') return 'export const useApp=()=>({state:{currentUser:{role:' + r + '.role},activeWorkspaceId:' + r + '.activeWorkspaceId,workspaces:[{id:"w"},{id:"other"}]},dispatch:' + r + '.dispatch});';
       if (id === '\0planning-api') return 'export const api={post:(...args)=>' + r + '.send("post",...args),put:(...args)=>' + r + '.send("put",...args)};';
-      if (id === '\0planning-query') return 'import {createElement} from "react"; export const useWorkspaceData=()=>' + r + '.query; export const WorkspaceRequired=()=>createElement("p",null,"Choose workspace"); export const PmoError=({error})=>error?createElement("p",{role:"alert"},error):null;';
-      if (id === '\0planning-router') return 'import {createElement} from "react"; export const Link=({to,children})=>createElement("a",{href:to},children);';
+      if (id === '\0planning-icons') return 'export const AlertTriangle=()=>null,ArrowRight=()=>null,CalendarClock=()=>null,CalendarDays=()=>null,ChevronRight=()=>null,Clock3=()=>null,Gauge=()=>null,Layers3=()=>null,RefreshCw=()=>null,Search=()=>null,ShieldCheck=()=>null,UsersRound=()=>null,X=()=>null;';
+      if (id === '\0planning-jsx-runtime') return 'export const Fragment=' + r + '.Fragment; export const jsxDEV=(...args)=>' + r + '.jsxDEV(...args); export const jsx=(...args)=>' + r + '.jsx(...args); export const jsxs=(...args)=>' + r + '.jsxs(...args);';
+      if (id === '\0planning-query') return 'export const useWorkspaceData=()=>' + r + '.query; export const WorkspaceRequired=()=>' + r + '.createElement("p",null,"Choose workspace"); export const PmoError=({error})=>error?' + r + '.createElement("p",{role:"alert"},error):null;';
+      if (id === '\0planning-router') return 'export const Link=({to,children})=>' + r + '.createElement("a",{href:to},children); export const useLocation=()=>({pathname:"/planning",search:' + r + '.locationSearch}); export const useNavigate=()=>(value,options)=>' + r + '.calls.push(["navigate",value,options]);';
     }
   }]
 });
@@ -184,6 +200,23 @@ try {
   const readOnly = render(['capacity']);
   check(!button(readOnly, 'Edit capacity') && !form(readOnly), 'Leadership view has no capacity mutation controls');
   runtime.role = 'Manager';
+  runtime.locationSearch = '?workspaceId=other&tab=tasks';
+  const linked = render();
+  check(renderToString(linked).includes('Loading project workspace'), 'Linked workspace does not show the old plan');
+  runtime.effects[0]();
+  check(runtime.calls.some(call => call[0] === 'dispatch' && call[1].type === 'SET_ACTIVE_WORKSPACE' && call[1].payload.id === 'other'), 'Planning link selects its project workspace');
+  runtime.activeWorkspaceId = 'other';
+  query.workspaceId = 'other';
+  render();
+  runtime.effects[0]();
+  check(runtime.calls.some(call => call[0] === 'navigate' && call[1].pathname === '/planning' && call[1].search === '?tab=tasks' && call[2]?.replace === true), 'Planning consumes the workspace link without losing other parameters or history');
+  runtime.locationSearch = '?tab=tasks';
+  runtime.activeWorkspaceId = 'w';
+  query.workspaceId = 'w';
+  render();
+  runtime.effects[0]();
+  check(!runtime.calls.some(call => call[0] === 'dispatch' && call[1].type === 'SET_ACTIVE_WORKSPACE'), 'Manual workspace selection is not undone after the link is consumed');
+  runtime.locationSearch = '';
   query.workspaceId = null;
   check(renderToString(render()).includes('Choose workspace'), 'No-workspace state is shown');
   console.log('PASS: ' + checks + ' planning UI and save-control assertions.');

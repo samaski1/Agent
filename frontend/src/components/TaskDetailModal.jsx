@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { X, Calendar, CalendarClock, Clock, AlertTriangle, HeartPulse, UserPlus, Play, Pause, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { recommendBestResource, getSelfHealingActions, predictETA } from '../utils/learningEngine';
-import { api } from '../services/api';
+import { api, tabFetch } from '../services/api';
 import { todayInTimezone } from '../utils/workspaceDate';
 import { plannedDateLabel, plannedTimeLabel } from '../utils/taskPlanDisplay';
 import { taskDelayAction, taskDelayActionLabel, taskDueDate } from '../utils/taskDelay';
@@ -161,7 +161,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
               const apiBase = import.meta.env.VITE_API_URL || '/api';
               const controller = new AbortController();
               const tid = setTimeout(() => controller.abort(), 2000);
-              const r = await fetch(`${apiBase}/predict-eta`, {
+              const r = await tabFetch(`${apiBase}/predict-eta`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

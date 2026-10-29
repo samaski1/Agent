@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useReducer, useEffect, useState, useCallback } from 'react';
 import FullPageLoader from '../components/FullPageLoader';
-import { api } from '../services/api';
+import { api, getTabId } from '../services/api';
+import { openVisibleEventStream } from '../services/liveEvents';
 import { routeExtraEndpoint, routeExtraKeys } from './routeData';
 import { canReadChangeRequests, liveRefreshPlan } from './liveRefresh';
 
@@ -1355,17 +1356,10 @@ export function AppProvider({ children }) {
       notificationTimer = setTimeout(() => { void refreshNotifications(); }, 120);
     };
     const apiBase = import.meta.env.VITE_API_URL || '/api';
-    const events = typeof EventSource === 'function'
-      ? new EventSource(`${apiBase}/data/events`, { withCredentials: true })
-      : null;
-    if (events) {
-      let openedBefore = false;
-      events.addEventListener('notification', scheduleNotifications);
-      events.onopen = () => {
-        if (openedBefore) { refresh(); scheduleNotifications(); }
-        openedBefore = true;
-      };
-      events.onmessage = event => {
+    const events = openVisibleEventStream(`${apiBase}/data/events?tabId=${encodeURIComponent(getTabId() || '')}`, {
+      onNotification: scheduleNotifications,
+      onReconnect: () => { refresh(); scheduleNotifications(); },
+      onMessage: event => {
         let workspaceId = null;
         let resource = '*';
         try {
@@ -1376,8 +1370,8 @@ export function AppProvider({ children }) {
         const isPortfolioPage = window.location.pathname.startsWith('/workspaces') || window.location.pathname.startsWith('/dashboard/pmo');
         if (workspaceId && workspaceId !== state.activeWorkspaceId && !isPortfolioPage) return;
         refresh(resource);
-      };
-    }
+      }
+    });
     document.addEventListener('visibilitychange', refreshOnReturn);
     const refreshAfterLoad = () => refresh();
     window.addEventListener('pmo-refresh-after-load', refreshAfterLoad);
@@ -2113,7 +2107,7 @@ export function selectDailyPlanItems(state) {
   return safeDailyPlanItems.filter(item => item.userId === currentUser.id && (!activeWorkspaceId || item.workspaceId === activeWorkspaceId));
 }
 
-export function selectActivityRequests(state) {
+function selectActivityRequests(state) {
   if (!state) return [];
   const requests = Array.isArray(state.activityRequests) ? state.activityRequests : [];
   if (!state.activeWorkspaceId) return requests;
@@ -2255,7 +2249,7 @@ export function selectKnowledgeBase(state) {
   return safeKB.filter(kb => kb.workspace_id === activeWorkspaceId);
 }
 
-export function selectWorkspaceRecords(state, key) {
+function selectWorkspaceRecords(state, key) {
   if (!state) return [];
   const records = Array.isArray(state[key]) ? state[key] : [];
   if (!state.activeWorkspaceId) return records;

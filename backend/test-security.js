@@ -231,6 +231,11 @@ async function main() {
     check(Object.hasOwn((await request('/api/workspaces/' + workspace.id + '/reports', 'GET', undefined, 'manager')).data, 'totalBudget'), 'Authorized manager retains financial report access');
     check(Number((await m.Project.findByPk('delivery')).spent || 0) === 0, 'Budget updates preserve historical manual spend');
     check((await request('/api/budget/delivery', 'PUT', { total: 300 }, 'peer')).status === 403, 'A peer manager cannot change another managers budget');
+    check((await request('/api/projects/delivery', 'PUT', { budget: 300 }, 'peer')).status === 403, 'A peer manager cannot change another managers budget through project editing');
+    check((await request('/api/projects/delivery', 'PUT', { managerId: 'peer' }, 'peer')).status === 403, 'A peer manager cannot assign another managers project to themselves');
+    const peerOperationalUpdate = await request('/api/projects/delivery', 'PUT', { description: 'Peer delivery update' }, 'peer');
+    check(peerOperationalUpdate.status === 200 && !Object.hasOwn(peerOperationalUpdate.data, 'budget') && !Object.hasOwn(peerOperationalUpdate.data, 'spent'), 'Peer managers can update delivery fields without seeing project finances');
+    check((await m.Project.findByPk('delivery')).managerId === 'manager', 'Rejected peer reassignment preserves the project manager');
     check((await request('/api/budget/delivery', 'PUT', { monthlyBurn: -1 })).status === 400, 'Negative monthly burn is rejected');
     check((await request('/api/budget/delivery', 'PUT', { spent: 300 }, 'pmo')).status === 403, 'PMO cannot change financial records');
     check([400, 403].includes((await request('/api/budget/delivery', 'PUT', { projectId: 'private' }, 'manager')).status), 'Budget updates cannot replace project identity');

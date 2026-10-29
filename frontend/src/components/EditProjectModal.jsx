@@ -6,7 +6,7 @@ import TwoStepDeleteDialog from './TwoStepDeleteDialog';
 export default function EditProjectModal({ isOpen, onClose, onDeleted, project }) {
   const { state, dispatch } = useApp();
   const canEdit = ['pmo', 'manager'].includes(String(state.currentUser?.role || '').toLowerCase());
-  const canEditFinancials = String(state.currentUser?.role || '').toLowerCase() === 'manager';
+  const canEditFinancials = String(state.currentUser?.role || '').toLowerCase() === 'manager' && project?.managerId === state.currentUser?.id;
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);

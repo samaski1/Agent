@@ -41,7 +41,11 @@ export default function PMOActionInbox() {
   const [delayNote, setDelayNote] = useState('');
   const [delayStatus, setDelayStatus] = useState('Acknowledged');
   const [showClosedDelays, setShowClosedDelays] = useState(false);
+  const isUser = state.currentUser?.role === 'user';
   const canManage = ['pmo', 'manager'].includes(state.currentUser?.role);
+  const delayReportsEndpoint = query.workspaceId && (isUser
+    ? '/task-delay-reports/mine?workspaceId=' + encodeURIComponent(query.workspaceId)
+    : '/task-delay-reports/workspaces/' + encodeURIComponent(query.workspaceId));
   useEffect(() => {
     setStatus('Active'); setSeverity('All'); setSearch(''); setProjectFilter('All');
     setOwnerFilter('All'); setSourceFilter('All'); setFollowUpFilter('All');
@@ -58,21 +62,21 @@ export default function PMOActionInbox() {
     return () => clearTimeout(timer);
   }, [linkedReportId, delayReports]);
   const refreshDelays = async () => {
-    if (query.workspaceId) setDelayReports(await api.get('/task-delay-reports/workspaces/' + encodeURIComponent(query.workspaceId)));
+    if (delayReportsEndpoint) setDelayReports(await api.get(delayReportsEndpoint));
   };
   useEffect(() => {
     let active = true;
     let timer;
-    setPolicy(null); setSelected(null); setEvents([]); setError('');
+    setPolicy(null); setSelected(null); setEvents([]); setDelayReports([]); setError('');
     if (query.workspaceId) api.get(query.base + '/policy').then(data => { if (active) setPolicy(data); }).catch(err => { if (active) setError(err.message); });
-    if (query.workspaceId) {
-      const load = () => api.get('/task-delay-reports/workspaces/' + encodeURIComponent(query.workspaceId))
+    if (delayReportsEndpoint) {
+      const load = () => api.get(delayReportsEndpoint)
         .then(data => { if (active) setDelayReports(data); }).catch(err => { if (active) setError(err.message); });
       void load();
       timer = setInterval(load, 30000);
-    } else setDelayReports([]);
+    }
     return () => { active = false; clearInterval(timer); };
-  }, [query.base, query.workspaceId]);
+  }, [query.base, query.workspaceId, delayReportsEndpoint]);
   const perform = async fn => {
     setBusy(true); setError('');
     try { await fn(); await query.reload(); await refreshDelays(); await dispatch({ type: 'REFRESH_PMO_DATA' }); }
@@ -116,11 +120,11 @@ export default function PMOActionInbox() {
     <div className="pmo-heading"><div><h1>PMO Action Inbox</h1><p>Owners, evidence and follow-ups for {state.activeWorkspace?.name || 'this workspace'}.</p></div><div className="pmo-toolbar"><button className="btn" disabled={busy || query.loading} onClick={query.reload}>Refresh</button>{canManage && <button className="btn btn-primary" disabled={busy} onClick={() => perform(() => api.post(query.base + '/scan', {}))}>Check workspace now</button>}</div></div>
     <PmoError error={error || query.error} /><PmoLoading loading={query.loading} />
     <section className="pmo-card" style={{ marginBottom: 18 }}>
-      <div className="pmo-heading"><div><h2>Reported task delays</h2><p className="pmo-muted">Owners' explanations and proposed completion dates.</p></div>
-        <label style={{ fontSize: 12 }}><input type="checkbox" checked={showClosedDelays} onChange={event => setShowClosedDelays(event.target.checked)} /> Show reviewed</label></div>
+      <div className="pmo-heading"><div><h2>{isUser ? 'My reported task delays' : 'Reported task delays'}</h2><p className="pmo-muted">Owners' explanations and proposed completion dates.</p></div>
+        {!isUser && <label style={{ fontSize: 12 }}><input type="checkbox" checked={showClosedDelays} onChange={event => setShowClosedDelays(event.target.checked)} /> Show reviewed</label>}</div>
       {!shownDelays.length && <p className="pmo-muted">No task delay reports in this view.</p>}
       <div className="pmo-list">{shownDelays.map(report => <article key={report.id} id={'delay-' + report.id} className="pmo-card">
-        <div className="pmo-heading"><h3>{report.taskTitle}</h3><Badge>{report.status}</Badge></div>
+        <div className="pmo-heading"><h3>{report.taskTitle || state.tasks.find(task => task.id === report.taskId)?.title || 'Task'}</h3><Badge>{report.status}</Badge></div>
         <p><strong>Reason:</strong> {report.reasonCode} · <strong>Owner:</strong> {state.users.find(user => user.id === report.reporterId)?.name || report.reporterId}</p>
         <p>{report.description}</p>
         <p className="pmo-muted">Original due {report.originalDueDate} · Proposed {report.proposedDate || 'Not known yet'} · Reported <DateTime value={report.createdAt} /></p>
@@ -129,7 +133,7 @@ export default function PMOActionInbox() {
           <ol>{report.discussion.map((entry, index) => <li key={index}><DateTime value={entry.at} /> · {state.users.find(user => user.id === entry.authorId)?.name || entry.authorId}: {entry.note}</li>)}</ol>
         </details>}
         <div className="pmo-toolbar"><Link to={'/tasks?taskId=' + encodeURIComponent(report.taskId)}>Open task</Link>
-          {report.changeRequestId && <Link to="/governance">Review in Change Control</Link>}
+          {report.changeRequestId && !isUser && <Link to="/governance">Review in Change Control</Link>}
           {canManage && ['Open', 'Acknowledged', 'More Info Requested'].includes(report.status) && <button type="button" className="btn" onClick={() => { setSelectedDelay(report.id); setDelayNote(''); setDelayStatus('Acknowledged'); }}>Review report</button>}</div>
         {selectedDelay === report.id && <form onSubmit={event => { event.preventDefault(); void perform(async () => { await api.post('/task-delay-reports/' + report.id + '/decision', { status: delayStatus, note: delayNote }); setSelectedDelay(null); }); }}>
           <label>Decision <select value={delayStatus} onChange={event => setDelayStatus(event.target.value)}>
@@ -155,7 +159,7 @@ export default function PMOActionInbox() {
           <label>Source<select value={sourceFilter} onChange={event => setSourceFilter(event.target.value)}><option value="All">All sources</option>{sourceOptions.map(value => <option key={value} value={value}>{sourceLabels[value] || value}</option>)}</select></label>
           <label>Follow-up<select value={followUpFilter} onChange={event => setFollowUpFilter(event.target.value)}>{['All', 'Due now', 'Next 24 hours', 'Later', 'Unscheduled'].map(value => <option key={value} value={value}>{value === 'All' ? 'Any time' : value}</option>)}</select></label>
         </div></details>
-        <div className="pmo-action-filter-result"><span>{visible.length} of {actions.length} actions</span>{hasFilters && <button type="button" onClick={clearFilters}>Clear filters</button>}<Link to="/planning">Schedule &amp; capacity <ArrowUpRight size={14} aria-hidden="true" /></Link></div>
+        <div className="pmo-action-filter-result"><span>{visible.length} of {actions.length} actions</span>{hasFilters && <button type="button" onClick={clearFilters}>Clear filters</button>}{!isUser && <Link to="/planning">Schedule &amp; capacity <ArrowUpRight size={14} aria-hidden="true" /></Link>}</div>
       </div>
     </section>
     {visible.length === 0 && !query.loading && <div className="pmo-empty">{actions.length ? 'No actions match these filters.' : 'No actions in this status. New exceptions appear after the next workspace check.'}{hasFilters && <button className="btn" type="button" onClick={clearFilters}>Clear filters</button>}</div>}
@@ -171,7 +175,7 @@ export default function PMOActionInbox() {
             <span><Bell size={14} aria-hidden="true" /> {action.reminderCount} {action.reminderCount === 1 ? 'reminder' : 'reminders'}</span>
           </div>
         </div>
-        <div className="pmo-action-footer"><button type="button" className="btn pmo-action-evidence-button" aria-expanded={selected?.id === action.id} onClick={() => selected?.id === action.id ? setSelected(null) : void inspect(action)}><ClipboardList size={15} aria-hidden="true" /> Evidence &amp; history</button><Link className="pmo-action-source-link" to={action.sourceType === 'change' ? '/governance' : action.sourceType === 'risk' || action.sourceType === 'issue' || action.sourceType === 'assumption' ? '/raid' : '/projects/' + action.projectId}>View source <ArrowUpRight size={15} aria-hidden="true" /></Link></div>
+        <div className="pmo-action-footer"><button type="button" className="btn pmo-action-evidence-button" aria-expanded={selected?.id === action.id} onClick={() => selected?.id === action.id ? setSelected(null) : void inspect(action)}><ClipboardList size={15} aria-hidden="true" /> Evidence &amp; history</button><Link className="pmo-action-source-link" to={isUser ? '/projects/' + action.projectId : action.sourceType === 'change' ? '/governance' : action.sourceType === 'risk' || action.sourceType === 'issue' || action.sourceType === 'assumption' ? '/raid' : '/projects/' + action.projectId}>{isUser ? 'Open project' : 'View source'} <ArrowUpRight size={15} aria-hidden="true" /></Link></div>
         {selected?.id === action.id && <div className="pmo-action-details"><h4>Evidence and response history</h4><dl className="pmo-evidence">{Object.entries(action.evidence || {}).map(([key, value]) => <React.Fragment key={key}><dt>{key}</dt><dd>{value == null ? 'Not recorded' : typeof value === 'object' ? JSON.stringify(value) : String(value)}</dd></React.Fragment>)}</dl><ol className="pmo-events">{events.map(event => <li key={event.id}><DateTime value={event.occurredAt} /> · <strong>{event.type}</strong> · {event.note}</li>)}</ol>{action.status !== 'Resolved' && state.currentUser?.role !== 'leadership' && <><label>Response or reason for postponing<textarea value={note} onChange={e => setNote(e.target.value)} placeholder="What will you do, and by when?" maxLength={4000} /></label><div className="pmo-toolbar"><button className="btn btn-primary" disabled={busy || !note.trim()} onClick={() => respond('respond')}>Save response</button><button className="btn" disabled={busy || !note.trim()} onClick={() => respond('snooze')}>Postpone 24 hours</button></div></>}</div>}
       </article>)}</div>
     </section>}

@@ -42,6 +42,8 @@ async function main() {
   const terms = await billing.saveTerms(people.manager, project.id, termsInput);
   assert.equal(terms.status, 'APPROVED', 'Manager can activate rates directly without an active Leadership reviewer');
   assert.equal(terms.version, 1);
+  assert.equal(terms.levels[0].costRatePaise, 80000, 'internal cost is the client rate after discount, ignoring a supplied manual cost');
+  assert.equal(terms.levels[1].costRatePaise, 200000);
   assert.equal(terms.decidedById, people.manager.id);
   await people.leader.update({ status: 'active' });
   assert.equal(await Notification.count({ where: { type: 'billing', category: 'action', entityType: 'billing_terms' } }), 0,
@@ -52,7 +54,7 @@ async function main() {
   assert.equal(charge.wbsCode, 'ENG-001');
   assert.equal(Number(charge.billRatePaise), 80000);
   assert.equal(Number(charge.billAmountPaise), 200000);
-  assert.equal(Number(charge.costAmountPaise), 112500);
+  assert.equal(Number(charge.costAmountPaise), 200000);
   const app = express();
   app.use(express.json());
   app.use('/api/time-entries', require('./routes/time-entries'));
@@ -98,7 +100,7 @@ async function main() {
     amountPaise: 12050, spendDate: '2026-10-20', merchantName: 'Rail', isBillableToClient: true, status: 'APPROVED', finalApproverId: people.manager.id });
   const totals = (await billing.summary(people.manager, project.id)).totals;
   assert.equal((await billing.summary(people.manager, project.id)).charges.find(item => item.timeEntryId === entry.id).entryDate, '2026-10-20');
-  assert.equal(totals.deliveryCostPaise, 112500 + 80000 + 12050);
+  assert.equal(totals.deliveryCostPaise, 200000 + 200000 + 12050);
   assert.equal(totals.unbilledExpensePaise, 12050);
   const draft = await billing.createDraft(people.manager, project.id, { month: '2026-10' });
   assert.equal(draft.periodMonth, '2026-10');
@@ -130,6 +132,7 @@ async function main() {
 
   const second = await billing.saveTerms(people.manager, project.id, { ...termsInput, levels: [{ ...termsInput.levels[0], listRatePaise: 120000 }, termsInput.levels[1]] });
   assert.equal(second.status, 'APPROVED');
+  assert.equal(second.levels[0].costRatePaise, 96000, 'changing the client rate recalculates the new internal cost');
   const updateNotice = await Notification.findOne({ where: { recipientId: people.leader.id, title: 'Project rate card updated', entityId: second.id } });
   assert.ok(updateNotice?.navigateTo.startsWith(`/budget?projectId=${project.id}&billingTab=rates&workspaceId=`));
   assert.equal(updateNotice?.category, 'update');
@@ -137,6 +140,7 @@ async function main() {
   const managerNotice = await Notification.findOne({ where: { recipientId: people.manager.id, title: 'Project rate card updated' } });
   assert.ok(managerNotice, 'Manager sees a Leadership rate-card update');
   assert.equal(Number((await BillingTimeCharge.findByPk(entry.id)).billRatePaise), 80000, 'historical rate is unchanged');
+  assert.equal(Number((await BillingTimeCharge.findByPk(entry.id)).costRatePaise), 80000, 'approved cost retains its original rate snapshot');
   assert.equal((await BillingTerms.findByPk(terms.id)).status, 'SUPERSEDED');
 
   await rejects(billing.saveTerms(people.manager, project.id, { ...termsInput, contractType: 'FIXED_FEE', contractValuePaise: 400000 }), 409);
@@ -161,16 +165,16 @@ async function main() {
   const extra = await billing.postExpenditure(people.manager, financeProject.id, { spendDate: '2026-10-21', category: 'Tools', description: 'Tool charge', amountPaise: 5000, reference: 'FIN-TOOL-1' });
   await rejects(billing.postExpenditure(people.manager, financeProject.id, { spendDate: '2026-10-21', category: 'Tools', description: 'Duplicate', amountPaise: 5000, reference: 'FIN-TOOL-1' }), 409);
   let financial = (await billing.expenditure(people.manager, financeProject.id, '2026-10')).projects[0];
-  assert.equal(financial.actualPaise, 60000, 'labor, approved claim and extra counted once');
+  assert.equal(financial.actualPaise, 95000, 'labor, approved claim and extra counted once');
   assert.equal(financial.legacySpentPaise, 99900, 'manual spend is reference only');
-  assert.equal(financial.remainingPaise, 40000);
+  assert.equal(financial.remainingPaise, 5000);
   await billing.reverseExpenditure(people.leader, financeProject.id, extra.id, 'Incorrect posting');
-  assert.equal((await billing.expenditure(people.manager, financeProject.id)).projects[0].actualPaise, 55000);
+  assert.equal((await billing.expenditure(people.manager, financeProject.id)).projects[0].actualPaise, 90000);
   await rejects(billing.reverseExpenditure(people.manager, financeProject.id, extra.id, 'Again'), 409);
   await billing.postExpenditure(people.manager, financeProject.id, { spendDate: '2026-11-01', category: 'Tools', description: 'November tool', amountPaise: 7000 });
   financial = (await billing.expenditure(people.manager, financeProject.id, '2026-10')).projects[0];
-  assert.equal(financial.actualPaise, 55000, 'later spend does not enter October cumulative actual');
-  assert.equal((await billing.expenditure(people.manager, financeProject.id)).projects[0].actualPaise, 62000);
+  assert.equal(financial.actualPaise, 90000, 'later spend does not enter October cumulative actual');
+  assert.equal((await billing.expenditure(people.manager, financeProject.id)).projects[0].actualPaise, 97000);
   await rejects(billing.portfolio(people.pmo, workspace.id, '2026-10'), 403);
   await rejects(billing.portfolio(people.worker, workspace.id, '2026-10'), 403);
   assert.equal((await billing.portfolio(people.leader, workspace.id, '2026-10')).projects.length, 2);
@@ -178,7 +182,7 @@ async function main() {
   await rejects(billing.finalizeDocument(people.leader, financeProject.id, financeDraft.id, { invoiceReference: 'FIN-INV', externalInvoiceTotalPaise: 90000 }), 403);
   await billing.finalizeDocument(people.manager, financeProject.id, financeDraft.id, { invoiceReference: 'FIN-INV', externalInvoiceTotalPaise: 90000 });
   assert.equal((await billing.expenditure(people.manager, financeProject.id)).projects[0].invoicedPaise, 90000);
-  assert.equal((await billing.expenditure(people.manager, financeProject.id)).projects[0].actualPaise, 62000, 'invoice is not expenditure');
+  assert.equal((await billing.expenditure(people.manager, financeProject.id)).projects[0].actualPaise, 97000, 'invoice is not expenditure');
   await rejects(billing.finalizeDocument(people.manager, financeProject.id, financeDraft.id, { invoiceReference: 'FIN-INV-2', externalInvoiceTotalPaise: 90000 }), 409);
   const firstPayment = await billing.recordPayment(people.manager, financeProject.id, financeDraft.id, { paidDate: '2026-10-22', amountPaise: 30000, reference: 'FIN-PAY-1' });
   await rejects(billing.recordPayment(people.manager, financeProject.id, financeDraft.id, { paidDate: '2026-10-22', amountPaise: 70000, reference: 'FIN-PAY-2' }), 409);

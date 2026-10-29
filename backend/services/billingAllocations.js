@@ -4,6 +4,7 @@ const {
   BillingAllocation, BillingEvent, WorkspaceHoliday, LeaveRequest, OrgLeave, Notification
 } = require('../models/index');
 const { notifyWorkflow } = require('./workflowNotifications');
+const { BILLING_HOURS_PER_DAY, billingDayHours, discountedRatePaise } = require('./billingPolicy');
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const role = user => String(user?.role || '').toLowerCase();
@@ -55,7 +56,7 @@ async function personCalendar(workspaceId, user, month, dates, tx = null, preloa
   const importedDates = new Set();
   for (const item of imported) for (let day = item.start_date < dates.from ? dates.from : item.start_date; day <= item.end_date && day <= dates.to; day = nextDay(day)) importedDates.add(day);
   const legacy = new Set(Array.isArray(user.unavailableDates) ? user.unavailableDates : []);
-  const daily = Math.max(0, Number(user.weeklyCapacityHours || 0)) / 5;
+  const daily = billingDayHours(user);
   const days = [];
   for (let day = dates.from; day <= dates.to; day = nextDay(day)) {
     const isWeekend = !weekday(day);
@@ -102,8 +103,8 @@ function describeAllocation(userId, allocation, days, bookings, terms) {
   const effectiveHours = confirmedDays ? total([...confirmedDays.values()]) : total(days.map(day => Math.min(Number(requested[day.date] || 0), Math.max(0, day.capacityHours - (bookedByOther.get(day.date) || 0)))));
   const plannedHours = total(Object.values(requested));
   const level = terms?.levels?.find(item => item.userIds.includes(userId));
-  const rate = allocation?.status === 'CONFIRMED' ? Number(allocation.netRatePaise) : level ? Math.round(Number(level.listRatePaise) * (10000 - Number(level.discountBps)) / 10000) : 0;
-  const costRate = allocation?.status === 'CONFIRMED' ? Number(allocation.costRatePaise) : Number(level?.costRatePaise || 0);
+  const rate = allocation?.status === 'CONFIRMED' ? Number(allocation.netRatePaise) : level ? discountedRatePaise(level) : 0;
+  const costRate = allocation?.status === 'CONFIRMED' ? Number(allocation.costRatePaise) : rate;
   return { conflicts, plannedHours, effectiveHours, netRatePaise: rate, costRatePaise: costRate,
     estimatedRevenuePaise: terms?.contractType === 'TIME_MATERIALS' ? Math.round(effectiveHours * rate) : null,
     estimatedCostPaise: Math.round(effectiveHours * costRate),
@@ -131,7 +132,7 @@ async function list(user, projectId, month) {
     BillingAllocation.findAll({ where: { userId: { [Op.in]: userIds }, month } })
   ]);
   const people = await Promise.all(users.map(async person => {
-    const { days, bookings: personBookings } = await personCalendar(project.workspace_id, person, month, dates, null,
+    const { days, bookings: personBookings, dailyHours } = await personCalendar(project.workspace_id, person, month, dates, null,
       [holidays, leave.filter(item => item.userId === person.id), imported.filter(item => item.user_id === person.id), bookings.filter(item => item.userId === person.id)]);
     const allocation = existing.find(item => item.userId === person.id);
     const level = terms?.levels?.find(item => item.userIds.includes(person.id));
@@ -143,16 +144,16 @@ async function list(user, projectId, month) {
     const metrics = describeAllocation(person.id, allocation, days, personBookings, terms);
     return { userId: person.id, name: person.name, active: active.has(person.id) && person.status === 'active',
       levelCode: level?.code || allocation?.levelCode || null, levelName: level?.name || null,
-      dailyCapacityHours: Number(person.weeklyCapacityHours || 0) / 5, days: displayDays,
+      dailyCapacityHours: dailyHours, days: displayDays,
       workingDays: days.filter(day => !day.weekend && !day.holiday).length,
-      confirmedLeaveHours: total(days.map(day => day.leaveFraction * Number(person.weeklyCapacityHours || 0) / 5)),
-      pendingLeaveHours: total(days.map(day => day.pendingFraction * Number(person.weeklyCapacityHours || 0) / 5)),
+      confirmedLeaveHours: total(days.map(day => day.leaveFraction * dailyHours)),
+      pendingLeaveHours: total(days.map(day => day.pendingFraction * dailyHours)),
       availableHours: total(displayDays.map(day => day.capacityHours)),
       otherBookedHours: total(displayDays.map(day => day.otherBookedHours)),
       freeHours: total(displayDays.map(day => day.freeHours)),
       allocation: plain(allocation), ...metrics };
   }));
-  return { month, project: { id: project.id, name: project.name, code: project.code }, terms: terms ? {
+  return { month, billingHoursPerDay: BILLING_HOURS_PER_DAY, project: { id: project.id, name: project.name, code: project.code }, terms: terms ? {
     id: terms.id, version: terms.version, wbsCode: terms.wbsCode, costCenterCode: terms.costCenterCode, contractType: terms.contractType
   } : null, closed: !!docs, people: people.sort((a, b) => a.name.localeCompare(b.name)) };
 }
@@ -174,7 +175,7 @@ async function listMine(user, workspaceId, month) {
     attributes: ['id', 'projectId', 'termsId', 'levelCode', 'wbsCode', 'dailyHours', 'confirmedAt'],
     order: [['projectId', 'ASC']]
   });
-  if (!allocations.length) return { month, projects: [] };
+  if (!allocations.length) return { month, billingHoursPerDay: BILLING_HOURS_PER_DAY, projects: [] };
   const [projects, terms, calendar] = await Promise.all([
     Project.findAll({ where: { id: { [Op.in]: allocations.map(item => item.projectId) }, workspace_id: workspaceId }, attributes: ['id', 'name', 'code'] }),
     BillingTerms.findAll({ where: { id: { [Op.in]: allocations.map(item => item.termsId) } }, attributes: ['id', 'levels'] }),
@@ -183,7 +184,7 @@ async function listMine(user, workspaceId, month) {
   const projectById = new Map(projects.map(item => [item.id, item]));
   const termsById = new Map(terms.map(item => [item.id, item]));
   const dailyHours = calendar.dailyHours;
-  return { month, projects: allocations.flatMap(allocation => {
+  return { month, billingHoursPerDay: BILLING_HOURS_PER_DAY, projects: allocations.flatMap(allocation => {
     const project = projectById.get(allocation.projectId);
     if (!project) return [];
     const level = termsById.get(allocation.termsId)?.levels?.find(item => item.code === allocation.levelCode);
@@ -279,8 +280,8 @@ async function save(user, projectId, month, userId, body) {
     }
     const fields = { workspaceId: project.workspace_id, projectId, userId, month, status: 'DRAFT', dailyHours, termsId: terms.id,
       levelCode: level.code, wbsCode: terms.wbsCode,
-      netRatePaise: Math.round(Number(level.listRatePaise) * (10000 - Number(level.discountBps)) / 10000),
-      costRatePaise: Number(level.costRatePaise), note: note || null, updatedById: user.id, confirmedById: null, confirmedAt: null };
+      netRatePaise: discountedRatePaise(level),
+      costRatePaise: discountedRatePaise(level), note: note || null, updatedById: user.id, confirmedById: null, confirmedAt: null };
     const allocation = existing ? await existing.update(fields, { transaction: tx }) : await BillingAllocation.create(fields, { transaction: tx });
     await BillingEvent.create({ projectId, entityType: 'allocation', entityId: allocation.id, action: 'SAVED', actorId: user.id,
       detail: { month, userId, plannedHours: total(Object.values(dailyHours)) } }, { transaction: tx });
@@ -296,10 +297,13 @@ async function confirm(user, projectId, month, userId) {
     const allocation = await BillingAllocation.findOne({ where: { projectId, userId, month }, transaction: tx, lock: tx.LOCK.UPDATE });
     if (!allocation || allocation.status !== 'DRAFT') fail(409, 'Save a draft allocation before confirming it.');
     if (!terms?.wbsCode || allocation.termsId !== terms.id) fail(409, 'The approved rate card changed. Save the allocation again before confirming.');
+    const level = terms.levels.find(item => item.userIds.includes(userId));
+    if (!level) fail(409, 'Assign this person to the approved rate card before confirming.');
     const { days, bookings } = await personCalendar(project.workspace_id, person, month, dates, tx);
     const metrics = describeAllocation(userId, allocation, days, bookings, terms);
     if (metrics.conflicts.length) fail(409, 'Capacity changed on ' + metrics.conflicts[0] + '. Rebalance and save the allocation.');
-    await allocation.update({ status: 'CONFIRMED', confirmedById: user.id, confirmedAt: new Date() }, { transaction: tx });
+    const rate = discountedRatePaise(level);
+    await allocation.update({ status: 'CONFIRMED', netRatePaise: rate, costRatePaise: rate, confirmedById: user.id, confirmedAt: new Date() }, { transaction: tx });
     await BillingEvent.create({ projectId, entityType: 'allocation', entityId: allocation.id, action: 'CONFIRMED', actorId: user.id,
       detail: { month, userId, plannedHours: metrics.plannedHours } }, { transaction: tx });
     if (userId !== user.id) await Notification.create({ id: 'notif_' + require('crypto').randomUUID(), type: 'billing',

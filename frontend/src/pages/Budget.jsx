@@ -17,9 +17,12 @@ const displayMoney = paise => {
 const defaultMonth = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' }).slice(0, 7);
 
 export default function Budget() {
-  const { state } = useApp();
+  const { state, dispatch } = useApp();
   const { projects, currentUser, activeWorkspaceId } = state;
   const [params, setParams] = useSearchParams();
+  const linkedWorkspaceId = params.get('workspaceId');
+  const linkedWorkspace = state.workspaces?.find(workspace => workspace.id === linkedWorkspaceId);
+  const switchingWorkspace = Boolean(linkedWorkspace && linkedWorkspace.id !== activeWorkspaceId);
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.get('month') || '') ? params.get('month') : defaultMonth();
   const projectId = params.get('projectId') || '';
   const [portfolio, setPortfolio] = useState({ scopeKey: '', status: 'idle', data: null, error: '' });
@@ -29,19 +32,30 @@ export default function Budget() {
   const currentAlertCheck = alertCheck.scope === alertScope ? alertCheck : { checking: false, message: '', error: '' };
   const scopeKey = `${activeWorkspaceId || ''}:${month}`;
   const currentPortfolio = portfolio.scopeKey === scopeKey ? portfolio : { status: 'loading', data: null, error: '' };
-  const { data: finance, error } = currentPortfolio;
+  const { data: finance, error } = switchingWorkspace ? { data: null, error: '' } : currentPortfolio;
   const loading = Boolean(activeWorkspaceId) && !finance && currentPortfolio.status === 'loading';
   const visibleProjects = useMemo(() => projects.filter(project => project.workspace_id === activeWorkspaceId &&
     (String(currentUser?.role || '').toLowerCase() !== 'manager' || project.managerId === currentUser.id)), [projects, activeWorkspaceId, currentUser]);
   useEffect(() => {
-    if (!activeWorkspaceId) return;
+    if (switchingWorkspace) dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: linkedWorkspace });
+  }, [switchingWorkspace, linkedWorkspace, dispatch]);
+  useEffect(() => {
+    if (!linkedWorkspace || linkedWorkspace.id !== activeWorkspaceId) return;
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      next.delete('workspaceId');
+      return next;
+    }, { replace: true });
+  }, [linkedWorkspace, activeWorkspaceId, setParams]);
+  useEffect(() => {
+    if (!activeWorkspaceId || switchingWorkspace) return;
     let alive = true;
     setPortfolio(previous => ({ scopeKey, status: 'loading', data: previous.scopeKey === scopeKey ? previous.data : null, error: '' }));
     api.get(`/billing/portfolio?workspaceId=${encodeURIComponent(activeWorkspaceId)}&month=${month}`)
       .then(result => { if (alive) setPortfolio({ scopeKey, status: 'ready', data: result, error: '' }); })
       .catch(err => { if (alive) setPortfolio(previous => ({ scopeKey, status: 'error', data: previous.scopeKey === scopeKey ? previous.data : null, error: err.message })); });
     return () => { alive = false; };
-  }, [activeWorkspaceId, month, revision, scopeKey]);
+  }, [activeWorkspaceId, month, revision, scopeKey, switchingWorkspace]);
   useEffect(() => {
     if (!activeWorkspaceId) return;
     const refresh = () => { if (document.visibilityState === 'visible') setRevision(value => value + 1); };

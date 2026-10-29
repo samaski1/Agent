@@ -4,6 +4,7 @@ import { Activity, ArrowUpRight, Clock3, GitBranch, LayoutDashboard, RefreshCw, 
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import { summarizePmoOperations } from '../utils/pmoOperationalAnalytics';
+import { withWorkspace } from '../utils/workspaceLinks';
 import './PMOOperationalAnalytics.css';
 
 const date = value => value ? new Date(`${String(value).slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '—';
@@ -73,7 +74,7 @@ function Metric({ icon: Icon, label, value, detail, tone, href }) {
 export default function PMOOperationalAnalytics() {
   const { state } = useApp();
   const [workspaceId, setWorkspaceId] = useState('all');
-  const [snapshot, setSnapshot] = useState(null);
+  const [snapshotResult, setSnapshot] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
@@ -81,24 +82,29 @@ export default function PMOOperationalAnalytics() {
   const [teamFilter, setTeamFilter] = useState('all');
   const lastWorkspace = useRef(workspaceId);
   const lastLoadAt = useRef(0);
+  const requestSequence = useRef(0);
+  const currentWorkspace = useRef(workspaceId);
+  currentWorkspace.current = workspaceId;
 
   useEffect(() => {
+    const sequence = requestSequence;
     let active = true;
     if (lastWorkspace.current !== workspaceId) { setSnapshot(null); setTeamSearch(''); setTeamFilter('all'); lastWorkspace.current = workspaceId; }
     setLoading(true);
     setError('');
     const load = async () => {
+      const request = ++requestSequence.current;
       try {
         const response = await api.get('/pmo/dashboard' + (workspaceId === 'all' ? '' : `?workspaceId=${encodeURIComponent(workspaceId)}`));
-        if (active) {
+        if (active && request === requestSequence.current && currentWorkspace.current === workspaceId) {
           lastLoadAt.current = Date.now();
-          setSnapshot(response);
+          setSnapshot({ workspaceId, data: response });
           setError('');
         }
       } catch (err) {
-        if (active) setError(err.message || 'Could not load PMO analytics.');
+        if (active && request === requestSequence.current && currentWorkspace.current === workspaceId) setError(err.message || 'Could not load PMO analytics.');
       } finally {
-        if (active) setLoading(false);
+        if (active && request === requestSequence.current && currentWorkspace.current === workspaceId) setLoading(false);
       }
     };
     void load();
@@ -115,11 +121,13 @@ export default function PMOOperationalAnalytics() {
       if (document.visibilityState === 'visible' && !document.documentElement.classList.contains('pmo-scrolling')) void load();
     }, 90000);
     window.addEventListener('pmo-data-revision', onRevision);
-    return () => { active = false; clearInterval(timer); clearTimeout(revisionTimer); window.removeEventListener('pmo-data-revision', onRevision); };
+    return () => { active = false; ++sequence.current; clearInterval(timer); clearTimeout(revisionTimer); window.removeEventListener('pmo-data-revision', onRevision); };
   }, [workspaceId, refreshKey]);
 
+  const snapshot = snapshotResult?.workspaceId === workspaceId ? snapshotResult.data : null;
   const data = useMemo(() => snapshot ? summarizePmoOperations(snapshot) : null, [snapshot]);
   const workspaces = (state.workspaces || []).filter(item => item.status === 'active');
+  const workspaceForProject = id => snapshot?.projectsStatus?.find(project => project.id === id)?.workspaceId;
   const attentionCount = data ? data.delivery.atRisk + data.delivery.delayed : 0;
   const overdueCount = data?.overdueAge.reduce((total, item) => total + item.count, 0) || 0;
   const peakAge = Math.max(1, ...(data?.overdueAge || []).map(item => item.count));
@@ -135,7 +143,7 @@ export default function PMOOperationalAnalytics() {
       <div><p className="pmo-analytics-eyebrow">PMO / ANALYTICS</p><h1>Portfolio pulse</h1><p className="pmo-analytics-hero-copy">A clear view of delivery pace, capacity pressure, and work holding your projects back.</p></div>
       <div className="pmo-analytics-hero-actions"><Link to="/dashboard/pmo"><LayoutDashboard size={16} /> Dashboard</Link><button type="button" onClick={() => setRefreshKey(key => key + 1)} disabled={loading}><RefreshCw size={16} className={loading ? 'loading' : ''} /> Refresh</button></div>
     </header>
-    <div className="pmo-analytics-toolbar"><label htmlFor="pmo-analytics-workspace">Workspace<select id="pmo-analytics-workspace" value={workspaceId} onChange={event => setWorkspaceId(event.target.value)}><option value="all">All active workspaces</option>{workspaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><span>{snapshot?.meta?.asOf ? `Updated ${new Date(snapshot.meta.asOf).toLocaleString('en-IN', { timeZone: snapshot.meta.timezone || 'Asia/Kolkata' })} · ${snapshot.meta.timezone || 'Asia/Kolkata'}` : 'Waiting for data'}</span></div>
+    <div className="pmo-analytics-toolbar"><label htmlFor="pmo-analytics-workspace">Workspace<select id="pmo-analytics-workspace" value={workspaceId} onChange={event => { setWorkspaceId(event.target.value); setLoading(true); setError(''); }}><option value="all">All active workspaces</option>{workspaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><span>{snapshot?.meta?.asOf ? `Updated ${new Date(snapshot.meta.asOf).toLocaleString('en-IN', { timeZone: snapshot.meta.timezone || 'Asia/Kolkata' })} · ${snapshot.meta.timezone || 'Asia/Kolkata'}` : 'Waiting for data'}</span></div>
     {data && <nav className="pmo-analytics-jump" aria-label="Analytics sections"><span>EXPLORE</span><a href="#pmo-analytics-delivery">Delivery</a><a href="#pmo-analytics-capacity">Capacity</a><a href="#pmo-analytics-bottlenecks">Bottlenecks</a><a href="#pmo-analytics-response">Response</a><a href="#pmo-analytics-team">Team</a></nav>}
     {error && <div className="pmo-analytics-error" role="alert">{error}{snapshot ? ' Showing the last successful snapshot.' : ''} <button onClick={() => setRefreshKey(key => key + 1)}>Try again</button></div>}
     {loading && !snapshot && <div className="pmo-analytics-state" role="status">Loading delivery analytics…</div>}
@@ -158,10 +166,10 @@ export default function PMOOperationalAnalytics() {
       <div id="pmo-analytics-bottlenecks" className="pmo-analytics-grid pmo-analytics-focus-grid">
         <section className="pmo-analytics-card"><div className="pmo-analytics-card-head"><div><span className="pmo-analytics-section-index">04 / DEPENDENCIES</span><h2>What is holding work back</h2><p>Root tasks with the greatest downstream impact</p></div><span className="pmo-analytics-head-chip">{data.bottlenecks.circularTaskCount} in circular links</span></div>
           <div className="pmo-analytics-impact-strip"><div><strong>{data.bottlenecks.affectedTasks}</strong><span>downstream tasks</span></div><div><strong>{data.bottlenecks.affectedMilestones}</strong><span>linked milestones</span></div></div>
-          {data.bottlenecks.roots.length ? <div className="pmo-analytics-item-list">{data.bottlenecks.roots.map((item, index) => <Link to={`/tasks?taskId=${encodeURIComponent(item.taskId)}`} key={item.taskId}><span className="pmo-analytics-rank">{String(index + 1).padStart(2, '0')}</span><span className="pmo-analytics-item-main"><strong>{item.title}</strong><small>{item.projectName}{item.assigneeName ? ` · ${item.assigneeName}` : ''}{item.milestoneImpact?.length ? ` · ${item.milestoneImpact.length} milestone${item.milestoneImpact.length === 1 ? '' : 's'}` : ''}</small></span><span className="pmo-analytics-impact-value">{item.downstreamBlocked || 0}<small>blocked</small></span><ArrowUpRight size={15} /></Link>)}</div> : <p className="pmo-analytics-empty">No root bottlenecks recorded.</p>}
+          {data.bottlenecks.roots.length ? <div className="pmo-analytics-item-list">{data.bottlenecks.roots.map((item, index) => <Link to={withWorkspace(`/tasks?taskId=${encodeURIComponent(item.taskId)}`, workspaceForProject(item.projectId))} key={item.taskId}><span className="pmo-analytics-rank">{String(index + 1).padStart(2, '0')}</span><span className="pmo-analytics-item-main"><strong>{item.title}</strong><small>{item.projectName}{item.assigneeName ? ` · ${item.assigneeName}` : ''}{item.milestoneImpact?.length ? ` · ${item.milestoneImpact.length} milestone${item.milestoneImpact.length === 1 ? '' : 's'}` : ''}</small></span><span className="pmo-analytics-impact-value">{item.downstreamBlocked || 0}<small>blocked</small></span><ArrowUpRight size={15} /></Link>)}</div> : <p className="pmo-analytics-empty">No root bottlenecks recorded.</p>}
         </section>
         <section className="pmo-analytics-card"><div className="pmo-analytics-card-head"><div><span className="pmo-analytics-section-index">05 / PRIORITY</span><h2>Projects to watch</h2><p>Delayed and at-risk work, highest risk first</p></div><span className="pmo-analytics-head-chip">{attentionCount} projects</span></div>
-          {data.priorityProjects.length ? <div className="pmo-analytics-item-list">{data.priorityProjects.map(item => <Link to={`/projects/${item.id}`} key={item.id}><span className={'pmo-analytics-project-indicator ' + (item.deliveryStatus === 'DELAYED' ? 'late' : 'risk')} /><span className="pmo-analytics-item-main"><strong>{item.name}</strong><small>{item.managerName} · {item.activeBlockers} blockers</small></span><span className={'pmo-analytics-status ' + (item.deliveryStatus === 'DELAYED' ? 'late' : 'risk')}>{status(item.deliveryStatus)}</span><ArrowUpRight size={15} /></Link>)}</div> : <p className="pmo-analytics-empty">No at-risk or delayed projects.</p>}
+          {data.priorityProjects.length ? <div className="pmo-analytics-item-list">{data.priorityProjects.map(item => <Link to={withWorkspace(`/projects/${encodeURIComponent(item.id)}`, item.workspaceId)} key={item.id}><span className={'pmo-analytics-project-indicator ' + (item.deliveryStatus === 'DELAYED' ? 'late' : 'risk')} /><span className="pmo-analytics-item-main"><strong>{item.name}</strong><small>{item.managerName} · {item.activeBlockers} blockers</small></span><span className={'pmo-analytics-status ' + (item.deliveryStatus === 'DELAYED' ? 'late' : 'risk')}>{status(item.deliveryStatus)}</span><ArrowUpRight size={15} /></Link>)}</div> : <p className="pmo-analytics-empty">No at-risk or delayed projects.</p>}
         </section>
       </div>
 

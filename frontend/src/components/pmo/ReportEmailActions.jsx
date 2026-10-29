@@ -1,0 +1,66 @@
+import { useEffect, useState } from 'react';
+import { Download, Mail, X } from 'lucide-react';
+import { api, tabFetch } from '../../services/api';
+
+export default function ReportEmailActions({ base, report, canSend }) {
+  const [open, setOpen] = useState(false);
+  const [recipients, setRecipients] = useState([]);
+  const [selected, setSelected] = useState([]);
+  const [enabled, setEnabled] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    let active = true;
+    if (canSend) api.get('/outlook/status').then(value => { if (active) setEnabled(value.emailEnabled); }).catch(() => { if (active) setEnabled(false); });
+    return () => { active = false; };
+  }, [canSend]);
+  useEffect(() => { setOpen(false); setSelected([]); setMessage(''); }, [base, report?.id]);
+
+  const download = async () => {
+    if (!report?.id) return;
+    setBusy(true); setMessage('');
+    try {
+      const response = await tabFetch(`${import.meta.env.VITE_API_URL || '/api'}${base}/reports/${encodeURIComponent(report.id)}/pdf`);
+      if (!response.ok) throw new Error('PDF download failed.');
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = `PMO_Status_${report.periodStart}.pdf`; anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  };
+
+  const openDialog = async () => {
+    setMessage(''); setBusy(true);
+    try { setRecipients(await api.get(`${base}/report-recipients`)); setOpen(true); }
+    catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  };
+
+  const send = async () => {
+    setBusy(true); setMessage('');
+    try {
+      const result = await api.post(`${base}/reports/${encodeURIComponent(report.id)}/send`, { recipientIds: selected });
+      const queued = result.deliveries.filter(item => item.status === 'queued').length;
+      const already = result.deliveries.length - queued;
+      setMessage(`${queued} report email${queued === 1 ? '' : 's'} queued${already ? `; ${already} already sent or awaiting delivery review` : ''}. Check delivery status in the report history.`);
+      setOpen(false); setSelected([]);
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  };
+
+  return <>
+    <button type="button" className="reports-button reports-button-quiet" disabled={!report || busy} onClick={() => void download()}><Download size={15} />Download PDF</button>
+    {canSend && report?.status === 'Approved' && <button type="button" className="reports-button reports-button-primary" disabled={busy || enabled !== true} title={enabled === false ? 'Outlook is not configured by the app administrator.' : undefined} onClick={() => void openDialog()}><Mail size={15} />Send through Outlook</button>}
+    {message && <span role="status" className="reports-mail-message">{message}</span>}
+    {open && <div className="reports-mail-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
+      <section className="reports-mail-dialog" role="dialog" aria-modal="true" aria-label="Send approved report">
+        <div className="reports-mail-title"><div><strong>Send approved report</strong><p>Each recipient receives a PDF limited to the report details they may view.</p></div><button type="button" aria-label="Close" onClick={() => setOpen(false)}><X size={18} /></button></div>
+        <div className="reports-mail-recipients">
+          {recipients.length ? recipients.map(person => <label key={person.id}><input type="checkbox" checked={selected.includes(person.id)} onChange={event => setSelected(current => event.target.checked ? [...current, person.id] : current.filter(id => id !== person.id))} /><span><strong>{person.name}</strong><small>{person.email} · {person.role}</small></span></label>) : <p>No eligible members are available.</p>}
+        </div>
+        <div className="reports-mail-footer"><span>{selected.length} selected</span><button type="button" className="reports-button reports-button-primary" disabled={!selected.length || busy} onClick={() => void send()}>Queue email</button></div>
+      </section>
+    </div>}
+  </>;
+}

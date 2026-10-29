@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { filterFocusTasks, monthDays, shiftDateKey, shiftMonth, taskDeadline } from './src/components/daily/focusTaskDates.js';
+import { filterFocusTasks, isOverdueFocusTask, monthDays, shiftDateKey, shiftMonth, summarizeFocusTasksByDate, taskDeadline } from './src/components/daily/focusTaskDates.js';
 
 const today = '2026-10-15';
 const tasks = [
@@ -26,4 +26,20 @@ assert.equal(shiftDateKey('2026-12-31', 1), '2027-01-01');
 assert.equal(shiftMonth('2026-12', 1), '2027-01');
 assert.equal(monthDays('2026-10').filter(Boolean).length, 31);
 assert.equal(monthDays('2026-10')[0], null, 'calendar starts on Monday');
+const calendarTasks = [
+  { due_date: '2026-10-14', status: 'Completed' },
+  { due_date: '2026-10-14', status: 'In Progress' },
+  { due_date: '2026-10-14', status: 'To Do', approvalStatus: 'Rejected' },
+  { due_date: today, status: 'To Do' },
+  { due_date: '2026-10-16', status: 'To Do' },
+  { due_date: '2026-02-30', status: 'To Do' },
+];
+const calendar = summarizeFocusTasksByDate(calendarTasks, today);
+assert.deepEqual(calendar['2026-10-14'], { completed: 1, overdue: 1, other: 1 }, 'mixed dates keep each status separate');
+assert.deepEqual(calendar[today], { completed: 0, overdue: 0, other: 1 }, 'tasks due today are not overdue');
+assert.deepEqual(calendar['2026-10-16'], { completed: 0, overdue: 0, other: 1 }, 'future tasks remain neutral');
+assert.equal(calendar['2026-02-30'], undefined, 'invalid dates have no marker');
+assert.equal(isOverdueFocusTask(calendarTasks[0], today), false, 'completed tasks stay green after their due date');
+assert.equal(isOverdueFocusTask(calendarTasks[1], today), true);
+assert.equal(isOverdueFocusTask(calendarTasks[2], today), false, 'rejected tasks are not overdue');
 console.log('PASS: focus task period, project, due date, and calendar edge cases');

@@ -10,7 +10,7 @@ import {
   AlertCircle,
   Check
 } from 'lucide-react';
-import { api } from '../services/api';
+import { api, beginTabLogin } from '../services/api';
 import { Spotlight } from '../components/ui/spotlight';
 import { SparklesCore } from '../components/ui/sparkles';
 
@@ -100,8 +100,9 @@ export default function Login() {
   }, []);
 
   // Primary Microsoft Sign-In
-  const handleMicrosoftSignIn = () => {
-    window.location.assign('/auth/microsoft');
+  const handleMicrosoftSignIn = async () => {
+    const tabId = await beginTabLogin();
+    window.location.assign(`/auth/microsoft?tabId=${encodeURIComponent(tabId || '')}`);
   };
 
   const finishLogin = async (res, expectedUserId = null) => {

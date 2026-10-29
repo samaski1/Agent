@@ -375,7 +375,7 @@ async function seedDatabase({ force = false } = {}) {
       console.log('[Seeder] Seeding Users...');
       const hashedUsers = await Promise.all(seedUsers.map(async (u) => {
         // Default password: Password123!
-        const password_hash = await bcrypt.hash('Password123!', 10);
+        const password_hash = u.role === 'access_admin' ? null : await bcrypt.hash('Password123!', 10);
         return {
           ...u,
           password_hash

@@ -3,6 +3,7 @@ const { Op } = require('sequelize');
 const { sequelize, Project, Workspace, WorkspaceMember, User, Task, TimeEntry, ExpenseClaim, Milestone,
   BillingTerms, BillingTimeCharge, BillingDocument, BilledSource, BillingEvent, ExtraExpenditure, BillingPayment } = require('../models/index');
 const projectFinancials = require('./projectFinancials');
+const { discountedRatePaise } = require('./billingPolicy');
 const { notifyWorkflow, resolveWorkflowActions } = require('./workflowNotifications');
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
@@ -57,13 +58,17 @@ function validateTerms(data) {
     const name = String(item.name || '').trim();
     if (!/^[A-Z0-9_-]{1,12}$/.test(code) || !name || name.length > 80 || codes.has(code)) fail(400, 'Every level needs a unique code and name.');
     codes.add(code);
-    if (!cents(item.listRatePaise) || !cents(item.costRatePaise) || Number(item.listRatePaise) === 0 || Number(item.costRatePaise) === 0) fail(400, 'Enter positive hourly billing and internal cost rates.');
+    if (!cents(item.listRatePaise) || Number(item.listRatePaise) === 0) fail(400, 'Enter a positive client hourly rate.');
     const discountBps = Number(item.discountBps);
     if (!Number.isInteger(discountBps) || discountBps < 0 || discountBps > 10000) fail(400, 'Discount must be between 0% and 100%.');
     if (!Array.isArray(item.userIds) || item.userIds.length > 100) fail(400, 'Choose valid team members for each level.');
     const userIds = item.userIds.map(String);
     for (const id of userIds) { if (!id || members.has(id)) fail(400, 'A person may belong to only one level.'); members.add(id); }
-    return { code, name, userIds, listRatePaise: Number(item.listRatePaise), costRatePaise: Number(item.costRatePaise), discountBps };
+    const listRatePaise = Number(item.listRatePaise);
+    // New rate-card versions use the discounted client rate as the internal cost.
+    // Existing time charges and confirmed allocations retain their saved snapshots.
+    const costRatePaise = discountedRatePaise({ listRatePaise, discountBps });
+    return { code, name, userIds, listRatePaise, costRatePaise, discountBps };
   });
   if (!members.size) fail(400, 'Assign at least one project team member to a billing level.');
   return { contractType, contractValuePaise: Number(data.contractValuePaise), wbsCode, costCenterCode: costCenterCode || null, levels, memberIds: [...members] };
@@ -111,11 +116,11 @@ async function approveTime(user, projectId, entryId) {
     if (!level) fail(409, 'Assign this person to a level in the approved rate card.');
     const quarters = Number(entry.hours) * 4;
     if (!Number.isInteger(quarters) || quarters <= 0) fail(409, 'Time entry hours are invalid.');
-    const billRatePaise = Math.round(level.listRatePaise * (10000 - level.discountBps) / 10000);
+    const billRatePaise = discountedRatePaise(level);
     const charge = await BillingTimeCharge.create({ timeEntryId: entry.id, projectId, termsId: terms.id,
       userId: entry.user_id, levelCode: level.code, wbsCode: terms.wbsCode || null, hours: entry.hours, listRatePaise: level.listRatePaise,
-      discountBps: level.discountBps, billRatePaise, costRatePaise: level.costRatePaise,
-      billAmountPaise: Math.round(billRatePaise * quarters / 4), costAmountPaise: Math.round(level.costRatePaise * quarters / 4),
+      discountBps: level.discountBps, billRatePaise, costRatePaise: billRatePaise,
+      billAmountPaise: Math.round(billRatePaise * quarters / 4), costAmountPaise: Math.round(billRatePaise * quarters / 4),
       approvedById: user.id, approvedAt: new Date() }, { transaction: tx });
     await event(projectId, 'time', entry.id, 'APPROVED', user.id, { hours: entry.hours, levelCode: level.code, termsId: terms.id }, tx);
     return json(charge);

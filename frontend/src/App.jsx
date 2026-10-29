@@ -210,7 +210,7 @@ function AppContent() {
               });
             }
           } else if (location.pathname !== '/admin/account-requests') {
-            navigate('/admin/account-requests');
+            navigate('/admin/account-requests', { replace: true });
           }
         } else {
           if (isAdminRoute && !isAdminLoginRoute) {
@@ -271,11 +271,23 @@ function AppContent() {
     );
   }
 
-  if (isAdminLoginRoute) {
+  if (isAdminLoginRoute && currentUser?.role !== 'access_admin') {
     return (
       <Suspense fallback={<div />}>
         <AdminLogin />
       </Suspense>
+    );
+  }
+
+  // A verified admin may still be on the login URL while the redirect settles.
+  // Render the portal immediately so a successful sign-in never looks stuck.
+  if (isAdminRoute && currentUser?.role === 'access_admin') {
+    return (
+      <AdminLayout>
+        <Suspense fallback={<div />}>
+          <AccountRequests />
+        </Suspense>
+      </AdminLayout>
     );
   }
 

@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Cpu, ShieldCheck } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 
 export default function AdminLogin() {
   const [isAvailable, setIsAvailable] = useState(null);
+  const location = useLocation();
+  const errorCode = new URLSearchParams(location.search).get('error');
+  const errorMessage = errorCode === 'admin_unconfigured'
+    ? 'The local access administrator is not configured. Ask the app owner to restore the local admin account.'
+    : errorCode === 'admin_unavailable' ? 'The admin portal is temporarily unavailable. Please try again.' : null;
 
   useEffect(() => {
     let active = true;
@@ -77,6 +83,8 @@ export default function AdminLogin() {
             Review and approve account requests in the dedicated administration portal.
           </p>
         </div>
+
+        {errorMessage && <p role="alert" style={{ margin: '0 0 18px', padding: '11px 13px', borderRadius: '9px', border: '1px solid #854348', background: '#2c171b', color: '#ffb9bf', fontSize: '12px', lineHeight: 1.5 }}>{errorMessage}</p>}
 
         <button
           type="button"

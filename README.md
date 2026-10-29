@@ -16,9 +16,9 @@ npm.cmd ci --prefix backend
 npm.cmd ci --prefix frontend
 ```
 
-The private repository includes `backend/.env` and `frontend/.env`. Confirm both files exist after cloning. `backend/.env` contains the Supabase connection, the application session secret and the Microsoft confidential-client credential; only the backend reads those values. `frontend/.env` contains browser settings, including `VITE_API_URL=/api`. Do not copy the Microsoft client secret or `DATABASE_URL` into a `VITE_` variable. Limit access to the repository and to the organization PC accordingly.
+Create `backend/.env` from `backend/.env.example` and `frontend/.env` from `frontend/.env.example`, then add the credentials supplied through your secure configuration process. These local files are ignored by Git. Keep the database connection, session secret, and Microsoft client secret on the backend only; never put them in a `VITE_` variable.
 
-For the **current personal Microsoft preview**, keep the committed `backend/.env` values and sign in with the same eligible personal Microsoft account. Open **`http://localhost:5173/login`** exactly: the configured `APP_URL` and Web callback use `localhost`, not `127.0.0.1`. Leave `PORT=5102`, `USE_LOCAL_DB=true` and `LOCAL_DB_PATH=database.shared.sqlite`. Each clone receives the committed snapshot; changes made on one PC do not sync to another PC through Git automatically.
+For the **current personal Microsoft preview**, use the authorized personal Microsoft app registration and its backend client secret. Open **`http://localhost:5173/login`** exactly: `APP_URL` and the Web callback must use `localhost`, not `127.0.0.1`. For the included SQLite snapshot, set `PORT=5102`, `USE_LOCAL_DB=true` and `LOCAL_DB_PATH=database.shared.sqlite`. Each clone receives a sanitized snapshot; changes made on one PC do not sync to another PC through Git automatically.
 
 To sign in with an **organization work account**, first register a confidential **Web** app in the organization's Entra tenant and add `http://localhost:5173/auth/microsoft/callback` as its redirect URI. Then change these keys in `backend/.env` on the PC running the backend: `MICROSOFT_TENANT_ID`, `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` and `ALLOWED_EMAIL_DOMAIN`. Keep `APP_URL=http://localhost:5173` and `MICROSOFT_REDIRECT_URI=http://localhost:5173/auth/microsoft/callback` if you keep the documented ports and hostname. The personal preview registration will not authenticate the organization's work accounts. New work accounts must request access and be approved in the app. See [Microsoft sign-in setup](AZURE_SSO_SETUP_GUIDE.md) for registration details.
 
@@ -61,7 +61,7 @@ npm.cmd run db:migrate --prefix backend
 npm.cmd run build --prefix frontend
 ```
 
-Restart the backend after updating. `git pull` also updates the tracked environment files and SQLite snapshots; compare any PC-specific credentials, URLs or local database changes before pulling.
+Restart the backend after updating. `git pull` updates the tracked SQLite snapshot but leaves each PC's ignored environment files alone. Compare any local database changes before pulling.
 
 ## Database and configuration
 

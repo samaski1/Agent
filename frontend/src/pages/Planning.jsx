@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, CalendarClock, CalendarDays, ChevronRight, Clock3, Gauge, Layers3, RefreshCw, Search, ShieldCheck, UsersRound, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
@@ -28,6 +28,20 @@ function Empty({ title, detail }) {
 
 export default function Planning() {
   const { state, dispatch } = useApp();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const linkedWorkspaceId = new URLSearchParams(location.search).get('workspaceId');
+  useEffect(() => {
+    const workspace = state.workspaces?.find(item => item.id === linkedWorkspaceId);
+    if (!workspace) return;
+    if (workspace.id !== state.activeWorkspaceId) {
+      dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: workspace });
+      return;
+    }
+    const next = new URLSearchParams(location.search);
+    next.delete('workspaceId');
+    navigate({ pathname: location.pathname, search: next.toString() ? `?${next}` : '' }, { replace: true });
+  }, [linkedWorkspaceId, state.activeWorkspaceId, state.workspaces, dispatch, location.pathname, location.search, navigate]);
   const query = useWorkspaceData('planning');
   const [tab, setTab] = useState('projects');
   const [editor, setEditor] = useState(null);
@@ -140,6 +154,9 @@ export default function Planning() {
     }
   };
 
+  if (linkedWorkspaceId && linkedWorkspaceId !== query.workspaceId && state.workspaces?.some(item => item.id === linkedWorkspaceId)) {
+    return <div className="pmo-muted" role="status">Loading project workspace…</div>;
+  }
   if (!query.workspaceId) return <WorkspaceRequired />;
 
   const editedProject = editor && projectById.get(editor.projectId);

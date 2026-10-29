@@ -24,6 +24,20 @@ const ROLE_LABELS = {
   leadership: 'Executive'
 };
 
+function approvalEmailStatus(request) {
+  switch (request.emailDeliveryStatus) {
+    case 'accepted': return { label: request.emailDeliveryChannel === 'email' ? 'Accepted by Microsoft'
+      : request.emailDeliveryChannel === 'smtp' ? 'Accepted by mail server' : 'Accepted by sender', color: '#a4cf65' };
+    case 'awaiting_configuration': return { label: 'Waiting for Outlook setup', color: '#fbbf24' };
+    case 'queued': return { label: 'Queued', color: '#fbbf24' };
+    case 'processing': return { label: 'Sending', color: '#fbbf24' };
+    case 'failed': return { label: 'Failed', color: '#f87171' };
+    case 'uncertain': return { label: 'Outcome uncertain', color: '#fbbf24' };
+    case 'skipped': return { label: 'Not sent', color: '#a1a1aa' };
+    default: return { label: 'No email record', color: '#a1a1aa' };
+  }
+}
+
 
 export default function AccountRequests() {
   const { state } = useApp();
@@ -39,12 +53,20 @@ export default function AccountRequests() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [approvalEmailConfigured, setApprovalEmailConfigured] = useState(null);
+  const [outlookSender, setOutlookSender] = useState(null);
+  const [senderEmail, setSenderEmail] = useState('');
+  const [senderAppId, setSenderAppId] = useState('');
+  const [senderConnection, setSenderConnection] = useState(null);
+  const [senderBusy, setSenderBusy] = useState(false);
+  const [senderError, setSenderError] = useState('');
   const requestSequence = useRef(0);
 
   // Modal State for Approve
   const [approvingUser, setApprovingUser] = useState(null);
   const [selectedRole, setSelectedRole] = useState('user');
   const [isApproveSubmitting, setIsApproveSubmitting] = useState(false);
+  const [retryingEmailId, setRetryingEmailId] = useState(null);
 
   // Modal State for Decline
   const [decliningUser, setDecliningUser] = useState(null);
@@ -60,10 +82,12 @@ export default function AccountRequests() {
       const res = await api.get(`/account-requests?status=${activeTab}`);
       if (sequence === requestSequence.current && res && res.success) {
         setRequests(res.requests || []);
+        setApprovalEmailConfigured(res.approvalEmailConfigured ?? null);
       }
     } catch (err) {
       if (sequence !== requestSequence.current) return;
       setRequests([]);
+      setApprovalEmailConfigured(null);
       setLoadError(err.status === 404 ? 'Admin access could not be verified. Sign in again.' : (err.message || 'Failed to load account requests.'));
       showToast('Could not load account requests.', 'error');
     } finally {
@@ -74,6 +98,35 @@ export default function AccountRequests() {
   useEffect(() => {
     fetchRequests();
   }, [fetchRequests]);
+
+  useEffect(() => {
+    if (!isAccessAdmin || activeTab !== 'approved') return;
+    let active = true;
+    api.get('/account-requests/outlook-sender')
+      .then(result => { if (active) setOutlookSender(result); })
+      .catch(() => { if (active) setOutlookSender({ enabled: false, connected: false }); });
+    return () => { active = false; };
+  }, [isAccessAdmin, activeTab]);
+
+  useEffect(() => {
+    if (!senderConnection?.id || senderConnection.status !== 'pending') return;
+    let active = true;
+    const check = async () => {
+      try {
+        const result = await api.get(`/account-requests/outlook-sender/connect/${senderConnection.id}`);
+        if (!active || result.status === 'pending') return;
+        setSenderConnection(current => current?.id === senderConnection.id ? { ...current, ...result } : current);
+        if (result.status === 'connected') {
+          setOutlookSender(current => ({ ...current, enabled: true, connected: true, sender: result.sender }));
+          void fetchRequests();
+        }
+      } catch (error) {
+        if (active) setSenderError(error.message || 'Could not check the Outlook connection.');
+      }
+    };
+    const timer = window.setInterval(check, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [senderConnection, fetchRequests]);
 
   useEffect(() => {
     const refresh = () => { void fetchRequests(); };
@@ -108,6 +161,23 @@ export default function AccountRequests() {
     setSelectedRole(user.requested_role || 'user');
   };
 
+  const handleConnectSender = async (event) => {
+    event.preventDefault();
+    setSenderBusy(true);
+    setSenderError('');
+    setSenderConnection(null);
+    try {
+      const result = await api.post('/account-requests/outlook-sender/connect', {
+        clientId: senderAppId.trim(), senderEmail: senderEmail.trim()
+      });
+      setSenderConnection({ ...result, status: 'pending' });
+    } catch (error) {
+      setSenderError(error.message || 'Could not start Outlook connection.');
+    } finally {
+      setSenderBusy(false);
+    }
+  };
+
   const handleOpenDecline = (user) => {
     setDecliningUser(user);
     setDeclineReason('');
@@ -117,10 +187,16 @@ export default function AccountRequests() {
     if (!approvingUser || isApproveSubmitting) return;
     setIsApproveSubmitting(true);
     try {
-      await api.post(`/account-requests/${approvingUser.id}/approve`, {
+      const result = await api.post(`/account-requests/${approvingUser.id}/approve`, {
         role: selectedRole
       });
-      showToast(`Account approved with role '${ROLE_LABELS[selectedRole] || selectedRole}'.`, 'success');
+      const approvalMessage = `Account approved as ${ROLE_LABELS[selectedRole] || selectedRole}.`;
+      showToast(result.emailDelivery === 'queued'
+        ? `${approvalMessage} Confirmation email queued for ${approvingUser.email}.`
+        : result.emailDelivery === 'awaiting_configuration'
+          ? `${approvalMessage} Confirmation email is queued until Outlook or SMTP is configured.`
+          : `${approvalMessage} Confirmation email could not be queued.`,
+      result.emailDelivery === 'queued' ? 'success' : 'warning');
       setApprovingUser(null);
       await fetchRequests();
     } catch (err) {
@@ -167,6 +243,21 @@ export default function AccountRequests() {
       }
     } finally {
       setIsDeclineSubmitting(false);
+    }
+  };
+
+  const handleRetryEmail = async (request) => {
+    if (retryingEmailId) return;
+    setRetryingEmailId(request.id);
+    try {
+      await api.post(`/account-requests/${request.id}/confirmation/retry`, {});
+      showToast(`Confirmation email queued again for ${request.email}.`, 'success');
+      await fetchRequests();
+    } catch (error) {
+      showToast(error.message || 'Could not retry the confirmation email.', 'error');
+      await fetchRequests();
+    } finally {
+      setRetryingEmailId(null);
     }
   };
 
@@ -297,6 +388,56 @@ export default function AccountRequests() {
         </button>
       </div>
 
+      {activeTab === 'approved' && <section style={{ background: '#151521', border: '1px solid rgba(255,255,255,.09)',
+        borderRadius: '10px', padding: '18px 20px', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '8px', alignItems: 'center' }}>
+          <div>
+            <h2 style={{ color: '#fff', fontSize: '15px', margin: 0 }}>PMO email sender</h2>
+            <p style={{ color: '#a1a1aa', fontSize: '12px', margin: '5px 0 0' }}>Connect the Outlook.com address that will send approval confirmations and task assignments.</p>
+          </div>
+          <span style={{ color: outlookSender?.connected ? '#a4cf65' : '#fbbf24', fontSize: '12px', fontWeight: 700 }}>
+            {outlookSender?.connected ? `Connected: ${outlookSender.sender}` : 'Not connected'}
+          </span>
+        </div>
+        {outlookSender?.taskAssignmentsEnabled && <p style={{ color: '#a1a1aa', fontSize: '12px', margin: '10px 0 0' }}>
+          Task assignment emails are enabled. They wait for the Outlook connection; a public PMO URL adds a direct task link.
+        </p>}
+        {outlookSender?.connected && !outlookSender.linkConfigured && <p role="status"
+          style={{ color: '#fbbf24', fontSize: '12px', marginBottom: 0 }}>
+          Sender connected. Approval emails are queued until the server has a public sign-in URL. Task assignment emails can send without a link.
+        </p>}
+        {!outlookSender?.connected && outlookSender?.enabled && <form onSubmit={handleConnectSender}
+          style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'end', marginTop: '16px' }}>
+          <label style={{ flex: '1 1 220px', color: '#d4d4d8', fontSize: '12px' }}>Outlook.com sender address
+            <input type="email" required value={senderEmail} onChange={event => setSenderEmail(event.target.value)}
+              placeholder="name@outlook.com" style={{ display: 'block', width: '100%', marginTop: '6px', padding: '10px',
+                color: '#fff', background: '#0c0c14', border: '1px solid rgba(255,255,255,.15)', borderRadius: '6px' }} />
+          </label>
+          <label style={{ flex: '1 1 220px', color: '#d4d4d8', fontSize: '12px' }}>Microsoft application ID
+            <input type="text" required value={senderAppId} onChange={event => setSenderAppId(event.target.value)}
+              placeholder="Provided by your app administrator" style={{ display: 'block', width: '100%', marginTop: '6px', padding: '10px',
+                color: '#fff', background: '#0c0c14', border: '1px solid rgba(255,255,255,.15)', borderRadius: '6px' }} />
+          </label>
+          <button type="submit" disabled={senderBusy} style={{ padding: '10px 15px', border: 0, borderRadius: '6px',
+            color: '#101510', background: '#86bc25', fontWeight: 700, cursor: senderBusy ? 'wait' : 'pointer' }}>
+            {senderBusy ? 'Starting...' : 'Connect Outlook'}
+          </button>
+        </form>}
+        {!outlookSender?.connected && !outlookSender?.enabled && <p style={{ color: '#fbbf24', fontSize: '12px', marginBottom: 0 }}>
+          Personal Outlook sender setup is not enabled on this server. Approval emails remain queued.
+        </p>}
+        {senderConnection?.status === 'pending' && <div style={{ marginTop: '14px', padding: '14px', borderRadius: '8px',
+          background: '#202632', color: '#fff', fontSize: '13px' }}>
+          <div>Sign in to the sender account at <a href={senderConnection.verificationUrl} target="_blank" rel="noopener noreferrer"
+            style={{ color: '#a4cf65' }}>{senderConnection.verificationUrl}</a>.</div>
+          <div style={{ marginTop: '8px' }}>Enter this code: <strong style={{ letterSpacing: '.12em', fontSize: '17px' }}>{senderConnection.userCode}</strong></div>
+          <div style={{ color: '#a1a1aa', marginTop: '7px' }}>Approve the Mail.Send request for this Outlook account. This page will update automatically.</div>
+        </div>}
+        {senderConnection && senderConnection.status !== 'pending' && senderConnection.status !== 'connected' && <p role="alert"
+          style={{ color: '#f87171', fontSize: '12px' }}>{senderConnection.error || 'Connection expired. Start again.'}</p>}
+        {senderError && <p role="alert" style={{ color: '#f87171', fontSize: '12px' }}>{senderError}</p>}
+      </section>}
+
       {/* Table / List */}
       <div style={{
         backgroundColor: '#151521',
@@ -347,6 +488,7 @@ export default function AccountRequests() {
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>Current Role</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>Approved Date</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>Decided By</th>
+                      <th style={{ padding: '12px 16px', fontWeight: 600 }}>Confirmation email</th>
                     </>
                   ) : (
                     <>
@@ -444,6 +586,24 @@ export default function AccountRequests() {
                         <td style={{ padding: '14px 16px', color: '#d4d4d8' }}>
                           {String(req.decided_by_name || req.decided_by || 'Admin')}
                         </td>
+                        <td style={{ padding: '14px 16px', minWidth: '190px' }}>
+                          <span title={req.emailDeliveryStatus === 'accepted'
+                            ? 'The sending service accepted the message; inbox delivery is not confirmed.'
+                            : req.emailErrorCode || undefined}
+                            style={{ color: approvalEmailStatus(req).color, fontWeight: 600, fontSize: '12px' }}>
+                            {approvalEmailStatus(req).label}
+                          </span>
+                          {req.emailAcceptedAt && <div style={{ color: '#a1a1aa', fontSize: '11px', marginTop: '4px' }}>
+                            {new Date(req.emailAcceptedAt).toLocaleString()}
+                          </div>}
+                          {req.emailDeliveryStatus === 'failed' && <button type="button"
+                            onClick={() => handleRetryEmail(req)} disabled={Boolean(retryingEmailId)}
+                            style={{ display: 'block', marginTop: '6px', padding: 0, color: '#a4cf65',
+                              background: 'none', border: 0, cursor: retryingEmailId ? 'not-allowed' : 'pointer',
+                              fontSize: '12px', fontWeight: 600 }}>
+                            {retryingEmailId === req.id ? 'Retrying...' : 'Retry email'}
+                          </button>}
+                        </td>
                       </>
                     ) : (
                       <>
@@ -523,6 +683,17 @@ export default function AccountRequests() {
                 ))}
               </select>
             </div>
+
+            <p role={approvalEmailConfigured === true ? undefined : 'alert'} style={{
+              fontSize: '12px', lineHeight: 1.5, marginBottom: '18px',
+              color: approvalEmailConfigured === true ? '#a4cf65' : '#fbbf24'
+            }}>
+              {approvalEmailConfigured === true
+                ? `A confirmation email will be queued for ${approvingUser.email}.`
+                : approvalEmailConfigured === false
+                  ? 'Email is not configured. Approval will grant access and queue the confirmation until a sender is configured.'
+                  : 'Email delivery status is unavailable on this server. Approval may not send a confirmation email.'}
+            </p>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
               <button

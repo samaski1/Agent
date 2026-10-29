@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
+import { openVisibleEventStream } from '../services/liveEvents';
 import { 
   Bell,
   ShieldCheck, 
@@ -23,11 +24,17 @@ export default function AdminLayout({ children }) {
   useEffect(() => {
     if (!currentUser?.id) return undefined;
     void loadNotifications();
-    const source = typeof EventSource === 'function' ? new EventSource(`${import.meta.env.VITE_API_URL || '/api'}/data/events`, { withCredentials: true }) : null;
     const onNotification = () => { void loadNotifications(); window.dispatchEvent(new Event('pmo-admin-requests-changed')); };
-    source?.addEventListener('notification', onNotification);
-    const fallback = window.setInterval(() => { if (!source || source.readyState !== 1) void loadNotifications(); }, 60000);
-    return () => { source?.close(); window.clearInterval(fallback); };
+    const source = openVisibleEventStream(`${import.meta.env.VITE_API_URL || '/api'}/data/events`, {
+      onNotification,
+      onReconnect: onNotification
+    });
+    const onVisible = () => { if (document.visibilityState === 'visible') onNotification(); };
+    document.addEventListener('visibilitychange', onVisible);
+    const fallback = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && source.readyState !== 1) void loadNotifications();
+    }, 60000);
+    return () => { source.close(); window.clearInterval(fallback); document.removeEventListener('visibilitychange', onVisible); };
   }, [currentUser?.id, loadNotifications]);
 
   const openNotification = async item => {

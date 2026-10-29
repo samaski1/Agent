@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { api } from '../services/api';
+import { api, tabFetch, beginTabLogin } from '../services/api';
 import { ShieldX, RefreshCw, LogOut } from 'lucide-react';
 
 export default function AccessDeclined() {
@@ -12,8 +12,17 @@ export default function AccessDeclined() {
   const [isChecking, setIsChecking] = useState(false);
   const [userProfile, setUserProfile] = useState(currentUser || null);
   const [statusNote, setStatusNote] = useState(null);
+  const [quickLoginEnabled, setQuickLoginEnabled] = useState(false);
 
-  const fetchProfile = async () => {
+  useEffect(() => {
+    let active = true;
+    api.get('/auth/config')
+      .then(config => { if (active) setQuickLoginEnabled(config?.devLoginEnabled === true); })
+      .catch(() => { if (active) setQuickLoginEnabled(false); });
+    return () => { active = false; };
+  }, []);
+
+  const fetchProfile = useCallback(async () => {
     setIsChecking(true);
     setStatusNote(null);
     try {
@@ -36,7 +45,7 @@ export default function AccessDeclined() {
     } finally {
       setIsChecking(false);
     }
-  };
+  }, [dispatch, navigate]);
 
   useEffect(() => {
     if (!currentUser) {
@@ -46,11 +55,11 @@ export default function AccessDeclined() {
     } else if (currentUser.status === 'pending') {
       navigate('/access-pending');
     }
-  }, [currentUser]);
+  }, [currentUser, fetchProfile, navigate]);
 
   const handleSignOut = async () => {
     try {
-      await fetch('/auth/logout', {
+      await tabFetch('/auth/logout', {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -204,8 +213,8 @@ export default function AccessDeclined() {
           </button>
         </div>
 
-        {/* Development Quick-Login Options (Vite DEV mode only) */}
-        {import.meta.env.DEV && (
+        {/* Show Quick Login only when the backend enables it for this request. */}
+        {quickLoginEnabled && (
           <div style={{
             marginTop: '24px',
             paddingTop: '20px',
@@ -225,7 +234,7 @@ export default function AccessDeclined() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <button
                 type="button"
-                onClick={() => window.location.assign('/auth/dev-login?role=pmo')}
+                onClick={async () => window.location.assign(`/auth/dev-login?role=pmo&tabId=${encodeURIComponent(await beginTabLogin() || '')}`)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -245,7 +254,7 @@ export default function AccessDeclined() {
               </button>
               <button
                 type="button"
-                onClick={() => window.location.assign('/auth/dev-login?role=manager')}
+                onClick={async () => window.location.assign(`/auth/dev-login?role=manager&tabId=${encodeURIComponent(await beginTabLogin() || '')}`)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -265,7 +274,7 @@ export default function AccessDeclined() {
               </button>
               <button
                 type="button"
-                onClick={() => window.location.assign('/auth/dev-login?role=user')}
+                onClick={async () => window.location.assign(`/auth/dev-login?role=user&tabId=${encodeURIComponent(await beginTabLogin() || '')}`)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -285,7 +294,7 @@ export default function AccessDeclined() {
               </button>
               <button
                 type="button"
-                onClick={() => window.location.assign('/auth/dev-login?role=leadership')}
+                onClick={async () => window.location.assign(`/auth/dev-login?role=leadership&tabId=${encodeURIComponent(await beginTabLogin() || '')}`)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',

@@ -11,10 +11,10 @@ const summaryMoney = value => new Intl.NumberFormat('en-IN', { style: 'currency'
 const rupees = value => (Number(value || 0) / 100).toFixed(2);
 const paise = value => Math.round(Number(value || 0) * 100);
 const consultingDesignations = ['Analyst', 'Consultant', 'Senior Consultant', 'Manager', 'Senior Manager', 'Associate Director', 'Director'];
-const newLevel = (code, name = `Level ${code}`) => ({ code, name, listRate: '', costRate: '', discountPct: '0', userIds: [] });
+const newLevel = (code, name = `Level ${code}`) => ({ code, name, listRate: '', discountPct: '0', userIds: [] });
 const emptyForm = () => ({ contractType: 'TIME_MATERIALS', contractValue: '', wbsCode: '', costCenterCode: '', levels: consultingDesignations.map((name, index) => newLevel('ABCDEFGHIJKLMNOPQRSTUVWXYZ'[index], name)) });
 const editableForm = terms => terms ? ({ contractType: terms.contractType, contractValue: rupees(terms.contractValuePaise), wbsCode: terms.wbsCode || '', costCenterCode: terms.costCenterCode || '',
-  levels: [...terms.levels.map(level => ({ ...level, listRate: rupees(level.listRatePaise), costRate: rupees(level.costRatePaise), discountPct: String(level.discountBps / 100) })),
+  levels: [...terms.levels.map(level => ({ code: level.code, name: level.name, userIds: level.userIds, listRate: rupees(level.listRatePaise), discountPct: String(level.discountBps / 100) })),
     ...consultingDesignations.map((name, index) => newLevel('ABCDEFGHIJKLMNOPQRSTUVWXYZ'[index], name)).filter(level => !terms.levels.some(saved => saved.code === level.code))] }) : emptyForm();
 const resolveTab = requested => ['overview', 'team', 'expenditure', 'billing'].includes(requested) ? requested : ({ rates: 'team', plan: 'team', allocations: 'team', leave: 'team', time: 'expenditure', documents: 'billing' }[requested] || 'overview');
 
@@ -105,7 +105,7 @@ export default function BillingWorkspace({ projects, currentUser, onFinancialCha
     ? `${member.name} · ${String(member.id).slice(0, 8)}` : member.name;
   const submitTerms = () => {
     const levels = form.levels.filter(level => level.userIds.length).map(level => ({ code: String(level.code).trim().toUpperCase(), name: String(level.name).trim(), userIds: level.userIds,
-      listRatePaise: paise(level.listRate), costRatePaise: paise(level.costRate), discountBps: Math.round(Number(level.discountPct) * 100) }));
+      listRatePaise: paise(level.listRate), costRatePaise: netRate(level), discountBps: Math.round(Number(level.discountPct) * 100) }));
     act(() => api.post(`${endpoint}/terms`, { contractType: form.contractType, contractValuePaise: paise(form.contractValue), wbsCode: form.wbsCode, costCenterCode: form.costCenterCode, levels }), 'Rate card saved and ready to use.', true);
   };
   const approveHours = id => act(() => api.post(`${endpoint}/time/${id}/approve`, {}), 'Hours approved at the current rate.');
@@ -121,19 +121,29 @@ export default function BillingWorkspace({ projects, currentUser, onFinancialCha
   const ledgerRows = (data?.ledger || []).filter(row => `${row.description} ${row.category || ''} ${row.reference || ''} ${row.source}`.toLowerCase().includes(ledgerSearch.toLowerCase()));
   const monthTrend = Object.entries((data?.ledger || []).filter(row => !row.reversed && row.date?.slice(0, 7) <= billingMonth).reduce((totals, row) => { const key = row.date?.slice(0, 7); if (key) totals[key] = (totals[key] || 0) + Number(row.amountPaise || 0); return totals; }, {})).sort(([a], [b]) => a.localeCompare(b)).slice(-6);
   const trendMax = Math.max(1, ...monthTrend.map(([, amount]) => amount));
+  const monthLabel = /^\d{4}-(0[1-9]|1[0-2])$/.test(billingMonth)
+    ? new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${billingMonth}-01T00:00:00Z`))
+    : billingMonth;
+  const costSources = [
+    { label: 'Confirmed booked labor', detail: 'Booked hours awaiting time approval', value: data?.financial?.cumulative?.bookedLaborPaise, Icon: Clock3 },
+    { label: 'Approved labor', detail: 'Approved timesheet cost', value: data?.financial?.cumulative?.laborPaise, Icon: FileCheck2 },
+    { label: 'Approved claims', detail: 'Approved employee expenses', value: data?.financial?.cumulative?.claimsPaise, Icon: ReceiptText },
+    { label: 'Extra expenditure', detail: 'Posted project costs', value: data?.financial?.cumulative?.extraPaise, Icon: Wallet }
+  ];
   const collectedFor = doc => (data?.payments || []).filter(payment => payment.documentId === doc.id && !payment.reversedAt).reduce((sum, payment) => sum + Number(payment.amountPaise), 0);
   const configuredLevels = form.levels.filter(level => level.userIds.length);
-  const incompleteRates = configuredLevels.filter(level => !Number.isFinite(Number(level.listRate)) || Number(level.listRate) <= 0 || !Number.isFinite(Number(level.costRate)) || Number(level.costRate) <= 0);
+  const incompleteRates = configuredLevels.filter(level => !Number.isFinite(Number(level.listRate)) || Number(level.listRate) <= 0 || !Number.isFinite(Number(level.discountPct)) || Number(level.discountPct) < 0 || Number(level.discountPct) > 100);
   const activeMembers = (data?.members || []).filter(member => member.status === 'active');
   const selectedMember = activeMembers.find(member => member.id === teamUserId)
     || activeMembers.find(member => form.levels.some(level => level.userIds.includes(member.id))) || activeMembers[0];
   const selectedLevelIndex = form.levels.findIndex(level => level.userIds.includes(selectedMember?.id));
   const selectedLevel = form.levels[selectedLevelIndex];
-  const ratesDirty = !data?.terms || JSON.stringify(form) !== JSON.stringify(editableForm(data.terms));
+  const savedCostDiffers = data?.terms?.levels?.some(level => level.costRatePaise !== Math.round(level.listRatePaise * (10000 - level.discountBps) / 10000));
+  const ratesDirty = !data?.terms || savedCostDiffers || JSON.stringify(form) !== JSON.stringify(editableForm(data.terms));
   const proposalIssues = [
     !/^[A-Z0-9][A-Z0-9._/-]{0,39}$/.test(form.wbsCode.trim().toUpperCase()) && 'Enter the approved project WBS code',
     !configuredLevels.length && 'Assign at least one person to a designation',
-    incompleteRates.length > 0 && `Enter client and internal hourly rates for ${incompleteRates.length} assigned designation${incompleteRates.length === 1 ? '' : 's'}`,
+    incompleteRates.length > 0 && `Enter a valid client hourly rate and discount for ${incompleteRates.length} assigned designation${incompleteRates.length === 1 ? '' : 's'}`,
     form.contractType === 'FIXED_FEE' && Number(form.contractValue) <= 0 && 'Enter the fixed-fee contract value'
   ].filter(Boolean);
   const budgetUsage = Number(data?.financial?.budgetPaise) > 0
@@ -164,22 +174,30 @@ export default function BillingWorkspace({ projects, currentUser, onFinancialCha
       <div className="billing-tabs" role="tablist" aria-label="Billing sections">
         {[['overview', 'Overview', LayoutDashboard], ['team', 'Team billing', UsersRound], ['expenditure', 'Expenditure', ReceiptText], ['billing', 'Billing & payments', Banknote]].map(([id, label, Icon]) => <button key={id} type="button" role="tab" aria-selected={tab === id} aria-label={id === 'expenditure' && data.pendingTime.length ? `${label}, ${data.pendingTime.length} pending time approvals` : label} className={tab === id ? 'active' : ''} onClick={() => { setTab(id); setUrl({ billingTab: id }); }}><Icon size={15} aria-hidden="true" />{label}{id === 'expenditure' && data.pendingTime.length > 0 && <span className="billing-tab-count" title="Pending time approvals">{data.pendingTime.length}</span>}</button>)}
       </div>
-      {tab === 'overview' && <div className="billing-panel"><div className="billing-panel-head"><div><h3>Financial overview</h3><p>Confirmed bookings and approved costs follow their work or spend dates. Client invoices and payments are tracked separately.</p></div></div>
-        <div className="billing-overview-grid"><div className="billing-overview-card"><span>This month · {billingMonth}</span><strong>{money(data.financial?.monthly?.actualPaise)}</strong><small>Confirmed bookings and approved costs</small></div><div className="billing-overview-card"><span>Outstanding invoices</span><strong>{money(data.financial?.outstandingPaise)}</strong><small>Gross invoices less recorded payments</small></div><div className="billing-overview-card"><span>Legacy spend reference</span><strong>{money(data.financial?.legacySpentPaise)}</strong><small>Historical manual value; excluded from actual</small></div></div>
-        <div className="billing-overview-grid billing-cost-sources"><div className="billing-overview-card"><span>Confirmed booked labor</span><strong>{money(data.financial?.cumulative?.bookedLaborPaise)}</strong><small>Hours awaiting time approval</small></div><div className="billing-overview-card"><span>Approved labor</span><strong>{money(data.financial?.cumulative?.laborPaise)}</strong></div><div className="billing-overview-card"><span>Approved claims</span><strong>{money(data.financial?.cumulative?.claimsPaise)}</strong></div><div className="billing-overview-card"><span>Extra expenditure</span><strong>{money(data.financial?.cumulative?.extraPaise)}</strong></div></div>
+      {tab === 'overview' && <div className="billing-panel billing-overview"><div className="billing-panel-head"><div><h3>Financial overview</h3><p>Confirmed bookings and approved costs follow their work or spend dates. Client invoices and payments are tracked separately.</p></div></div>
+        <div className="billing-overview-highlights">
+          <div className="billing-overview-month"><div className="billing-overview-month-top"><span>THIS MONTH</span><span>{monthLabel}</span></div><strong>{money(data.financial?.monthly?.actualPaise)}</strong><p>Project expenditure from confirmed bookings and approved costs dated this month.</p></div>
+          <div className="billing-overview-side">
+            <div className="billing-overview-outstanding"><span className="billing-overview-icon"><Banknote size={17} aria-hidden="true" /></span><div><span>Outstanding invoices</span><strong>{money(data.financial?.outstandingPaise)}</strong><small>Gross invoices less recorded payments</small></div></div>
+            <div className="billing-overview-legacy"><span>LEGACY REFERENCE · EXCLUDED FROM ACTUAL</span><strong>{money(data.financial?.legacySpentPaise)}</strong><small>Historical manually entered spend</small></div>
+          </div>
+        </div>
+        <div className="billing-source-section"><div className="billing-source-heading"><div><h4>What makes up project expenditure</h4><p>Cumulative through {monthLabel}</p></div><div className="billing-source-total"><span>Total to date</span><strong>{money(data.financial?.actualPaise)}</strong></div></div>
+          <div className="billing-cost-sources">{costSources.map(({ label, detail, value, Icon }) => <div className="billing-source-card" key={label}><div className="billing-source-top"><span className="billing-overview-icon"><Icon size={16} aria-hidden="true" /></span><span>{label}</span></div><strong>{money(value)}</strong><small>{detail}</small></div>)}</div>
+        </div>
         <div className="billing-trend"><h4>Monthly cost trend</h4>{monthTrend.length ? monthTrend.map(([period, amount]) => <div key={period}><span>{period}</span><div><i style={{ width: `${Math.max(3, amount / trendMax * 100)}%` }} /></div><strong>{money(amount)}</strong></div>) : <p>No cost entries yet.</p>}</div>
         {data.financial?.reconciliationCount > 0 && <div className="billing-hint">{data.financial.reconciliationCount} historical paid record(s) need gross invoice and payment reconciliation. No cash amount has been assumed.</div>}
       </div>}
       {tab === 'team' && <div className="billing-panel billing-team-panel">
         <div className="billing-panel-head"><div><h3>Team billing · {billingMonth}</h3><p>Choose a designation, review leave-adjusted days, then confirm each person's project booking.</p></div>{data.terms && <span className="billing-status">Rate card v{data.terms.version}</span>}</div>
         <div className="billing-person-setup">
-          <div className="billing-person-setup-head"><div><h4>Set up one person</h4><p>Select the person and designation, enter the hourly rates, then save the rate card.</p></div><span>{billingMonth}</span></div>
+          <div className="billing-person-setup-head"><div><h4>Set up one person</h4><p>Select the person and designation, enter the client rate and discount, then save the rate card.</p></div><span>{billingMonth}</span></div>
           {selectedMember ? <div className="billing-person-setup-grid">
             <label>Team member<select aria-label="Team member for billing" value={selectedMember.id} onChange={event => setTeamUserId(event.target.value)}>{activeMembers.map(member => <option key={member.id} value={member.id}>{memberLabel(member)}</option>)}</select></label>
             <label>Designation<select aria-label={`Designation for ${selectedMember.name}`} value={selectedLevel?.code || ''} disabled={!canEditRates} onChange={event => assign(selectedMember.id, event.target.value)}><option value="">Choose designation</option>{form.levels.map(level => <option key={level.code} value={level.code}>{level.code} · {level.name}</option>)}</select></label>
             <label>Client rate / hour (₹)<input aria-label="Client hourly rate" type="number" min="0" step="0.01" value={selectedLevel?.listRate || ''} disabled={!canEditRates || !selectedLevel} onChange={event => updateLevel(selectedLevelIndex, 'listRate', event.target.value)} /></label>
             <label>Discount %<input aria-label="Billing discount" type="number" min="0" max="100" step="0.01" value={selectedLevel?.discountPct || '0'} disabled={!canEditRates || !selectedLevel} onChange={event => updateLevel(selectedLevelIndex, 'discountPct', event.target.value)} /></label>
-            <label>Internal cost / hour (₹)<input aria-label="Internal hourly cost" type="number" min="0" step="0.01" value={selectedLevel?.costRate || ''} disabled={!canEditRates || !selectedLevel} onChange={event => updateLevel(selectedLevelIndex, 'costRate', event.target.value)} /></label>
+            <label>Internal cost / hour (₹)<input aria-label="Calculated internal hourly cost" type="text" readOnly value={selectedLevel && Number(selectedLevel.listRate) > 0 && Number.isFinite(Number(selectedLevel.discountPct)) ? rupees(netRate(selectedLevel)) : ''} placeholder="Calculated automatically" /></label>
             <label>Project WBS code<input aria-label="Project WBS code for billing" maxLength="40" placeholder="Approved WBS code" value={form.wbsCode} disabled={!canEditRates} onChange={event => setForm(current => ({ ...current, wbsCode: event.target.value.toUpperCase() }))} /></label>
           </div> : <p className="billing-empty">No active team members are available for this project.</p>}
           <div className="billing-project-terms-inline">
@@ -188,8 +206,8 @@ export default function BillingWorkspace({ projects, currentUser, onFinancialCha
             <label>Cost centre code · optional<input maxLength="40" placeholder="Cost centre" value={form.costCenterCode} disabled={!canEditRates} onChange={event => setForm(current => ({ ...current, costCenterCode: event.target.value.toUpperCase() }))} /></label>
           </div>
           {data.pendingTerms && <p className="billing-person-rate-note">A rate card from the previous approval workflow is pending. Review these values and save to activate them directly.</p>}
-          {selectedLevel && <p className="billing-person-rate-note">{selectedLevel.name}: net client rate {money(netRate(selectedLevel))} / hour. Rate changes for this designation apply to all {selectedLevel.userIds.length} assigned people after saving.</p>}
-          {canEditRates && <div className="billing-person-save"><span>{proposalIssues.length ? `Before saving: ${proposalIssues.join(' · ')}.` : ratesDirty ? 'Save this rate card before confirming project days.' : 'Rate card is ready for monthly planning.'}</span><button type="button" className="billing-primary" disabled={busy || !ratesDirty || proposalIssues.length > 0} onClick={submitTerms}><Check size={14} /> Save rate card</button></div>}
+          {selectedLevel && <p className="billing-person-rate-note">{selectedLevel.name}: client rate after discount = {money(netRate(selectedLevel))} / hour. New bookings and time approvals use this as internal cost. Existing booked and approved hours keep their saved rates.</p>}
+          {canEditRates && <div className="billing-person-save"><span>{proposalIssues.length ? `Before saving: ${proposalIssues.join(' · ')}.` : savedCostDiffers ? 'Save this rate card to apply calculated internal costs to future bookings.' : ratesDirty ? 'Save this rate card before confirming project days.' : 'Rate card is ready for monthly planning.'}</span><button type="button" className="billing-primary" disabled={busy || !ratesDirty || proposalIssues.length > 0} onClick={submitTerms}><Check size={14} /> Save rate card</button></div>}
         </div>
         <MonthlyBillingAllocations projectId={projectId} month={billingMonth} currentUser={currentUser} termsId={data.terms?.id} levels={form.levels} ratesDirty={ratesDirty} focusUserId={selectedMember?.id} onFinancialChange={() => { void load(projectId, () => true); onFinancialChange?.(); }} onOpenRates={() => { document.querySelector('.billing-person-setup')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
         <details className="billing-leave-detail"><summary>Leave and workload forecast</summary><LeaveBillingForecast workspaceId={allowed.find(project => project.id === projectId)?.workspace_id} projectId={projectId} currentUser={currentUser} month={billingMonth} onFinancialChange={() => { void load(projectId, () => true); onFinancialChange?.(); }} onMonthChange={value => { setBillingMonth(value); setUrl({ month: value }); }} /></details>

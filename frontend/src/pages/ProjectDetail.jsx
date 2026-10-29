@@ -1,5 +1,5 @@
 import { formatRupees } from '../utils/currency.js';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { getProjectHealthScore, predictProjectDelay } from '../utils/aiEngine';
@@ -17,7 +17,7 @@ import { ShimmerButton } from '../components/ui/shimmer-button';
 export default function ProjectDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { state } = useApp();
+  const { state, dispatch } = useApp();
   const { projects, tasks, risks, users, budgetData, currentUser, taskCompletionHistory = [] } = state;
 
   const project = projects.find(p => p.id === id || p.code === id);
@@ -26,6 +26,18 @@ export default function ProjectDetail() {
   
   const location = useLocation();
   const queryParams = new URLSearchParams(location.search);
+  const linkedWorkspaceId = queryParams.get('workspaceId');
+  useEffect(() => {
+    const workspace = state.workspaces?.find(item => item.id === linkedWorkspaceId);
+    if (!workspace) return;
+    if (workspace.id !== state.activeWorkspaceId) {
+      dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: workspace });
+      return;
+    }
+    const next = new URLSearchParams(location.search);
+    next.delete('workspaceId');
+    navigate({ pathname: location.pathname, search: next.toString() ? `?${next}` : '' }, { replace: true });
+  }, [linkedWorkspaceId, state.activeWorkspaceId, state.workspaces, dispatch, location.pathname, location.search, navigate]);
   const activeTaskId = queryParams.get('taskId');
   const detailModalOpen = !!activeTaskId;
 
@@ -57,6 +69,9 @@ export default function ProjectDetail() {
   }, [project, projectTasks, taskCompletionHistory]);
 
   if (!project) {
+    if (linkedWorkspaceId && linkedWorkspaceId !== state.activeWorkspaceId && state.workspaces?.some(item => item.id === linkedWorkspaceId)) {
+      return <div style={{ padding: '24px', textAlign: 'center' }}>Loading project workspace…</div>;
+    }
     return (
       <div style={{ padding: '24px', textAlign: 'center' }}>
         <h2 style={{ color: 'var(--danger)' }}>Project Not Found</h2>
@@ -76,7 +91,9 @@ export default function ProjectDetail() {
   };
 
   const handleOpenTask = (taskId) => {
-    navigate(`${location.pathname}?taskId=${taskId}`);
+    const next = new URLSearchParams(location.search);
+    next.set('taskId', taskId);
+    navigate(`${location.pathname}?${next.toString()}`);
   };
 
   return (
@@ -415,7 +432,9 @@ export default function ProjectDetail() {
       <TaskDetailModal 
         isOpen={detailModalOpen}
         onClose={() => {
-          navigate(location.pathname, { replace: true });
+          const next = new URLSearchParams(location.search);
+          next.delete('taskId');
+          navigate(`${location.pathname}${next.size ? '?' + next.toString() : ''}`, { replace: true });
         }}
         taskId={activeTaskId}
       />

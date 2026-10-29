@@ -13,10 +13,9 @@ import {
 import MicrosoftLoginModal from '../components/MicrosoftLoginModal';
 import { useToast } from '../components/Toast';
 import { SpotlightCard } from '../components/ui/spotlight';
-import TaskAgenda from '../components/daily/TaskAgenda';
 import FocusDeadlineCalendar from '../components/daily/FocusDeadlineCalendar';
 import TaskStatusReasonDialog from '../components/TaskStatusReasonDialog';
-import { filterFocusTasks, taskDeadline } from '../components/daily/focusTaskDates';
+import { filterFocusTasks, isOverdueFocusTask, taskDeadline } from '../components/daily/focusTaskDates';
 
 const PRIORITY_CONFIG = {
   Critical: { color: 'var(--text-primary)', bg: 'var(--bg-subtle)', border: 'var(--border-focus)', label: 'CRITICAL' },
@@ -739,7 +738,6 @@ export default function DailyPlan() {
           </div>}
         </section>
       )}
-      <TaskAgenda workspaceId={state.activeWorkspaceId} currentUser={currentUser} selectedUserId={selectedUserId} revision={state.tasks} initialTeam={new URLSearchParams(location.search).get('view') === 'team'} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
         {[
           { label: 'Project Tasks', value: myTasks.length, sub: `${pendingTasks.length} pending`, icon: Target, color: 'var(--brand-primary)', fillPct: myTasks.length > 0 ? Math.round(((myTasks.length - pendingTasks.length) / myTasks.length) * 100) : 0 },
@@ -1164,6 +1162,7 @@ export default function DailyPlan() {
                 visibleFocusTasks.map(t => {
                   const proj = projects.find(p => p.id === t.projectId);
                   const isDone = t.status === 'Completed';
+                  const isOverdue = isOverdueFocusTask(t, workspaceToday);
                   const isBlocked = t.status === 'Blocked';
                   const isPendingApproval = t.approvalStatus === 'Pending';
                   const isApprovalOnHold = t.approvalStatus === 'Hold';
@@ -1175,20 +1174,20 @@ export default function DailyPlan() {
 
                   // Border and background styles
                   let cardBg = isDone ? 'var(--bg-page)' : 'var(--bg-elevated)';
-                  let cardBorder = isBlocked ? '1px solid var(--danger-border)' : 'var(--border)';
-                  let cardBorderLeftColor = isDone ? 'var(--border)' : isBlocked ? 'var(--danger)' : 'var(--brand-primary)';
+                  let cardBorder = isBlocked || isOverdue ? 'var(--danger-border)' : 'var(--border)';
+                  let cardBorderLeftColor = isDone ? 'var(--success)' : isBlocked || isOverdue ? 'var(--danger)' : 'var(--brand-primary)';
 
                   if (isPendingApproval) {
                     cardBg = 'rgba(255, 255, 255, 0.03)';
-                    cardBorder = '1px dashed #3f3f46';
+                    cardBorder = 'var(--border)';
                     cardBorderLeftColor = '#a1a1aa';
                   } else if (isOnHold) {
                     cardBg = 'rgba(255, 255, 255, 0.03)';
-                    cardBorder = '1px dashed #3f3f46';
+                    cardBorder = 'var(--border)';
                     cardBorderLeftColor = '#71717a';
                   } else if (isRejected) {
                     cardBg = 'rgba(255, 255, 255, 0.02)';
-                    cardBorder = '1px solid #3f3f46';
+                    cardBorder = 'var(--border)';
                     cardBorderLeftColor = '#52525b';
                   }
 
@@ -1199,7 +1198,7 @@ export default function DailyPlan() {
                       backgroundColor: cardBg,
                       border: `1px solid ${cardBorder}`,
                       borderLeft: `4px solid ${cardBorderLeftColor}`,
-                      opacity: isDone ? 0.65 : 1,
+                      opacity: 1,
                       transition: 'all 0.2s ease',
                     }}>
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
@@ -1216,8 +1215,8 @@ export default function DailyPlan() {
                           title={checkboxDisabled ? 'Locked (Requires approval)' : isDone ? 'Mark incomplete' : 'Mark complete'}
                           style={{
                             width: '22px', height: '22px', borderRadius: '6px', flexShrink: 0, marginTop: '2px',
-                            border: `2px solid ${isDone ? 'var(--brand-primary)' : checkboxDisabled ? 'rgba(255,255,255,0.1)' : 'var(--border)'}`,
-                            backgroundColor: isDone ? 'var(--brand-primary)' : 'transparent',
+                            border: `2px solid ${isDone ? 'var(--success)' : 'var(--border)'}`,
+                            backgroundColor: isDone ? 'var(--success)' : 'transparent',
                             cursor: checkboxDisabled ? 'not-allowed' : 'pointer', 
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             transition: 'all 0.15s', padding: 0,
@@ -1271,10 +1270,11 @@ export default function DailyPlan() {
                             )}
                             <span style={{
                               fontSize: '12px', fontWeight: 600,
-                              color: isBlocked ? 'var(--danger)' : isDone ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                              color: isDone ? 'var(--success)' : isBlocked || isOverdue ? 'var(--danger)' : 'var(--text-secondary)',
                             }}>
                               {t.status}
                             </span>
+                            {isOverdue && <span className="focus-task-overdue">Overdue</span>}
                             <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
                               <Clock size={12} style={{ flexShrink: 0 }} />
                               {taskDeadline(t) || 'No deadline'}
@@ -1293,7 +1293,7 @@ export default function DailyPlan() {
                                 <div style={{
                                   height: '100%', borderRadius: '3px',
                                   width: `${t.progress}%`,
-                                  backgroundColor: isDone ? 'var(--brand-primary)' : isBlocked ? 'var(--danger)' : 'var(--brand-primary)',
+                                  backgroundColor: isDone ? 'var(--success)' : isBlocked || isOverdue ? 'var(--danger)' : 'var(--brand-primary)',
                                   transition: 'width 0.4s ease',
                                 }} />
                               </div>

@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { api } from '../services/api';
+import { api, tabFetch } from '../services/api';
 import { Clock, RefreshCw, LogOut, ShieldX, UserCheck } from 'lucide-react';
 
 const ROLE_LABELS = {
@@ -20,7 +20,7 @@ export default function AccessPending() {
   const [userProfile, setUserProfile] = useState(currentUser || null);
   const [statusNote, setStatusNote] = useState(null);
 
-  const fetchProfile = async () => {
+  const fetchProfile = useCallback(async () => {
     setIsChecking(true);
     setStatusNote(null);
     try {
@@ -51,7 +51,7 @@ export default function AccessPending() {
     } finally {
       setIsChecking(false);
     }
-  };
+  }, [dispatch, navigate]);
 
   useEffect(() => {
     if (!currentUser) {
@@ -63,11 +63,11 @@ export default function AccessPending() {
         navigate('/');
       }
     }
-  }, [currentUser]);
+  }, [currentUser, fetchProfile, navigate]);
 
   const handleSignOut = async () => {
     try {
-      await fetch('/auth/logout', {
+      await tabFetch('/auth/logout', {
         method: 'POST',
         credentials: 'include',
         headers: {

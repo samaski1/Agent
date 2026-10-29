@@ -3,7 +3,7 @@ require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const jwt = require('jsonwebtoken');
 const { randomBytes } = require('crypto');
 const { User } = require('../models/index');
-const { validateSession } = require('../services/session');
+const { validateSession, sessionCookieName, isValidTabId } = require('../services/session');
 
 const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === 'test' ? randomBytes(48).toString('hex') : null);
 const APP_ORIGIN = process.env.APP_ORIGIN || process.env.APP_URL || process.env.FRONTEND_URL || 'http://localhost:5173';
@@ -23,17 +23,21 @@ async function verifyToken(req, res, next) {
   const isAdminEndpoint = currentUrl.startsWith('/api/account-requests') || currentUrl.startsWith('/api/auth/admin/');
   const isPrivateAdminFeed = currentUrl === '/api/notifications' || currentUrl.startsWith('/api/notifications/')
     || currentUrl.startsWith('/api/data/events');
+  const tabId = req.headers['x-pmo-tab-id'] || (currentUrl.startsWith('/api/data/events') ? req.query?.tabId : null);
+  if (tabId && !isValidTabId(tabId)) return res.status(400).json({ error: 'Invalid browser tab.' });
   // Local HTTP uses an unprefixed cookie; production uses a Secure host cookie.
-  const sessionCookie = process.env.NODE_ENV === 'production'
-    ? req.cookies?.['__Host-session']
-    : (req.cookies?.pmo_session || req.cookies?.['__Host-session']);
+  const sessionCookie = tabId
+    ? req.cookies?.[sessionCookieName(tabId)]
+    : (process.env.NODE_ENV === 'production'
+      ? req.cookies?.['__Host-session']
+      : (req.cookies?.pmo_session || req.cookies?.['__Host-session']));
   const selectedCookie = isAdminEndpoint
     ? (req.cookies?.pmo_admin_session || (process.env.NODE_ENV === 'test' ? sessionCookie : null))
-    : (sessionCookie || (isPrivateAdminFeed ? req.cookies?.pmo_admin_session : null));
+    : (sessionCookie || (isPrivateAdminFeed && !tabId ? req.cookies?.pmo_admin_session : null));
   const rawToken = selectedCookie ||
                    /^Bearer (.+)$/i.exec(req.headers.authorization || '')?.[1] ||
                    req.headers['x-auth-token'] ||
-                   (!isAdminEndpoint && (req.cookies?.pmo_token || req.cookies?.token));
+                   (!isAdminEndpoint && !tabId && (req.cookies?.pmo_token || req.cookies?.token));
 
   if (!rawToken) {
     if (isAdminEndpoint) {

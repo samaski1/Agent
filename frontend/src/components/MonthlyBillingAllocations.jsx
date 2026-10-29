@@ -44,10 +44,10 @@ export default function MonthlyBillingAllocations({ projectId, month, currentUse
   const duplicateHasLeave = sameNameAccounts.some(person => person.userId !== focusUserId && person.confirmedLeaveHours > 0);
   const focusedLevel = levels.find(level => level.userIds.includes(focusUserId));
   const focusedHours = focusedPerson?.allocation ? focusedPerson.effectiveHours : focusedPerson?.freeHours || 0;
-  const draftRate = focusedLevel ? Math.round(Number(focusedLevel.listRate || 0) * 100 * (10000 - Math.round(Number(focusedLevel.discountPct || 0) * 100)) / 10000) : 0;
+  const draftRate = focusedLevel ? Math.round(Math.round(Number(focusedLevel.listRate || 0) * 100) * (10000 - Math.round(Number(focusedLevel.discountPct || 0) * 100)) / 10000) : 0;
   const focusRate = focusedPerson?.allocation?.status === 'CONFIRMED' ? focusedPerson.netRatePaise : draftRate;
-  const focusCost = focusedPerson?.allocation?.status === 'CONFIRMED' ? focusedPerson.costRatePaise : Math.round(Number(focusedLevel?.costRate || 0) * 100);
-  const forecastReady = focusedPerson?.allocation?.status === 'CONFIRMED' || (Number(focusedLevel?.listRate) > 0 && Number(focusedLevel?.costRate) > 0);
+  const focusCost = focusedPerson?.allocation?.status === 'CONFIRMED' ? focusedPerson.costRatePaise : draftRate;
+  const forecastReady = focusedPerson?.allocation?.status === 'CONFIRMED' || Number(focusedLevel?.listRate) > 0;
   const monthLabel = /^\d{4}-(0[1-9]|1[0-2])$/.test(month || '')
     ? new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`)) : month;
   const bookingStatus = focusedPerson?.displayStatus === 'NEEDS_REBALANCE' ? 'Needs review' : focusedPerson?.displayStatus?.toLowerCase().replaceAll('_', ' ');
@@ -114,19 +114,19 @@ export default function MonthlyBillingAllocations({ projectId, month, currentUse
         </div>
         <div className="monthly-allocation-plan-summary">
           <div className="monthly-allocation-capacity">
-            <h4>Available this month</h4>
+            <div className="monthly-allocation-section-head"><div><span>MONTHLY CAPACITY</span><h4>Available this month</h4></div><p>1 billing day = {data.billingHoursPerDay || focusedPerson.dailyCapacityHours} hours · Leave and other bookings deducted</p></div>
             <div className="monthly-allocation-equation">
               <div><span>Working days</span><strong>{focusedPerson.workingDays}<small>days</small></strong><small>Weekends & holidays excluded</small></div>
               <div className="monthly-allocation-deduction"><span>Approved leave</span><strong>{days(focusedPerson.confirmedLeaveHours, focusedPerson.dailyCapacityHours)}<small>days</small></strong><small>Full & half days</small></div>
               <div className="monthly-allocation-deduction"><span>Other projects</span><strong>{days(focusedPerson.otherBookedHours, focusedPerson.dailyCapacityHours)}<small>days</small></strong><small>Already booked</small></div>
-              <div className="monthly-allocation-result"><span>Free days</span><strong>{days(focusedPerson.freeHours, focusedPerson.dailyCapacityHours)}<small>days</small></strong><small>Available to book</small></div>
+              <div className="monthly-allocation-result"><span>Free to book</span><strong>{days(focusedPerson.freeHours, focusedPerson.dailyCapacityHours)}<small>days</small></strong><small>Available for this project</small></div>
             </div>
           </div>
           <div className="monthly-allocation-forecast">
-            <h4>This project <span>{focusedPerson.allocation?.status === 'CONFIRMED' ? 'Confirmed booking' : 'Monthly forecast'}</span></h4>
+            <div className="monthly-allocation-section-head"><div><span>PROJECT ALLOCATION</span><h4>This project</h4></div><p>{focusedPerson.allocation?.status === 'CONFIRMED' ? 'Confirmed booking' : 'Monthly forecast'}</p></div>
             <div className="monthly-allocation-forecast-values">
               <div className="monthly-allocation-project-days"><span>Project days</span><strong>{days(focusedHours, focusedPerson.dailyCapacityHours)}<small>days</small></strong><small>{focusedPerson.allocation ? `${hours(focusedPerson.plannedHours)} saved` : 'Suggested booking'}</small></div>
-              <div><span>{focusedPerson.allocation?.status === 'CONFIRMED' ? 'Booked cost' : 'Cost forecast'}</span><strong>{forecastReady ? money(focusedHours * focusCost) : 'Set rates'}</strong><small>{hours(focusedHours)} × saved internal rate / h</small></div>
+              <div><span>{focusedPerson.allocation?.status === 'CONFIRMED' ? 'Booked cost' : 'Cost forecast'}</span><strong>{forecastReady ? money(focusedHours * focusCost) : 'Set rates'}</strong><small>{hours(focusedHours)} × {focusedPerson.allocation?.status === 'CONFIRMED' ? 'saved internal rate' : 'discounted client rate'} / h</small></div>
               <div><span>{data.terms?.contractType === 'FIXED_FEE' ? 'Client billing' : 'Billing forecast'}</span><strong>{data.terms?.contractType === 'FIXED_FEE' ? 'By milestone' : forecastReady ? money(focusedHours * focusRate) : 'Set rates'}</strong><small>{data.terms?.contractType === 'FIXED_FEE' ? 'Tracked separately' : `${hours(focusedHours)} × net rate / h`}</small></div>
             </div>
           </div>

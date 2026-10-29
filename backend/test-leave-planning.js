@@ -34,6 +34,7 @@ async function main() {
   await rejects(leave.createRequest(people.worker, workspace.id, { ...input, startDate: '2026-02-30' }), 400);
   const request = await leave.createRequest(people.worker, workspace.id, input);
   assert.equal(request.status, 'PENDING');
+  assert.ok((await Notification.findOne({ where: { recipientId: people.manager.id, title: 'Expected leave needs review' } }))?.navigateTo.includes(`workspaceId=${workspace.id}`), 'leave review link identifies its workspace');
   assert.equal((await leave.monthPlan(people.worker, workspace.id, month)).history[0].action, 'SUBMITTED');
   const priorMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 2, 1)).toISOString().slice(0, 7);
   assert.equal((await leave.monthPlan(people.manager, workspace.id, priorMonth)).review[0].id, request.id, 'pending review stays visible outside its leave month');
@@ -56,15 +57,17 @@ async function main() {
   const scheduledTask = await Task.create({ id: 'leave-t1', projectId: project.id, title: 'Scheduled work', assigneeId: people.worker.id, status: 'To Do', plannedStart: day, deadline: next, estimatedHours: 8 });
   const forecast = await leave.forecast(people.manager, workspace.id, month);
   const person = forecast.projects[0].people[0];
-  assert.equal(person.leaveHours, 4);
+  assert.equal(person.leaveHours, 4.5);
   assert.equal(person.forecastHours, 8);
   assert.equal(person.forecastPaise, 800000);
+  assert.equal(person.costRatePaise, 100000, 'forecast ignores an old manually entered cost rate');
+  assert.equal(person.forecastCostPaise, 800000, 'forecast cost follows client rate after discount');
   await scheduledTask.update({ deadline: day });
-  assert.equal((await leave.forecast(people.manager, workspace.id, month)).projects[0].people[0].forecastHours, 4, 'single-day demand is capped by half-day availability');
+  assert.equal((await leave.forecast(people.manager, workspace.id, month)).projects[0].people[0].forecastHours, 4.5, 'single-day billing demand is capped by half of the nine-hour day');
   await rejects(leave.forecast(people.worker, workspace.id, month), 403);
   await people.worker.update({ unavailableDates: [day] });
   const overlap = (await leave.forecast(people.manager, workspace.id, month)).projects[0].people[0];
-  assert.equal(overlap.workingHours - overlap.availableHours, 8, 'legacy unavailability and half-day leave must not double-count');
+  assert.equal(overlap.workingHours - overlap.availableHours, 9, 'legacy unavailability and half-day leave must not double-count');
   const holiday = await leave.saveHoliday(people.manager, workspace.id, next, 'Office closed');
   const calendar = await leave.listHolidays(people.worker, workspace.id, month);
   assert.equal(calendar.calendarDays, calendar.weekendDays + calendar.holidayDays + calendar.workingDays);
@@ -72,8 +75,8 @@ async function main() {
   await people.worker.update({ unavailableDates: [] });
   await scheduledTask.update({ deadline: next });
   const holidayForecast = (await leave.forecast(people.manager, workspace.id, month)).projects[0].people[0];
-  assert.equal(holidayForecast.holidayHours, 8);
-  assert.equal(holidayForecast.forecastHours, 4, 'holiday reduces scheduled capacity and skips forecast demand');
+  assert.equal(holidayForecast.holidayHours, 9);
+  assert.equal(holidayForecast.forecastHours, 4.5, 'holiday reduces scheduled capacity and skips forecast demand');
   await rejects(leave.createRequest(people.worker, workspace.id, { ...input, startDate: next, endDate: next }), 400);
   await rejects(leave.removeHoliday(people.worker, workspace.id, holiday.id), 403);
   await leave.removeHoliday(people.manager, workspace.id, holiday.id);
@@ -101,6 +104,7 @@ async function main() {
   await leave.sendMonthlyReminders(reminderDay);
   await leave.sendMonthlyReminders(reminderDay);
   assert.equal(await Notification.count({ where: { id: `leave_month_${workspace.id}_${people.otherManager.id}_${month}` } }), 1, 'monthly reminder is idempotent');
+  assert.ok((await Notification.findByPk(`leave_month_${workspace.id}_${people.otherManager.id}_${month}`))?.navigateTo.includes(`workspaceId=${workspace.id}`), 'monthly leave reminder identifies its workspace');
   assert.ok(await Notification.count({ where: { recipientId: people.worker.id, type: 'leave' } }));
   await sequelize.close();
   console.log('Leave permissions, monthly responses, half-days, capacity and billing forecast passed.');

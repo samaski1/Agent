@@ -68,6 +68,7 @@ const Notification = sequelize.define('Notification', {
 
 module.exports = Notification;
 
-Notification.addHook('afterCreate', (record, options) => {
+Notification.addHook('afterCreate', async (record, options) => {
+  await require('../services/externalDelivery').queueNotification(record, options.transaction);
   publishCreatedAfterCommit(record, options.transaction);
 });

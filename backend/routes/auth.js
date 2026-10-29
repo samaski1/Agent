@@ -7,7 +7,7 @@ const jose = require('jose');
 const { User, LoginTransaction, AccessRequest, PasswordResetToken, sequelize } = require('../models/index');
 const bcrypt = require('bcrypt');
 const { verifyToken, APP_ORIGIN, isAllowedRequestOrigin } = require('../middleware/auth');
-const { createSession, revokeSession, setSessionCookie, clearSessionCookie, setAdminSessionCookie, clearAdminSessionCookie } = require('../services/session');
+const { createSession, revokeSession, setSessionCookie, clearSessionCookie, setAdminSessionCookie, clearAdminSessionCookie, isValidTabId } = require('../services/session');
 const { recordAudit } = require('../services/audit');
 const { getMicrosoftConfig, microsoftConfigIssues } = require('../config/microsoft');
 const { generateToken, hashToken, verifyToken: verifySecureToken } = require('../utils/token');
@@ -21,6 +21,8 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 // Browser cookie prefixes require Secure. Local HTTP development uses an
 // unprefixed name so the OAuth transaction survives the Microsoft redirect.
 const LOGIN_COOKIE_NAME = IS_PROD || process.env.NODE_ENV === 'test' ? '__Host-login' : 'pmo_login_tx';
+const loginCookieName = tabId => tabId ? `${LOGIN_COOKIE_NAME}_${tabId}` : LOGIN_COOKIE_NAME;
+const requestTabId = req => req.headers['x-pmo-tab-id'];
 
 function isLoopbackRequest(req) {
   const hostname = String(req.hostname || '').toLowerCase();
@@ -70,6 +72,8 @@ router.get('/config', (req, res) => {
 // =========================================================================
 router.get('/microsoft', async (req, res) => {
   try {
+    const tabId = req.query.tabId;
+    if (tabId && !isValidTabId(tabId)) return res.status(400).json({ error: 'Invalid browser tab.' });
     const issues = microsoftConfigIssues(getMicrosoftConfig(APP_ORIGIN), { requireSecret: process.env.NODE_ENV !== 'test' });
     if (issues.length) {
       console.error('[Microsoft OAuth] Configuration incomplete:', issues.join('; '));
@@ -80,7 +84,7 @@ router.get('/microsoft', async (req, res) => {
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
 
     // Generate random 32-byte CSRF state and nonce
-    const state = crypto.randomBytes(32).toString('base64url');
+    const state = crypto.randomBytes(32).toString('base64url') + (tabId ? `.${tabId}` : '');
     const nonce = crypto.randomBytes(32).toString('base64url');
 
     const txId = crypto.randomUUID();
@@ -98,7 +102,7 @@ router.get('/microsoft', async (req, res) => {
     });
 
     // Bind the callback to this browser's short-lived login transaction.
-    res.cookie(LOGIN_COOKIE_NAME, txId, {
+    res.cookie(loginCookieName(tabId), txId, {
       httpOnly: true,
       secure: IS_PROD || process.env.NODE_ENV === 'test',
       sameSite: 'lax',
@@ -138,10 +142,14 @@ router.get('/microsoft', async (req, res) => {
 // =========================================================================
 const handleCallback = async (req, res) => {
   const isJson = req.xhr || req.headers.accept?.includes('application/json') || (process.env.NODE_ENV === 'test' && req.body?.is_test === true);
+  const stateParam = req.query?.state || req.body?.state;
+  const stateTabId = typeof stateParam === 'string' ? stateParam.split('.').at(-1) : null;
+  const tabId = isValidTabId(stateTabId) ? stateTabId : null;
+  const transactionCookie = loginCookieName(tabId);
 
   // 1. Read and clear the transaction cookie in EVERY outcome.
-  const txId = req.cookies?.[LOGIN_COOKIE_NAME] || (process.env.NODE_ENV === 'test' && (req.headers['x-test-login-tx'] || req.body?.test_tx_id));
-  res.clearCookie(LOGIN_COOKIE_NAME, {
+  const txId = req.cookies?.[transactionCookie] || (process.env.NODE_ENV === 'test' && (req.headers['x-test-login-tx'] || req.body?.test_tx_id));
+  res.clearCookie(transactionCookie, {
     path: '/',
     httpOnly: true,
     secure: IS_PROD || process.env.NODE_ENV === 'test',
@@ -187,7 +195,6 @@ const handleCallback = async (req, res) => {
       return await fail('transaction_used');
     }
 
-    const stateParam = req.query?.state || req.body?.state;
     if (!stateParam || stateParam !== transaction.state) {
       return await fail('state_mismatch');
     }
@@ -430,7 +437,7 @@ const handleCallback = async (req, res) => {
     if (user.role === 'access_admin' && user.status === 'active') {
       setAdminSessionCookie(res, rawToken);
     } else {
-      setSessionCookie(res, rawToken);
+      setSessionCookie(res, rawToken, tabId);
     }
 
     let redirectPath = '/';
@@ -488,6 +495,8 @@ router.get('/dev-login', async (req, res) => {
   if (isProd || !isDevOrTest || !isEnabled || !isLoopbackRequest(req) || !isAllowedRequestOrigin(req.headers.origin)) {
     return res.status(404).json({ error: 'Not found' });
   }
+  const tabId = requestTabId(req) || req.query.tabId;
+  if (tabId && !isValidTabId(tabId)) return res.status(400).json({ error: 'Invalid browser tab.' });
 
   const roleParam = (req.query.role || '').toLowerCase();
   const validRoles = ['user', 'manager', 'pmo', 'leadership'];
@@ -523,7 +532,7 @@ router.get('/dev-login', async (req, res) => {
   }
 
   const { rawToken } = await createSession(user.id);
-  setSessionCookie(res, rawToken);
+  setSessionCookie(res, rawToken, tabId);
 
   if (req.xhr || req.headers.accept?.includes('application/json')) {
     return res.json({
@@ -561,6 +570,9 @@ router.get('/dev-admin-login', async (req, res) => {
     });
 
     if (!admin) {
+      if (req.headers.accept?.includes('text/html')) {
+        return res.status(302).set('Location', '/admin/login?error=admin_unconfigured').end();
+      }
       return res.status(503).json({ error: 'The local access administrator is not configured.' });
     }
 
@@ -579,9 +591,14 @@ router.get('/dev-admin-login', async (req, res) => {
       metadata: { environment: 'development' }
     });
 
-    return res.redirect(`${APP_ORIGIN}/admin/account-requests`);
+    // Keep the browser on the host that received the session cookie. Local
+    // development may use localhost, 127.0.0.1, or a different port.
+    return res.status(302).set('Location', '/admin/account-requests').end();
   } catch (err) {
     console.error('[Local Admin Login] Failed:', err.message);
+    if (req.headers.accept?.includes('text/html')) {
+      return res.status(302).set('Location', '/admin/login?error=admin_unavailable').end();
+    }
     return res.status(503).json({ error: 'The local admin portal is unavailable.' });
   }
 });
@@ -590,6 +607,8 @@ router.get('/dev-admin-login', async (req, res) => {
 // 4b. POST /auth/login — Login with email and password
 // =========================================================================
 router.post('/login', async (req, res) => {
+  const tabId = requestTabId(req);
+  if (tabId && !isValidTabId(tabId)) return res.status(400).json({ error: 'Invalid browser tab.' });
   const { email, password } = req.body || {};
 
   if (typeof email !== 'string' || !email.trim() || email.length > 254) {
@@ -626,9 +645,7 @@ router.post('/login', async (req, res) => {
       await user.save();
 
       const { rawToken } = await createSession(user.id);
-      setSessionCookie(res, rawToken);
-      res.cookie('pmo_token', rawToken, { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/' });
-      res.cookie('token', rawToken, { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/' });
+      setSessionCookie(res, rawToken, tabId);
 
       return res.json({
         success: true,
@@ -654,9 +671,7 @@ router.post('/login', async (req, res) => {
     if (isAccessAdmin) {
       setAdminSessionCookie(res, rawToken);
     } else {
-      setSessionCookie(res, rawToken);
-      res.cookie('pmo_token', rawToken, { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/' });
-      res.cookie('token', rawToken, { httpOnly: true, secure: IS_PROD, sameSite: 'lax', path: '/' });
+      setSessionCookie(res, rawToken, tabId);
     }
 
     return res.json({
@@ -886,7 +901,9 @@ router.get('/me', verifyToken, async (req, res) => {
 // Note: It does not sign the user out of Microsoft.
 // =========================================================================
 router.post('/logout', async (req, res, next) => {
-  clearSessionCookie(res);
+  const tabId = requestTabId(req);
+  if (tabId && !isValidTabId(tabId)) return res.status(400).json({ error: 'Invalid browser tab.' });
+  clearSessionCookie(res, tabId);
   return verifyToken(req, res, async () => {
     if (req.session?.id) {
       await revokeSession(req.session.id);

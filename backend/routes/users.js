@@ -39,7 +39,7 @@ router.put('/:id', async (req, res) => {
     if (req.body.skills !== undefined && (!Array.isArray(req.body.skills) || req.body.skills.length > 30 || req.body.skills.some(skill => typeof skill !== 'string' || skill.length > 100))) return res.status(400).json({ error: 'Enter valid skills.' });
     if (req.body.notificationPreferences !== undefined) {
       const prefs = req.body.notificationPreferences;
-      if (req.user.id !== req.params.id || !prefs || typeof prefs !== 'object' || Array.isArray(prefs) || Object.entries(prefs).some(([key, value]) => !['escalations','dailyPlan','overdue','ccb'].includes(key) || typeof value !== 'boolean')) return res.status(400).json({ error: 'Enter valid personal notification preferences.' });
+      if (req.user.id !== req.params.id || !prefs || typeof prefs !== 'object' || Array.isArray(prefs) || Object.entries(prefs).some(([key, value]) => !['escalations','dailyPlan','overdue','ccb','emailImmediate','emailDigest','teamsAlerts'].includes(key) || typeof value !== 'boolean')) return res.status(400).json({ error: 'Enter valid personal notification preferences.' });
     }
     const user = await transaction(async tx => {
       const user = await User.findByPk(req.params.id, { transaction: tx, lock: tx.LOCK.UPDATE });

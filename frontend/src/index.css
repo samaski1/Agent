@@ -2881,9 +2881,93 @@ strong, b {
   border-color: var(--brand-primary);
 }
 
-.focus-calendar-day small {
-  color: var(--brand-primary);
+.focus-calendar-day.has-overdue {
+  border-color: var(--danger-border);
+  background: var(--danger-dim);
+}
+
+.focus-calendar-day.has-completed {
+  border-color: var(--success-border);
+  background: var(--success-dim);
+}
+
+.focus-calendar-day.is-selected {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: -3px;
+}
+
+.focus-calendar-day:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.focus-calendar-date {
+  font-weight: 600;
+}
+
+.focus-calendar-markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  width: 100%;
+}
+
+.focus-calendar-marker {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.focus-calendar-marker.is-overdue,
+.focus-task-overdue {
+  color: var(--danger);
+  background: var(--danger-dim);
+}
+
+.focus-calendar-marker.is-completed {
+  color: var(--success);
+  background: var(--success-dim);
+}
+
+.focus-calendar-marker.is-other {
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+}
+
+.focus-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 12px;
+  color: var(--text-secondary);
   font-size: 11px;
+}
+
+.focus-calendar-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.focus-calendar-legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+}
+
+.focus-calendar-legend-dot.is-overdue { background: var(--danger); }
+.focus-calendar-legend-dot.is-completed { background: var(--success); }
+
+.focus-task-overdue {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
   font-weight: 700;
 }
 
@@ -2905,5 +2989,5 @@ strong, b {
 @media (max-width: 600px) {
   .focus-task-toolbar select { max-width: 100%; }
   .focus-calendar-day { min-height: 46px; padding: 4px; }
-  .focus-calendar-day small { font-size: 9px; }
+  .focus-calendar-marker { font-size: 9px; padding: 2px 3px; white-space: normal; }
 }

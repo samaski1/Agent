@@ -61,7 +61,7 @@ export default function MyBillability({ workspaceId, today }) {
 
   return <section className="my-billability" aria-labelledby="my-billability-title">
     <div className="my-billability-head">
-      <div><p className="expense-eyebrow"><CalendarDays size={14} /> MY PROJECT PLAN</p><h2 id="my-billability-title">Assigned billability</h2><p>Confirmed project days for your selected month. These are planned days, not approved timesheet hours.</p></div>
+      <div><p className="expense-eyebrow"><CalendarDays size={14} /> MY PROJECT PLAN</p><h2 id="my-billability-title">Assigned billability</h2><p>Confirmed project days for your selected month. These are planned days, not approved timesheet hours.{result?.billingHoursPerDay && <> A billing day is {result.billingHoursPerDay} hours.</>}</p></div>
       <div className="my-billability-controls"><label>Month<input type="month" value={month} onChange={event => setParams(previous => { const next = new URLSearchParams(previous); next.set('month', event.target.value); next.delete('projectId'); return next; })} /></label><button className="btn" onClick={() => void load()} aria-label="Refresh billability" title="Refresh billability"><RefreshCw size={16} /></button></div>
     </div>
     {error && <div className="expense-alert expense-error" role="alert">{error} <button className="btn" onClick={() => void load()}>Retry</button></div>}

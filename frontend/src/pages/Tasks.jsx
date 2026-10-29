@@ -7,6 +7,7 @@ import TaskDetailModal from '../components/TaskDetailModal';
 import TaskDelayReportModal from '../components/TaskDelayReportModal';
 import TaskStatusReasonDialog from '../components/TaskStatusReasonDialog';
 import TaskKanbanBoard from '../components/TaskKanbanBoard';
+import FocusDeadlineCalendar from '../components/daily/FocusDeadlineCalendar';
 import { requiresStatusReason } from '../utils/taskStatus';
 import { api } from '../services/api';
 import { taskDueDate, taskDelayAction, taskDelayActionLabel } from '../utils/taskDelay';
@@ -42,6 +43,8 @@ export default function Tasks() {
   const [statusChange, setStatusChange] = useState(null);
   const [activeReports, setActiveReports] = useState([]);
   const [view, setView] = useState(defaultView);
+  const [calendarMonth, setCalendarMonth] = useState(null);
+  const [calendarDate, setCalendarDate] = useState(null);
   const [movedTask, setMovedTask] = useState(null);
   const [boardError, setBoardError] = useState('');
   const [attentionQueueOpen, setAttentionQueueOpen] = useState(false);
@@ -155,6 +158,7 @@ export default function Tasks() {
   const pageCount = Math.max(1, Math.ceil(filteredTasks.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const pagedTasks = filteredTasks.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const calendarTasks = calendarDate ? filteredTasks.filter(task => taskDueDate(task) === calendarDate) : [];
   useEffect(() => {
     if (!movedTask || selectedDate !== movedTask.filter) return;
     const updatedTask = tasks.find(task => task.id === movedTask.id);
@@ -231,12 +235,17 @@ export default function Tasks() {
           <button type="button" className="btn btn-ghost" aria-expanded={filterOpen} onClick={() => setFilterOpen(value => !value)}><ListFilter size={15} /> Filters</button>
           <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{filteredTasks.length} tasks · {effectiveScope === 'mine' ? 'My tasks' : 'Team'} · {selectedAssignee === 'Unassigned' ? 'Unassigned' : selectedDate}</span>
         </div>
-        <button type="button" className="btn btn-ghost" onClick={() => {
-          const nextView = view === 'list' ? 'board' : 'list';
-          if (nextView === 'board' && selectedDate === 'pending') setSelectedDate('all');
-          setView(nextView);
-          setPage(1);
-        }}>{view === 'list' ? 'Board view' : 'List view'}</button>
+        <div className="task-board-view-switch" role="group" aria-label="Task view">
+          {['board', 'list', ...(String(currentUser?.role || '').toLowerCase() === 'user' ? ['calendar'] : [])].map(nextView => (
+            <button type="button" key={nextView} className={`btn btn-ghost${view === nextView ? ' is-active' : ''}`}
+              aria-pressed={view === nextView} onClick={() => {
+                if (nextView !== 'list' && selectedDate === 'pending') setSelectedDate('all');
+                if (nextView === 'calendar') { setSelectedDate('all'); setCalendarMonth(today.slice(0, 7)); setCalendarDate(null); }
+                setView(nextView);
+                setPage(1);
+              }}>{nextView === 'board' ? 'Board' : nextView === 'list' ? 'List' : 'Calendar'}</button>
+          ))}
+        </div>
       </div>
       {filterOpen && <div style={{
         display: 'flex',
@@ -360,14 +369,14 @@ export default function Tasks() {
             </select>
           </div>
 
-          {(selectedProject !== 'All' || selectedPriority !== 'All' || selectedAssignee !== 'All' || searchQuery || selectedDate !== (view === 'board' ? 'all' : defaultDate) || selectedScope !== defaultScope) && (
+          {(selectedProject !== 'All' || selectedPriority !== 'All' || selectedAssignee !== 'All' || searchQuery || selectedDate !== (view === 'list' ? defaultDate : 'all') || selectedScope !== defaultScope) && (
             <button
               onClick={() => {
                 setSelectedProject('All');
                 setSelectedPriority('All');
                 setSelectedAssignee('All');
                 setSearchQuery('');
-                setSelectedDate(view === 'board' ? 'all' : defaultDate);
+                setSelectedDate(view === 'list' ? defaultDate : 'all');
                 setSelectedScope(defaultScope);
                 setPage(1);
               }}
@@ -394,14 +403,14 @@ export default function Tasks() {
         </div>
       </div>}
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, color: 'var(--text-secondary)', fontSize: 12 }}>
+      {view !== 'calendar' && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, color: 'var(--text-secondary)', fontSize: 12 }}>
         <span>Showing {pagedTasks.length ? (currentPage - 1) * pageSize + 1 : 0}–{(currentPage - 1) * pageSize + pagedTasks.length} of {filteredTasks.length} tasks</span>
         {pageCount > 1 && <>
         <button type="button" className="btn btn-ghost" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
         <span style={{ fontSize: 12 }}>Page {currentPage} of {pageCount}</span>
         <button type="button" className="btn btn-ghost" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
         </>}
-      </div>
+      </div>}
 
       <section className="pmo-board-attention" aria-label="Task attention queue">
         <div className="pmo-board-attention-heading">
@@ -467,6 +476,22 @@ export default function Tasks() {
         onDelayReport={setReportTask}
         onMoveTask={handleMoveTask}
       />}
+      {view === 'calendar' && <section className="task-board-calendar" aria-label="My task deadline calendar">
+        <div className="task-board-calendar-heading"><div><h2>My task deadlines</h2><p>Completed tasks are green. Tasks past their due date are red. Select a day to see each task.</p></div></div>
+        <FocusDeadlineCalendar tasks={filteredTasks} month={calendarMonth || today.slice(0, 7)}
+          onMonthChange={month => { setCalendarMonth(month); setCalendarDate(null); }}
+          selectedDate={calendarDate} onDateChange={setCalendarDate} today={today} />
+        {calendarDate && <div className="task-board-calendar-results">
+          <strong>Due {calendarDate} <span>({calendarTasks.length})</span></strong>
+          {calendarTasks.length ? calendarTasks.map(task => {
+            const status = task.status === 'Completed' ? 'completed' : isOverdue(task) ? 'overdue' : 'due';
+            return <button type="button" key={task.id} className={`task-board-calendar-task is-${status}`} onClick={() => handleOpenDetail(task.id)}>
+              <span><strong>{task.title}</strong><small>{projectById.get(task.projectId)?.code || 'Project'} · {task.priority || 'Medium'} priority</small></span>
+              <span className="task-board-calendar-task-status">{status === 'overdue' ? 'Overdue' : task.status}</span>
+            </button>;
+          }) : <p className="task-board-calendar-empty">No tasks due on this date.</p>}
+        </div>}
+      </section>}
       <TaskStatusReasonDialog
         task={statusChange?.task}
         status={statusChange?.status}

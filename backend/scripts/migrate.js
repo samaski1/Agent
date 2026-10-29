@@ -26,6 +26,9 @@ const billingAllocationsMigration = require('../migrations/20261029_billing_allo
 const notificationWorkflowsMigration = require('../migrations/20261030_notification_workflows');
 const projectFinancialsMigration = require('../migrations/20261031_project_financials');
 const dailyPlanWorkspaceMigration = require('../migrations/20261101_daily_plan_workspace');
+const microsoftPendingSqliteMigration = require('../migrations/20261102_microsoft_pending_sqlite');
+const outlookDeliveryMigration = require('../migrations/20261103_outlook_delivery');
+const outlookIntakeCopiesMigration = require('../migrations/20261104_outlook_intake_copies');
 
 const BASE_VERSION = '20261006_pmo_cloud_preferences';
 
@@ -63,7 +66,7 @@ async function runUp() {
       accountApprovalMigration, roleRequestMigration, taskForecastMigration,
       masterDataSkillsMigration, masterDataCapabilitiesMigration, postProjectReviewMigration,
       dailyTaskPlanMigration, taskDelayReportsMigration, taskDateChangeControlMigration,
-      taskStatusReasonsMigration, expenseMigration, expenseManagerRoutingMigration, pmoDashboardMigration, raidResolutionMigration, changeControlReviewMigration, taskPlanTimesMigration, billingMigration, leavePlanningMigration, billingCalendarMigration, billingAllocationsMigration, notificationWorkflowsMigration, projectFinancialsMigration, dailyPlanWorkspaceMigration
+      taskStatusReasonsMigration, expenseMigration, expenseManagerRoutingMigration, pmoDashboardMigration, raidResolutionMigration, changeControlReviewMigration, taskPlanTimesMigration, billingMigration, leavePlanningMigration, billingCalendarMigration, billingAllocationsMigration, notificationWorkflowsMigration, projectFinancialsMigration, dailyPlanWorkspaceMigration, microsoftPendingSqliteMigration, outlookDeliveryMigration, outlookIntakeCopiesMigration
     ]) {
       const [applied] = await db.query('SELECT version FROM pmo_schema_migrations WHERE version = :version', { replacements: { version: migration.VERSION }, type: QueryTypes.SELECT });
       if (applied) continue;
@@ -231,11 +234,23 @@ async function runUp() {
       await dailyPlanWorkspaceMigration.up(db, transaction);
       await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: dailyPlanWorkspaceMigration.VERSION }, transaction });
     }
+    const appliedOutlookDelivery = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: outlookDeliveryMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedOutlookDelivery.length) {
+      await outlookDeliveryMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: outlookDeliveryMigration.VERSION }, transaction });
+    }
+    const appliedIntakeCopies = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: outlookIntakeCopiesMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedIntakeCopies.length) {
+      await outlookIntakeCopiesMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: outlookIntakeCopiesMigration.VERSION }, transaction });
+    }
   });
 }
 
 async function runDown() {
   if (db.getDialect() !== 'postgres') {
+    await outlookIntakeCopiesMigration.down(db);
+    await outlookDeliveryMigration.down(db);
     await dailyPlanWorkspaceMigration.down(db);
     await projectFinancialsMigration.down(db);
     await notificationWorkflowsMigration.down(db);
@@ -264,6 +279,16 @@ async function runDown() {
 
   await db.transaction(async transaction => {
     await db.query('SELECT pg_advisory_xact_lock(710062026)', { transaction });
+    const appliedIntakeCopies = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: outlookIntakeCopiesMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedIntakeCopies.length) {
+      await outlookIntakeCopiesMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: outlookIntakeCopiesMigration.VERSION }, transaction });
+    }
+    const appliedOutlookDelivery = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: outlookDeliveryMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedOutlookDelivery.length) {
+      await outlookDeliveryMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: outlookDeliveryMigration.VERSION }, transaction });
+    }
     const appliedDailyPlanWorkspace = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: dailyPlanWorkspaceMigration.VERSION }, type: QueryTypes.SELECT, transaction });
     if (appliedDailyPlanWorkspace.length) {
       await dailyPlanWorkspaceMigration.down(db, transaction);

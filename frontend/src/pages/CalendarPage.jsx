@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Plus, RefreshCw, X } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import TaskDetailModal from '../components/TaskDetailModal';
 import TaskDelayReportModal from '../components/TaskDelayReportModal';
@@ -42,10 +43,15 @@ function taskLabel(event) {
 
 export default function CalendarPage() {
   const { state, dispatch } = useApp();
+  const location = useLocation();
+  const navigate = useNavigate();
   const {
     currentUser, activeWorkspaceId, activeWorkspace, workspaces = [],
     projects = [], tasks = [], users = [], meetings = [], integrations = {}
   } = state;
+  const linkedWorkspaceId = new URLSearchParams(location.search).get('workspaceId');
+  const linkedWorkspace = workspaces.find(workspace => workspace.id === linkedWorkspaceId);
+  const switchingWorkspace = Boolean(linkedWorkspace && linkedWorkspace.id !== activeWorkspaceId);
   const timezone = activeWorkspace?.timezone || workspaces.find(workspace => workspace.id === activeWorkspaceId)?.timezone || 'Asia/Kolkata';
   const [today, setToday] = useState(() => workspaceToday(timezone));
   const [viewDate, setViewDate] = useState(() => linkedMonth() || workspaceToday(timezone));
@@ -74,6 +80,15 @@ export default function CalendarPage() {
   const [leaveForm, setLeaveForm] = useState({ startDate: today, endDate: today, dayPart: 'FULL', reviewerId: '', note: '' });
   const [form, setForm] = useState({ subject: '', date: today, startTime: '11:00', endTime: '12:00', platform: 'In-app', attendees: '', description: '' });
   const leaveMonth = viewDate.slice(0, 7);
+  useEffect(() => {
+    if (switchingWorkspace) dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: linkedWorkspace });
+  }, [switchingWorkspace, linkedWorkspace, dispatch]);
+  useEffect(() => {
+    if (!linkedWorkspace || linkedWorkspace.id !== activeWorkspaceId) return;
+    const next = new URLSearchParams(location.search);
+    next.delete('workspaceId');
+    navigate({ pathname: location.pathname, search: next.toString() ? `?${next}` : '' }, { replace: true });
+  }, [linkedWorkspace, activeWorkspaceId, location.pathname, location.search, navigate]);
   const openUpdatedLeaveApp = () => {
     const target = new URL(window.location.href);
     target.port = '5107';
@@ -98,9 +113,9 @@ export default function CalendarPage() {
   }, []);
   useEffect(() => {
     let active = true;
-    void loadLeave(activeWorkspaceId, leaveMonth, () => active);
+    if (!switchingWorkspace) void loadLeave(activeWorkspaceId, leaveMonth, () => active);
     return () => { active = false; };
-  }, [activeWorkspaceId, leaveMonth, loadLeave]);
+  }, [activeWorkspaceId, leaveMonth, loadLeave, switchingWorkspace]);
 
   useEffect(() => {
     const update = () => setToday(workspaceToday(timezone));
@@ -115,7 +130,10 @@ export default function CalendarPage() {
     setAssigneeId('all');
     setSelectedTaskId(null);
     setReportTask(null);
-  }, [activeWorkspaceId, timezone]);
+  }, [activeWorkspaceId, timezone, location.search]);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('leave') === '1') setLeavePanelOpen(true);
+  }, [location.search]);
 
   useEffect(() => {
     if (!selectedTaskId || !activeWorkspaceId || !currentUser?.id) return;

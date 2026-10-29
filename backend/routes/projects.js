@@ -219,6 +219,13 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
       await t.rollback();
       return res.status(404).json({ error: 'Project not found.' });
     }
+    const role = String(req.user.role || '').toLowerCase();
+    const assignedManager = role === 'manager' && project.managerId === req.user.id;
+    if (role === 'manager' && !assignedManager &&
+      (req.body.budget !== undefined || (req.body.managerId !== undefined && req.body.managerId !== project.managerId))) {
+      await t.rollback();
+      return res.status(403).json({ error: 'Only the assigned project manager can change its budget or manager assignment.' });
+    }
     if (req.body.spent !== undefined && Number(req.body.spent) !== Number(project.spent || 0)) {
       await t.rollback(); return res.status(400).json({ error: 'Manual spend is retired. Use the expenditure ledger.' });
     }
@@ -277,7 +284,7 @@ router.put('/:id', verifyToken, requireRole(['PMO', 'Manager']), async (req, res
       try { await require('../services/postProjectReviewStore').generateDraft(projectId); }
       catch (reviewError) { console.error('[Post-project review] Draft generation failed:', reviewError.message); }
     }
-    res.json(String(req.user.role || '').toLowerCase() === 'manager' ? project : stripFinancialFields(project));
+    res.json(role === 'manager' && project.managerId === req.user.id ? project : stripFinancialFields(project));
   } catch (err) {
     await t.rollback();
     console.error('[Transaction Failed] UPDATE_PROJECT failed, rolled back:', err);
