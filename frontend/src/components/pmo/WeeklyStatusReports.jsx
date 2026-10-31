@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, ChevronDown, Download, Plus, Search } from 'lucide-react';
 import { api } from '../../services/api';
 import { useApp } from '../../context/AppContext';
@@ -37,7 +37,8 @@ function actionSubject(action) {
 
 export default function WeeklyStatusReports({ board = false, hidden = false, compact = false }) {
 
-  const { state } = useApp();
+  const { state, dispatch } = useApp();
+  const [params, setParams] = useSearchParams();
   const query = useWorkspaceData('reports');
   const [selectedId, setSelectedId] = useState(null);
   const [reviewNote, setReviewNote] = useState('');
@@ -50,10 +51,35 @@ export default function WeeklyStatusReports({ board = false, hidden = false, com
   const [actionFilter, setActionFilter] = useState('all');
   const [visibleCount, setVisibleCount] = useState(DETAIL_PAGE_SIZE);
   const [reportDetail, setReportDetail] = useState(null);
+  const [linkedReport, setLinkedReport] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
-  useEffect(() => { setSelectedId(null); setReviewNote(''); setFocus(''); setError(''); setShowDetails(false); setDetailTab('actions'); setActionQuery(''); setActionFilter('all'); setVisibleCount(DETAIL_PAGE_SIZE); }, [query.workspaceId]);
-  const reports = query.data || EMPTY_REPORTS;
+  useEffect(() => { setSelectedId(null); setLinkedReport(null); setReviewNote(''); setFocus(''); setError(''); setShowDetails(false); setDetailTab('actions'); setActionQuery(''); setActionFilter('all'); setVisibleCount(DETAIL_PAGE_SIZE); }, [query.workspaceId]);
+  const listedReports = query.data || EMPTY_REPORTS;
+  const reports = useMemo(() => linkedReport?.workspaceId === query.workspaceId && !listedReports.some(item => item.id === linkedReport.report.id)
+    ? [linkedReport.report, ...listedReports] : listedReports, [linkedReport, listedReports, query.workspaceId]);
+  useEffect(() => {
+    const linkedId = params.get('workspaceId');
+    if (!linkedId || linkedId === query.workspaceId) return;
+    const workspace = state.workspaces?.find(item => item.id === linkedId);
+    if (workspace) dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: workspace });
+  }, [params, query.workspaceId, state.workspaces, dispatch]);
+  useEffect(() => {
+    const reportId = params.get('reportId');
+    if (!reportId || (params.get('workspaceId') && params.get('workspaceId') !== query.workspaceId) || !reports.some(item => item.id === reportId)) return;
+    setSelectedId(reportId);
+    setParams(previous => { const next = new URLSearchParams(previous); next.delete('reportId'); next.delete('workspaceId'); return next; }, { replace: true });
+  }, [params, reports, query.workspaceId, setParams]);
+  useEffect(() => {
+    const reportId = params.get('reportId');
+    if (!reportId || !query.workspaceId || !query.data || query.loading ||
+      (params.get('workspaceId') && params.get('workspaceId') !== query.workspaceId) || reports.some(item => item.id === reportId)) return;
+    let active = true;
+    api.get(query.base + '/reports/' + encodeURIComponent(reportId))
+      .then(report => { if (active) setLinkedReport({ workspaceId: query.workspaceId, report }); })
+      .catch(error => { if (active) setDetailError(error.message); });
+    return () => { active = false; };
+  }, [params, reports, query.workspaceId, query.base, query.data, query.loading]);
   const selectedReport = reports.find(r => r.id === selectedId) || reports[0];
   const fullReport = reportWithSnapshot(selectedReport, reportDetail, query.workspaceId);
   const report = fullReport || selectedReport;

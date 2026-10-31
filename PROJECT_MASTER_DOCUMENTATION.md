@@ -86,10 +86,11 @@ linear-pmo/
 │   │   ├── budget.js                 # Budget allocations & expense tracking
 │   │   └── notifications.js          # Real-time notification mark-read/fetch endpoints
 │   ├── predictor.py                  # Python CatBoost ML inference engine for task ETA
-│   ├── test-master-qa-uat.js         # 95/95 E2E UAT verification suite
-│   ├── test-workspaces.js            # 21/21 Workspace lifecycle test suite
-│   ├── test-candidate-edge-cases.js  # 19/19 ML candidate recommendation edge cases
-│   ├── test-deep-edge-cases.js       # Concurrency & data integrity test suite
+│   ├── tests/                        # Backend verification scripts
+│   │   ├── test-master-qa-uat.js     # E2E UAT verification suite
+│   │   ├── test-workspaces.js        # Workspace lifecycle test suite
+│   │   ├── test-candidate-edge-cases.js # Candidate recommendation edge cases
+│   │   └── test-deep-edge-cases.js   # Concurrency and data integrity tests
 │   ├── server.js                     # Express microservice entrypoint (ordered DB startup)
 │   └── database.sqlite               # Local persistent SQLite database
 │
@@ -447,9 +448,9 @@ npm run dev
 ### 3. Run Automated QA Test Suites
 ```bash
 # In backend directory:
-node test-master-qa-uat.js
-node test-workspaces.js
-node test-candidate-edge-cases.js
+node tests/test-master-qa-uat.js
+node tests/test-workspaces.js
+node tests/test-candidate-edge-cases.js
 ```
 
 ### Default Login Credentials

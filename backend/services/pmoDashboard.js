@@ -22,7 +22,7 @@ const businessDays = (first, last) => {
   return result;
 };
 
-async function loadOperationalData(user, workspaceId) {
+async function loadOperationalData(user, workspaceId, asOf = new Date()) {
   if (String(user.role || '').toLowerCase() !== 'pmo') throw httpError(403, 'PMO dashboard access required.');
   const allowed = await accessibleWorkspaceIds(user);
   if (workspaceId && !allowed.includes(workspaceId)) throw httpError(403, 'Workspace is outside your access.');
@@ -38,7 +38,7 @@ async function loadOperationalData(user, workspaceId) {
     Risk.findAll({ where: { projectId: { [Op.in]: projectIds } }, attributes: ['id', 'projectId', 'score', 'status'] }),
     PmoAction.findAll({ where: { workspace_id: { [Op.in]: workspaceIds }, status: { [Op.ne]: 'Resolved' } }, attributes: ['id', 'workspace_id', 'projectId', 'taskId', 'title', 'rule', 'status', 'severity', 'ownerId', 'nextAction', 'firstDetectedAt', 'lastDetectedAt', 'escalatedAt', 'escalationId', 'escalationStage', 'stageChangedAt', 'evidence', 'reminderCount', 'generation', 'updatedAt'] }),
     WorkspaceMember.findAll({ where: { workspace_id: { [Op.in]: workspaceIds }, status: 'active' }, attributes: ['workspace_id', 'user_id'] }),
-    OrgLeave.findAll({ where: { start_date: { [Op.lte]: addDays(dateKey(), 35) }, end_date: { [Op.gte]: addDays(dateKey(), -7) } }, attributes: ['user_id', 'start_date', 'end_date'] })
+    OrgLeave.findAll({ where: { start_date: { [Op.lte]: addDays(dateKey(asOf), 35) }, end_date: { [Op.gte]: addDays(dateKey(asOf), -7) } }, attributes: ['user_id', 'start_date', 'end_date'] })
   ]);
   const taskSkills = await TaskSkill.findAll({ where: { task_id: { [Op.in]: tasks.map(task => task.id) } }, attributes: ['task_id', 'skill_id'] });
   const skills = await Skill.findAll({ where: { id: { [Op.in]: taskSkills.map(row => row.skill_id) } }, attributes: ['id', 'name'] });

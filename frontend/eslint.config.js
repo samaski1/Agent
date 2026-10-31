@@ -23,7 +23,7 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
-  { files: ['test-*.js', '*.config.js'], languageOptions: { globals: globals.node } },
+  { files: ['tests/test-*.js', '*.config.js'], languageOptions: { globals: globals.node } },
   // Keep the user-requested login page byte-for-byte in its existing implementation.
   // These four unused legacy bindings do not alter its behavior or styling.
   { files: ['src/pages/Login.jsx'], rules: {

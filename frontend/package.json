@@ -9,14 +9,14 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:pmo": "node test-pmo-workflows.js",
-    "test:permissions": "node test-workspace-permissions.js",
-    "test:resources": "node test-resources-render.mjs",
-    "test:daily-plan": "node test-daily-plan-render.mjs",
-    "test:budget": "node test-budget-render.mjs",
-    "test:planning": "node test-planning-controls.mjs",
-    "test:task-forecast": "node test-task-forecast-modal.mjs",
-    "test:api-upload": "node test-api-upload.mjs"
+    "test:pmo": "node tests/test-pmo-workflows.js",
+    "test:permissions": "node tests/test-workspace-permissions.js",
+    "test:resources": "node tests/test-resources-render.mjs",
+    "test:daily-plan": "node tests/test-daily-plan-render.mjs",
+    "test:budget": "node tests/test-budget-render.mjs",
+    "test:planning": "node tests/test-planning-controls.mjs",
+    "test:task-forecast": "node tests/test-task-forecast-modal.mjs",
+    "test:api-upload": "node tests/test-api-upload.mjs"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.17.1",

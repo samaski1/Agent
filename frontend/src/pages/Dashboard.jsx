@@ -2,7 +2,6 @@ import { formatRupees } from '../utils/currency.js';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import PMOAIAgent from '../components/PMOAIAgent';
 import { useToast } from '../components/Toast';
 import { HoverCard, HoverCardTrigger, HoverCardContent } from '../components/ui/hover-card';
 import { getExecutiveInsights } from '../utils/learningEngine';
@@ -16,12 +15,13 @@ import { ENABLE_FINANCIAL_METRICS } from '../config/features';
 import AIActionModal from '../components/AIActionModal';
 import { 
   FolderKanban, AlertTriangle, CheckSquare, Zap, Activity, 
-  ArrowRight, ShieldAlert, Sparkles, IndianRupee, CheckCircle2,
+  ArrowRight, Sparkles, CheckCircle2,
   HelpCircle, ThumbsUp, Bell
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 import { api } from '../services/api';
 import PMOOperationalDashboard from './PMOOperationalDashboard';
+import LeadershipBriefing from './LeadershipBriefing';
 
 function DailyAgendaSummary({ workspaceId, currentUser, navigate }) {
   const [overview, setOverview] = useState(null);
@@ -803,263 +803,6 @@ function ManagerDashboard({ state, dispatch, navigate }) {
 }
 
 // ==========================================
-// 3. LEADERSHIP DASHBOARD
-// ==========================================
-function LeadershipDashboard({ state, _navigate }) {
-  const { currentUser, projects, tasks, risks, escalations, users, taskCompletionHistory = [] } = state;
-  const [selectedInsight, setSelectedInsight] = useState(null);
-
-  const metrics = getPortfolioMetrics(projects, tasks, risks, escalations, users);
-  const insights = generateAIInsights(projects, tasks, risks, escalations, users);
-  const executiveInsights = getExecutiveInsights(projects, tasks, users, taskCompletionHistory, risks, escalations);
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', height: '100%' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h1 style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em' }}>Executive Briefing Terminal</h1>
-          <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            High-level metrics and AI advisory for {currentUser.name}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid-4">
-        <SpotlightCard className="metric-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-label">Portfolio Health Index</span>
-            <Sparkles size={16} style={{ color: 'var(--brand-primary)' }} />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: 'var(--brand-primary)' }}>{metrics.avgHealth}%</span>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>target: 90%</span>
-          </div>
-          <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.avgHealth)}%`, background: 'var(--brand-primary)' }} />
-          </div>
-        </SpotlightCard>
-
-        <SpotlightCard className="metric-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-label">Active Initiatives</span>
-            <FolderKanban size={16} style={{ color: 'var(--brand-primary)' }} />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value">{projects.length}</span>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>initiatives</span>
-          </div>
-          <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ width: `${Math.min(100, projects.length * 25)}%`, background: 'var(--brand-primary)' }} />
-          </div>
-        </SpotlightCard>
-
-        <SpotlightCard className="metric-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="metric-label">Strategic Risks Flags</span>
-            <ShieldAlert size={16} style={{ color: metrics.highRisks > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-            <span className="metric-value" style={{ color: metrics.highRisks > 0 ? 'var(--danger)' : 'inherit' }}>
-              {metrics.highRisks}
-            </span>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              {metrics.highRisks > 0 ? 'immediate escalation' : 'risk mitigated'}
-            </span>
-          </div>
-          <div className="metric-progress-track">
-            <div className="metric-progress-fill" style={{ 
-              width: `${Math.min(100, metrics.highRisks * 33)}%`, 
-              background: metrics.highRisks > 0 ? 'var(--danger)' : 'var(--success)' 
-            }} />
-          </div>
-        </SpotlightCard>
-
-        {ENABLE_FINANCIAL_METRICS ? (
-          <SpotlightCard className="metric-card">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span className="metric-label">Financial Utilization</span>
-              <IndianRupee size={16} style={{ color: 'var(--ai-accent)' }} />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-              <span className="metric-value" style={{ color: 'var(--ai-accent)' }}>{metrics.budgetPct}%</span>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>budget spent</span>
-            </div>
-            <div className="metric-progress-track">
-              <div className="metric-progress-fill" style={{ width: `${Math.min(100, metrics.budgetPct)}%`, background: 'var(--ai-accent)' }} />
-            </div>
-          </SpotlightCard>
-        ) : (
-          <SpotlightCard className="metric-card">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span className="metric-label">Open Escalations</span>
-              <Zap size={16} style={{ color: metrics.openEsc > 0 ? 'var(--warning)' : 'var(--text-muted)' }} />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '2px' }}>
-              <span className="metric-value" style={{ color: metrics.openEsc > 0 ? 'var(--warning)' : 'inherit' }}>
-                {metrics.openEsc}
-              </span>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                {metrics.openEsc > 0 ? 'pending sign-off' : 'none'}
-              </span>
-            </div>
-            <div className="metric-progress-track">
-              <div className="metric-progress-fill" style={{ 
-                width: `${Math.min(100, metrics.openEsc * 33)}%`, 
-                background: metrics.openEsc > 0 ? 'var(--warning)' : 'var(--success)' 
-              }} />
-            </div>
-          </SpotlightCard>
-        )}
-      </div>
-
-      {/* AI Performance Insights Row */}
-      <div style={{
-        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px',
-        border: '1px solid var(--border)', borderRadius: '12px', padding: '14px 20px',
-        background: 'var(--bg-card)',
-        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
-        alignItems: 'center'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Sparkles size={16} style={{ color: 'var(--accent)' }} />
-          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>AI Learning Engine Insights:</span>
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-          Estimation Accuracy: <strong style={{ color: 'var(--brand-primary)' }}>{executiveInsights.avgEstimationAccuracy}%</strong>
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-          Highest Estimate Agreement: <strong style={{ color: 'var(--success)' }}>{executiveInsights.mostEfficientTeam}</strong>
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-          Forecast Reliability: <strong style={{ color: 'var(--brand-primary)' }}>{executiveInsights.forecastAccuracy == null ? 'Not measured' : executiveInsights.forecastAccuracy + '%'}</strong>
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '20px', minHeight: '450px' }}>
-        <div style={{ 
-          border: '1px solid var(--border)', 
-          borderRadius: '8px', 
-          backgroundColor: 'var(--bg-surface)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden'
-        }}>
-          <div style={{ 
-            padding: '12px 16px', 
-            borderBottom: '1px solid var(--border)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            backgroundColor: 'var(--bg-elevated)'
-          }}>
-            <Sparkles size={14} style={{ color: 'var(--accent)' }} />
-            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
-              Interactive AI Briefing Assistant (NVIDIA AI)
-            </span>
-          </div>
-          <div style={{ flex: 1, minHeight: '380px' }}>
-            <PMOAIAgent embedded={true} />
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {ENABLE_FINANCIAL_METRICS && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Financial Outlays (₹ lakh)</h2>
-              <div style={{
-                border: '1px solid var(--border)',
-                borderRadius: '8px',
-                backgroundColor: 'var(--bg-surface)',
-                padding: '16px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '14px'
-              }}>
-                {projects.map(p => {
-                  const spentPct = Math.round((p.spent / p.budget) * 100);
-                  return (
-                    <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
-                        <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.code} — {p.name}</span>
-                        <span style={{ color: 'var(--text-secondary)' }}>
-                          {p.spent / 100000}L spent ({spentPct})
-                        </span>
-                      </div>
-                      <div className="progress-bar" style={{ height: '5px' }}>
-                        <div 
-                          className="progress-fill" 
-                          style={{ 
-                            width: `${spentPct}%`,
-                            backgroundColor: spentPct > 80 ? 'var(--danger)' : spentPct > 60 ? 'var(--warning)' : 'var(--success)'
-                          }} 
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <h2 style={{ fontSize: '13px', fontWeight: 600 }}>Strategic Advisory Warnings</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {insights.slice(0, 3).map((ins, idx) => (
-                <div key={idx} style={{
-                  border: '1px solid var(--border)',
-                  borderRadius: '6px',
-                  padding: '12px',
-                  backgroundColor: 'var(--bg-elevated)',
-                  fontSize: '11px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px'
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{ins.title}</span>
-                    <span style={{ 
-                      fontSize: '8px', 
-                      padding: '1px 4px', 
-                      borderRadius: '4px',
-                      backgroundColor: ins.priority === 'Critical' ? 'var(--danger-dim)' : 'var(--warning-dim)',
-                      color: ins.priority === 'Critical' ? 'var(--danger)' : 'var(--warning)'
-                    }}>
-                      {ins.priority}
-                    </span>
-                  </div>
-                  <span style={{ color: 'var(--text-secondary)', lineHeight: 1.3 }}>{ins.detail}</span>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', paddingTop: '6px', borderTop: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--accent)' }}>
-                      Mitigate: {ins.action}
-                    </span>
-                    <button
-                      className="btn btn-ghost"
-                      style={{ fontSize: '10px', padding: '2px 8px', color: ins.priority === 'Critical' ? 'var(--danger)' : 'var(--accent-cyan)', fontWeight: 600 }}
-                      onClick={() => setSelectedInsight(ins)}
-                    >
-                      {ins.actionType === 'reassign_task' ? 'Reassign Task →' :
-                       ins.actionType === 'offload_resource' ? 'Offload Workload →' :
-                       ins.actionType === 'expedite_escalation' ? 'Expedite Escalation →' :
-                       'Take Action →'}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <AIActionModal
-        isOpen={!!selectedInsight}
-        onClose={() => setSelectedInsight(null)}
-        insight={selectedInsight}
-      />
-    </div>
-  );
-}
-
-// ==========================================
 // 4. PMO / ADMIN DASHBOARD
 // ==========================================
 function PmoDashboard({ state, navigate }) {
@@ -1512,10 +1255,10 @@ export default function Dashboard() {
     case 'manager':
       dashboard = <ManagerDashboard state={state} dispatch={dispatch} navigate={navigate} />; break;
     case 'leadership':
-      dashboard = <LeadershipDashboard state={state} navigate={navigate} />; break;
+      dashboard = <LeadershipBriefing />; break;
     case 'pmo':
     default:
       dashboard = <PmoDashboard state={state} navigate={navigate} />;
   }
-  return <><DailyAgendaSummary workspaceId={state.activeWorkspaceId} currentUser={currentUser} navigate={navigate} />{dashboard}</>;
+  return <>{String(currentUser.role || '').toLowerCase() !== 'leadership' && <DailyAgendaSummary workspaceId={state.activeWorkspaceId} currentUser={currentUser} navigate={navigate} />}{dashboard}</>;
 }

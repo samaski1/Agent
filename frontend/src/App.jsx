@@ -7,6 +7,7 @@ import NotificationLiveAlerts from './components/NotificationLiveAlerts';
 import FullPageLoader from './components/FullPageLoader';
 import AIAdvisorPanel from './components/AIAdvisorPanel';
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const LeadershipBriefing = lazy(() => import('./pages/LeadershipBriefing'));
 const PMOOperationalDashboard = lazy(() => import('./pages/PMOOperationalDashboard'));
 const PMOOperationalAnalytics = lazy(() => import('./pages/PMOOperationalAnalytics'));
 const Analytics = lazy(() => import('./pages/Analytics'));
@@ -334,6 +335,7 @@ function AppContent() {
         <div className="content-area">
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/leadership/decisions" element={<RouteGuard allowedRoles={['Leadership']}><LeadershipBriefing decisionsOnly /></RouteGuard>} />
             <Route path="/dashboard/pmo" element={<RouteGuard allowedRoles={['PMO']}><PMOOperationalDashboard /></RouteGuard>} />
             <Route path="/pmo-actions" element={<PMOActionInbox />} />
             <Route path="/planning" element={<RouteGuard allowedRoles={['Manager', 'PMO', 'Leadership']}><Planning /></RouteGuard>} />

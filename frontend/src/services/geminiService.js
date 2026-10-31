@@ -1,5 +1,5 @@
 // AI requests go through the backend, which uses NVIDIA exclusively.
-import { tabFetch } from './api';
+import { tabFetch } from './api.js';
 const BACKEND_PROXY_URL = '/api/ai/chat';
 
 // Define tools available to the NVIDIA model.

@@ -7,13 +7,14 @@ const jose = require('jose');
 const { User, LoginTransaction, AccessRequest, PasswordResetToken, sequelize } = require('../models/index');
 const bcrypt = require('bcrypt');
 const { verifyToken, APP_ORIGIN, isAllowedRequestOrigin } = require('../middleware/auth');
-const { createSession, revokeSession, setSessionCookie, clearSessionCookie, setAdminSessionCookie, clearAdminSessionCookie, isValidTabId } = require('../services/session');
+const { createSession, revokeSession, revokeAllUserSessions, setSessionCookie, clearSessionCookie, setAdminSessionCookie, clearAdminSessionCookie, isValidTabId } = require('../services/session');
 const { recordAudit } = require('../services/audit');
 const { getMicrosoftConfig, microsoftConfigIssues } = require('../config/microsoft');
 const { generateToken, hashToken, verifyToken: verifySecureToken } = require('../utils/token');
 const { 
   sendResetEmail, 
-  sendAccessRequestReceivedEmail
+  sendAccessRequestReceivedEmail,
+  realSmtpConfigured
 } = require('../utils/email');
 
 const { tenantId: TENANT_ID, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, redirectUri: REDIRECT_URI } = getMicrosoftConfig(APP_ORIGIN);
@@ -538,7 +539,7 @@ router.get('/dev-login', async (req, res) => {
     return res.json({
       success: true,
       redirect: '/',
-      token: rawToken,
+      ...(process.env.NODE_ENV === 'test' ? { token: rawToken } : {}),
       user: { id: user.id, name: user.name, email: user.email, role: user.role, status: user.status }
     });
   }
@@ -650,7 +651,7 @@ router.post('/login', async (req, res) => {
       return res.json({
         success: true,
         redirect: '/access-pending',
-        token: rawToken,
+        ...(process.env.NODE_ENV === 'test' ? { token: rawToken } : {}),
         user: {
           id: user.id,
           name: user.name,
@@ -677,7 +678,7 @@ router.post('/login', async (req, res) => {
     return res.json({
       success: true,
       redirect: isAccessAdmin ? '/admin/account-requests' : '/',
-      ...(isAccessAdmin ? {} : { token: rawToken }),
+      ...(process.env.NODE_ENV === 'test' && !isAccessAdmin ? { token: rawToken } : {}),
       user: {
         id: user.id,
         name: user.name,
@@ -757,7 +758,7 @@ router.post('/forgot-password', async (req, res) => {
     message: 'If this email is registered, you will receive a password reset link.'
   };
 
-  if (!email) return res.json(standardResponse);
+  if (typeof email !== 'string' || email.length > 320) return res.json(standardResponse);
   const cleanEmail = email.toLowerCase().trim();
 
   try {
@@ -765,7 +766,7 @@ router.post('/forgot-password', async (req, res) => {
       where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), cleanEmail)
     });
 
-    if (user && user.id && PasswordResetToken) {
+    if (user && user.id && PasswordResetToken && realSmtpConfigured()) {
       await PasswordResetToken.destroy({ where: { userId: user.id } }).catch(() => {});
 
       const rawToken = generateToken();
@@ -779,11 +780,7 @@ router.post('/forgot-password', async (req, res) => {
         expiresAt
       });
 
-      const emailResult = await sendResetEmail(cleanEmail, user.name, rawToken);
-      if (!process.env.SMTP_HOST && emailResult) {
-        standardResponse.resetLink = emailResult.link;
-        standardResponse.previewUrl = emailResult.previewUrl;
-      }
+      await sendResetEmail(cleanEmail, user.name, rawToken);
     }
 
     return res.json(standardResponse);
@@ -798,6 +795,10 @@ router.post('/reset-password', async (req, res) => {
 
   if (!token || !newPassword) {
     return res.status(400).json({ error: 'Reset token and new password are required.' });
+  }
+
+  if (typeof token !== 'string' || token.length > 256 || typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+    return res.status(400).json({ error: 'Use a valid reset link and a password of 8 to 128 characters.' });
   }
 
   if (confirmPassword && newPassword !== confirmPassword) {
@@ -830,13 +831,16 @@ router.post('/reset-password', async (req, res) => {
     }
 
     const newHash = await bcrypt.hash(newPassword, 10);
-    await User.update(
-      { password_hash: newHash },
-      { where: { id: matchedTokenRecord.userId } }
-    );
-
-    matchedTokenRecord.usedAt = new Date();
-    await matchedTokenRecord.save();
+    const consumed = await sequelize.transaction(async transaction => {
+      const [claimed] = await PasswordResetToken.update({ usedAt: new Date() }, {
+        where: { id: matchedTokenRecord.id, usedAt: null, expiresAt: { [Op.gt]: new Date() } }, transaction
+      });
+      if (!claimed) return false;
+      await User.update({ password_hash: newHash }, { where: { id: matchedTokenRecord.userId }, transaction });
+      await revokeAllUserSessions(matchedTokenRecord.userId, transaction);
+      return true;
+    });
+    if (!consumed) return res.status(400).json({ error: 'Invalid or expired reset link.' });
 
     return res.json({ success: true, message: 'Password reset successfully. Please log in with your new password.' });
   } catch (err) {

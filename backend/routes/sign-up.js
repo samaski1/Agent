@@ -1,28 +1,21 @@
 const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
-const rateLimit = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { User, sequelize } = require('../models/index');
 const { isAllowedRequestOrigin } = require('../middleware/auth');
 const { recordAudit } = require('../services/audit');
 
 const ALLOWED_REQUEST_ROLES = ['user', 'manager', 'pmo', 'leadership'];
+const signUpRateKey = req => ipKeyGenerator(req.ip || req.socket?.remoteAddress || '127.0.0.1');
 
 // Sign-up rate limiter: 5 requests per IP per hour, then 429
 const signUpLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 5,
+  max: process.env.NODE_ENV === 'test' ? 1000 : 5,
   standardHeaders: true,
   legacyHeaders: false,
-  validate: { keyGeneratorIpFallback: false },
-  keyGenerator: (req) => {
-    const forwarded = req.headers['x-forwarded-for'];
-    if (forwarded) {
-      const forwardedStr = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-      return forwardedStr.split(',')[0].trim();
-    }
-    return req.ip || req.socket?.remoteAddress || '127.0.0.1';
-  },
+  keyGenerator: signUpRateKey,
   handler: (req, res) => {
     return res.status(429).json({ error: 'Too many requests. Try again later.' });
   }
@@ -238,4 +231,5 @@ router.post('/', signUpLimiter, async (req, res) => {
 module.exports = router;
 module.exports.router = router;
 module.exports.signUpLimiter = signUpLimiter;
+module.exports.signUpRateKey = signUpRateKey;
 

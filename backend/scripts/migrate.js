@@ -29,6 +29,7 @@ const dailyPlanWorkspaceMigration = require('../migrations/20261101_daily_plan_w
 const microsoftPendingSqliteMigration = require('../migrations/20261102_microsoft_pending_sqlite');
 const outlookDeliveryMigration = require('../migrations/20261103_outlook_delivery');
 const outlookIntakeCopiesMigration = require('../migrations/20261104_outlook_intake_copies');
+const workspaceInviteTokensMigration = require('../migrations/20261105_workspace_invite_tokens');
 
 const BASE_VERSION = '20261006_pmo_cloud_preferences';
 
@@ -66,7 +67,7 @@ async function runUp() {
       accountApprovalMigration, roleRequestMigration, taskForecastMigration,
       masterDataSkillsMigration, masterDataCapabilitiesMigration, postProjectReviewMigration,
       dailyTaskPlanMigration, taskDelayReportsMigration, taskDateChangeControlMigration,
-      taskStatusReasonsMigration, expenseMigration, expenseManagerRoutingMigration, pmoDashboardMigration, raidResolutionMigration, changeControlReviewMigration, taskPlanTimesMigration, billingMigration, leavePlanningMigration, billingCalendarMigration, billingAllocationsMigration, notificationWorkflowsMigration, projectFinancialsMigration, dailyPlanWorkspaceMigration, microsoftPendingSqliteMigration, outlookDeliveryMigration, outlookIntakeCopiesMigration
+      taskStatusReasonsMigration, expenseMigration, expenseManagerRoutingMigration, pmoDashboardMigration, raidResolutionMigration, changeControlReviewMigration, taskPlanTimesMigration, billingMigration, leavePlanningMigration, billingCalendarMigration, billingAllocationsMigration, notificationWorkflowsMigration, projectFinancialsMigration, dailyPlanWorkspaceMigration, microsoftPendingSqliteMigration, outlookDeliveryMigration, outlookIntakeCopiesMigration, workspaceInviteTokensMigration
     ]) {
       const [applied] = await db.query('SELECT version FROM pmo_schema_migrations WHERE version = :version', { replacements: { version: migration.VERSION }, type: QueryTypes.SELECT });
       if (applied) continue;
@@ -244,11 +245,17 @@ async function runUp() {
       await outlookIntakeCopiesMigration.up(db, transaction);
       await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: outlookIntakeCopiesMigration.VERSION }, transaction });
     }
+    const appliedInviteTokens = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: workspaceInviteTokensMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedInviteTokens.length) {
+      await workspaceInviteTokensMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: workspaceInviteTokensMigration.VERSION }, transaction });
+    }
   });
 }
 
 async function runDown() {
   if (db.getDialect() !== 'postgres') {
+    await workspaceInviteTokensMigration.down(db);
     await outlookIntakeCopiesMigration.down(db);
     await outlookDeliveryMigration.down(db);
     await dailyPlanWorkspaceMigration.down(db);
@@ -279,6 +286,11 @@ async function runDown() {
 
   await db.transaction(async transaction => {
     await db.query('SELECT pg_advisory_xact_lock(710062026)', { transaction });
+    const appliedInviteTokens = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: workspaceInviteTokensMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedInviteTokens.length) {
+      await workspaceInviteTokensMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: workspaceInviteTokensMigration.VERSION }, transaction });
+    }
     const appliedIntakeCopies = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: outlookIntakeCopiesMigration.VERSION }, type: QueryTypes.SELECT, transaction });
     if (appliedIntakeCopies.length) {
       await outlookIntakeCopiesMigration.down(db, transaction);

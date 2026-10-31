@@ -24,6 +24,7 @@ const { transaction: deliveryTransaction } = require('../services/transactions')
 const { deleteWorkspace } = require('../services/deleteDelivery');
 const { stripFinancialFields } = require('../services/operationalSerialization');
 const { resolveWorkflowActions } = require('../services/workflowNotifications');
+const { hashInviteToken } = require('../services/inviteTokens');
 
 const canViewFinancials = user => ['manager', 'leadership'].includes(String(user.role || '').toLowerCase());
 
@@ -477,13 +478,14 @@ router.get('/offboarding-check/:userId', async (req, res) => {
  */
 router.post('/invites/accept', async (req, res) => {
   try {
-    const { token } = req.body;
-    if (!token || !token.trim()) {
+    const { token } = req.body || {};
+    if (typeof token !== 'string' || !token.trim() || token.length > 256) {
       return res.status(400).json({ error: 'Invite token is required.' });
     }
+    const tokenHash = hashInviteToken(token.trim());
 
     const invite = await WorkspaceInvite.findOne({
-      where: { token_hash: token.trim(), status: 'pending' },
+      where: { token_hash: tokenHash, status: 'pending' },
       include: [{ model: Workspace, as: 'workspace' }]
     });
 
@@ -502,34 +504,32 @@ router.post('/invites/accept', async (req, res) => {
       return res.status(400).json({ error: 'The invited workspace is no longer active.' });
     }
 
-    // Direct membership creation (inviting IS the approval)
-    let member = await WorkspaceMember.findOne({
-      where: { workspace_id: workspace.id, user_id: req.user.id }
-    });
-
-    if (!member) {
-      member = await WorkspaceMember.create({
-        workspace_id: workspace.id,
-        user_id: req.user.id,
-        status: 'active',
-        joined_at: new Date()
-      });
-    } else {
-      member.status = 'active';
-      member.joined_at = new Date();
-      await member.save();
+    if (String(invite.email).trim().toLowerCase() !== String(req.user.email || '').trim().toLowerCase()) {
+      return res.status(403).json({ error: 'This invitation belongs to another email address.' });
     }
 
-    invite.status = 'accepted';
-    await invite.save();
-
-    await WorkspaceActivity.create({
-      workspace_id: workspace.id,
-      user_id: req.user.id,
-      action: 'member_joined_via_invite',
-      metadata: { email: invite.email, invited_by: invite.invited_by },
-      created_at: new Date()
+    const result = await deliveryTransaction(async transaction => {
+      const [claimed] = await WorkspaceInvite.update({ status: 'accepted' }, {
+        where: { id: invite.id, token_hash: tokenHash, status: 'pending', expires_at: { [Op.gt]: new Date() } }, transaction
+      });
+      if (!claimed) return null;
+      let member = await WorkspaceMember.findOne({
+        where: { workspace_id: workspace.id, user_id: req.user.id }, transaction
+      });
+      if (!member) {
+        member = await WorkspaceMember.create({
+          workspace_id: workspace.id, user_id: req.user.id, status: 'active', joined_at: new Date()
+        }, { transaction });
+      } else {
+        await member.update({ status: 'active', joined_at: new Date() }, { transaction });
+      }
+      await WorkspaceActivity.create({
+        workspace_id: workspace.id, user_id: req.user.id, action: 'member_joined_via_invite',
+        metadata: { email: invite.email, invited_by: invite.invited_by }, created_at: new Date()
+      }, { transaction });
+      return member;
     });
+    if (!result) return res.status(409).json({ error: 'Invite link has already been used or has expired.' });
 
     await touchWorkspaceActivity(workspace.id);
 
@@ -537,7 +537,7 @@ router.post('/invites/accept', async (req, res) => {
       success: true,
       message: `Successfully joined "${workspace.name}" via email invitation!`,
       workspace: { id: workspace.id, name: workspace.name },
-      member
+      member: result
     });
   } catch (err) {
     console.error('[Workspace Invite Accept API] Error:', err);
@@ -912,7 +912,7 @@ router.post('/:id/invites', async (req, res) => {
     }
 
     const { email } = req.body;
-    if (!email || !email.trim()) {
+    if (typeof email !== 'string' || !email.trim()) {
       return res.status(400).json({ error: 'Email address is required.' });
     }
 
@@ -924,7 +924,7 @@ router.post('/:id/invites', async (req, res) => {
       workspace_id: workspace.id,
       email: cleanEmail,
       invited_by: req.user.id,
-      token_hash: token,
+      token_hash: hashInviteToken(token),
       status: 'pending',
       expires_at: expiresAt
     });

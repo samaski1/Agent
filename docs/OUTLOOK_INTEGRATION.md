@@ -68,6 +68,6 @@ Setting `OUTLOOK_APPROVAL_ONLY=false` in a later, separate rollout can enable ot
 
 ## Operational checks
 
-- Run `npm run build` in `frontend` and `node test-outlook-delivery.js` in `backend` before deployment.
+- Run `npm run build` in `frontend` and `node tests/test-outlook-delivery.js` in `backend` before deployment.
 - Verify a real mailbox send and the Exchange mailbox restriction in a test tenant. The repository cannot prove tenant permissions or inbox delivery.
 - Monitor `external_deliveries` for `failed` and `uncertain` records. Reconcile unknown outcomes against Sent Items before manually resending. The `20261104_outlook_intake_copies` migration preserves existing intake suggestions and tracks message copies.

@@ -92,6 +92,19 @@ export default function Sidebar() {
     }
   ];
 
+  const allWorkLinks = navSections.flatMap(section => section.links);
+  const leadershipPrimary = new Set(['/', '/projects', '/budget', '/board-deck']);
+  const leadershipNavSections = [
+    { title: 'Leadership', links: [
+      { ...allWorkLinks.find(link => link.path === '/'), label: 'Briefing' },
+      allWorkLinks.find(link => link.path === '/projects'),
+      { ...allWorkLinks.find(link => link.path === '/budget'), label: 'Finance' },
+      { path: '/leadership/decisions', label: 'Decisions', icon: CheckSquare },
+      { path: '/board-deck', label: 'Board Review', icon: FileSpreadsheet }
+    ] },
+    { title: 'More', links: allWorkLinks.filter(link => !leadershipPrimary.has(link.path) && isLinkAllowed(link.path, 'leadership')) }
+  ];
+
   // The access admin's navigation shows only "Account requests" and Sign out.
   // For anyone else, "Account requests" is not in navigation.
   const filteredNavSections = isAccessAdmin ? [
@@ -101,7 +114,7 @@ export default function Sidebar() {
         { path: '/admin/account-requests', label: 'Account requests', icon: UserCheck, dot: '#86bc25' }
       ]
     }
-  ] : navSections.map(section => ({
+  ] : String(currentUser.role || '').toLowerCase() === 'leadership' ? leadershipNavSections : navSections.map(section => ({
     ...section,
     links: section.links.filter(link => isLinkAllowed(link.path, currentUser.role))
   })).filter(section => section.links.length > 0);

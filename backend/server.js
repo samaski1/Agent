@@ -513,6 +513,8 @@ app.post('/api/messages', async (req, res) => {
       }
     });
 
+    if (msg.sessionId !== sessionId) return res.status(409).json({ error: 'Message ID already in use.' });
+
     await Session.update(
       { lastActive: timestamp },
       { where: { id: sessionId } }
@@ -836,6 +838,7 @@ function mountRoutes() {
   app.use('/api/outlook', require('./routes/outlook'));
   app.use('/api/budget', budgetRoutes);
   app.use('/api/billing', require('./routes/billing'));
+  app.use('/api/leadership', require('./routes/leadership'));
   app.use('/api/leave', require('./routes/leave-planning'));
   app.use('/api/expenses', require('./routes/expenses'));
   app.use('/api/audit-logs', auditLogsRoutes);
