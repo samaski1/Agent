@@ -10,6 +10,7 @@ export default function RequestAccess() {
   const { currentUser } = state;
 
   const [role, setRole] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
@@ -21,14 +22,14 @@ export default function RequestAccess() {
       navigate('/');
     } else if (currentUser.status === 'declined') {
       navigate('/access-pending');
-    } else if (currentUser.status === 'pending' && currentUser.requested_role) {
+    } else if (currentUser.status === 'pending' && currentUser.requested_role && currentUser.employee_id_claim_status === 'submitted') {
       navigate('/access-pending');
     }
   }, [currentUser, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!role || isSubmitting) return;
+    if (!role || (!currentUser.requested_employee_id && !/^[0-9]{1,32}$/.test(employeeId)) || isSubmitting) return;
 
     setIsSubmitting(true);
     setErrorMessage(null);
@@ -36,6 +37,7 @@ export default function RequestAccess() {
     try {
       const res = await api.post('/access-request', {
         requested_role: role,
+        employee_id: currentUser.requested_employee_id || employeeId,
         note: note.trim() || undefined
       });
 
@@ -44,7 +46,9 @@ export default function RequestAccess() {
           type: 'SET_USER_DIRECT',
           payload: {
             ...currentUser,
-            requested_role: res.requested_role
+            requested_role: res.requested_role,
+            requested_employee_id: currentUser.requested_employee_id || employeeId,
+            employee_id_claim_status: 'submitted'
           }
         });
         navigate('/access-pending');
@@ -172,6 +176,24 @@ export default function RequestAccess() {
         )}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div>
+            <label htmlFor="request-employee-id" style={{ display: 'block', fontSize: '13px', fontWeight: 600,
+              color: '#f4f4f5', marginBottom: '8px' }}>Employee ID</label>
+            {currentUser.requested_employee_id ? (
+              <div style={{ padding: '11px 14px', borderRadius: '8px', backgroundColor: 'rgba(255,255,255,.05)',
+                color: '#fff' }}>{currentUser.requested_employee_id}</div>
+            ) : (
+              <input id="request-employee-id" type="text" inputMode="numeric" autoComplete="off"
+                maxLength={32} pattern="[0-9]{1,32}" required value={employeeId}
+                onChange={event => setEmployeeId(event.target.value)} placeholder="Your official employee ID"
+                style={{ width: '100%', padding: '11px 14px', borderRadius: '8px',
+                  backgroundColor: 'rgba(255,255,255,.05)', border: '1px solid rgba(255,255,255,.12)',
+                  color: '#fff', boxSizing: 'border-box' }} />
+            )}
+            <p style={{ margin: '6px 0 0', color: '#a1a1aa', fontSize: '12px' }}>
+              Enter your correct employee ID. You cannot change it after submission.
+            </p>
+          </div>
           {/* Role selection dropdown */}
           <div>
             <label htmlFor="role-select" style={{
@@ -259,7 +281,7 @@ export default function RequestAccess() {
           <button
             type="submit"
             id="submit-access-request-btn"
-            disabled={!role || isSubmitting}
+            disabled={!role || (!currentUser.requested_employee_id && !/^[0-9]{1,32}$/.test(employeeId)) || isSubmitting}
             style={{
               display: 'flex',
               alignItems: 'center',

@@ -7,7 +7,9 @@ const { requireWorkspace, httpError } = require('../services/workspaceScope');
 const { transaction } = require('../services/transactions');
 const { validDate } = require('../services/pmoDates');
 const { config } = require('../services/outlookGraph');
+const personalSender = require('../services/outlookPersonal');
 const { intakeConfigured } = require('../services/outlookIntake');
+const { reachableAppOrigin } = require('../services/externalDelivery');
 
 router.use(verifyToken);
 const route = handler => async (req, res) => {
@@ -19,12 +21,34 @@ const requirePmo = req => { if (String(req.user.role).toLowerCase() !== 'pmo') t
 router.get('/status', route(async (req, res) => {
   if (String(req.user.role).toLowerCase() === 'access_admin') throw httpError(403, 'Workspace access required.');
   const settings = config();
+  const personal = personalSender.config();
   const isPmo = String(req.user.role).toLowerCase() === 'pmo';
   const state = isPmo ? await OutlookSyncState.findByPk('pmo-action-intake') : null;
   const queued = await ExternalDelivery.count({ where: { status: 'queued', ...(isPmo ? {} : { recipientId: req.user.id }) } });
-  res.json({ emailEnabled: settings.configured, intakeEnabled: intakeConfigured(),
+  let deliveryIssues = [];
+  if (isPmo) {
+    const memberships = await WorkspaceMember.findAll({ where: { user_id: req.user.id, status: 'active' }, attributes: ['workspace_id'] });
+    const workspaceIds = memberships.map(item => item.workspace_id);
+    if (workspaceIds.length) {
+      const rows = await ExternalDelivery.findAll({ where: { workspaceId: { [Op.in]: workspaceIds },
+        status: { [Op.in]: ['failed', 'uncertain'] } },
+      attributes: ['id', 'recipientId', 'workspaceId', 'kind', 'status', 'errorCode', 'createdAt'],
+      order: [['createdAt', 'DESC']], limit: 25 });
+      const users = await User.findAll({ where: { id: { [Op.in]: rows.map(item => item.recipientId).filter(Boolean) } },
+        attributes: ['id', 'name'] });
+      const names = new Map(users.map(user => [user.id, user.name]));
+      deliveryIssues = rows.map(item => ({ id: item.id, workspaceId: item.workspaceId,
+        recipientName: names.get(item.recipientId) || 'Former member', kind: item.kind,
+        status: item.status, errorCode: item.errorCode, createdAt: item.createdAt }));
+    }
+  }
+  res.json({ emailEnabled: settings.configured || personal.connected,
+    notificationEmailEnabled: personal.fullDelivery ? personal.connected : settings.configured && !settings.approvalOnly,
+    reportEmailEnabled: settings.configured && !settings.approvalOnly && !personal.fullDelivery && Boolean(reachableAppOrigin()),
+    deliveryMode: personal.fullDelivery ? 'personal_full' : personal.enabled ? 'personal_limited' : settings.configured ? 'organization' : 'off',
+    intakeEnabled: intakeConfigured(),
     teamsEnabled: false,
-    lastIntakeAt: state?.updatedAt || null, queued });
+    lastIntakeAt: state?.updatedAt || null, queued, ...(isPmo ? { deliveryIssues } : {}) });
 }));
 
 router.get('/intake', route(async (req, res) => {

@@ -1,8 +1,11 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('crypto');
 const nativeFetch = global.fetch;
+const { capturedMail } = require('./mailAssertions');
 process.env.NODE_ENV = 'test';
 process.env.OUTLOOK_ENABLED = 'true';
+process.env.OUTLOOK_PERSONAL_ENABLED = 'false';
+process.env.OUTLOOK_PERSONAL_FULL_DELIVERY = 'false';
 process.env.OUTLOOK_APPROVAL_ONLY = 'false';
 process.env.OUTLOOK_TASK_ASSIGNMENT_EMAILS = 'false';
 process.env.OUTLOOK_TENANT_ID = 'test-tenant';
@@ -11,8 +14,9 @@ process.env.OUTLOOK_CLIENT_SECRET = 'test-secret';
 process.env.OUTLOOK_PMO_MAILBOX = 'pmo@example.test';
 process.env.OUTLOOK_INTAKE_ENABLED = 'true';
 process.env.OUTLOOK_ACTION_FOLDER_ID = 'action-folder';
+process.env.PUBLIC_APP_URL = 'https://pmo.example.test';
 
-const { sequelize, User, Workspace, WorkspaceMember, Notification, ExternalDelivery, OutlookIntake, OutlookIntakeCopy, ExpenseClaim, Project, PmoReport, Task } = require('../models/index');
+const { sequelize, User, Workspace, WorkspaceMember, Notification, ExternalDelivery, OutlookIntake, OutlookIntakeCopy, ExpenseClaim, Project, PmoReport, PmoAction, Escalation, Task } = require('../models/index');
 const { processDeliveries, notificationChannel, nextDigestAt, recipientAllowed } = require('../services/externalDelivery');
 const { syncActionInbox } = require('../services/outlookIntake');
 
@@ -28,7 +32,7 @@ global.fetch = async (input, options = {}) => {
     return new Response(JSON.stringify({ access_token: 'test-token', expires_in: 3600 }), { status: 200 });
   }
   if (url.includes('/sendMail')) {
-    sends.push(JSON.parse(options.body));
+    sends.push(capturedMail(options));
     return new Response(null, { status: sendStatus });
   }
   if (url.includes('/messages/delta')) return new Response(JSON.stringify({
@@ -42,7 +46,9 @@ global.fetch = async (input, options = {}) => {
 
 async function main() {
   assert.equal(notificationChannel({ recipientId: 'worker-one', type: 'pmo_follow_up', priority: 'High' }), 'immediate');
-  assert.equal(notificationChannel({ recipientId: 'worker-one', type: 'pmo_follow_up', priority: 'Medium' }), 'digest');
+  assert.equal(notificationChannel({ recipientId: 'worker-one', type: 'pmo_follow_up', priority: 'Medium' }), 'immediate');
+  assert.equal(notificationChannel({ recipientId: 'worker-one', type: 'task_update', category: 'update', title: 'Progress edited' }), null,
+    'Routine edits do not create email');
   assert.equal(nextDigestAt(new Date('2026-10-27T03:00:00Z'), 'Asia/Kolkata').toISOString(), '2026-10-27T03:30:00.000Z');
   await sequelize.sync({ force: true });
   await User.create({ id: 'worker-one', name: 'Worker One', email: 'worker@example.test', role: 'user', status: 'active' });
@@ -106,6 +112,13 @@ async function main() {
   ]);
   await WorkspaceMember.bulkCreate(['pmo-one', 'manager-one', 'manager-two', 'worker-one'].map(user_id => ({ workspace_id: workspace.id, user_id, status: 'active' })));
   await Project.create({ id: 'outlook-project', name: 'Delivery', code: 'OUTLOOK', status: 'Active', workspace_id: workspace.id, managerId: 'manager-one' });
+  const otherWorkspace = await Workspace.create({ name: 'Other delivery', workspace_code: 'OTHER-OUTLOOK', created_by: 'outsider-one' });
+  await Project.create({ id: 'other-project', name: 'Private', code: 'PRIVATE', status: 'Active', workspace_id: otherWorkspace.id });
+  await Task.create({ id: 'other-task', projectId: 'other-project', title: 'Private task', status: 'To Do' });
+  await Notification.create({ id: 'cross-workspace-task', title: 'Action needed', type: 'task_update', category: 'action',
+    recipientId: 'manager-one', workspace_id: workspace.id, projectId: 'outlook-project', taskId: 'other-task' });
+  assert.equal(await ExternalDelivery.count({ where: { notificationId: 'cross-workspace-task' } }), 0,
+    'A mismatched task and project cannot enter the mail outbox');
   assert.equal(await recipientAllowed({ type: 'budget', projectId: 'outlook-project', workspace_id: workspace.id }, await User.findByPk('manager-two')), false,
     'Uppercase Manager cannot receive another manager project finance email');
   await ExpenseClaim.create({ id: 'expense-one', claimNumber: 'EXP-TEST-1', workspaceId: workspace.id, projectId: 'outlook-project',
@@ -119,6 +132,22 @@ async function main() {
   assert.equal(await recipientAllowed({ type: 'expense', workspace_id: workspace.id, projectId: 'outlook-project',
     entityType: 'expense_claim', entityId: 'expense-one' }, await User.findByPk('outsider-one')), false);
   await PmoReport.create({ id: 'approved-report', workspace_id: workspace.id, periodStart: '2026-10-19', periodEnd: '2026-10-25', generatedAt: new Date(), generatedBy: 'pmo-one', status: 'Approved', signedOffAt: new Date(), snapshot: { workspace: { name: 'Test workspace' }, totals: { projects: 1, budget: 100 }, projects: [{ id: 'outlook-project', name: 'Delivery', budget: 100 }], milestones: [], risks: [], actions: [], decisions: [] } });
+  assert.equal(await recipientAllowed({ type: 'report', category: 'action', workspace_id: workspace.id,
+    recipientId: 'manager-one' }, await User.findByPk('manager-one')), false,
+  'An arbitrary report notification cannot enter personal Outlook delivery');
+  const pmoAction = await PmoAction.create({ workspace_id: workspace.id, fingerprint: 'outlook-owner-check',
+    projectId: 'outlook-project', sourceType: 'project', sourceId: 'outlook-project', rule: 'schedule_slip',
+    title: 'Schedule review', ownerId: 'worker-one', firstDetectedAt: new Date(), escalationStage: 2,
+    escalationId: 'current-escalation' });
+  await Escalation.create({ id: 'current-escalation', projectId: 'outlook-project', title: 'Schedule review',
+    status: 'Open', assignedToId: 'manager-one' });
+  const stagedNotice = { type: 'escalation', category: 'action', priority: 'High',
+    workspace_id: workspace.id, projectId: 'outlook-project', recipientId: 'manager-one',
+    entityType: 'pmo_action', entityId: pmoAction.id };
+  assert.equal(await recipientAllowed(stagedNotice, await User.findByPk('manager-one')), true);
+  await Escalation.update({ assignedToId: 'pmo-one' }, { where: { id: 'current-escalation' } });
+  assert.equal(await recipientAllowed(stagedNotice, await User.findByPk('manager-one')), false,
+    'A queued escalation cannot mail the previous decision owner');
   const app = express(); app.use(express.json());
   app.use('/api/pmo', require('../routes/pmo'));
   app.use('/api/outlook', require('../routes/outlook'));
@@ -131,6 +160,22 @@ async function main() {
   }
   try {
     const prefix = `/pmo/workspaces/${workspace.id}`;
+    await ExternalDelivery.bulkCreate([
+      { id: randomUUID(), dedupeKey: 'visible-failure', channel: 'email', kind: 'immediate',
+        workspaceId: workspace.id, recipientId: 'manager-one', status: 'failed', errorCode: 'graph_429' },
+      { id: randomUUID(), dedupeKey: 'private-uncertain', channel: 'email', kind: 'immediate',
+        workspaceId: otherWorkspace.id, recipientId: 'outsider-one', status: 'uncertain', errorCode: 'unknown_outcome' }
+    ]);
+    const pmoStatus = await request('/outlook/status');
+    assert.deepEqual(pmoStatus.data.deliveryIssues.map(item => item.errorCode), ['graph_429'],
+      'PMO sees failed delivery details only in its active workspaces');
+    assert.equal((await request('/outlook/status', 'GET', null, 'manager-one')).data.deliveryIssues, undefined,
+      'Non-PMO accounts cannot inspect the delivery review list');
+    const configuredUrl = process.env.PUBLIC_APP_URL;
+    process.env.PUBLIC_APP_URL = 'http://localhost:5173';
+    assert.equal((await request('/outlook/status')).data.reportEmailEnabled, false,
+      'Report email is unavailable without a recipient-reachable application URL');
+    process.env.PUBLIC_APP_URL = configuredUrl;
     assert.equal((await request(`${prefix}/reports/approved-report/pdf`, 'GET', null, 'worker-one')).status, 403);
     const pdf = await request(`${prefix}/reports/approved-report/pdf`);
     assert.equal(pdf.status, 200);
@@ -145,6 +190,7 @@ async function main() {
     assert.equal(sends.length, 4, 'Expense decision and approved reports are sent to eligible members');
     assert.equal(sends[2].message.toRecipients[0].emailAddress.address, 'manager@example.test');
     assert.ok(sends[2].message.attachments[0].contentBytes, 'Report PDF is attached');
+    assert.match(sends[2].text, /reportId=approved-report/, 'Report action opens the specific signed-off report');
     assert.equal(sends[3].message.toRecipients[0].emailAddress.address, 'other-manager@example.test');
     const sentReport = await ExternalDelivery.findOne({ where: { reportId: 'approved-report', recipientId: 'manager-one' } });
     await sentReport.update({ status: 'failed', errorCode: 'graph_401' });
@@ -180,6 +226,50 @@ async function main() {
     assert.equal((await request(`/outlook/intake/${suggestion.id}/convert`, 'POST', details)).status, 201);
     assert.equal((await request(`/outlook/intake/${suggestion.id}/convert`, 'POST', details)).status, 409);
     assert.equal(await Task.count({ where: { title: 'Check launch' } }), 1, 'One suggestion creates one task');
+    await PmoReport.create({ id: 'auto-report', workspace_id: workspace.id, periodStart: '2026-10-26',
+      periodEnd: '2026-11-01', generatedAt: new Date(), generatedBy: 'pmo-one', status: 'Draft',
+      snapshot: { workspace: { name: 'Test workspace' }, totals: { projects: 1, budget: 100, spent: 50 },
+        projects: [{ id: 'outlook-project', name: 'Delivery', budget: 100, spent: 50 }],
+        milestones: [], risks: [], actions: [], decisions: [] } });
+    await processDeliveries();
+    const beforeAuto = sends.length;
+    assert.equal((await request(`${prefix}/reports/auto-report/sign-off`, 'POST', { note: 'Approved for distribution.' })).status, 200);
+    assert.equal(await Notification.count({ where: { type: 'report', workspace_id: workspace.id } }), 2,
+      'Report sign-off creates an in-app notice for each other eligible role holder');
+    const reportNotice = await Notification.findOne({ where: { type: 'report', workspace_id: workspace.id } });
+    assert.equal(reportNotice.entityId, 'auto-report');
+    assert.match(reportNotice.navigateTo, /reportId=auto-report/);
+    assert.equal(await recipientAllowed(reportNotice, await User.findByPk(reportNotice.recipientId)), true);
+    assert.equal(await ExternalDelivery.count({ where: { reportId: 'auto-report', kind: 'report' } }), 3,
+      'Report PDFs queue for active PMO and managers, including the sign-off owner');
+    await processDeliveries();
+    assert.equal(sends.length, beforeAuto + 3);
+    const automatic = sends.slice(beforeAuto);
+    assert.ok(automatic.every(mail => mail.message.attachments.length === 1 && mail.text.includes('report is attached')));
+    assert.ok(automatic.every(mail => mail.mime.includes('multipart/mixed')));
+    assert.equal(automatic.filter(mail => mail.message.toRecipients[0].emailAddress.address === 'worker@example.test').length, 0);
+    await processDeliveries();
+    assert.equal(sends.length, beforeAuto + 3, 'Accepted automatic reports are not resent');
+    const manager = await User.findByPk('manager-one');
+    await PmoReport.create({ id: 'opted-out-report', workspace_id: workspace.id, periodStart: '2026-11-02',
+      periodEnd: '2026-11-08', generatedAt: new Date(), generatedBy: 'pmo-one', status: 'Approved',
+      snapshot: { workspace: { name: 'Test workspace' }, totals: { projects: 0 }, projects: [],
+        milestones: [], risks: [], actions: [], decisions: [] } });
+    const reportAppUrl = process.env.PUBLIC_APP_URL;
+    process.env.PUBLIC_APP_URL = 'http://localhost:5173';
+    const pilotReport = await PmoReport.findByPk('opted-out-report');
+    const reportSender = await User.findByPk('pmo-one');
+    await assert.rejects(() => require('../services/externalDelivery').queueReport({
+      report: pilotReport, recipients: [manager], sender: reportSender
+    }), /shared PUBLIC_APP_URL/);
+    process.env.PUBLIC_APP_URL = reportAppUrl;
+    await require('../services/externalDelivery').queueReport({ report: pilotReport,
+      recipients: [manager], sender: reportSender });
+    await manager.update({ notificationPreferences: { emailImmediate: false } });
+    await processDeliveries();
+    assert.equal((await ExternalDelivery.findOne({ where: { reportId: 'opted-out-report' } })).status, 'skipped',
+      'A report is skipped if its recipient opts out before delivery');
+    await manager.update({ notificationPreferences: {} });
   } finally { server.close(); }
   await processDeliveries();
   const sendsBeforeApproval = sends.length;
@@ -193,7 +283,7 @@ async function main() {
   await processDeliveries();
   assert.equal(sends.length, sendsBeforeApproval + 1);
   assert.equal(sends[sendsBeforeApproval].message.toRecipients[0].emailAddress.address, 'applicant@outlook.com');
-  assert.match(sends[sendsBeforeApproval].message.body.content, /approved as <strong>Manager<\/strong>/);
+  assert.match(sends[sendsBeforeApproval].message.body.content, /approved as Manager/);
   assert.match(sends[sendsBeforeApproval].message.body.content, /Sign in with Microsoft/);
   await processDeliveries();
   assert.equal(sends.length, sendsBeforeApproval + 1, 'Account approval is not emailed twice');

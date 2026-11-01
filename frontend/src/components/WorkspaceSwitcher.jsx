@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { api } from '../services/api';
 import { canCreateWorkspace } from '../utils/workspacePermissions';
 import { 
   Building2, 
@@ -19,7 +18,6 @@ export default function WorkspaceSwitcher() {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [, setLoading] = useState(false);
   const dropdownRef = useRef(null);
 
   // Close dropdown on outside click
@@ -32,42 +30,6 @@ export default function WorkspaceSwitcher() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  // Fetch workspaces user is a member of
-  useEffect(() => {
-    if (!currentUser) return;
-
-    let isMounted = true;
-    async function loadWorkspaces() {
-      try {
-        setLoading(true);
-        const data = await api.get('/workspaces');
-        if (!isMounted) return;
-
-        const wsList = Array.isArray(data) ? data : [];
-        dispatch({ type: 'SET_WORKSPACES', payload: wsList });
-
-        // Check if there's a stored active workspace
-        const storedWsId = localStorage.getItem('pmo_active_workspace_id');
-        const matched = wsList.find(w => w.id === storedWsId);
-
-        if (matched) {
-          dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: matched });
-        } else if (wsList.length > 0) {
-          dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: wsList[0] });
-        } else {
-          dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: null });
-        }
-      } catch (err) {
-        console.error('[WorkspaceSwitcher] Error fetching user workspaces:', err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    }
-
-    loadWorkspaces();
-    return () => { isMounted = false; };
-  }, [currentUser, dispatch]);
 
   const handleSelectWorkspace = (ws) => {
     dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: ws });

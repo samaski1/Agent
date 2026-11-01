@@ -1,9 +1,13 @@
 ﻿const { randomUUID } = require('crypto');
 const { Op } = require('sequelize');
-const { ExternalDelivery, Notification, User, Project, Task, Workspace, WorkspaceMember, PmoReport, ExpenseClaim } = require('../models/index');
+const { ExternalDelivery, Notification, User, Project, Task, Workspace, WorkspaceMember, PmoReport, ExpenseClaim, PmoAction, Escalation } = require('../models/index');
 const graph = require('./outlookGraph');
 const personal = require('./outlookPersonal');
 const accountEmail = require('../utils/email');
+const { renderTaskAssignmentMessage } = require('./taskAssignmentEmail');
+const { renderEmail, formatDate } = require('./emailTemplates');
+const { majorEvent, roleAllowsEvent } = require('./mailPolicy');
+const { complete } = require('./pmoDates');
 const { visibleReport, reportForSenderAndRecipient, renderReportPdf } = require('./reportPresentation');
 
 const clean = value => String(value || '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -37,12 +41,7 @@ function nextDigestAt(now, zone) {
 }
 
 function notificationChannel(record) {
-  if (!record.recipientId) return null;
-  if (record.type === 'escalation' || ['High', 'Critical'].includes(record.priority)) return 'immediate';
-  if (record.type === 'pmo_follow_up' || /overdue|due tomorrow|due soon/i.test(record.title || '')) return 'digest';
-  if (record.category === 'action' || record.category === 'decision'
-    || /assigned|approved|declined|rejected|blocked|escalat/i.test(record.title || '')) return 'immediate';
-  return null;
+  return majorEvent(record) ? 'immediate' : null;
 }
 
 const isAccountApproval = notification => notification?.type === 'account_request'
@@ -50,28 +49,109 @@ const isAccountApproval = notification => notification?.type === 'account_reques
   && notification.entityId === notification.recipientId
   && notification.title === 'Account request approved'
   && !notification.workspace_id && !notification.projectId;
+const isAccountDecline = notification => notification?.type === 'account_request'
+  && notification.entityType === 'account_request' && notification.entityId
+  && notification.entityId === notification.recipientId
+  && notification.title === 'Account request declined'
+  && !notification.workspace_id && !notification.projectId;
 
 const isTaskAssignment = notification => notification?.type === 'task_update'
   && notification.title === 'Task Assigned' && notification.entityType === 'task_assignment'
   && notification.taskId && notification.entityId === notification.taskId
   && notification.projectId && notification.recipientId;
+const isTaskCompletionReminder = notification => notification?.type === 'task_reminder'
+  && notification.title === 'Task completion reminder' && notification.entityType === 'task_completion_reminder'
+  && notification.taskId && notification.entityId === notification.taskId
+  && notification.projectId && notification.recipientId;
 const taskAssignmentEmailsEnabled = () => process.env.OUTLOOK_TASK_ASSIGNMENT_EMAILS === 'true';
-const taskAssignmentAllowed = notification => taskAssignmentEmailsEnabled() && isTaskAssignment(notification);
+const taskReminderEmailsEnabled = () => taskAssignmentEmailsEnabled() || personal.config().fullDelivery;
+
+function wakeAfterCommit(transaction) {
+  const wake = () => require('./outlookWorker').wakeOutlookWorker();
+  if (transaction) transaction.afterCommit(wake);
+  else wake();
+}
+const taskAssignmentAllowed = notification => isTaskAssignment(notification) && (taskAssignmentEmailsEnabled() || personal.config().fullDelivery);
+
+function reachableAppOrigin() {
+  try {
+    const url = new URL(process.env.PUBLIC_APP_URL || '');
+    if (!['https:', 'http:'].includes(url.protocol) || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return null;
+    return url.origin;
+  } catch { return null; }
+}
+
+function taskAssignmentLink(task, project) {
+  const configured = reachableAppOrigin();
+  if (!configured) return null;
+  try {
+    const origin = new URL(configured);
+    if (!['http:', 'https:'].includes(origin.protocol) || origin.username || origin.password || !task?.id || !project?.workspace_id) return null;
+    const target = new URL('/tasks', origin.origin);
+    target.searchParams.set('taskId', task.id);
+    target.searchParams.set('workspaceId', project.workspace_id);
+    return { url: target.toString(), localOnly: false };
+  } catch { return null; }
+}
 
 async function recipientAllowed(notification, recipient, transaction = null) {
-  if (!recipient || recipient.status !== 'active' || !recipient.email) return false;
-  const role = String(recipient.role || '').toLowerCase();
+  if (!recipient || !recipient.email) return false;
+  if (isAccountDecline(notification)) return recipient.status === 'declined' && recipient.id === notification.recipientId;
+  if (recipient.status !== 'active') return false;
+  const rawRole = String(recipient.role || '').toLowerCase();
+  const role = rawRole === 'team member' ? 'user' : rawRole;
   if (role === 'access_admin') return notification.type === 'account_request' && !notification.workspace_id;
   if (isAccountApproval(notification)) return recipient.id === notification.recipientId;
   const project = notification.projectId ? await Project.findByPk(notification.projectId, { transaction }) : null;
   const workspaceId = notification.workspace_id || project?.workspace_id;
   if (!workspaceId || (project && notification.workspace_id && project.workspace_id !== notification.workspace_id)) return false;
+  if (notification.projectId && !project) return false;
   const membership = await WorkspaceMember.findOne({ where: { workspace_id: workspaceId, user_id: recipient.id, status: 'active' }, transaction });
   if (!membership) return false;
-  if (isTaskAssignment(notification)) {
+  if (notification.type === 'report') {
+    if (notification.entityType !== 'pmo_report' || !notification.entityId) return false;
+    const report = await PmoReport.findByPk(notification.entityId, { transaction });
+    if (!report || report.status !== 'Approved' || report.workspace_id !== workspaceId) return false;
+  }
+  if (notification.taskId) {
+    const taskForScope = await Task.findByPk(notification.taskId, { transaction });
+    if (!project || !taskForScope || taskForScope.projectId !== project.id) return false;
+  }
+  if (!roleAllowsEvent(notification, recipient, project)) return false;
+  if (isTaskAssignment(notification) || isTaskCompletionReminder(notification)
+    || ['task_due', 'task_overdue'].includes(notification.type)) {
     const task = await Task.findByPk(notification.taskId, { transaction });
     if (!project || !task || task.projectId !== project.id || task.assigneeId !== recipient.id
-      || ['Completed', 'Cancelled'].includes(task.status)) return false;
+      || complete(task.status) || (isTaskCompletionReminder(notification) && ['blocked', 'paused', 'on hold'].includes(String(task.status || '').toLowerCase()))) return false;
+    if (notification.type === 'task_due') {
+      const workspace = await Workspace.findByPk(workspaceId, { transaction });
+      if (!workspace || ['Blocked', 'Paused', 'On Hold'].includes(task.status)
+        || task.deadline !== require('./pmoDates').dateKey(new Date(), workspace.timezone || 'Asia/Kolkata')) return false;
+    }
+    if (notification.type === 'task_overdue') {
+      const workspace = await Workspace.findByPk(workspaceId, { transaction });
+      if (!workspace || ['Blocked', 'Paused', 'On Hold'].includes(task.status)
+        || !task.deadline || task.deadline >= require('./pmoDates').dateKey(new Date(), workspace.timezone || 'Asia/Kolkata')) return false;
+    }
+  }
+  if (notification.entityType === 'pmo_action' && notification.entityId) {
+    const action = await PmoAction.findByPk(notification.entityId, { transaction });
+    if (!action || action.status === 'Resolved' || action.workspace_id !== workspaceId) return false;
+    if (notification.type === 'pmo_follow_up' && action.ownerId !== recipient.id) return false;
+    if (notification.type === 'escalation') {
+      if (action.escalationId) {
+        const escalation = await Escalation.findByPk(action.escalationId, { transaction });
+        if (!escalation || escalation.status === 'Resolved' || escalation.assignedToId !== recipient.id) return false;
+      } else if (Number(action.escalationStage) !== 1 || action.ownerId !== recipient.id) return false;
+    }
+    if (action.sourceType === 'task' && action.rule === 'overdue') {
+      const task = await Task.findByPk(action.sourceId, { transaction });
+      if (!task || complete(task.status)) return false;
+    }
+  }
+  if (notification.entityType === 'escalation' && notification.entityId && notification.category === 'action') {
+    const escalation = await Escalation.findByPk(notification.entityId, { transaction });
+    if (!escalation || escalation.status === 'Resolved' || escalation.assignedToId !== recipient.id) return false;
   }
   if (['billing', 'budget', 'expense'].includes(notification.type)) {
     if (notification.type === 'expense' && role === 'user') {
@@ -91,14 +171,16 @@ async function recipientAllowed(notification, recipient, transaction = null) {
 async function queueNotification(notification, transaction = null) {
   const approval = isAccountApproval(notification);
   const assignment = taskAssignmentAllowed(notification);
+  const reminder = isTaskCompletionReminder(notification) && taskReminderEmailsEnabled();
   const settings = graph.config();
   const personalSettings = personal.config();
-  if (settings.approvalOnly && !approval && !assignment) return null;
+  if (settings.approvalOnly && !approval && !assignment && !reminder) return null;
   const graphReady = personalSettings.enabled ? personalSettings.connected : settings.configured;
-  const useSmtp = approval && !settings.approvalOnly && !graphReady && accountEmail.realSmtpConfigured();
-  if (!graphReady && !approval && !assignment) return null;
+  const useSmtp = approval && !settings.approvalOnly && !personalSettings.enabled && !graphReady && accountEmail.realSmtpConfigured();
+  if (!graphReady && !approval && !assignment && !reminder && !personalSettings.fullDelivery) return null;
   const kind = notificationChannel(notification);
   if (!kind) return null;
+  if (notification.type === 'report' && !personalSettings.fullDelivery && settings.configured) return null;
   const user = await User.findByPk(notification.recipientId, { transaction });
   if (!await recipientAllowed(notification, user, transaction)) return null;
   const prefs = user.notificationPreferences || {};
@@ -110,15 +192,18 @@ async function queueNotification(notification, transaction = null) {
     const workspace = workspaceId ? await Workspace.findByPk(workspaceId, { transaction }) : null;
     scheduledAt = nextDigestAt(scheduledAt, workspace?.timezone || 'Asia/Kolkata');
   }
-  const [delivery] = await ExternalDelivery.findOrCreate({ where: { dedupeKey: `notification:${notification.id}:email` },
-    defaults: { id: randomUUID(), dedupeKey: `notification:${notification.id}:email`, channel: useSmtp ? 'smtp' : graphReady ? 'email' : 'auto', kind: approval ? 'account_approval' : assignment ? 'task_assignment' : kind,
+  const [delivery, inserted] = await ExternalDelivery.findOrCreate({ where: { dedupeKey: `notification:${notification.id}:email` },
+    defaults: { id: randomUUID(), dedupeKey: `notification:${notification.id}:email`, channel: useSmtp ? 'smtp' : graphReady ? 'email' : 'auto', kind: approval ? 'account_approval' : assignment ? 'task_assignment' : reminder ? 'task_completion_reminder' : kind,
       notificationId: notification.id, workspaceId, recipientId: user.id, scheduledAt }, transaction });
+  if (inserted && kind !== 'digest') wakeAfterCommit(transaction);
   return delivery;
 }
 
 async function queueReport({ report, recipients, sender, transaction = null }) {
+  if (personal.config().fullDelivery) throw Object.assign(new Error('Report email requires the organization mailbox.'), { status: 503 });
   if (graph.config().approvalOnly) throw Object.assign(new Error('Outlook report email is disabled during the approval-only rollout.'), { status: 503 });
   if (!graph.config().configured) throw Object.assign(new Error('Outlook connection is not configured.'), { status: 503 });
+  if (!reachableAppOrigin()) throw Object.assign(new Error('Configure a shared PUBLIC_APP_URL before emailing report PDFs.'), { status: 503 });
   const queued = [];
   for (const user of recipients) {
     const dedupeKey = `report:${report.id}:${user.id}:email`;
@@ -130,7 +215,9 @@ async function queueReport({ report, recipients, sender, transaction = null }) {
         acceptedAt: null, errorCode: null, scheduledAt: new Date(), requestedBy: sender.id },
       { where: { id: record.id, status: record.status }, transaction });
       if (changed) await record.reload({ transaction });
+      if (changed) wakeAfterCommit(transaction);
     }
+    if (inserted) wakeAfterCommit(transaction);
     queued.push(record);
   }
   return queued;
@@ -143,46 +230,78 @@ async function claim(delivery) {
 
 async function deliverNotification(delivery) {
   const notification = await Notification.findByPk(delivery.notificationId);
-  if (graph.config().approvalOnly && !isAccountApproval(notification) && !taskAssignmentAllowed(notification)) return { skipped: true };
+  if (graph.config().approvalOnly && !isAccountApproval(notification) && !taskAssignmentAllowed(notification)
+    && !(isTaskCompletionReminder(notification) && taskReminderEmailsEnabled())) return { skipped: true };
   const user = await User.findByPk(delivery.recipientId);
   if (!notification || notification.resolvedAt || !await recipientAllowed(notification, user)) return { skipped: true };
   const prefs = user.notificationPreferences || {};
   if (!isAccountApproval(notification) && prefs.emailImmediate === false) return { skipped: true };
-  if (!graph.config().approvalOnly && (delivery.channel === 'smtp' || (delivery.channel === 'auto' && !graph.config().configured))) {
+  if (!graph.config().approvalOnly && (delivery.channel === 'smtp' || (delivery.channel === 'auto' && !graph.config().configured && !personal.config().connected))) {
     if (!isAccountApproval(notification) || !accountEmail.realSmtpConfigured()) return { skipped: true };
     await accountEmail.sendAccountApprovalConfirmation({ email: user.email, name: user.name, role: user.role });
     return { accepted: true };
   }
   if (isAccountApproval(notification)) {
-    const signInLink = safeLink('/login');
+    const signInLink = reachableAppOrigin() ? safeLink('/login') : null;
     const role = { user: 'Team Member', manager: 'Manager', pmo: 'PMO', leadership: 'Leadership' }[String(user.role).toLowerCase()] || user.role;
-    const html = `<p>Hello ${clean(user.name)},</p><p>Your access to the Deloitte PMO Platform has been approved as <strong>${clean(role)}</strong>.</p><p><a href="${clean(signInLink)}">Sign in with Microsoft</a> using ${clean(user.email)}.</p><p>If you did not request access, contact your PMO administrator.</p>`;
+    const { html, text } = renderEmail({ eyebrow: 'Access approved', headline: 'Your PMO access is ready',
+      name: user.name, intro: `Your access to Deloitte PMO has been approved as ${role}. Sign in with Microsoft using your approved account to get started.`,
+      details: [{ label: 'Role', value: role }, { label: 'Sign-in account', value: user.email }],
+      actionUrl: signInLink, actionLabel: 'Sign in with Microsoft',
+      reason: signInLink ? 'If you did not request access, contact your PMO administrator.'
+        : 'Open the PMO application on its configured computer. If you did not request access, contact your PMO administrator.' });
     const sender = personal.config().enabled ? personal : graph;
-    await sender.sendMail({ to: user.email, subject: 'Your Deloitte PMO access has been approved', html });
+    await sender.sendMail({ to: user.email, subject: 'Your Deloitte PMO access has been approved', html, text });
     return { accepted: true };
   }
   if (taskAssignmentAllowed(notification)) {
     const [task, project] = await Promise.all([Task.findByPk(notification.taskId), Project.findByPk(notification.projectId)]);
     if (!task || !project || task.assigneeId !== user.id || task.projectId !== project.id) return { skipped: true };
     const title = String(task.title || 'Task').replace(/[\r\n]+/g, ' ').slice(0, 120);
-    const details = task.deadline ? `<p>Due: ${clean(task.deadline)}</p>` : '';
-    const openTask = process.env.PUBLIC_APP_URL
-      ? `<p><a href="${clean(notificationLink(notification, delivery.workspaceId))}">View your task in PMO</a></p>`
-      : '<p>Open your PMO application to review this task.</p>';
-    const html = `<p>Hello ${clean(user.name)},</p><p>You have been assigned <strong>${clean(title)}</strong> in ${clean(project.name)}.</p>${details}${openTask}`;
-    await (personal.config().enabled ? personal : graph).sendMail({ to: user.email, subject: `[PMO] Task assigned: ${title}`, html });
+    const taskLink = taskAssignmentLink(task, project);
+    const message = renderTaskAssignmentMessage({
+      name: user.name, title, projectName: project.name, deadline: task.deadline, priority: task.priority,
+      taskUrl: taskLink?.url || null
+    });
+    await (personal.config().enabled ? personal : graph).sendMail({ to: user.email, subject: `Deloitte PMO | New task: ${title}`, ...message });
     return { accepted: true };
   }
-  const title = String(notification.title || 'PMO update').slice(0, 160);
-  const html = `<p>${clean(notification.message || title)}</p><p><a href="${clean(notificationLink(notification, delivery.workspaceId))}">Open in PMO workspace</a></p>`;
-  await graph.sendMail({ to: user.email, subject: `[PMO] ${title}`, html });
+  if (isTaskCompletionReminder(notification)) {
+    const [task, project] = await Promise.all([Task.findByPk(notification.taskId), Project.findByPk(notification.projectId)]);
+    if (!task || !project || task.assigneeId !== user.id || task.projectId !== project.id
+      || complete(task.status) || ['blocked', 'paused', 'on hold'].includes(String(task.status || '').toLowerCase())) return { skipped: true };
+    const title = String(task.title || 'Task').replace(/[\r\n]+/g, ' ').slice(0, 120);
+    const taskLink = taskAssignmentLink(task, project);
+    const message = renderTaskAssignmentMessage({ name: user.name, title, projectName: project.name,
+      deadline: task.deadline, priority: task.priority, taskUrl: taskLink?.url || null, reminder: true });
+    await (personal.config().enabled ? personal : graph).sendMail({ to: user.email,
+      subject: `Deloitte PMO | Completion reminder: ${title}`, ...message });
+    return { accepted: true };
+  }
+  const title = String(notification.title || 'PMO update').replace(/[\r\n]+/g, ' ').slice(0, 160);
+  const [project, task] = await Promise.all([
+    notification.projectId ? Project.findByPk(notification.projectId) : null,
+    notification.taskId ? Task.findByPk(notification.taskId) : null
+  ]);
+  const message = renderEmail({ eyebrow: notification.category === 'decision' ? 'Decision recorded' : 'Action / Update',
+    headline: title, name: user.name, intro: notification.message || title,
+    details: [{ label: 'Project', value: project?.name }, { label: 'Task', value: task?.title },
+      { label: 'Due date', value: formatDate(task?.deadline) }, { label: 'Priority', value: notification.priority }],
+    actionUrl: reachableAppOrigin() && !isAccountDecline(notification) ? notificationLink(notification, delivery.workspaceId) : null,
+    actionLabel: 'Open this item',
+    reason: isAccountDecline(notification) ? 'Contact your PMO access administrator if you need a new access request.'
+      : reachableAppOrigin() ? 'You received this because this action or update is assigned to your PMO account.'
+        : 'Open the PMO application on its configured computer to review this item.' });
+  await (personal.config().enabled ? personal : graph).sendMail({ to: user.email, subject: `[PMO] ${title}`, ...message });
   return { accepted: true };
 }
 
 async function deliverReport(delivery) {
+  if (personal.config().fullDelivery) return { skipped: true };
   if (graph.config().approvalOnly) return { skipped: true };
   const [report, user, sender] = await Promise.all([PmoReport.findByPk(delivery.reportId), User.findByPk(delivery.recipientId), User.findByPk(delivery.requestedBy)]);
-  if (!report || report.status !== 'Approved' || !user || !sender || user.status !== 'active') return { skipped: true };
+  if (!report || report.status !== 'Approved' || !user || !sender || user.status !== 'active'
+    || user.notificationPreferences?.emailImmediate === false) return { skipped: true };
   if (!['pmo', 'manager', 'leadership'].includes(String(user.role).toLowerCase())) return { skipped: true };
   const membership = await WorkspaceMember.findOne({ where: { workspace_id: report.workspace_id, user_id: user.id, status: 'active' } });
   if (!membership) return { skipped: true };
@@ -191,14 +310,20 @@ async function deliverReport(delivery) {
   const filtered = reportForSenderAndRecipient(report.toJSON(), senderView, recipientView);
   const pdf = await renderReportPdf(filtered);
   if (pdf.length >= 3 * 1024 * 1024) throw Object.assign(new Error('Report PDF exceeds the 3 MB email limit.'), { status: 413 });
-  const path = `/reports?workspaceId=${encodeURIComponent(report.workspace_id)}`;
-  const html = `<p>The approved PMO status report for ${clean(report.periodStart)} to ${clean(report.periodEnd)} is attached.</p><p><a href="${clean(safeLink(path))}">Open the report in PMO</a></p>`;
-  await graph.sendMail({ to: user.email, subject: `[PMO] Approved status report: ${report.periodStart}`, html,
-    pdf, filename: `PMO_Status_${report.periodStart}.pdf` });
+  const path = `/reports?workspaceId=${encodeURIComponent(report.workspace_id)}&reportId=${encodeURIComponent(report.id)}`;
+  const message = renderEmail({ eyebrow: 'Status report ready', headline: 'Your status report is ready for review',
+    name: user.name, intro: 'The approved project status report is attached. Review progress, risks and next steps for your workspace.',
+    details: [{ label: 'Workspace', value: filtered.snapshot?.workspace?.name },
+      { label: 'Reporting period', value: `${formatDate(report.periodStart)} – ${formatDate(report.periodEnd)}` }],
+    actionUrl: reachableAppOrigin() ? safeLink(path) : null, actionLabel: 'View status report',
+    reason: 'This PDF contains only the report details your role may view.' });
+  await graph.sendMail({ to: user.email, subject: `[PMO] Approved status report: ${report.periodStart}`,
+    ...message, pdf, filename: `PMO_Status_${report.periodStart}.pdf` });
   return { accepted: true };
 }
 
 async function deliverDigest(group) {
+  if (personal.config().fullDelivery) return { skipped: true };
   if (graph.config().approvalOnly) return { skipped: true };
   const user = await User.findByPk(group[0].recipientId);
   if (!user || user.status !== 'active' || user.notificationPreferences?.emailDigest === false) return { skipped: true };
@@ -233,7 +358,7 @@ async function finish(group, result, error = null) {
 async function prepareApprovalOnlyDeliveries() {
   let preserved = 0;
   let skipped = 0;
-  const allowedKinds = taskAssignmentEmailsEnabled() ? ['account_approval', 'task_assignment'] : ['account_approval'];
+  const allowedKinds = taskAssignmentEmailsEnabled() ? ['account_approval', 'task_assignment', 'task_completion_reminder'] : ['account_approval'];
   for (;;) {
     const rows = await ExternalDelivery.findAll({ where: { status: 'queued', kind: { [Op.notIn]: allowedKinds } },
       attributes: ['id', 'notificationId', 'recipientId', 'kind'], order: [['createdAt', 'ASC']], limit: 250 });
@@ -268,12 +393,12 @@ async function processDeliveries() {
   if (settings.approvalOnly) await prepareApprovalOnlyDeliveries();
   const personalSettings = personal.config();
   const graphReady = personalSettings.enabled ? personalSettings.connected : settings.configured;
-  if (!graphReady && (settings.approvalOnly || !accountEmail.realSmtpConfigured())) return { disabled: true };
+  if (!graphReady && (personalSettings.enabled || settings.approvalOnly || !accountEmail.realSmtpConfigured())) return { disabled: true };
   await ExternalDelivery.update({ status: 'uncertain', errorCode: 'worker_interrupted' }, { where: { status: 'processing', lastAttemptAt: { [Op.lt]: new Date(Date.now() - 15 * 60000) } } });
   const now = new Date();
   const restrictedKinds = [
     ...(!personalSettings.enabled || process.env.PUBLIC_APP_URL ? ['account_approval'] : []),
-    ...(taskAssignmentEmailsEnabled() ? ['task_assignment'] : [])
+    ...(taskAssignmentEmailsEnabled() ? ['task_assignment', 'task_completion_reminder'] : [])
   ];
   const due = await ExternalDelivery.findAll({ where: { status: 'queued', scheduledAt: { [Op.lte]: now },
     ...(settings.approvalOnly ? { kind: { [Op.in]: restrictedKinds } } : {}),
@@ -309,4 +434,4 @@ async function processDeliveries() {
   return { processed };
 }
 
-module.exports = { queueNotification, queueReport, processDeliveries, recipientAllowed, nextDigestAt, notificationChannel, prepareApprovalOnlyDeliveries };
+module.exports = { queueNotification, queueReport, processDeliveries, recipientAllowed, nextDigestAt, notificationChannel, prepareApprovalOnlyDeliveries, reachableAppOrigin };

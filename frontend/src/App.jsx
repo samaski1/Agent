@@ -147,6 +147,16 @@ const RouteGuard = ({ children, allowedRoles }) => {
 };
 
 let lastNotifiedUserId = undefined;
+const taskEmailReturnKey = 'pmo-task-email-return';
+
+function taskEmailReturnPath(pathname, search) {
+  if (pathname !== '/tasks') return null;
+  const params = new URLSearchParams(search);
+  const taskId = params.get('taskId');
+  const workspaceId = params.get('workspaceId');
+  if (!taskId || !workspaceId || taskId.length > 256 || workspaceId.length > 256) return null;
+  return `/tasks?taskId=${encodeURIComponent(taskId)}&workspaceId=${encodeURIComponent(workspaceId)}`;
+}
 
 function AppContent() {
   const { state, dispatch } = useApp();
@@ -188,7 +198,7 @@ function AppContent() {
 
     if (currentUser) {
       if (currentUser.status === 'pending' || currentUser.status === 'declined') {
-        const destination = currentUser.status === 'pending' && !currentUser.requested_role
+        const destination = currentUser.status === 'pending' && (!currentUser.requested_role || currentUser.employee_id_claim_status !== 'submitted')
           ? '/request-access'
           : '/access-pending';
         if (location.pathname !== destination) {
@@ -214,6 +224,17 @@ function AppContent() {
             navigate('/admin/account-requests', { replace: true });
           }
         } else {
+          if (location.pathname === '/' || location.pathname === '/login') {
+            let emailTaskPath = null;
+            try {
+              emailTaskPath = sessionStorage.getItem(taskEmailReturnKey);
+              if (emailTaskPath) sessionStorage.removeItem(taskEmailReturnKey);
+            } catch { /* Sign-in still works when session storage is unavailable. */ }
+            if (emailTaskPath?.startsWith('/tasks?') && taskEmailReturnPath('/tasks', emailTaskPath.slice('/tasks'.length)) === emailTaskPath) {
+              navigate(emailTaskPath, { replace: true });
+              return;
+            }
+          }
           if (isAdminRoute && !isAdminLoginRoute) {
             navigate('/admin/login', { replace: true });
             return;
@@ -227,11 +248,15 @@ function AppContent() {
     }
 
     if (!currentUser && !isAuthRoute) {
+      const emailTaskPath = taskEmailReturnPath(location.pathname, location.search);
+      if (emailTaskPath) {
+        try { sessionStorage.setItem(taskEmailReturnKey, emailTaskPath); } catch { /* Continue to login. */ }
+      }
       navigate(isAdminRoute ? '/admin/login' : '/login');
     } else if (currentUser && (location.pathname === '/login' || location.pathname === '/sign-up')) {
       navigate(currentUser.role === 'access_admin' ? '/admin/account-requests' : '/');
     }
-  }, [currentUser, dispatch, isLoading, location.pathname, isAdminLoginRoute, isAdminRoute, isAuthRoute, isStatusRoute, navigate]);
+  }, [currentUser, dispatch, isLoading, location.pathname, location.search, isAdminLoginRoute, isAdminRoute, isAuthRoute, isStatusRoute, navigate]);
 
 
   // Show loading indicator while session check is processing

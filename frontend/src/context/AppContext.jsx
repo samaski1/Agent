@@ -9,6 +9,18 @@ const AppContext = createContext();
 
 const STORAGE_KEY_STATE = 'pmo_state_linear_v2';
 const STORAGE_KEY_USER = 'pmo_user_linear_v2';
+const workspaceStorageKey = userId => `pmo_active_workspace_id:${userId}`;
+const readStoredWorkspace = userId => {
+  try { return userId ? sessionStorage.getItem(workspaceStorageKey(userId)) : null; }
+  catch { return null; }
+};
+const storeWorkspace = (userId, workspaceId) => {
+  if (!userId) return;
+  try {
+    if (workspaceId) sessionStorage.setItem(workspaceStorageKey(userId), workspaceId);
+    else sessionStorage.removeItem(workspaceStorageKey(userId));
+  } catch { /* Workspace selection remains usable for this page. */ }
+};
 const workspaceEndpoint = (path, workspaceId) => workspaceId ? `${path}?workspaceId=${encodeURIComponent(workspaceId)}` : path;
 
 const defaultState = {
@@ -16,6 +28,7 @@ const defaultState = {
   workspaces: [],
   activeWorkspaceId: null,
   activeWorkspace: null,
+  allWorkspacesSelected: false,
   workspaceMembers: [],
   projects: [],
   tasks: [],
@@ -64,11 +77,6 @@ const getInitialState = () => {
 
     // Restore identity only from the server's verified session below.
 
-    const storedWsId = localStorage.getItem('pmo_active_workspace_id');
-    if (storedWsId) {
-      stateObj.activeWorkspaceId = storedWsId;
-    }
-
     if (typeof document !== 'undefined') {
       if (stateObj.theme === 'light') {
         document.body?.classList?.add('light-theme');
@@ -101,7 +109,12 @@ function appReducer(state, action) {
 
     case 'SET_USER_DIRECT':
     case 'SET_USER':
-      if (state.currentUser?.id !== action.payload.id) newState = { ...defaultState, theme: state.theme, sidebarCollapsed: state.sidebarCollapsed };
+      if (state.currentUser?.id !== action.payload.id) {
+        newState = { ...defaultState, theme: state.theme, sidebarCollapsed: state.sidebarCollapsed };
+        const storedWorkspace = readStoredWorkspace(action.payload.id);
+        newState.allWorkspacesSelected = storedWorkspace === 'all';
+        newState.activeWorkspaceId = newState.allWorkspacesSelected ? null : storedWorkspace;
+      }
       newState.currentUser = action.payload;
       sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(action.payload));
       break;
@@ -141,7 +154,11 @@ function appReducer(state, action) {
     case 'SET_WORKSPACES': {
       const wsList = Array.isArray(action.payload) ? action.payload : [];
       newState.workspaces = wsList;
-      if (newState.activeWorkspaceId) {
+      if (newState.allWorkspacesSelected) {
+        newState.activeWorkspace = null;
+        newState.activeWorkspaceId = null;
+        newState.workspaceMembers = [];
+      } else if (newState.activeWorkspaceId) {
         const found = wsList.find(w => w.id === newState.activeWorkspaceId);
         if (found) {
           newState.activeWorkspace = found;
@@ -154,12 +171,12 @@ function appReducer(state, action) {
           if (Array.isArray(wsList[0].members) && wsList[0].members.length > 0) {
             newState.workspaceMembers = wsList[0].members;
           }
-          localStorage.setItem('pmo_active_workspace_id', wsList[0].id);
+          storeWorkspace(state.currentUser?.id, wsList[0].id);
         } else {
           newState.activeWorkspace = null;
           newState.activeWorkspaceId = null;
           newState.workspaceMembers = [];
-          localStorage.removeItem('pmo_active_workspace_id');
+          storeWorkspace(state.currentUser?.id, null);
         }
       } else if (wsList.length > 0) {
         newState.activeWorkspace = wsList[0];
@@ -167,12 +184,12 @@ function appReducer(state, action) {
         if (Array.isArray(wsList[0].members) && wsList[0].members.length > 0) {
           newState.workspaceMembers = wsList[0].members;
         }
-        localStorage.setItem('pmo_active_workspace_id', wsList[0].id);
+        storeWorkspace(state.currentUser?.id, wsList[0].id);
       } else {
         newState.activeWorkspace = null;
         newState.activeWorkspaceId = null;
         newState.workspaceMembers = [];
-        localStorage.removeItem('pmo_active_workspace_id');
+        storeWorkspace(state.currentUser?.id, null);
       }
       break;
     }
@@ -181,13 +198,14 @@ function appReducer(state, action) {
       const ws = action.payload;
       newState.activeWorkspace = ws || null;
       newState.activeWorkspaceId = ws ? ws.id : null;
+      newState.allWorkspacesSelected = !ws;
       if (ws && ws.id) {
-        localStorage.setItem('pmo_active_workspace_id', ws.id);
+        storeWorkspace(state.currentUser?.id, ws.id);
         if (Array.isArray(ws.members) && ws.members.length > 0) {
           newState.workspaceMembers = ws.members;
         }
       } else {
-        localStorage.removeItem('pmo_active_workspace_id');
+        storeWorkspace(state.currentUser?.id, 'all');
         newState.workspaceMembers = [];
       }
       break;
@@ -1064,7 +1082,7 @@ export function AppProvider({ children }) {
 
       let activeWs = safeWorkspaces.find(w => w.id === state.activeWorkspaceId) || null;
       let activeWsId = state.activeWorkspaceId;
-      if (safeWorkspaces.length > 0) {
+      if (safeWorkspaces.length > 0 && !state.allWorkspacesSelected) {
         if (!activeWsId || !safeWorkspaces.some(w => w.id === activeWsId)) {
           let visibleProjects = safeProjects;
           if (workspaceQuery) {
@@ -1079,7 +1097,7 @@ export function AppProvider({ children }) {
             (projectCounts.get(workspace.id) || 0) > (projectCounts.get(best.id) || 0) ? workspace : best
           , safeWorkspaces[0]);
           activeWsId = activeWs.id;
-          localStorage.setItem('pmo_active_workspace_id', activeWsId);
+          storeWorkspace(state.currentUser?.id, activeWsId);
         } else {
           activeWs = safeWorkspaces.find(w => w.id === activeWsId) || safeWorkspaces[0];
         }

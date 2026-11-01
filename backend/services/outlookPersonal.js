@@ -1,8 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { buildMime } = require('./outlookMime');
 
-const STORE_PATH = process.env.NODE_ENV === 'test' && process.env.OUTLOOK_PERSONAL_TEST_STORE_PATH
+const STORE_PATH = process.env.NODE_ENV === 'test'
   ? process.env.OUTLOOK_PERSONAL_TEST_STORE_PATH : path.join(__dirname, '..', '.private', 'outlook-personal.json');
 const AUTH_ORIGIN = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
 const GRAPH_ORIGIN = 'https://graph.microsoft.com';
@@ -11,14 +12,16 @@ let accessCache = null;
 let refreshPromise = null;
 
 function config() {
-  const enabled = process.env.OUTLOOK_PERSONAL_ENABLED === 'true' && process.env.OUTLOOK_APPROVAL_ONLY === 'true';
+  const fullDelivery = process.env.OUTLOOK_PERSONAL_FULL_DELIVERY === 'true' && process.env.OUTLOOK_APPROVAL_ONLY === 'false';
+  const enabled = process.env.OUTLOOK_PERSONAL_ENABLED === 'true' && (process.env.NODE_ENV !== 'test' || Boolean(STORE_PATH))
+    && (process.env.OUTLOOK_APPROVAL_ONLY === 'true' || fullDelivery);
   const key = process.env.OUTLOOK_PERSONAL_TOKEN_KEY || '';
   const keyValid = /^[a-f0-9]{64}$/i.test(key);
   let connected = false;
-  if (enabled && keyValid && fs.existsSync(STORE_PATH)) {
+  if (enabled && keyValid && STORE_PATH && fs.existsSync(STORE_PATH)) {
     try { connected = Boolean(loadConnection().email); } catch { /* An unreadable token needs reconnection. */ }
   }
-  return { enabled, keyValid, connected };
+  return { enabled, fullDelivery: enabled && fullDelivery, keyValid, connected };
 }
 
 function encryptionKey() {
@@ -28,6 +31,7 @@ function encryptionKey() {
 }
 
 function saveConnection(connection) {
+  if (!STORE_PATH) throw new Error('Personal Outlook test storage path is required.');
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', encryptionKey(), iv);
   const body = Buffer.concat([cipher.update(JSON.stringify(connection), 'utf8'), cipher.final()]);
@@ -135,20 +139,21 @@ async function accessToken() {
   try { return await refreshPromise; } finally { refreshPromise = null; }
 }
 
-async function sendMail({ to, subject, html }) {
+async function sendMail({ to, subject, html, text = null }) {
   if (!config().connected) throw Object.assign(new Error('Personal Outlook sender is not connected.'), { beforeSend: true });
   const token = await accessToken();
   const message = { subject, body: { contentType: 'HTML', content: html }, toRecipients: [{ emailAddress: { address: to } }] };
+  const mime = text == null ? null : buildMime({ from: loadConnection().email, to, subject, text, html });
   let response;
   try {
     response = await fetch(`${GRAPH_ORIGIN}/v1.0/me/sendMail`, { method: 'POST', headers: {
-      Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json'
-    }, body: JSON.stringify({ message, saveToSentItems: true }), signal: AbortSignal.timeout(20000) });
+      Authorization: `Bearer ${token}`, 'Content-Type': mime ? 'text/plain' : 'application/json', Accept: 'application/json'
+    }, body: mime || JSON.stringify({ message, saveToSentItems: true }), signal: AbortSignal.timeout(20000) });
   } catch {
     throw new Error('Microsoft Graph send outcome is unknown. Check Sent Items before retrying.');
   }
   if (!response.ok) {
-    const error = new Error(`Microsoft Graph rejected the approval message (${response.status}).`);
+    const error = new Error(`Microsoft Graph rejected the message (${response.status}).`);
     error.status = response.status;
     error.retryAfter = Number(response.headers.get('retry-after')) || null;
     throw error;

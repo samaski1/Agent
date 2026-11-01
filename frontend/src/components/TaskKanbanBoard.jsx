@@ -13,7 +13,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { AlertCircle, CalendarDays, GripVertical } from 'lucide-react';
+import { AlertCircle, BellRing, CalendarDays, GripVertical } from 'lucide-react';
 import { taskDueDate, taskDelayActionLabel } from '../utils/taskDelay';
 import { taskSourceOwner } from '../utils/taskSourceOwner';
 import { isInterruptedTask, taskBoardStage } from '../utils/taskBoardStage';
@@ -31,7 +31,8 @@ const keyboardCoordinates = (event, { currentCoordinates }) => {
   return undefined;
 };
 
-function TaskCardContent({ task, project, user, blocker, overdue, delayAction, onDelayReport, overlay = false }) {
+function TaskCardContent({ task, project, user, blocker, overdue, delayAction, onDelayReport,
+  canSendCompletionReminder, onCompletionReminder, remindingTaskId, remindedTaskIds, overlay = false }) {
   const sourceOwner = !user ? taskSourceOwner(task) : '';
   const owner = user?.name || sourceOwner || 'Unassigned';
   const due = taskDueDate(task);
@@ -64,10 +65,19 @@ function TaskCardContent({ task, project, user, blocker, overdue, delayAction, o
     {!overlay && delayAction && <button type="button" className="layro-task-card-action" onMouseDown={event => event.stopPropagation()} onTouchStart={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onDelayReport(task); }}>
       {taskDelayActionLabel[delayAction]}
     </button>}
+    {!overlay && canSendCompletionReminder?.(task) && <button type="button"
+      className="layro-task-card-action layro-task-card-reminder"
+      disabled={Boolean(remindingTaskId) || remindedTaskIds?.has(task.id)}
+      onMouseDown={event => event.stopPropagation()} onTouchStart={event => event.stopPropagation()}
+      onClick={event => { event.stopPropagation(); onCompletionReminder(task); }}>
+      <BellRing size={13} aria-hidden="true" />
+      {remindingTaskId === task.id ? 'Sending reminder…' : remindedTaskIds?.has(task.id) ? 'Reminder sent today' : 'Send completion reminder'}
+    </button>}
   </div>;
 }
 
-function DraggableTaskCard({ task, project, user, blocker, overdue, delayAction, canDrag, onOpenTask, onDelayReport, dragging }) {
+function DraggableTaskCard({ task, project, user, blocker, overdue, delayAction, canDrag, onOpenTask, onDelayReport,
+  canSendCompletionReminder, onCompletionReminder, remindingTaskId, remindedTaskIds, dragging }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({ id: task.id, disabled: !canDrag });
   return <div
     ref={setNodeRef}
@@ -83,7 +93,8 @@ function DraggableTaskCard({ task, project, user, blocker, overdue, delayAction,
       }
     }}
   >
-    <TaskCardContent {...{ task, project, user, blocker, overdue, delayAction, onDelayReport }} />
+    <TaskCardContent {...{ task, project, user, blocker, overdue, delayAction, onDelayReport,
+      canSendCompletionReminder, onCompletionReminder, remindingTaskId, remindedTaskIds }} />
     {canDrag && <button
       ref={setActivatorNodeRef}
       type="button"
@@ -97,7 +108,8 @@ function DraggableTaskCard({ task, project, user, blocker, overdue, delayAction,
   </div>;
 }
 
-function KanbanColumn({ status, label, tasks, taskData, canDragTask, onOpenTask, onDelayReport, activeId }) {
+function KanbanColumn({ status, label, tasks, taskData, canDragTask, onOpenTask, onDelayReport,
+  canSendCompletionReminder, onCompletionReminder, remindingTaskId, remindedTaskIds, activeId }) {
   const { isOver, setNodeRef } = useDroppable({ id: status });
   return <section ref={setNodeRef} data-kanban-status={status} className={`layro-kanban-column ${isOver ? 'is-over' : ''}`} aria-label={`${label}: ${tasks.length} tasks`}>
     <div className="layro-kanban-column-header">
@@ -117,13 +129,18 @@ function KanbanColumn({ status, label, tasks, taskData, canDragTask, onOpenTask,
         canDrag={canDragTask(task)}
         onOpenTask={onOpenTask}
         onDelayReport={onDelayReport}
+        canSendCompletionReminder={canSendCompletionReminder}
+        onCompletionReminder={onCompletionReminder}
+        remindingTaskId={remindingTaskId}
+        remindedTaskIds={remindedTaskIds}
         dragging={activeId !== null}
       />)}
     </div>
   </section>;
 }
 
-export default function TaskKanbanBoard({ columns, tasks, projects, users, blockerByTask, canDragTask, isOverdue, delayActionFor, onOpenTask, onDelayReport, onMoveTask }) {
+export default function TaskKanbanBoard({ columns, tasks, projects, users, blockerByTask, canDragTask, isOverdue, delayActionFor,
+  onOpenTask, onDelayReport, onMoveTask, canSendCompletionReminder, onCompletionReminder, remindingTaskId, remindedTaskIds }) {
   const [activeId, setActiveId] = useState(null);
   const lastDragEnd = useRef(0);
   const sensors = useSensors(
@@ -162,6 +179,10 @@ export default function TaskKanbanBoard({ columns, tasks, projects, users, block
           canDragTask={canDragTask}
           onOpenTask={taskId => { if (Date.now() - lastDragEnd.current > 300) onOpenTask(taskId); }}
           onDelayReport={onDelayReport}
+          canSendCompletionReminder={canSendCompletionReminder}
+          onCompletionReminder={onCompletionReminder}
+          remindingTaskId={remindingTaskId}
+          remindedTaskIds={remindedTaskIds}
           activeId={activeId}
         />)}
       </div>

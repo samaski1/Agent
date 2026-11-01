@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title description">
+  <title id="title">Deloitte PMO architecture for leadership</title>
+  <desc id="description">PMO, managers, team members and leadership use a single role-aware workspace. A workflow engine applies access checks, records delivery data and prepares insights. Microsoft Entra ID provides sign-in, Supabase PostgreSQL stores shared data, and an optional AI gateway supports insights. Leadership sees portfolio health, delivery risk, capacity and spend, and reports.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2 L10 6 L2 10" fill="none" stroke="#aebcc0" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="arrowGreen" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2 L10 6 L2 10" fill="none" stroke="#86bc25" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <style>
+      text{font-family:Aptos,Arial,sans-serif}
+      .title{font-size:45px;font-weight:750;fill:#f7f8f7}
+      .subtitle{font-size:21px;fill:#bcc6c8}
+      .eyebrow{font-size:16px;font-weight:750;letter-spacing:2px;fill:#a8d766}
+      .heading{font-size:29px;font-weight:750;fill:#f7f8f7}
+      .role{font-size:22px;font-weight:700;fill:#f7f8f7}
+      .body{font-size:19px;fill:#d4dcdd}
+      .small{font-size:17px;fill:#aebcc0}
+      .output{font-size:22px;font-weight:700;fill:#f7f8f7}
+    </style>
+  </defs>
+  <rect width="1600" height="900" fill="#090b0c"/>
+  <rect width="1600" height="12" fill="#86bc25"/>
+  <text x="60" y="75" class="title">How Deloitte PMO works</text>
+  <text x="61" y="112" class="subtitle">One secure platform turns delivery updates into portfolio oversight</text>
+  <line x1="60" y1="137" x2="1540" y2="137" stroke="#333c3e" stroke-width="2"/>
+
+  <!-- People -->
+  <rect x="60" y="190" width="280" height="490" rx="23" fill="#171c1e" stroke="#3a4447" stroke-width="2"/>
+  <text x="84" y="230" class="eyebrow">PEOPLE</text>
+  <line x1="84" y1="248" x2="316" y2="248" stroke="#394448"/>
+  <text x="84" y="292" class="role">PMO lead</text>
+  <text x="84" y="322" class="small">Govern portfolio</text>
+  <line x1="84" y1="351" x2="316" y2="351" stroke="#394448"/>
+  <text x="84" y="393" class="role">Manager</text>
+  <text x="84" y="423" class="small">Plan and assign</text>
+  <line x1="84" y1="452" x2="316" y2="452" stroke="#394448"/>
+  <text x="84" y="494" class="role">Team member</text>
+  <text x="84" y="524" class="small">Update work and hours</text>
+  <line x1="84" y1="553" x2="316" y2="553" stroke="#394448"/>
+  <text x="84" y="595" class="role">Leadership</text>
+  <text x="84" y="625" class="small">Review and decide</text>
+
+  <!-- Platform boundary and connections -->
+  <rect x="400" y="185" width="730" height="500" rx="28" fill="#101516" stroke="#668a39" stroke-width="2" stroke-dasharray="8 7"/>
+  <path d="M340 324 H428" fill="none" stroke="#aebcc0" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M765 385 V445" fill="none" stroke="#86bc25" stroke-width="3.5" marker-end="url(#arrowGreen)"/>
+  <path d="M1100 305 H1200" fill="none" stroke="#aebcc0" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M1100 508 H1200" fill="none" stroke="#86bc25" stroke-width="3.5" marker-end="url(#arrowGreen)"/>
+  <path d="M1100 605 H1200" fill="none" stroke="#aebcc0" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+  <path d="M765 685 V737" fill="none" stroke="#86bc25" stroke-width="3.5" marker-end="url(#arrowGreen)"/>
+
+  <text x="435" y="219" class="eyebrow">ONE PMO PLATFORM</text>
+  <rect x="435" y="245" width="665" height="140" rx="22" fill="#1a2223" stroke="#526166" stroke-width="2"/>
+  <text x="462" y="290" class="heading">Role-aware workspace</text>
+  <text x="462" y="321" class="small">React web app</text>
+  <text x="462" y="356" class="body">Projects · tasks · planning · governance · reports</text>
+
+  <rect x="435" y="455" width="665" height="188" rx="22" fill="#1a2223" stroke="#526166" stroke-width="2"/>
+  <text x="462" y="500" class="heading">PMO workflows and controls</text>
+  <text x="462" y="531" class="small">Node.js / Express API</text>
+  <line x1="462" y1="550" x2="1074" y2="550" stroke="#3e4c4e"/>
+  <text x="462" y="587" class="body">Access checks</text>
+  <text x="662" y="587" class="body">Delivery records</text>
+  <text x="891" y="587" class="body">Insights</text>
+
+  <!-- Connected services -->
+  <text x="1210" y="218" class="eyebrow">CONNECTED SERVICES</text>
+  <rect x="1210" y="245" width="330" height="110" rx="20" fill="#171c1e" stroke="#3a4447" stroke-width="2"/>
+  <text x="1235" y="289" class="heading" style="font-size:25px">Microsoft sign-in</text>
+  <text x="1235" y="322" class="small">Microsoft Entra ID</text>
+  <rect x="1210" y="455" width="330" height="110" rx="20" fill="#1b3a1c" stroke="#587d39" stroke-width="2"/>
+  <text x="1235" y="499" class="heading" style="font-size:25px">Shared portfolio data</text>
+  <text x="1235" y="532" class="small">Supabase PostgreSQL</text>
+  <rect x="1210" y="585" width="330" height="95" rx="20" fill="#171c1e" stroke="#3a4447" stroke-width="2"/>
+  <text x="1235" y="625" class="heading" style="font-size:25px">Optional AI support</text>
+  <text x="1235" y="655" class="small">AI gateway</text>
+
+  <!-- Leadership outputs -->
+  <rect x="60" y="745" width="1480" height="122" rx="23" fill="#1b311b" stroke="#658d41" stroke-width="2"/>
+  <text x="84" y="780" class="eyebrow">LEADERSHIP VIEW</text>
+  <line x1="422" y1="788" x2="422" y2="843" stroke="#486b3b"/>
+  <line x1="792" y1="788" x2="792" y2="843" stroke="#486b3b"/>
+  <line x1="1162" y1="788" x2="1162" y2="843" stroke="#486b3b"/>
+  <text x="84" y="829" class="output">Portfolio health</text>
+  <text x="453" y="829" class="output">Delivery risks</text>
+  <text x="823" y="829" class="output">Capacity and spend</text>
+  <text x="1193" y="829" class="output">Reports and reviews</text>
+</svg>

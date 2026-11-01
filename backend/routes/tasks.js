@@ -1,7 +1,7 @@
 const { transaction: deliveryTransaction } = require('../services/transactions');
 const express = require('express');
 const router = express.Router();
-const { Task, TaskReviewEvent, Project, Workspace, User, Notification, AuditLog, TaskCompletionHistory, TaskType, Skill, TaskSkill, TaskSuggestion, AssignmentDecision, WorkspaceMember, WorkspaceActivity, sequelize } = require('../models/index');
+const { Task, TaskReviewEvent, Project, Workspace, User, Notification, ExternalDelivery, AuditLog, TaskCompletionHistory, TaskType, Skill, TaskSkill, TaskSuggestion, AssignmentDecision, WorkspaceMember, WorkspaceActivity, sequelize } = require('../models/index');
 const { randomUUID } = require('crypto');
 const { verifyToken } = require('../middleware/auth');
 const { domainScope, accessibleProjects, requireProject, memberUsers } = require('../services/workspaceScope');
@@ -9,7 +9,8 @@ const { completeTask } = require('../services/taskCompletion');
 const multer = require('multer');
 const path = require('path');
 const { parseWorkbook, sameTask, predecessor } = require('../services/kanbanImport');
-const { dateKey, validDate, workspaceDateTime } = require('../services/pmoDates');
+const { dateKey, validDate, workspaceDateTime, complete } = require('../services/pmoDates');
+const { notifyWorkflow } = require('../services/workflowNotifications');
 router.use(verifyToken, domainScope('Task'));
 const { scoreAndRankCandidates, getScoringWeights } = require('../utils/candidateScoringEngine');
 const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
@@ -230,6 +231,52 @@ router.get('/:id', verifyToken, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to fetch task.' });
+  }
+});
+
+// PMO reminder for the current task assignee; one notification per task and workspace day.
+router.post('/:id/completion-reminder', verifyToken, async (req, res) => {
+  if (String(req.user.role || '').toLowerCase() !== 'pmo') {
+    return res.status(403).json({ error: 'Only PMO can send task completion reminders.' });
+  }
+  try {
+    const result = await sequelize.transaction(async transaction => {
+      const task = await Task.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!task) return { status: 404, error: 'Task not found.' };
+      const project = await Project.findByPk(task.projectId, { transaction });
+      const workspace = project ? await Workspace.findByPk(project.workspace_id, { transaction }) : null;
+      if (!project || !workspace || workspace.status !== 'active') return { status: 404, error: 'Active project workspace not found.' };
+      if (complete(task.status)) return { status: 409, error: 'This task is already completed or cancelled.' };
+      if (['blocked', 'paused', 'on hold'].includes(String(task.status || '').toLowerCase())) {
+        return { status: 409, error: 'Resolve the task blocker or hold before requesting completion.' };
+      }
+      if (!task.assigneeId) return { status: 409, error: 'Assign this task before sending a reminder.' };
+      if (task.assigneeId === req.user.id) return { status: 409, error: 'A PMO cannot send this reminder to themselves.' };
+      const [recipient, member] = await Promise.all([
+        User.findByPk(task.assigneeId, { transaction }),
+        WorkspaceMember.findOne({ where: { workspace_id: workspace.id, user_id: task.assigneeId, status: 'active' }, transaction })
+      ]);
+      if (!recipient || recipient.status !== 'active' || !recipient.email || !member) {
+        return { status: 409, error: 'The assignee needs an active account and workspace membership.' };
+      }
+      const today = dateKey(new Date(), workspace.timezone || 'Asia/Kolkata');
+      const created = await notifyWorkflow({
+        eventKey: `task:${task.id}:completion-reminder:${recipient.id}:${today}`,
+        type: 'task_reminder', category: 'action', title: 'Task completion reminder',
+        message: `PMO reminder: Please complete "${task.title}" in ${project.name}${task.deadline ? ` by ${task.deadline}` : ''}. If you are blocked, update the task status and reason.`,
+        projectId: project.id, workspaceId: workspace.id, taskId: task.id,
+        recipientIds: [recipient.id], sender: req.user,
+        entityType: 'task_completion_reminder', entityId: task.id,
+        navigateTo: `/tasks?taskId=${encodeURIComponent(task.id)}`, transaction
+      });
+      return { notificationId: created[0]?.id || null, alreadySent: created.length === 0 };
+    });
+    if (result.status) return res.status(result.status).json({ error: result.error });
+    const delivery = result.notificationId ? await ExternalDelivery.findOne({ where: { notificationId: result.notificationId } }) : null;
+    return res.json({ sent: !result.alreadySent, alreadySent: result.alreadySent,
+      emailStatus: delivery?.status || 'not_queued' });
+  } catch (error) {
+    return res.status(500).json({ error: 'Could not send the task completion reminder.' });
   }
 });
 

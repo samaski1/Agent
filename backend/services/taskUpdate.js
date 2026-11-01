@@ -57,7 +57,11 @@ async function updateTask(id, user, body, ipAddress) {
     if (statusChanged && !stopStatuses.includes(body.status)) { changes.delayReason = null; changes.blocked_cause = null; }
     if (statusChanged && body.status === 'Blocked') changes.blocked_cause = body.blocked_cause || null;
     if (statusChanged && body.status !== 'Blocked') changes.blocked_cause = null;
-    if (body.deadline !== undefined && body.deadline !== task.deadline) changes.due_date = body.deadline;
+    if (body.deadline !== undefined && body.deadline !== task.deadline) {
+      changes.due_date = body.deadline;
+      await resolveWorkflowActions({ entityType: 'task_due', entityId: id, transaction: tx });
+      await resolveWorkflowActions({ entityType: 'task_overdue', entityId: id, transaction: tx });
+    }
     if (body.status === 'In Progress' && !task.startedAt) changes.startedAt = now;
     if (body.status && task.status === 'Completed') Object.assign(changes, { completedAt: null, remainingHours: body.remainingHours ?? null });
     await task.update(changes, { transaction: tx });
@@ -68,13 +72,21 @@ async function updateTask(id, user, body, ipAddress) {
       event_type: 'assignment', occurred_at: now }, { transaction: tx });
     await AuditLog.create({ id: 'audit_' + randomUUID(), userId: user.id, timestamp: now, actionType: 'UPDATE_TASK', entity: 'Task (' + id + ')', detail: `Updated fields: ${Object.keys(body).join(', ')}${statusChanged ? `. Status: ${previousStatus} to ${body.status}.` : ''}${statusReason ? ` Reason: ${statusReason}` : ''}`, ipAddress }, { transaction: tx });
     if (body.assigneeId && body.assigneeId !== previousAssignee) {
-      if (previousAssignee) await resolveWorkflowActions({ entityType: 'task_assignment', entityId: id, recipientIds: [previousAssignee], transaction: tx });
+      if (previousAssignee) {
+        await resolveWorkflowActions({ entityType: 'task_assignment', entityId: id, recipientIds: [previousAssignee], transaction: tx });
+        await resolveWorkflowActions({ entityType: 'task_due', entityId: id, recipientIds: [previousAssignee], transaction: tx });
+        await resolveWorkflowActions({ entityType: 'task_overdue', entityId: id, recipientIds: [previousAssignee], transaction: tx });
+      }
       await notifyWorkflow({ eventKey: `task:${id}:assigned:${body.assigneeId}:${now}`, type: 'task_update', category: 'action',
         title: 'Task Assigned', message: 'You have been assigned: ' + task.title, projectId: task.projectId, taskId: id,
         recipientIds: [body.assigneeId], sender: user, entityType: 'task_assignment', entityId: id,
         navigateTo: `/tasks?taskId=${encodeURIComponent(id)}`, transaction: tx });
     }
     if (statusChanged && previousStatus === 'Blocked' && body.status !== 'Blocked') await resolveWorkflowActions({ entityType: 'task_blocker', entityId: id, transaction: tx });
+    if (statusChanged && ['Blocked', 'Paused', 'On Hold'].includes(body.status)) {
+      await resolveWorkflowActions({ entityType: 'task_due', entityId: id, transaction: tx });
+      await resolveWorkflowActions({ entityType: 'task_overdue', entityId: id, transaction: tx });
+    }
     if (statusReason) {
       const project = await Project.findByPk(task.projectId, { transaction: tx });
       const recipients = new Set([project?.managerId, project?.pmoId]);

@@ -2,13 +2,14 @@ const express = require('express');
 const router = express.Router();
 const { randomUUID } = require('crypto');
 const { Op } = require('sequelize');
-const { User, Notification, ExternalDelivery, sequelize } = require('../models/index');
+const { User, EmployeeIdClaim, Notification, ExternalDelivery, sequelize } = require('../models/index');
 const { verifyToken, isAllowedRequestOrigin } = require('../middleware/auth');
 const { recordAudit } = require('../services/audit');
 const { resolveWorkflowActions, notifyAccountDecision } = require('../services/workflowNotifications');
 const { config: outlookConfig } = require('../services/outlookGraph');
 const personalSender = require('../services/outlookPersonal');
 const { realSmtpConfigured } = require('../utils/email');
+const { validEmployeeId, submittedClaim } = require('../services/employeeIdentity');
 
 const VALID_ROLES = ['user', 'manager', 'pmo', 'leadership'];
 const approvalSenderConfigured = () => {
@@ -60,6 +61,69 @@ function verifyOrigin(req, res, next) {
 
 const pendingOutlookConnections = new Map();
 
+router.get('/employee-ids', verifyToken, requireApprover, async (_req, res) => {
+  try {
+    const active = await User.findAll({ where: { status: 'active' },
+      attributes: ['id', 'name', 'email', 'role', 'employee_id'], order: [['name', 'ASC']] });
+    const counts = new Map();
+    for (const user of active) {
+      const key = String(user.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (key) counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    const users = active.filter(user => !user.employee_id).map(user => ({
+      id: user.id, name: user.name, email: user.email, role: user.role,
+      possibleDuplicate: (counts.get(String(user.name || '').trim().toLowerCase().replace(/\s+/g, ' ')) || 0) > 1
+    }));
+    return res.json({ users, missingCount: users.length });
+  } catch { return res.status(500).json({ error: 'Unable to load employee ID backfill.' }); }
+});
+
+router.post('/:userId/employee-id', verifyToken, requireApprover, verifyOrigin, async (req, res) => {
+  const employeeId = req.body?.employee_id;
+  if (!validEmployeeId(employeeId)) return res.status(400).json({ error: 'Enter an employee ID of 1 to 32 digits.' });
+  if (employeeId !== req.body?.employee_id_confirmation) return res.status(400).json({ error: 'Employee ID confirmation does not match.' });
+  if (req.params.userId === req.approver.id) return res.status(403).json({ error: 'Use the owner command to backfill the Access Admin account.' });
+  try {
+    const result = await sequelize.transaction(async transaction => {
+      const target = await User.findByPk(req.params.userId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!target) return 'not_found';
+      if (target.status !== 'active' || target.employee_id !== null) return 'conflict';
+      const [changed] = await User.update({ employee_id: employeeId }, { where: { id: target.id, status: 'active', employee_id: null }, transaction });
+      if (!changed) return 'conflict';
+      await recordAudit({ actor: req.approver.email || req.approver.id, user_id: target.id,
+        event: 'employee_id_backfilled', result: 'success', metadata: { approverId: req.approver.id }, transaction });
+      return 'saved';
+    });
+    if (result === 'not_found') return res.status(404).json({ error: 'User not found.' });
+    if (result === 'conflict') return res.status(409).json({ error: 'Employee ID already assigned or account is not active.' });
+    return res.json({ success: true });
+  } catch (error) {
+    if (error.name === 'SequelizeUniqueConstraintError' || /unique|duplicate/i.test(error.parent?.message || '')) {
+      return res.status(409).json({ error: 'Employee ID is already assigned.' });
+    }
+    return res.status(500).json({ error: 'Unable to assign employee ID.' });
+  }
+});
+
+router.post('/:userId/reject-employee-id', verifyToken, requireApprover, verifyOrigin, async (req, res) => {
+  try {
+    const result = await sequelize.transaction(async transaction => {
+      const target = await User.findByPk(req.params.userId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!target) return 'not_found';
+      if (target.status !== 'pending' || !target.entra_oid) return 'conflict';
+      const claim = await submittedClaim(target.id, transaction);
+      if (!claim) return 'conflict';
+      await claim.update({ status: 'rejected', reviewed_by: req.approver.id, reviewed_at: new Date() }, { transaction });
+      await recordAudit({ actor: req.approver.email || req.approver.id, user_id: target.id,
+        event: 'employee_id_claim_rejected', result: 'success', metadata: { approverId: req.approver.id }, transaction });
+      return 'rejected';
+    });
+    if (result === 'not_found') return res.status(404).json({ error: 'User not found.' });
+    if (result === 'conflict') return res.status(409).json({ error: 'No current employee ID claim can be rejected.' });
+    return res.json({ success: true });
+  } catch { return res.status(500).json({ error: 'Unable to reject employee ID claim.' }); }
+});
+
 router.get('/outlook-sender', verifyToken, requireApprover, async (_req, res) => {
   const settings = personalSender.config();
   let sender = null;
@@ -67,6 +131,7 @@ router.get('/outlook-sender', verifyToken, requireApprover, async (_req, res) =>
     try { sender = personalSender.loadConnection().email; } catch { /* Reconnect when the key or token file is invalid. */ }
   }
   return res.json({ mode: 'personal', enabled: settings.enabled, connected: Boolean(sender), sender,
+    fullDelivery: settings.fullDelivery,
     linkConfigured: Boolean(process.env.PUBLIC_APP_URL),
     taskAssignmentsEnabled: process.env.OUTLOOK_TASK_ASSIGNMENT_EMAILS === 'true' });
 });
@@ -179,6 +244,7 @@ router.get('/', verifyToken, requireApprover, async (req, res) => {
         'email',
         'status',
         'role',
+        'employee_id',
         'requested_role',
         'request_note',
         'requested_at',
@@ -194,6 +260,11 @@ router.get('/', verifyToken, requireApprover, async (req, res) => {
         ['createdAt', 'DESC']
       ]
     });
+    const claims = await EmployeeIdClaim.findAll({ where: { user_id: { [Op.in]: requests.map(r => r.id) } },
+      attributes: ['user_id', 'employee_id', 'status', 'createdAt'], order: [['createdAt', 'DESC'], ['id', 'DESC']] });
+    const latestClaim = new Map();
+    for (const claim of claims) if (!latestClaim.has(claim.user_id)) latestClaim.set(claim.user_id, claim);
+    for (const claim of claims) if (claim.status === 'submitted') latestClaim.set(claim.user_id, claim);
 
     const approverIds = [...new Set(requests.map(r => r.decided_by).filter(Boolean))];
     let approverMap = {};
@@ -238,6 +309,9 @@ router.get('/', verifyToken, requireApprover, async (req, res) => {
         email: r.email,
         status: r.status,
         role: r.role,
+        employee_id: r.employee_id,
+        requested_employee_id: latestClaim.get(r.id)?.employee_id || null,
+        employee_id_claim_status: latestClaim.get(r.id)?.status || null,
         requested_role: r.requested_role,
         request_note: r.request_note,
         requested_at: r.requested_at || r.access_requested_at,
@@ -307,11 +381,17 @@ router.post('/:userId/approve', verifyToken, requireApprover, verifyOrigin, asyn
         };
       }
 
+      const claim = await submittedClaim(userId, transaction);
+      if (!claim || !validEmployeeId(claim.employee_id) || req.body?.employee_id_confirmation !== claim.employee_id) {
+        return { employeeIdMissing: true };
+      }
+
       // Atomic update
       const [affectedRows] = await User.update(
         {
           status: 'active',
           role: targetRole,
+          employee_id: claim.employee_id,
           decided_at: new Date(),
           decided_by: approverId,
           decision_reason: null
@@ -340,6 +420,7 @@ router.post('/:userId/approve', verifyToken, requireApprover, verifyOrigin, asyn
           status: refreshed ? refreshed.status : 'unknown'
         };
       }
+      await claim.update({ status: 'verified', reviewed_by: approverId, reviewed_at: new Date() }, { transaction });
 
       // Audit log: account_approved with requested role and granted role
       await recordAudit({
@@ -366,6 +447,7 @@ router.post('/:userId/approve', verifyToken, requireApprover, verifyOrigin, asyn
     if (result.notFound) {
       return res.status(404).json({ error: 'User not found.' });
     }
+    if (result.employeeIdMissing) return res.status(409).json({ error: 'Verify and confirm the submitted employee ID before approval.' });
 
     if (result.conflict) {
       return res.status(409).json({
@@ -389,7 +471,10 @@ router.post('/:userId/approve', verifyToken, requireApprover, verifyOrigin, asyn
     });
 
   } catch (err) {
-    console.error('[Account Requests] Approve error:', err);
+    if (err.name === 'SequelizeUniqueConstraintError' || /unique|duplicate/i.test(err.parent?.message || '')) {
+      return res.status(409).json({ error: 'Employee ID is already assigned to another account.' });
+    }
+    console.error('[Account Requests] Approve error:', err.name || 'UnknownError');
     return res.status(500).json({ error: 'Failed to process account approval.' });
   }
 });

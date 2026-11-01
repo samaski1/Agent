@@ -1,10 +1,10 @@
 const { Op, Transaction } = require('sequelize');
 const { randomUUID } = require('crypto');
 const models = require('../models/index');
-const { sequelize, Workspace, Project, Task, Milestone, Risk, Issue, Assumption, Dependency, ChangeRequest, BudgetAllocation, ExpenseBudget, PmoAction, PmoActionEvent, PmoPolicy, PmoReport, Escalation, AuditLog, OrgLeave, WorkspaceHoliday, TaskReviewEvent } = models;
+const { sequelize, Workspace, Project, Task, Milestone, Risk, Issue, Assumption, Dependency, ChangeRequest, BudgetAllocation, ExpenseBudget, PmoAction, PmoActionEvent, PmoPolicy, PmoReport, Escalation, AuditLog, OrgLeave, WorkspaceHoliday, TaskReviewEvent, Notification } = models;
 const { dateKey, addDays, weekStart, complete, DAY } = require('./pmoDates');
 const { memberUsers } = require('./workspaceScope');
-const { buildPlan } = require('./pmoPlanning');
+const { buildPlan, remaining } = require('./pmoPlanning');
 const { findOrCreateNotification } = require('./notificationDelivery');
 const { resolveWorkflowActions } = require('./workflowNotifications');
 
@@ -58,6 +58,27 @@ function detectActions(data, policy, now = new Date(), workspace) {
     if (assumption.targetValidationDate && assumption.targetValidationDate <= today) add(assumption.projectId, 'assumption', assumption, 'assumption', 'Validate assumption: ' + assumption.text.slice(0, 80), 'Medium', 'Validate or reject the assumption and record the evidence.', { targetValidationDate: assumption.targetValidationDate }, assumption.ownerId);
   }
   for (const change of data.changes.filter(c => c.status === 'Pending Review')) add(change.projectId, 'change', change, 'approval', 'Decision needed: ' + change.title, change.reviewDueDate && change.reviewDueDate < today ? 'High' : 'Medium', 'Review the proposed impact and record an approval or rejection.', { authorityLevelRequired: change.authorityLevelRequired, costImpact: change.costImpact, reviewDueDate: change.reviewDueDate });
+  const plan = buildPlan(data.projects, data.tasks, data.dependencies, data.users, now, policy.timezone);
+  for (const project of plan.projects.filter(item => Number(item.varianceDays) > 7)) {
+    add(project.id, 'project', project, 'schedule_slip', 'Schedule variance: ' + project.name,
+      'High', 'Review the forecast finish and agree a recovery plan or approved baseline change.',
+      { varianceDays: project.varianceDays, forecastFinish: project.forecastFinish, baselineEndDate: project.baselineEndDate }, project.managerId);
+  }
+  for (const person of plan.capacity.filter(item => item.availableHours > 0)) {
+    const dueTasks = data.tasks.filter(task => !complete(task.status) && task.assigneeId === person.id
+      && task.deadline && task.deadline <= addDays(today, 6) && projects.has(task.projectId));
+    if (!dueTasks.length || dueTasks.some(task => remaining(task) == null)) continue;
+    const dueHours = dueTasks.reduce((sum, task) => sum + remaining(task), 0);
+    if (dueHours <= person.availableHours) continue;
+    const affectedProjects = new Set(dueTasks.map(task => task.projectId));
+    for (const projectId of affectedProjects) {
+      const project = projects.get(projectId);
+      if (!project) continue;
+      add(projectId, 'capacity', { id: `${person.id}:${projectId}` }, 'capacity', 'Capacity over plan: ' + person.name,
+        'High', 'Review planned hours and rebalance work or revise the schedule.',
+        { availableHours: person.availableHours, dueHours, taskCount: dueTasks.length }, project.managerId);
+    }
+  }
   return actions;
 }
 
@@ -76,6 +97,29 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
     if (!policy.enabled) return { skipped: true, reason: 'Automation paused' };
     const data = await loadWorkspaceData(workspaceId, transaction);
     const taskById = new Map(data.tasks.map(task => [task.id, task]));
+    const today = dateKey(now, policy.timezone);
+    const activeMembers = new Set(data.users.filter(user => user.status === 'active').map(user => user.id));
+    const oldDueNotices = await Notification.findAll({ where: { workspace_id: workspaceId, type: 'task_due',
+      actionRequired: true, resolvedAt: null }, transaction });
+    for (const notice of oldDueNotices) {
+      const currentTask = taskById.get(notice.taskId);
+      if (!currentTask || currentTask.deadline !== today || currentTask.assigneeId !== notice.recipientId
+        || complete(currentTask.status) || ['Blocked', 'Paused', 'On Hold'].includes(currentTask.status)) {
+        await resolveWorkflowActions({ entityType: 'task_due', entityId: notice.taskId,
+          recipientIds: [notice.recipientId], transaction });
+      }
+    }
+    for (const task of data.tasks.filter(item => !complete(item.status) && !['Blocked', 'Paused', 'On Hold'].includes(item.status)
+      && item.deadline === today && activeMembers.has(item.assigneeId))) {
+      const legacy = await Notification.findByPk(`pmo_task_due_${task.id}_${today}`, { transaction });
+      if (legacy && legacy.recipientId === task.assigneeId && !legacy.resolvedAt) continue;
+      await findOrCreateNotification({ where: { id: `pmo_task_due_${task.id}_${today}_${task.assigneeId}` }, defaults: {
+        type: 'task_due', title: 'Task due today', message: `“${task.title}” is due today. Update its status or report a blocker.`,
+        projectId: task.projectId, taskId: task.id, workspace_id: workspaceId, recipientId: task.assigneeId,
+        priority: 'High', category: 'action', actionRequired: true, entityType: 'task_due', entityId: task.id,
+        timestamp: now.toISOString(), navigateTo: `/tasks?taskId=${encodeURIComponent(task.id)}`
+      }, transaction });
+    }
     for (const task of data.tasks.filter(item => item.status === 'Blocked' && item.blocked_cause === 'dependency')) {
       const parentIds = [...new Set([...(task.dependsOn || []), ...data.dependencies.filter(edge => edge.toTaskId === task.id && edge.status === 'Active').map(edge => edge.fromTaskId)])];
       if (parentIds.some(id => !taskById.has(id) || !complete(taskById.get(id).status))) continue;
@@ -119,7 +163,6 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
           if (assignee) {
             const label = nextStage === 1 ? 'Assignee reminder' : nextStage === 2 ? 'Manager escalation' : 'PMO escalation';
             const notificationId = 'pmo_stage_' + action.id + '_' + action.generation + '_' + nextStage;
-            await findOrCreateNotification({ where: { id: notificationId }, defaults: { type: 'escalation', title: label + ': ' + action.title, message: action.nextAction, projectId: action.projectId, taskId: action.taskId, recipientId: assignee, workspace_id: workspaceId, priority: action.severity, category: 'action', actionRequired: true, entityType: 'pmo_action', entityId: action.id, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
             if (nextStage >= 2) {
               const escalationId = action.escalationId || 'pmo_esc_' + action.id + '_' + action.generation;
               const [escalation] = await Escalation.findOrCreate({ where: { id: escalationId }, defaults: { projectId: action.projectId, title: action.title, detail: action.nextAction, level: nextStage === 2 ? 'Manager' : 'PMO', status: 'Open', raisedById: workspace.created_by, assignedToId: assignee, priority: action.severity, raisedDate: dateKey(now, policy.timezone), dueDate: addDays(dateKey(now, policy.timezone), 2) }, transaction });
@@ -128,6 +171,7 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
             }
             const fastTracked = nextStage === 3 && age < 9 && managerUnavailable;
             await action.update({ escalationStage: nextStage, stageChangedAt: now, escalatedAt: nextStage >= 2 ? now : action.escalatedAt, escalationId: action.escalationId, evidence: { ...action.evidence, fastTrackedManagerUnavailable: fastTracked || action.evidence?.fastTrackedManagerUnavailable } }, { transaction });
+            await findOrCreateNotification({ where: { id: notificationId }, defaults: { type: 'escalation', title: label + ': ' + action.title, message: action.nextAction, projectId: action.projectId, taskId: action.taskId, recipientId: assignee, workspace_id: workspaceId, priority: action.severity, category: 'action', actionRequired: true, entityType: 'pmo_action', entityId: action.id, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
             await event(action, 'escalated', fastTracked ? 'FAST_TRACKED_MANAGER_UNAVAILABLE' : label, now, transaction, null, { recipientId: assignee, stage: nextStage });
             stats.escalated++;
           }
@@ -150,8 +194,8 @@ async function runWorkspaceCycle(workspaceId, now = new Date()) {
         if (recipient) {
           const id = 'pmo_esc_' + action.id + '_' + action.generation;
           await Escalation.findOrCreate({ where: { id }, defaults: { projectId: action.projectId, title: action.title, detail: action.nextAction + '\nEvidence: ' + JSON.stringify(action.evidence), level: 'Manager', status: 'Open', raisedById: workspace.created_by, assignedToId: recipient, priority: action.severity, raisedDate: dateKey(now, policy.timezone), dueDate: addDays(dateKey(now, policy.timezone), 2) }, transaction });
-          await findOrCreateNotification({ where: { id: id + '_notification' }, defaults: { type: 'escalation', title: 'PMO follow-up escalated', message: action.title, projectId: action.projectId, workspace_id: workspaceId, recipientId: recipient, priority: 'High', category: 'action', actionRequired: true, entityType: 'pmo_action', entityId: action.id, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
           await action.update({ escalatedAt: now, escalationId: id }, { transaction });
+          await findOrCreateNotification({ where: { id: id + '_notification' }, defaults: { type: 'escalation', title: 'PMO follow-up escalated', message: action.title, projectId: action.projectId, workspace_id: workspaceId, recipientId: recipient, priority: 'High', category: 'action', actionRequired: true, entityType: 'pmo_action', entityId: action.id, timestamp: now.toISOString(), navigateTo: '/pmo-actions' }, transaction });
           await event(action, 'escalated', 'Escalated to the project decision owner.', now, transaction, null, { recipientId: recipient });
           stats.escalated++;
         }

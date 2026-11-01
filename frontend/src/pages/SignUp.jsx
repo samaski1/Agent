@@ -20,6 +20,7 @@ export default function SignUp() {
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
   const [requestedRole, setRequestedRole] = useState('');
   const [note, setNote] = useState('');
   const [allowedDomain, setAllowedDomain] = useState(null);
@@ -36,7 +37,7 @@ export default function SignUp() {
       if (accountState === 'active') {
         navigate('/');
       } else if (accountState === 'pending') {
-        navigate(currentUser.requested_role ? '/access-pending' : '/request-access');
+        navigate(currentUser.requested_role && currentUser.employee_id_claim_status === 'submitted' ? '/access-pending' : '/request-access');
       } else if (accountState === 'declined') {
         navigate('/access-pending');
       }
@@ -76,7 +77,8 @@ export default function SignUp() {
   const emailParts = trimmedEmail.split('@');
   const isEmailValid = Boolean(allowedDomain) && emailRegex.test(trimmedEmail) && emailParts.length === 2 && emailParts[1] === allowedDomain;
   const isRoleValid = ['user', 'manager', 'pmo', 'leadership'].includes(requestedRole);
-  const isFormValid = isNameValid && isEmailValid && isRoleValid && note.length <= 300;
+  const isEmployeeIdValid = /^[0-9]{1,32}$/.test(employeeId);
+  const isFormValid = isNameValid && isEmailValid && isEmployeeIdValid && isRoleValid && note.length <= 300;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -89,6 +91,7 @@ export default function SignUp() {
       await api.post('/sign-up', {
         name: trimmedName,
         email: trimmedEmail,
+        employee_id: employeeId,
         requested_role: requestedRole,
         note: note.trim() || undefined
       });
@@ -338,6 +341,22 @@ export default function SignUp() {
                   Use the same Microsoft email ending in @{allowedDomain}.
                 </span>
               ) : null}
+            </div>
+
+            <div>
+              <label htmlFor="signup-employee-id" style={{ display: 'block', fontSize: '12.5px', fontWeight: 600,
+                color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                Employee ID <span style={{ color: '#ef4444' }}>*</span>
+              </label>
+              <input id="signup-employee-id" type="text" inputMode="numeric" autoComplete="off"
+                maxLength={32} pattern="[0-9]{1,32}" required value={employeeId}
+                onChange={event => setEmployeeId(event.target.value)} placeholder="Your official employee ID"
+                style={{ width: '100%', padding: '10px 12px', borderRadius: '8px',
+                  backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)',
+                  color: 'var(--text-primary)', fontSize: '13.5px', boxSizing: 'border-box' }} />
+              <p style={{ margin: '6px 0 0', color: 'var(--text-secondary)', fontSize: '11.5px' }}>
+                Enter your correct employee ID. You cannot change it after submission.
+              </p>
             </div>
 
             {/* Role Needed Dropdown (no default) */}

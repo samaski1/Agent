@@ -16,6 +16,7 @@ const User = sequelize.define('User', {
     allowNull: false,
     unique: true
   },
+  employee_id: { type: DataTypes.STRING(32), allowNull: true, unique: true },
   password_hash: {
     type: DataTypes.STRING,
     allowNull: true

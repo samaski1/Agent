@@ -1,17 +1,33 @@
 # Outlook delivery and PMO action intake
 
+## Role-based email delivery
+
+New major work events use the same responsive Deloitte PMO email layout, with HTML and a plain-text alternative. The layout fills the available Outlook reading pane up to 960 px. The app sends each eligible event immediately; routine edits remain in the in-app notification stream. Existing notifications are never backfilled when a sender is connected.
+
+| Role | Major mail received |
+| --- | --- |
+| Team Member | Assigned or reassigned tasks, due-today and overdue actions, PMO completion reminders, blockers and decisions affecting their work. |
+| Manager | Actions and escalations on managed projects, change decisions, schedule exceptions and approved reports. |
+| PMO | Assigned governance actions, RAID issues, escalations, overdue commitments and report sign-off notices. |
+| Leadership | Approved reports, material financial or change decisions, and critical governance escalations. |
+| Access Admin | Access requests requiring action; no project mail without a project role. |
+
+The worker rechecks active account, workspace membership, role, project access, the current assignee or action owner where applicable, and the recipient's immediate-email preference before sending. A stable notification ID and outbox dedupe key prevent duplicate sends. PMO users can review `failed` and `uncertain` deliveries in **Settings → Integrations**, scoped to their workspaces; report delivery status also appears on the report screen. `202 Accepted` means Microsoft accepted the request, not that it reached the inbox. Emails contain a direct app link only when `PUBLIC_APP_URL` is configured to an origin reachable by recipients. A localhost-only installation instead tells recipients to open the app on its configured computer.
+
+When a report is signed off, eligible active PMO, Manager and Leadership members receive an in-app notice. With the organization mailbox and a shared `PUBLIC_APP_URL` configured and approval-only mode off, a role-filtered PDF is queued automatically for each eligible recipient with a report link. The manual report-email control can check accepted deliveries and retry definite failures; accepted reports are not resent. The personal Outlook pilot sends the sign-off notice but keeps PDF delivery disabled.
+
 The restricted rollout sends account approval confirmations and, when `OUTLOOK_TASK_ASSIGNMENT_EMAILS=true`, new task-assignment emails. Other task alerts, report emails, and Outlook action intake remain disabled while `OUTLOOK_APPROVAL_ONLY=true`. Use one of the sender setups below.
 
 ## Personal Outlook.com sender on this installation
 
-This installation is being prepared to send approval confirmations from a **personal Outlook.com account**. Microsoft Graph supports delegated `Mail.Send` for personal accounts. The account owner must sign in once and consent; the company mailbox application RBAC steps below do not apply to that personal address. [Graph sendMail permissions](https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0)
+This installation can send approval confirmations and, with the explicit pilot switch below, major work alerts from a **personal Outlook.com account**. Microsoft Graph supports delegated `Mail.Send` for personal accounts. The account owner must sign in once and consent; the company mailbox application RBAC steps below do not apply to that personal address. [Graph sendMail permissions](https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0)
 
 1. An app administrator creates a **separate mail-sender app registration** so the existing PMO sign-in app is left as configured. Include **Personal Microsoft accounts** among its supported account types. Under **Authentication → Advanced settings**, set **Allow public client flows** to **Yes** and save; device-code sign-in requires a public client. Add delegated Microsoft Graph `Mail.Send` and `User.Read`; the account owner grants consent. There is no app-only `Mail.Send` grant for the personal sender. [Supported account types](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app), [public client setup](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration), [Graph permissions](https://learn.microsoft.com/en-us/graph/permissions-reference)
-2. Put `OUTLOOK_PERSONAL_ENABLED=true` and a randomly generated 64-character hexadecimal `OUTLOOK_PERSONAL_TOKEN_KEY` in backend `.env.local` or a secure backend secret store. Never put the key or a refresh token in Git, chat, or frontend settings. Keep `OUTLOOK_APPROVAL_ONLY=true` and `OUTLOOK_INTAKE_ENABLED=false`. Set `OUTLOOK_TASK_ASSIGNMENT_EMAILS=true` to queue new task assignments only. Set `PUBLIC_APP_URL` to the reachable site origin for sign-in and task links; localhost links cannot be opened from another computer. If no public URL exists, task-assignment emails omit the link, while approval confirmations remain queued.
+2. Put `OUTLOOK_PERSONAL_ENABLED=true` and a randomly generated 64-character hexadecimal `OUTLOOK_PERSONAL_TOKEN_KEY` in backend `.env.local` or a secure backend secret store. Never put the key or a refresh token in Git, chat, or frontend settings. For the restricted setup, keep `OUTLOOK_APPROVAL_ONLY=true` and `OUTLOOK_INTAKE_ENABLED=false`; set `OUTLOOK_TASK_ASSIGNMENT_EMAILS=true` to queue new task assignments only. For full personal pilot delivery, use the settings below. Direct links appear only when `PUBLIC_APP_URL` is reachable by recipients.
 3. Restart the updated backend. In **Admin portal → Account requests → Approved → PMO email sender**, enter the sender Outlook.com address and the separate mail app's **application/client ID**. Select **Connect Outlook**. The account owner follows the Microsoft link and enters the displayed device code, then grants permission. The backend verifies the signed-in email matches the entered sender and stores the refresh token encrypted in ignored local storage.
 4. Run `node scripts/check-outlook-approval.js` from `backend`. Approve a test account and check the admin email status, the sender's Sent Items, and the recipient inbox. `Accepted by Microsoft` records Graph acceptance, not guaranteed inbox delivery.
 
-The local sender is not connected until step 3 completes. Enabled task assignments remain queued until the sender is connected. Approval confirmations also require `PUBLIC_APP_URL`. Existing task notifications are not backfilled. No personal Outlook password is entered into this app.
+The local sender is not connected until step 3 completes. Enabled task assignments remain queued until the sender is connected. Without `PUBLIC_APP_URL`, approval emails omit the sign-in link and instruct the recipient to open the configured app. Existing task notifications are not backfilled. No personal Outlook password is entered into this app.
 
 ## Alternative: company Microsoft 365 mailbox setup
 
@@ -57,7 +73,7 @@ The Graph `sendMail` success status means Microsoft accepted a send request. It 
 
 ## Account approval confirmation
 
-When an Access Admin approves an account, the backend queues one confirmation email to the applicant's saved address, including their granted role and a Microsoft sign-in link. This works before the applicant joins a workspace. In approval-only mode, the confirmation waits for the dedicated Outlook Graph connection; SMTP does not substitute for the selected PMO mailbox.
+When an Access Admin approves an account, the backend queues one confirmation email to the applicant's saved address, including their granted role. A Microsoft sign-in link appears when `PUBLIC_APP_URL` is reachable by the recipient. This works before the applicant joins a workspace. In approval-only mode, the confirmation waits for the selected Outlook Graph connection; SMTP does not substitute for that sender.
 
 Approval remains valid if email is unavailable. The confirmation stays queued until Outlook is configured and the backend restarts. The Approved tab shows queued, accepted, failed, uncertain, and historical records with no email. A queued or accepted delivery does not prove inbox receipt; Microsoft Graph `202 Accepted` means only that Microsoft accepted the send request. Retrying an approval does not send a duplicate message.
 The Access Admin can use **Retry email** after a definite failed send and a mailbox or permission fix. An `uncertain` outcome cannot be retried from the app until the PMO mailbox's Sent Items have been reconciled, to avoid sending duplicates.
@@ -66,8 +82,20 @@ The Access Admin can use **Retry email** after a definite failed send and a mail
 
 Setting `OUTLOOK_APPROVAL_ONLY=false` in a later, separate rollout can enable other task alerts and approved weekly report emails with the company mailbox sender. Outlook action intake additionally requires `OUTLOOK_INTAKE_ENABLED=true`, a dedicated `OUTLOOK_ACTION_FOLDER_ID`, and mailbox read access scoped in Exchange. No email creates a task until a PMO user reviews and confirms it. Teams activity alerts, Outlook calendar sync, and meeting scheduling remain future work.
 
+When the company sender is connected and approval-only mode is off, immediate notifications wake the Outlook worker after their database transaction commits. The worker also checks the outbox every 10 seconds, so a separately running worker can pick up new items without an in-process signal. Major task alerts, assignments, decisions and escalations use this immediate path. Email preferences, active membership and current access are checked before delivery. Keep exactly one Outlook worker active for the shared database. Microsoft Graph acceptance is not a guarantee of inbox arrival.
+
+To enable user alerts with the company mailbox, configure it as above, use `OUTLOOK_APPROVAL_ONLY=false`, keep `OUTLOOK_WORKER_ENABLED` unset or `true`, and restart the backend. Test with a non-sensitive task assignment and blocker notification in a test workspace before enabling production alerts. The default personal Outlook.com preview described above remains limited to approval confirmations and optionally new task assignments unless the explicit local pilot below is enabled.
+
+## Local personal-account notification pilot
+
+For a single-PC pilot, set `PORT=5102`, `USE_LOCAL_DB=true`, `LOCAL_DB_PATH=database.shared.sqlite`, `OUTLOOK_PERSONAL_ENABLED=true`, `OUTLOOK_PERSONAL_FULL_DELIVERY=true`, `OUTLOOK_APPROVAL_ONLY=false`, `OUTLOOK_ENABLED=false`, `OUTLOOK_INTAKE_ENABLED=false`, and `OUTLOOK_WORKER_ENABLED=true` in the ignored backend environment. Generate a private 32-byte hex `OUTLOOK_PERSONAL_TOKEN_KEY` and keep it in an ignored backend secret file. The Access Admin connects the sender through the existing device-code flow. This mode queues each **new major addressed event** for immediate delivery to its active, authorized recipient using the full notification text; it respects `emailImmediate=false`. Notifications created during a sender disconnection wait in the outbox until reconnection. It does not backfill older notifications, send report PDFs, or sync the Outlook inbox or calendar.
+
+When the broader PMO automation is disabled (`PMO_AUTOMATION_ENABLED=false`), the Outlook worker checks active assigned tasks hourly for due-today and overdue work. It creates one due-today alert per task and one overdue alert per task per ISO week, addressed to the current active assignee. Blocked, paused, on-hold, completed and inaccessible tasks are skipped. This scan does not release old PMO action follow-ups. A current overdue task can generate a new alert on the first scan; old notification records are never replayed.
+
+Leave `PUBLIC_APP_URL` empty while the app only runs on this PC. Emails then omit task and report links and tell recipients to open the app on its configured computer. Set `PUBLIC_APP_URL` only after the app has a shared origin the recipients can reach. The encrypted sender token remains in `backend/.private/outlook-personal.json` on this PC; keep the same encryption key across restarts. Before enabling the organization mailbox later, turn off `OUTLOOK_PERSONAL_ENABLED` and `OUTLOOK_PERSONAL_FULL_DELIVERY`, configure the scoped company sender, and restart. Accepted deliveries are not replayed.
+
 ## Operational checks
 
-- Run `npm run build` in `frontend` and `node tests/test-outlook-delivery.js` in `backend` before deployment.
+- Run `npm run build` in `frontend`, then `node tests/test-outlook-worker.js` and `node tests/test-outlook-delivery.js` in `backend` before deployment.
 - Verify a real mailbox send and the Exchange mailbox restriction in a test tenant. The repository cannot prove tenant permissions or inbox delivery.
 - Monitor `external_deliveries` for `failed` and `uncertain` records. Reconcile unknown outcomes against Sent Items before manually resending. The `20261104_outlook_intake_copies` migration preserves existing intake suggestions and tracks message copies.

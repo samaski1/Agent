@@ -27,7 +27,6 @@ export default function Settings() {
   const [notifOverdue, setNotifOverdue] = useState(true);
   const [notifCCB, setNotifCCB] = useState(true);
   const [emailImmediate, setEmailImmediate] = useState(true);
-  const [emailDigest, setEmailDigest] = useState(true);
   const [outlookStatus, setOutlookStatus] = useState(null);
   const [savingPreferences, setSavingPreferences] = useState(false);
   useEffect(() => {
@@ -37,7 +36,6 @@ export default function Settings() {
     setNotifOverdue(prefs.overdue !== false);
     setNotifCCB(prefs.ccb !== false);
     setEmailImmediate(prefs.emailImmediate !== false);
-    setEmailDigest(prefs.emailDigest !== false);
   }, [currentUser?.notificationPreferences]);
   useEffect(() => {
     if (activeTab !== 'Integrations') return;
@@ -190,7 +188,9 @@ export default function Settings() {
           <form className="card" onSubmit={handleSaveProfile} style={{ gap: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span className="card-title" style={{ fontSize: '14px', fontWeight: 700 }}>Personal Information</span>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>ID: {currentUser.id}</span>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+                Employee ID: {currentUser.employee_id || 'Awaiting verification'}
+              </span>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', backgroundColor: 'var(--bg-elevated)', borderRadius: '8px', border: '1px solid var(--border)' }}>
@@ -424,9 +424,8 @@ export default function Settings() {
           </div>
           <div className="card" style={{ gap: '14px' }}>
             <span className="card-title" style={{ fontSize: '14px', fontWeight: 700 }}>Outlook email</span>
-            <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Email delivery starts when the PMO mailbox is configured by an administrator. In-app notifications continue independently.</span>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}><input type="checkbox" checked={emailImmediate} disabled={savingPreferences} onChange={e => void saveNotificationPreference('emailImmediate', e.target.checked)} /> Urgent assignments and escalations</label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}><input type="checkbox" checked={emailDigest} disabled={savingPreferences} onChange={e => void saveNotificationPreference('emailDigest', e.target.checked)} /> Daily due and overdue digest</label>
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Email delivery starts when an Outlook sender is connected by an administrator. In-app notifications continue independently.</span>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}><input type="checkbox" checked={emailImmediate} disabled={savingPreferences} onChange={e => void saveNotificationPreference('emailImmediate', e.target.checked)} /> Major work alerts as they happen</label>
           </div>
         </div>
       )}
@@ -436,14 +435,27 @@ export default function Settings() {
         <div style={{ display: 'grid', gap: '14px', maxWidth: '720px' }}>
           <div>
             <h2 style={{ fontSize: '17px', margin: 0 }}>Microsoft delivery</h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>A workspace administrator configures the dedicated PMO mailbox on the server. Your Microsoft sign-in is separate.</p>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>An access administrator connects the personal Outlook sender for this local pilot. Microsoft sign-in is separate.</p>
           </div>
           <div className="card" style={{ padding: '18px', gap: '10px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-              <strong>Outlook email</strong><span className={outlookStatus?.emailEnabled ? 'badge badge-success' : 'badge'}>{outlookStatus?.emailEnabled ? 'Configured' : 'Not configured'}</span>
+              <strong>Outlook email</strong><span className={outlookStatus?.notificationEmailEnabled ? 'badge badge-success' : 'badge'}>{outlookStatus?.notificationEmailEnabled ? 'Notifications connected' : outlookStatus?.emailEnabled ? 'Limited delivery' : 'Not connected'}</span>
             </div>
-            <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>Urgent task alerts, daily digests and approved PMO report PDFs are sent from the dedicated mailbox.</span>
+            <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>{outlookStatus?.deliveryMode === 'personal_full' ? 'Major new work alerts send immediately through the personal Outlook sender. Report PDFs need the organization mailbox.' : 'Major work alerts and approved PMO report PDFs send through the organization mailbox when configured.'}</span>
             {outlookStatus?.queued != null && <span style={{ fontSize: '12px' }}>{outlookStatus.queued} queued deliveries</span>}
+            {String(currentUser.role).toLowerCase() === 'pmo' && outlookStatus?.deliveryIssues && (
+              <div style={{ borderTop: '1px solid var(--border)', paddingTop: '10px', display: 'grid', gap: '8px' }}>
+                <strong style={{ fontSize: '12px' }}>Deliveries to review</strong>
+                {outlookStatus.deliveryIssues.length === 0
+                  ? <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>No failed or uncertain deliveries in your workspaces.</span>
+                  : outlookStatus.deliveryIssues.map(item => <div key={item.id} style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                    <strong style={{ color: item.status === 'failed' ? 'var(--danger)' : 'var(--text-primary)' }}>{item.status}</strong>
+                    {' · '}{item.kind.replaceAll('_', ' ')}{' · '}{item.recipientName}
+                    {item.errorCode ? ` · ${item.errorCode}` : ''}
+                  </div>)}
+                <span style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>Check Sent Items before acting on an uncertain outcome.</span>
+              </div>
+            )}
           </div>
           <div className="card" style={{ padding: '18px', gap: '10px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>

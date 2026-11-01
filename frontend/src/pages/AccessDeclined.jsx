@@ -214,7 +214,7 @@ export default function AccessDeclined() {
         </div>
 
         {/* Show Quick Login only when the backend enables it for this request. */}
-        {quickLoginEnabled && (
+        {import.meta.env.DEV && quickLoginEnabled && (
           <div style={{
             marginTop: '24px',
             paddingTop: '20px',

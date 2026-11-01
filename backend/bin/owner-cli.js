@@ -12,6 +12,7 @@ const { Op } = require('sequelize');
 const { User, sequelize } = require('../models/index');
 const { revokeAllUserSessions } = require('../services/session');
 const { recordAudit } = require('../services/audit');
+const { validEmployeeId } = require('../services/employeeIdentity');
 
 const VALID_ROLES = ['user', 'manager', 'pmo', 'leadership', 'access_admin'];
 
@@ -65,6 +66,11 @@ async function handleSetRole(opts) {
 
   if (user.status === 'deactivated') {
     console.error(`Error: User '${email}' is deactivated. Use reactivate-user command to restore access.`);
+    process.exitCode = 1;
+    return;
+  }
+  if (['pending', 'declined'].includes(user.status) && !user.employee_id) {
+    console.error('Error: Assign and verify the employee ID before activating a new account.');
     process.exitCode = 1;
     return;
   }
@@ -466,6 +472,35 @@ async function handlePurgeSignUps() {
   console.log(deletedCount);
 }
 
+async function handleSetEmployeeId(opts) {
+  const email = String(opts.email || '').trim().toLowerCase();
+  const employeeId = opts['employee-id'];
+  if (!email || !validEmployeeId(employeeId) || employeeId !== opts.confirm) {
+    console.error('Error: Provide --email, a 1-32 digit --employee-id, and matching --confirm.');
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    const outcome = await sequelize.transaction(async transaction => {
+      const user = await User.findOne({ where: sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), email),
+        transaction, lock: transaction.LOCK.UPDATE });
+      if (!user) return 'not_found';
+      if (user.employee_id !== null) return 'already_set';
+      const [changed] = await User.update({ employee_id: employeeId }, { where: { id: user.id, employee_id: null }, transaction });
+      if (!changed) return 'already_set';
+      await recordAudit({ actor: 'owner-cli', user_id: user.id, event: 'employee_id_backfilled',
+        result: 'success', metadata: { command: 'set-employee-id' }, transaction });
+      return 'saved';
+    });
+    if (outcome === 'saved') console.log('Success: Employee ID assigned once.');
+    else { console.error(outcome === 'not_found' ? 'Error: Account not found.' : 'Error: Employee ID is already set.'); process.exitCode = 1; }
+  } catch (error) {
+    console.error(error.name === 'SequelizeUniqueConstraintError' || /unique|duplicate/i.test(error.parent?.message || '')
+      ? 'Error: Employee ID is already assigned.' : 'Error: Could not assign employee ID.');
+    process.exitCode = 1;
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const command = args[0];
@@ -475,6 +510,9 @@ async function main() {
     switch (command) {
       case 'set-role':
         await handleSetRole(opts);
+        break;
+      case 'set-employee-id':
+        await handleSetEmployeeId(opts);
         break;
       case 'deactivate-user':
         await handleDeactivateUser(opts);
@@ -503,6 +541,7 @@ Usage:
 
 Commands:
   set-role              --email <addr> --role <user|manager|pmo|leadership|access_admin>
+  set-employee-id       --email <addr> --employee-id <1-32 digits> --confirm <same ID>
   deactivate-user       --email <addr>
   reactivate-user       --email <addr> --role <role>
   set-access-approver   --email <addr> [--replace]
@@ -524,6 +563,7 @@ if (require.main === module) {
 
 module.exports = {
   handleSetRole,
+  handleSetEmployeeId,
   handleDeactivateUser,
   handleReactivateUser,
   handleSetAccessApprover,

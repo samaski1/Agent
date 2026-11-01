@@ -1,5 +1,6 @@
 const sequelize = require('../config/database');
 const User = require('./User');
+const EmployeeIdClaim = require('./EmployeeIdClaim');
 const Upload = require('./Upload');
 const Project = require('./Project');
 const Milestone = require('./Milestone');
@@ -220,6 +221,7 @@ module.exports = {
   sequelize,
   Upload,
   User,
+  EmployeeIdClaim,
   Project,
   Milestone,
   Task,

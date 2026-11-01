@@ -9,13 +9,26 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const m = require('../models/index');
-const { runWorkspaceCycle, createReport, runAutomationTick } = require('../services/pmoOperations');
+const { runWorkspaceCycle, createReport, runAutomationTick, detectActions } = require('../services/pmoOperations');
 const { buildPlan } = require('../services/pmoPlanning');
 const { dateKey, validDate } = require('../services/pmoDates');
 let assertions = 0;
 const check = (condition, message) => { assert.ok(condition, message); assertions++; };
 
 async function main() {
+  const exceptionData = { projects: [{ id: 'forecast-p', name: 'Forecast project', status: 'Active',
+    baselineEndDate: '2026-10-06', managerId: 'manager' }],
+  tasks: [{ id: 'forecast-t', projectId: 'forecast-p', title: 'Heavy delivery', status: 'To Do',
+    assigneeId: 'employee', deadline: '2026-10-06', estimatedHours: 100 }], dependencies: [],
+  users: [{ id: 'manager', name: 'Manager', status: 'active', weeklyCapacityHours: 40 },
+    { id: 'employee', name: 'Employee', status: 'active', weeklyCapacityHours: 40 }],
+  milestones: [], risks: [], issues: [], assumptions: [], changes: [] };
+  const exceptions = detectActions(exceptionData, { timezone: 'Asia/Kolkata' },
+    new Date('2026-10-05T06:00:00Z'), { id: 'forecast-w', created_by: 'manager' });
+  check(exceptions.some(action => action.rule === 'capacity' && action.ownerId === 'manager'),
+    'Known work due this week beyond available capacity routes to the project manager');
+  check(exceptions.some(action => action.rule === 'schedule_slip' && action.ownerId === 'manager'),
+    'A forecast more than seven days beyond baseline routes to the project manager');
   await m.sequelize.sync({ force: true });
   await m.User.bulkCreate(['manager', 'employee', 'outsider', 'pmo', 'leader'].map(id => ({ id, name: id, email: id + '@example.test', password_hash: 'test-only', role: id === 'pmo' ? 'pmo' : id === 'leader' ? 'leadership' : id === 'employee' ? 'user' : 'manager' })));
   const w1 = await m.Workspace.create({ id: randomUUID(), name: 'Delivery', workspace_code: 'TEST-AAAA', status: 'active', created_by: 'manager' });
@@ -44,7 +57,24 @@ async function main() {
     check(again.created === 0 && again.reminded === 0 && await m.Notification.count() === notifications, 'Repeated scans do not duplicate reminders');
     await Promise.all([runWorkspaceCycle(w1.id, now), runWorkspaceCycle(w1.id, now)]);
     check(await m.Notification.count() === notifications, 'Concurrent scans do not duplicate reminders');
+    await m.Task.update({ deadline: dateKey(now) }, { where: { id: 't2' } });
+    await runWorkspaceCycle(w1.id, now);
+    check(await m.Notification.count({ where: { type: 'task_due', taskId: 't2', recipientId: 'employee' } }) === 1,
+      'A due-today task creates an addressed alert for its active assignee');
+    await runWorkspaceCycle(w1.id, now);
+    check(await m.Notification.count({ where: { type: 'task_due', taskId: 't2' } }) === 1,
+      'Repeated scans do not duplicate due-today alerts');
+    await m.Task.update({ assigneeId: 'manager' }, { where: { id: 't2' } });
+    await runWorkspaceCycle(w1.id, now);
+    check(await m.Notification.count({ where: { type: 'task_due', taskId: 't2', recipientId: 'manager' } }) === 1,
+      'Same-day reassignment creates a due alert for the new assignee');
+    check((await m.Notification.findOne({ where: { type: 'task_due', taskId: 't2', recipientId: 'employee' } })).resolvedAt,
+      'The old assignee due action is resolved after reassignment');
+    await m.Task.update({ assigneeId: 'employee' }, { where: { id: 't2' } });
+    await m.Task.update({ deadline: '2026-10-20' }, { where: { id: 't2' } });
     const escalated = await runWorkspaceCycle(w1.id, new Date(now.getTime() + 49 * 3600000));
+    check((await m.Notification.findOne({ where: { type: 'task_due', taskId: 't2' } })).resolvedAt,
+      'A due-today action is cleared after the task date changes');
     check(escalated.escalated === 2, 'Unresolved actions escalate after configured interval');
     const escCount = await m.Escalation.count();
     await runWorkspaceCycle(w1.id, new Date(now.getTime() + 50 * 3600000));

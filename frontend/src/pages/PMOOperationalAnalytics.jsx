@@ -74,6 +74,7 @@ function Metric({ icon: Icon, label, value, detail, tone, href }) {
 export default function PMOOperationalAnalytics() {
   const { state } = useApp();
   const [workspaceId, setWorkspaceId] = useState('all');
+  useEffect(() => { setWorkspaceId(state.activeWorkspaceId || 'all'); }, [state.activeWorkspaceId]);
   const [snapshotResult, setSnapshot] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

@@ -10,6 +10,7 @@ import TaskKanbanBoard from '../components/TaskKanbanBoard';
 import FocusDeadlineCalendar from '../components/daily/FocusDeadlineCalendar';
 import { requiresStatusReason } from '../utils/taskStatus';
 import { api } from '../services/api';
+import { useToast } from '../components/Toast';
 import { taskDueDate, taskDelayAction, taskDelayActionLabel } from '../utils/taskDelay';
 import { taskSourceOwner } from '../utils/taskSourceOwner';
 import { taskBoardColumns, taskBoardStage } from '../utils/taskBoardStage';
@@ -29,6 +30,7 @@ export default function Tasks() {
 
   const location = useLocation();
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const queryParams = new URLSearchParams(location.search);
   const [selectedProject, setSelectedProject] = useState('All');
   const [selectedPriority, setSelectedPriority] = useState('All');
@@ -47,6 +49,8 @@ export default function Tasks() {
   const [calendarDate, setCalendarDate] = useState(null);
   const [movedTask, setMovedTask] = useState(null);
   const [boardError, setBoardError] = useState('');
+  const [remindingTaskId, setRemindingTaskId] = useState(null);
+  const [remindedTaskIds, setRemindedTaskIds] = useState(() => new Set());
   const [attentionQueueOpen, setAttentionQueueOpen] = useState(false);
   
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -175,6 +179,22 @@ export default function Tasks() {
 
   const handleOpenDetail = (taskId) => {
     navigate(`${location.pathname}?taskId=${taskId}`);
+  };
+
+  const canSendCompletionReminder = task => isPMO && task.assigneeId && task.assigneeId !== currentUser?.id
+    && !['completed', 'cancelled', 'archived', 'blocked', 'paused', 'on hold'].includes(String(task.status || '').toLowerCase());
+  const handleCompletionReminder = async task => {
+    if (remindingTaskId || !canSendCompletionReminder(task)) return;
+    setRemindingTaskId(task.id);
+    try {
+      const result = await api.post(`/tasks/${encodeURIComponent(task.id)}/completion-reminder`, {});
+      setRemindedTaskIds(previous => new Set(previous).add(task.id));
+      if (result.alreadySent) showToast('A completion reminder was already sent today.', 'info');
+      else if (result.emailStatus === 'not_queued') showToast('In-app reminder sent. Email was not queued; check the recipient preference or Outlook sender.', 'warning');
+      else showToast('Completion reminder sent in app and email queued.', 'success');
+    } catch (error) {
+      showToast(error.message || 'Could not send the completion reminder.', 'error');
+    } finally { setRemindingTaskId(null); }
   };
 
   const focusAttention = category => {
@@ -474,6 +494,10 @@ export default function Tasks() {
         delayActionFor={delayActionFor}
         onOpenTask={handleOpenDetail}
         onDelayReport={setReportTask}
+        canSendCompletionReminder={canSendCompletionReminder}
+        onCompletionReminder={handleCompletionReminder}
+        remindingTaskId={remindingTaskId}
+        remindedTaskIds={remindedTaskIds}
         onMoveTask={handleMoveTask}
       />}
       {view === 'calendar' && <section className="task-board-calendar" aria-label="My task deadline calendar">

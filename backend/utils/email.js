@@ -418,10 +418,21 @@ async function sendAccountApprovalConfirmation({ email, name, role }) {
   const { transporter, isRealSmtp, fromAddress } = await getTransporter();
   if (!transporter || !isRealSmtp) throw Object.assign(new Error('A real SMTP connection is required.'), { status: 503, beforeSend: true });
   const roleName = { user: 'Team Member', manager: 'Manager', pmo: 'PMO', leadership: 'Leadership' }[String(role).toLowerCase()] || role;
-  const signInLink = `${APP_URL.replace(/\/+$/, '')}/login`;
+  let signInLink = null;
+  try {
+    const publicUrl = new URL(process.env.PUBLIC_APP_URL || '');
+    if (['https:', 'http:'].includes(publicUrl.protocol)
+      && !['localhost', '127.0.0.1', '[::1]'].includes(publicUrl.hostname)
+      && !publicUrl.username && !publicUrl.password) signInLink = `${publicUrl.origin}/login`;
+  } catch { /* A local-only app has no reachable sign-in link. */ }
   const subject = 'Your Deloitte PMO access has been approved';
-  const text = `Hello ${name},\n\nYour access to the Deloitte PMO Platform has been approved as ${roleName}. Sign in with Microsoft using ${email}: ${signInLink}\n\nIf you did not request access, contact your PMO administrator.`;
-  const html = `<p>Hello ${htmlEscape(name)},</p><p>Your access to the Deloitte PMO Platform has been approved as <strong>${htmlEscape(roleName)}</strong>.</p><p><a href="${htmlEscape(signInLink)}">Sign in with Microsoft</a> using ${htmlEscape(email)}.</p><p>If you did not request access, contact your PMO administrator.</p>`;
+  const { text, html } = require('../services/emailTemplates').renderEmail({ eyebrow: 'Access approved',
+    headline: 'Your PMO access is ready', name,
+    intro: `Your access to Deloitte PMO has been approved as ${roleName}. Sign in with Microsoft using your approved account to get started.`,
+    details: [{ label: 'Role', value: roleName }, { label: 'Sign-in account', value: email }],
+    actionUrl: signInLink, actionLabel: 'Sign in with Microsoft',
+    reason: signInLink ? 'If you did not request access, contact your PMO administrator.'
+      : 'Open the PMO application on its configured computer. If you did not request access, contact your PMO administrator.' });
   try {
     return await transporter.sendMail({ from: fromAddress, to: email, subject, text, html });
   } catch (error) {

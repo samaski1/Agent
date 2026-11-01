@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title description">
+  <title id="title">Deloitte PMO role-based platform architecture</title>
+  <desc id="description">Four roles connect to the React web app. The web app calls the Node.js and Express API, which enforces role and workspace access and reads and writes Supabase PostgreSQL. Microsoft Entra ID supplies sign-in, and an optional AI gateway supplies AI-assisted insights.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="11" markerHeight="11" refX="8.5" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L9 5.5 L1 10" fill="none" stroke="#aebcc0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="arrowGreen" markerWidth="11" markerHeight="11" refX="8.5" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L9 5.5 L1 10" fill="none" stroke="#86bc25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <style>
+      text{font-family:Aptos,Arial,sans-serif}
+      .title{font-size:42px;font-weight:750;fill:#f7f8f7}
+      .subtitle{font-size:19px;fill:#b6c0c3}
+      .eyebrow{font-size:15px;font-weight:750;letter-spacing:2px;fill:#a8d766}
+      .role{font-size:24px;font-weight:750;fill:#f7f8f7}
+      .roleDetail{font-size:17px;fill:#cbd4d5}
+      .component{font-size:29px;font-weight:750;fill:#f7f8f7}
+      .body{font-size:18px;fill:#cbd4d5}
+      .small{font-size:16px;fill:#aebcc0}
+      .module{font-size:21px;font-weight:700;fill:#f0f4ef}
+      .chip{font-size:16px;font-weight:650;fill:#dcebd1}
+      .flow{font-size:16px;font-weight:700;fill:#a8d766}
+    </style>
+  </defs>
+  <rect width="1600" height="900" fill="#090b0c"/>
+  <rect width="1600" height="12" fill="#86bc25"/>
+  <text x="55" y="74" class="title">Deloitte PMO - Platform architecture by role</text>
+  <text x="56" y="108" class="subtitle">Four roles use one application; the API controls access and records every delivery update</text>
+  <line x1="55" y1="132" x2="1545" y2="132" stroke="#333c3e" stroke-width="2"/>
+
+  <text x="55" y="166" class="eyebrow">PEOPLE</text>
+  <g>
+    <rect x="55" y="185" width="290" height="112" rx="18" fill="#171c1e" stroke="#3a4447" stroke-width="2"/>
+    <rect x="55" y="185" width="6" height="112" rx="3" fill="#86bc25"/>
+    <text x="78" y="224" class="role">PMO lead</text>
+    <text x="78" y="256" class="roleDetail">Portfolio, governance, budget</text>
+
+    <rect x="55" y="320" width="290" height="112" rx="18" fill="#171c1e" stroke="#3a4447" stroke-width="2"/>
+    <rect x="55" y="320" width="6" height="112" rx="3" fill="#86bc25"/>
+    <text x="78" y="359" class="role">Manager</text>
+    <text x="78" y="391" class="roleDetail">Plans, assignments, delivery</text>
+
+    <rect x="55" y="455" width="290" height="112" rx="18" fill="#171c1e" stroke="#3a4447" stroke-width="2"/>
+    <rect x="55" y="455" width="6" height="112" rx="3" fill="#86bc25"/>
+    <text x="78" y="494" class="role">Team member</text>
+    <text x="78" y="526" class="roleDetail">Own tasks, updates, hours</text>
+
+    <rect x="55" y="590" width="290" height="112" rx="18" fill="#171c1e" stroke="#3a4447" stroke-width="2"/>
+    <rect x="55" y="590" width="6" height="112" rx="3" fill="#86bc25"/>
+    <text x="78" y="629" class="role">Leadership</text>
+    <text x="78" y="661" class="roleDetail">Health, reports, reviews</text>
+  </g>
+
+  <rect x="423" y="170" width="735" height="594" rx="28" fill="#101516" stroke="#668a39" stroke-width="2" stroke-dasharray="8 7"/>
+  <g fill="none" stroke="#aebcc0" stroke-width="2.5">
+    <path d="M345 241 H385 M345 376 H385 M345 511 H385 M345 646 H385"/>
+    <path d="M385 241 V646"/>
+    <path d="M385 314 H446" marker-end="url(#arrow)"/>
+  </g>
+  <circle cx="385" cy="241" r="5" fill="#86bc25"/><circle cx="385" cy="376" r="5" fill="#86bc25"/><circle cx="385" cy="511" r="5" fill="#86bc25"/><circle cx="385" cy="646" r="5" fill="#86bc25"/>
+
+  <text x="458" y="203" class="eyebrow">DELOITTE PMO PLATFORM</text>
+  <rect x="458" y="240" width="660" height="160" rx="22" fill="#1a2223" stroke="#526166" stroke-width="2"/>
+  <text x="482" y="285" class="component">React web app</text>
+  <text x="482" y="318" class="body">Role-aware screens and workspace views</text>
+  <g>
+    <rect x="482" y="345" width="130" height="33" rx="10" fill="#29411e"/><text x="547" y="367" text-anchor="middle" class="chip">Portfolio</text>
+    <rect x="621" y="345" width="147" height="33" rx="10" fill="#29411e"/><text x="694" y="367" text-anchor="middle" class="chip">Projects &amp; tasks</text>
+    <rect x="777" y="345" width="151" height="33" rx="10" fill="#29411e"/><text x="852" y="367" text-anchor="middle" class="chip">Governance</text>
+    <rect x="937" y="345" width="157" height="33" rx="10" fill="#29411e"/><text x="1015" y="367" text-anchor="middle" class="chip">Analytics</text>
+  </g>
+
+  <path d="M788 400 V475" fill="none" stroke="#86bc25" stroke-width="3" marker-end="url(#arrowGreen)"/>
+  <rect x="723" y="423" width="130" height="29" rx="9" fill="#101516"/>
+  <text x="788" y="443" text-anchor="middle" class="flow">/api + /auth</text>
+
+  <rect x="458" y="485" width="660" height="230" rx="22" fill="#1a2223" stroke="#526166" stroke-width="2"/>
+  <text x="482" y="527" class="component">Node.js / Express API</text>
+  <line x1="482" y1="548" x2="1094" y2="548" stroke="#3e4c4e" stroke-width="2"/>
+  <line x1="788" y1="557" x2="788" y2="691" stroke="#3e4c4e"/>
+  <line x1="482" y1="632" x2="1094" y2="632" stroke="#3e4c4e"/>
+  <text x="482" y="585" class="module">Identity &amp; access</text>
+  <text x="482" y="612" class="small">Role and workspace checks</text>
+  <text x="812" y="585" class="module">Delivery records</text>
+  <text x="812" y="612" class="small">Projects, tasks, time</text>
+  <text x="482" y="665" class="module">Portfolio control</text>
+  <text x="482" y="692" class="small">Schedule, risks, budget</text>
+  <text x="812" y="665" class="module">Insights &amp; reports</text>
+  <text x="812" y="692" class="small">Analytics, reviews, AI</text>
+
+  <text x="1215" y="166" class="eyebrow">CONNECTED SERVICES</text>
+  <rect x="1215" y="240" width="330" height="116" rx="19" fill="#171c1e" stroke="#3a4447" stroke-width="2"/>
+  <text x="1237" y="281" class="component" style="font-size:25px">Microsoft Entra ID</text>
+  <text x="1237" y="315" class="body">Microsoft sign-in</text>
+
+  <rect x="1215" y="475" width="330" height="126" rx="19" fill="#1b3a1c" stroke="#587d39" stroke-width="2"/>
+  <text x="1237" y="518" class="component" style="font-size:25px">Supabase</text>
+  <text x="1237" y="550" class="body">PostgreSQL database</text>
+  <text x="1237" y="577" class="small">Shared application records</text>
+
+  <rect x="1215" y="640" width="330" height="116" rx="19" fill="#171c1e" stroke="#3a4447" stroke-width="2"/>
+  <text x="1237" y="681" class="component" style="font-size:25px">Optional AI gateway</text>
+  <text x="1237" y="715" class="body">AI-assisted insights</text>
+
+  <path d="M1118 505 H1180 V298 H1215" fill="none" stroke="#aebcc0" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <path d="M1118 566 H1215" fill="none" stroke="#86bc25" stroke-width="3" marker-end="url(#arrowGreen)"/>
+  <path d="M1118 680 H1215" fill="none" stroke="#aebcc0" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+
+  <rect x="55" y="808" width="1490" height="58" rx="14" fill="#162019" stroke="#324a2c"/>
+  <text x="80" y="844" class="body">Flow: role-specific action  →  web app  →  API permission check  →  shared records or connected service  →  updated view</text>
+</svg>

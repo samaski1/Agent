@@ -18,6 +18,7 @@ export default function PMOOperationalDashboard() {
   const { state } = useApp();
   const navigate = useNavigate();
   const [workspaceId, setWorkspaceId] = useState('all');
+  useEffect(() => { setWorkspaceId(state.activeWorkspaceId || 'all'); }, [state.activeWorkspaceId]);
   const [projectId, setProjectId] = useState('all');
   const [tab, setTab] = useState('projects');
   const [query, setQuery] = useState('');

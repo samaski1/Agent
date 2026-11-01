@@ -27,6 +27,9 @@ async function completeTask(taskId, user, { updates = {}, simulateFailure = fals
     await TaskCompletionHistory.create({ id: 'h_' + randomUUID(), projectId: task.projectId, title: task.title, taskType: task.taskType, complexity: task.complexity, priority: task.priority, assigneeId: task.assigneeId, estimatedHours: task.estimatedHours, loggedHours: task.loggedHours, startedAt: task.startedAt, completedAt: time, delayReason: completionDelayReason, reassignmentCount: task.reassignmentCount, tags: task.tags, status: 'Completed', progress: 100 }, { transaction });
     const project = await Project.findByPk(task.projectId, { transaction });
     await resolveWorkflowActions({ entityType: 'task_assignment', entityId: taskId, transaction });
+    await resolveWorkflowActions({ entityType: 'task_completion_reminder', entityId: taskId, transaction });
+    await resolveWorkflowActions({ entityType: 'task_due', entityId: taskId, transaction });
+    await resolveWorkflowActions({ entityType: 'task_overdue', entityId: taskId, transaction });
     await resolveWorkflowActions({ entityType: 'task_blocker', entityId: taskId, transaction });
     await notifyWorkflow({ eventKey: `task:${taskId}:completed`, type: 'task_update', category: 'update',
       title: 'Task Completed', message: user.name + ' completed ' + task.title, projectId: task.projectId, taskId,

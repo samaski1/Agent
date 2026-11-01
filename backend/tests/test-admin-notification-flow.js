@@ -1,6 +1,8 @@
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = '';
 process.env.OUTLOOK_ENABLED = 'false';
+process.env.OUTLOOK_PERSONAL_ENABLED = 'false';
+process.env.OUTLOOK_PERSONAL_FULL_DELIVERY = 'false';
 process.env.OUTLOOK_APPROVAL_ONLY = 'false';
 process.env.SMTP_SERVICE = 'smtp';
 process.env.SMTP_HOST = 'smtp.example.test';
@@ -45,7 +47,7 @@ async function main() {
     return { status: response.status, data: await response.json() };
   };
   try {
-    const request = await call('applicant', '/access-request', 'POST', { requested_role: 'manager' });
+    const request = await call('applicant', '/access-request', 'POST', { requested_role: 'manager', employee_id: '00001' });
     assert.equal(request.status, 200, JSON.stringify(request.data));
     const inbox = await call('approver', '/notifications');
     assert.equal(inbox.status, 200, JSON.stringify(inbox.data));
@@ -65,7 +67,7 @@ async function main() {
     assert.equal((await call('other', '/account-requests/outlook-sender/connect', 'POST', {})).status, 404);
     assert.equal((await call('approver', '/account-requests/outlook-sender')).data.connected, false);
     assert.equal((await call('approver', '/account-requests/outlook-sender/connect', 'POST', {})).status, 503);
-    const approval = await call('approver', '/account-requests/applicant/approve', 'POST', { role: 'manager' });
+    const approval = await call('approver', '/account-requests/applicant/approve', 'POST', { role: 'manager', employee_id_confirmation: '00001' });
     assert.equal(approval.status, 200, JSON.stringify(approval.data));
     assert.equal(approval.data.emailDelivery, 'queued');
     await require('../services/externalDelivery').processDeliveries();
@@ -84,9 +86,10 @@ async function main() {
     assert.equal(sentMail.length, 1, 'duplicate approval must not send another email');
     await models.User.create({ id: 'unconfigured-applicant', name: 'Second User', email: 'second@example.test',
       role: null, status: 'pending', requested_role: 'user', entra_oid: 'oid-2' });
+    await models.EmployeeIdClaim.create({ id: 'claim-second', user_id: 'unconfigured-applicant', employee_id: '00002' });
     process.env.SMTP_USER = '';
     process.env.SMTP_PASS = '';
-    const unconfigured = await call('approver', '/account-requests/unconfigured-applicant/approve', 'POST', { role: 'user' });
+    const unconfigured = await call('approver', '/account-requests/unconfigured-applicant/approve', 'POST', { role: 'user', employee_id_confirmation: '00002' });
     assert.equal(unconfigured.status, 200, JSON.stringify(unconfigured.data));
     assert.equal(unconfigured.data.emailDelivery, 'awaiting_configuration');
     assert.equal(await models.ExternalDelivery.count({ where: { recipientId: 'unconfigured-applicant', status: 'queued' } }), 1);
@@ -100,8 +103,9 @@ async function main() {
     assert.equal(sentMail[1].to, 'second@example.test', 'confirmation queued before SMTP setup is sent later');
     await models.User.create({ id: 'retry-applicant', name: 'Retry User', email: 'retry@example.test',
       role: null, status: 'pending', requested_role: 'user', entra_oid: 'oid-3' });
+    await models.EmployeeIdClaim.create({ id: 'claim-retry', user_id: 'retry-applicant', employee_id: '00003' });
     smtpFailureCode = 550;
-    assert.equal((await call('approver', '/account-requests/retry-applicant/approve', 'POST', { role: 'user' })).status, 200);
+    assert.equal((await call('approver', '/account-requests/retry-applicant/approve', 'POST', { role: 'user', employee_id_confirmation: '00003' })).status, 200);
     await require('../services/externalDelivery').processDeliveries();
     const failedMail = await models.ExternalDelivery.findOne({ where: { recipientId: 'retry-applicant' } });
     assert.equal(failedMail.status, 'failed');

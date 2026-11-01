@@ -3,6 +3,7 @@
 React 19/Vite frontend and Express/Sequelize backend for project delivery, governance and automated PMO follow-up. The checked-in local configuration uses `backend/database.shared.sqlite`, a point-in-time copy of the PMO database. Set `USE_LOCAL_DB=false` with a valid `DATABASE_URL` to use PostgreSQL instead.
 
 See [PMO operating workflows](PMO_WORKFLOWS.md) for the action inbox, planning, RAID, change approvals, baselines, status reports and verification.
+For immediate Outlook notifications from a personal account on one PC, see [the local Outlook pilot](docs/OUTLOOK_INTEGRATION.md#local-personal-account-notification-pilot).
 
 ## Set up on your organization PC (Windows)
 

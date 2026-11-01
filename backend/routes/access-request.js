@@ -4,6 +4,7 @@ const { User, sequelize } = require('../models/index');
 const { verifyToken, isAllowedRequestOrigin } = require('../middleware/auth');
 const { recordAudit } = require('../services/audit');
 const { notifyAccessAdmins, resolveWorkflowActions } = require('../services/workflowNotifications');
+const { validEmployeeId, submittedClaim, submitClaim } = require('../services/employeeIdentity');
 
 const ALLOWED_REQUEST_ROLES = ['user', 'manager', 'pmo', 'leadership'];
 
@@ -65,6 +66,16 @@ router.post('/', verifyToken, async (req, res) => {
 
       if (!freshUser || freshUser.status !== 'pending') {
         return { conflict: true };
+      }
+
+      const existingClaim = await submittedClaim(user.id, transaction);
+      const employeeId = req.body?.employee_id;
+      if (existingClaim && employeeId !== undefined && employeeId !== existingClaim.employee_id) {
+        return { lockedClaim: true };
+      }
+      if (!existingClaim) {
+        if (!validEmployeeId(employeeId)) return { invalidEmployeeId: true };
+        await submitClaim(user.id, employeeId, transaction);
       }
 
       const previousRequestedRole = freshUser.requested_role;
@@ -129,12 +140,14 @@ router.post('/', verifyToken, async (req, res) => {
     if (result.conflict) {
       return res.status(409).json({ error: 'This request was already decided or cannot be processed.' });
     }
+    if (result.lockedClaim) return res.status(409).json({ error: 'The submitted employee ID cannot be changed.' });
+    if (result.invalidEmployeeId) return res.status(400).json({ error: 'Enter an employee ID of 1 to 32 digits.' });
 
     // Response: { requested_role }. The note is never returned to the requester.
     return res.json({ requested_role: result.requested_role });
 
   } catch (err) {
-    console.error('[Access Request API] Error:', err);
+    console.error('[Access Request API] Error:', err.name || 'UnknownError');
     return res.status(500).json({ error: 'Failed to process access request.' });
   }
 });

@@ -24,6 +24,14 @@ const ROLE_LABELS = {
   leadership: 'Executive'
 };
 
+const SENDER_CONNECTION_KEY = 'pmo-outlook-sender-connection';
+function pendingSenderConnection() {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(SENDER_CONNECTION_KEY) || 'null');
+    return saved?.id && saved?.status === 'pending' && Date.parse(saved.expiresAt) > Date.now() ? saved : null;
+  } catch { return null; }
+}
+
 function approvalEmailStatus(request) {
   switch (request.emailDeliveryStatus) {
     case 'accepted': return { label: request.emailDeliveryChannel === 'email' ? 'Accepted by Microsoft'
@@ -49,22 +57,33 @@ export default function AccountRequests() {
                         currentUser?.role === 'access_admin' && 
                         currentUser?.status === 'active';
 
-  const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'approved' | 'declined'
+  const [activeTab, setActiveTab] = useState(() => pendingSenderConnection() ? 'approved' : 'pending'); // 'pending' | 'approved' | 'declined' | 'employee-ids'
   const [requests, setRequests] = useState([]);
+  const [backfillUsers, setBackfillUsers] = useState([]);
+  const [backfillUser, setBackfillUser] = useState(null);
+  const [backfillId, setBackfillId] = useState('');
+  const [backfillConfirm, setBackfillConfirm] = useState('');
+  const [backfillBusy, setBackfillBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [approvalEmailConfigured, setApprovalEmailConfigured] = useState(null);
   const [outlookSender, setOutlookSender] = useState(null);
   const [senderEmail, setSenderEmail] = useState('');
   const [senderAppId, setSenderAppId] = useState('');
-  const [senderConnection, setSenderConnection] = useState(null);
+  const [senderConnection, setSenderConnection] = useState(pendingSenderConnection);
   const [senderBusy, setSenderBusy] = useState(false);
   const [senderError, setSenderError] = useState('');
   const requestSequence = useRef(0);
 
+  useEffect(() => {
+    if (senderConnection?.status === 'pending') window.sessionStorage.setItem(SENDER_CONNECTION_KEY, JSON.stringify(senderConnection));
+    else window.sessionStorage.removeItem(SENDER_CONNECTION_KEY);
+  }, [senderConnection]);
+
   // Modal State for Approve
   const [approvingUser, setApprovingUser] = useState(null);
   const [selectedRole, setSelectedRole] = useState('user');
+  const [employeeIdConfirmation, setEmployeeIdConfirmation] = useState('');
   const [isApproveSubmitting, setIsApproveSubmitting] = useState(false);
   const [retryingEmailId, setRetryingEmailId] = useState(null);
 
@@ -79,6 +98,14 @@ export default function AccountRequests() {
     setLoading(true);
     setLoadError('');
     try {
+      if (activeTab === 'employee-ids') {
+        const res = await api.get('/account-requests/employee-ids');
+        if (sequence === requestSequence.current) {
+          setBackfillUsers(res.users || []);
+          setRequests([]);
+        }
+        return;
+      }
       const res = await api.get(`/account-requests?status=${activeTab}`);
       if (sequence === requestSequence.current && res && res.success) {
         setRequests(res.requests || []);
@@ -121,7 +148,10 @@ export default function AccountRequests() {
           void fetchRequests();
         }
       } catch (error) {
-        if (active) setSenderError(error.message || 'Could not check the Outlook connection.');
+        if (active) {
+          setSenderError(error.message || 'Could not check the Outlook connection.');
+          if (error.status === 404) setSenderConnection(current => current?.id === senderConnection.id ? { ...current, status: 'expired' } : current);
+        }
       }
     };
     const timer = window.setInterval(check, 5000);
@@ -159,6 +189,7 @@ export default function AccountRequests() {
   const handleOpenApprove = (user) => {
     setApprovingUser(user);
     setSelectedRole(user.requested_role || 'user');
+    setEmployeeIdConfirmation('');
   };
 
   const handleConnectSender = async (event) => {
@@ -185,10 +216,15 @@ export default function AccountRequests() {
 
   const handleApproveSubmit = async () => {
     if (!approvingUser || isApproveSubmitting) return;
+    if (!approvingUser.requested_employee_id || employeeIdConfirmation !== approvingUser.requested_employee_id) {
+      showToast('Verify the HR record and re-enter the submitted employee ID.', 'error');
+      return;
+    }
     setIsApproveSubmitting(true);
     try {
       const result = await api.post(`/account-requests/${approvingUser.id}/approve`, {
-        role: selectedRole
+        role: selectedRole,
+        employee_id_confirmation: employeeIdConfirmation
       });
       const approvalMessage = `Account approved as ${ROLE_LABELS[selectedRole] || selectedRole}.`;
       showToast(result.emailDelivery === 'queued'
@@ -200,7 +236,7 @@ export default function AccountRequests() {
       setApprovingUser(null);
       await fetchRequests();
     } catch (err) {
-      if (err.status === 409 || err.message?.includes('already decided')) {
+      if (err.status === 409 && err.message?.includes('already decided')) {
         showToast('This request was already decided.', 'warning');
         setApprovingUser(null);
         await fetchRequests();
@@ -210,6 +246,30 @@ export default function AccountRequests() {
     } finally {
       setIsApproveSubmitting(false);
     }
+  };
+
+  const handleRejectEmployeeId = async user => {
+    if (!window.confirm(`Reject the employee ID submitted by ${user.name}? They can start a new request with the same Microsoft account.`)) return;
+    try {
+      await api.post(`/account-requests/${user.id}/reject-employee-id`, {});
+      showToast('Employee ID rejected. The applicant can submit a new request.', 'success');
+      await fetchRequests();
+    } catch (error) { showToast(error.message || 'Could not reject this employee ID.', 'error'); }
+  };
+
+  const handleBackfill = async event => {
+    event.preventDefault();
+    if (!backfillUser || backfillBusy) return;
+    setBackfillBusy(true);
+    try {
+      await api.post(`/account-requests/${backfillUser.id}/employee-id`, {
+        employee_id: backfillId, employee_id_confirmation: backfillConfirm
+      });
+      showToast('Employee ID assigned. It cannot be changed.', 'success');
+      setBackfillUser(null); setBackfillId(''); setBackfillConfirm('');
+      await fetchRequests();
+    } catch (error) { showToast(error.message || 'Could not assign employee ID.', 'error'); }
+    finally { setBackfillBusy(false); }
   };
 
   const handleDeclineSubmit = async () => {
@@ -386,6 +446,12 @@ export default function AccountRequests() {
           <XCircle size={16} color={activeTab === 'declined' ? '#ef4444' : '#a1a1aa'} />
           Declined
         </button>
+        <button type="button" onClick={() => setActiveTab('employee-ids')}
+          style={{ padding: '10px 18px', background: 'transparent', border: 0,
+            borderBottom: activeTab === 'employee-ids' ? '2px solid #86bc25' : '2px solid transparent',
+            color: activeTab === 'employee-ids' ? '#fff' : '#a1a1aa', fontWeight: 600, fontSize: '14px', cursor: 'pointer' }}>
+          Employee IDs
+        </button>
       </div>
 
       {activeTab === 'approved' && <section style={{ background: '#151521', border: '1px solid rgba(255,255,255,.09)',
@@ -393,7 +459,7 @@ export default function AccountRequests() {
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '8px', alignItems: 'center' }}>
           <div>
             <h2 style={{ color: '#fff', fontSize: '15px', margin: 0 }}>PMO email sender</h2>
-            <p style={{ color: '#a1a1aa', fontSize: '12px', margin: '5px 0 0' }}>Connect the Outlook.com address that will send approval confirmations and task assignments.</p>
+            <p style={{ color: '#a1a1aa', fontSize: '12px', margin: '5px 0 0' }}>{outlookSender?.fullDelivery ? 'Connect the Outlook.com address that will send new notifications to their recipients.' : 'Connect the Outlook.com address that will send approval confirmations and task assignments.'}</p>
           </div>
           <span style={{ color: outlookSender?.connected ? '#a4cf65' : '#fbbf24', fontSize: '12px', fontWeight: 700 }}>
             {outlookSender?.connected ? `Connected: ${outlookSender.sender}` : 'Not connected'}
@@ -404,7 +470,7 @@ export default function AccountRequests() {
         </p>}
         {outlookSender?.connected && !outlookSender.linkConfigured && <p role="status"
           style={{ color: '#fbbf24', fontSize: '12px', marginBottom: 0 }}>
-          Sender connected. Approval emails are queued until the server has a public sign-in URL. Task assignment emails can send without a link.
+          {outlookSender.fullDelivery ? 'Sender connected. Local PMO links are omitted from emails to other users.' : 'Sender connected. Approval emails are queued until the server has a public sign-in URL. Task assignment emails can send without a link.'}
         </p>}
         {!outlookSender?.connected && outlookSender?.enabled && <form onSubmit={handleConnectSender}
           style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'end', marginTop: '16px' }}>
@@ -438,7 +504,50 @@ export default function AccountRequests() {
         {senderError && <p role="alert" style={{ color: '#f87171', fontSize: '12px' }}>{senderError}</p>}
       </section>}
 
+      {activeTab === 'employee-ids' && <section style={{ background: '#151521', border: '1px solid rgba(255,255,255,.09)',
+        borderRadius: '10px', padding: '20px', marginBottom: '20px' }}>
+        <h2 style={{ color: '#fff', fontSize: '17px', margin: '0 0 8px' }}>Employee ID backfill</h2>
+        <p style={{ color: '#a1a1aa', fontSize: '13px', margin: '0 0 16px' }}>
+          Verify each ID against the HR record before assigning it. An assigned ID cannot be changed.
+          Access Admin’s own ID is set through the owner command.
+        </p>
+        {loadError && <p role="alert" style={{ color: '#ef4444' }}>{loadError}</p>}
+        {loading ? <p>Loading accounts…</p> : backfillUsers.length === 0 ? <p style={{ color: '#a1a1aa' }}>No active accounts need an employee ID.</p> : (
+          <div style={{ display: 'grid', gap: '8px' }}>
+            {backfillUsers.map(user => <div key={user.id} style={{ display: 'flex', justifyContent: 'space-between',
+              alignItems: 'center', gap: '12px', padding: '12px', border: '1px solid rgba(255,255,255,.08)', borderRadius: '8px' }}>
+              <div><strong>{user.name}</strong>{user.possibleDuplicate && <span style={{ color: '#fbbf24', fontSize: '11px', marginLeft: '8px' }}>Possible duplicate — review manually</span>}
+                <div style={{ color: '#a1a1aa', fontSize: '12px' }}>{user.email} · {ROLE_LABELS[user.role] || user.role}</div></div>
+              <button type="button" disabled={user.id === currentUser.id}
+                onClick={() => { setBackfillUser(user); setBackfillId(''); setBackfillConfirm(''); }}
+                style={{ padding: '8px 12px', border: '1px solid #86bc25', borderRadius: '6px',
+                  background: 'transparent', color: '#86bc25', cursor: user.id === currentUser.id ? 'not-allowed' : 'pointer' }}>
+                {user.id === currentUser.id ? 'Owner command required' : 'Assign ID'}
+              </button>
+            </div>)}
+          </div>
+        )}
+        {backfillUser && <form onSubmit={handleBackfill} style={{ marginTop: '18px', padding: '16px',
+          border: '1px solid rgba(134,188,37,.35)', borderRadius: '8px', display: 'grid', gap: '10px' }}>
+          <strong>Assign ID to {backfillUser.name}</strong>
+          <label>Official employee ID<input type="text" inputMode="numeric" autoComplete="off" required
+            pattern="[0-9]{1,32}" maxLength={32} value={backfillId} onChange={e => setBackfillId(e.target.value)}
+            style={{ display: 'block', width: '100%', padding: '9px', marginTop: '5px', background: '#0c0c14', color: '#fff', border: '1px solid #555' }} /></label>
+          <label>Confirm employee ID<input type="text" inputMode="numeric" autoComplete="off" required
+            pattern="[0-9]{1,32}" maxLength={32} value={backfillConfirm} onChange={e => setBackfillConfirm(e.target.value)}
+            style={{ display: 'block', width: '100%', padding: '9px', marginTop: '5px', background: '#0c0c14', color: '#fff', border: '1px solid #555' }} /></label>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+            <button type="button" onClick={() => setBackfillUser(null)}>Cancel</button>
+            <button type="submit" disabled={backfillBusy || backfillId !== backfillConfirm || !/^[0-9]{1,32}$/.test(backfillId)}
+              style={{ padding: '9px 15px', background: '#86bc25', border: 0, borderRadius: '5px', fontWeight: 700 }}>
+              {backfillBusy ? 'Assigning…' : 'Confirm permanent ID'}
+            </button>
+          </div>
+        </form>}
+      </section>}
+
       {/* Table / List */}
+      {activeTab !== 'employee-ids' && (
       <div style={{
         backgroundColor: '#151521',
         borderRadius: '10px',
@@ -475,6 +584,7 @@ export default function AccountRequests() {
                 }}>
                   <th style={{ padding: '12px 16px', fontWeight: 600 }}>Name</th>
                   <th style={{ padding: '12px 16px', fontWeight: 600 }}>Email</th>
+                  {activeTab !== 'declined' && <th style={{ padding: '12px 16px', fontWeight: 600 }}>Employee ID</th>}
                   {activeTab === 'pending' ? (
                     <>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>Requested Role</th>
@@ -512,6 +622,10 @@ export default function AccountRequests() {
                     <td style={{ padding: '14px 16px', color: '#d4d4d8' }}>
                       {String(req.email || '')}
                     </td>
+                    {activeTab !== 'declined' && <td style={{ padding: '14px 16px', color: '#d4d4d8' }}>
+                      {activeTab === 'approved' ? (req.employee_id || 'Not assigned')
+                        : req.employee_id_claim_status === 'submitted' ? req.requested_employee_id : 'Needs new submission'}
+                    </td>}
 
                     {activeTab === 'pending' ? (
                       <>
@@ -537,7 +651,7 @@ export default function AccountRequests() {
                           <div style={{ display: 'inline-flex', gap: '8px' }}>
                             <button
                               onClick={() => handleOpenApprove(req)}
-                              disabled={isApproveSubmitting || isDeclineSubmitting}
+                              disabled={isApproveSubmitting || isDeclineSubmitting || req.employee_id_claim_status !== 'submitted'}
                               style={{
                                 padding: '6px 12px',
                                 backgroundColor: 'rgba(134, 188, 37, 0.15)',
@@ -552,6 +666,12 @@ export default function AccountRequests() {
                             >
                               Approve
                             </button>
+                            {req.employee_id_claim_status === 'submitted' && <button type="button"
+                              onClick={() => handleRejectEmployeeId(req)} disabled={isApproveSubmitting || isDeclineSubmitting}
+                              style={{ padding: '6px 12px', background: 'transparent', color: '#fbbf24',
+                                border: '1px solid #fbbf24', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}>
+                              Reject ID / restart
+                            </button>}
                             <button
                               onClick={() => handleOpenDecline(req)}
                               disabled={isApproveSubmitting || isDeclineSubmitting}
@@ -625,6 +745,7 @@ export default function AccountRequests() {
           </div>
         )}
       </div>
+      )}
 
       {/* Approve Modal with Confirmation Step */}
       {approvingUser && (
@@ -656,6 +777,18 @@ export default function AccountRequests() {
             <p style={{ fontSize: '13px', color: '#a1a1aa', marginBottom: '16px' }}>
               Review and confirm approval for <strong style={{ color: '#ffffff' }}>{approvingUser.name}</strong> ({approvingUser.email}).
             </p>
+
+            <div style={{ marginBottom: '16px', padding: '12px', border: '1px solid rgba(134,188,37,.35)', borderRadius: '6px' }}>
+              <div style={{ color: '#a1a1aa', fontSize: '12px' }}>Submitted employee ID</div>
+              <strong>{approvingUser.requested_employee_id || 'Missing'}</strong>
+              <p style={{ color: '#a1a1aa', fontSize: '12px' }}>Check this number against the HR record, then re-enter it to confirm.</p>
+              <label style={{ display: 'block', fontSize: '12px' }}>Confirm verified employee ID
+                <input type="text" inputMode="numeric" autoComplete="off" value={employeeIdConfirmation}
+                  onChange={event => setEmployeeIdConfirmation(event.target.value)} maxLength={32}
+                  style={{ display: 'block', width: '100%', marginTop: '5px', padding: '9px',
+                    background: '#0c0c14', color: '#fff', border: '1px solid #555', boxSizing: 'border-box' }} />
+              </label>
+            </div>
 
             <div style={{ marginBottom: '16px' }}>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#d4d4d8', marginBottom: '6px' }}>
@@ -715,7 +848,7 @@ export default function AccountRequests() {
               <button
                 type="button"
                 onClick={handleApproveSubmit}
-                disabled={isApproveSubmitting}
+                disabled={isApproveSubmitting || !approvingUser.requested_employee_id || employeeIdConfirmation !== approvingUser.requested_employee_id}
                 style={{
                   padding: '9px 18px',
                   backgroundColor: '#86bc25',

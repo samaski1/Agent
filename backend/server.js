@@ -870,9 +870,14 @@ function mountRoutes() {
   app.use('/api/pmo', require('./routes/pmo'));
 
   // GET /api/me returns the current user's app profile. Never returns decision_reason or request_note.
-  app.get('/api/me', verifyToken, (req, res) => {
+  app.get('/api/me', verifyToken, async (req, res) => {
+    const claim = req.user.status === 'pending'
+      ? await require('./services/employeeIdentity').latestClaim(req.user.id) : null;
     return res.json({
       id: req.user.id,
+      employee_id: req.user.employee_id || null,
+      requested_employee_id: claim?.status === 'submitted' ? claim.employee_id : null,
+      employee_id_claim_status: claim?.status || null,
       name: req.user.name,
       email: req.user.email,
       role: req.user.role,

@@ -5,6 +5,7 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { User, sequelize } = require('../models/index');
 const { isAllowedRequestOrigin } = require('../middleware/auth');
 const { recordAudit } = require('../services/audit');
+const { validEmployeeId, submitClaim } = require('../services/employeeIdentity');
 
 const ALLOWED_REQUEST_ROLES = ['user', 'manager', 'pmo', 'leadership'];
 const signUpRateKey = req => ipKeyGenerator(req.ip || req.socket?.remoteAddress || '127.0.0.1');
@@ -69,6 +70,8 @@ router.post('/', signUpLimiter, async (req, res) => {
   if (!ALLOWED_REQUEST_ROLES.includes(trimmedRole)) {
     return res.status(400).json({ error: 'Invalid requested role.' });
   }
+  const employeeId = req.body?.employee_id;
+  if (!validEmployeeId(employeeId)) return res.status(400).json({ error: 'Enter an employee ID of 1 to 32 digits.' });
 
   // Validate note: trimmed, empty becomes null, max 300 characters, plain text. Over 300 returns 400.
   let note = null;
@@ -130,6 +133,7 @@ router.post('/', signUpLimiter, async (req, res) => {
 
         if (reloadedUser && reloadedUser.id === newUserId) {
           // This submit created the row
+          await submitClaim(reloadedUser.id, employeeId, transaction);
           await recordAudit({
             actor: 'system',
             user_id: reloadedUser.id,
@@ -144,6 +148,7 @@ router.post('/', signUpLimiter, async (req, res) => {
         } else if (reloadedUser) {
           // Simultaneous submit created the row first
           if (reloadedUser.status === 'pending' && reloadedUser.entra_oid === null) {
+            await submitClaim(reloadedUser.id, employeeId, transaction);
             const oldRole = reloadedUser.requested_role;
             reloadedUser.name = trimmedName;
             reloadedUser.requested_role = trimmedRole;
@@ -181,6 +186,7 @@ router.post('/', signUpLimiter, async (req, res) => {
         }
       } else if (existingUser.status === 'pending' && existingUser.entra_oid === null) {
         // Row is pending AND entra_oid IS NULL: replace name, requested_role, note and requested_at
+        await submitClaim(existingUser.id, employeeId, transaction);
         const oldRole = existingUser.requested_role;
         existingUser.name = trimmedName;
         existingUser.requested_role = trimmedRole;
@@ -223,7 +229,7 @@ router.post('/', signUpLimiter, async (req, res) => {
     return res.status(200).json(neutralResponse);
 
   } catch (err) {
-    console.error('[Sign-up API] Error:', err);
+    console.error('[Sign-up API] Error:', err.name || 'UnknownError');
     return res.status(500).json({ error: 'Unable to process request.' });
   }
 });

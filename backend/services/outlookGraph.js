@@ -1,4 +1,5 @@
 const GRAPH_ORIGIN = 'https://graph.microsoft.com';
+const { buildMime } = require('./outlookMime');
 let cachedToken = null;
 
 function config() {
@@ -28,7 +29,7 @@ async function token() {
   return cachedToken.value;
 }
 
-async function graphRequest(path, { method = 'GET', body = null, headers = {} } = {}) {
+async function graphRequest(path, { method = 'GET', body = null, rawBody = null, headers = {} } = {}) {
   const url = new URL(path, GRAPH_ORIGIN);
   if (url.origin !== GRAPH_ORIGIN || !url.pathname.startsWith('/v1.0/')) throw new Error('Invalid Microsoft Graph URL.');
   let accessToken;
@@ -36,7 +37,7 @@ async function graphRequest(path, { method = 'GET', body = null, headers = {} } 
   catch (error) { error.beforeSend = true; throw error; }
   const response = await fetch(url, { method, headers: { Authorization: `Bearer ${accessToken}`,
     Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}),
-    ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    ...headers }, ...(rawBody != null ? { body: rawBody } : body ? { body: JSON.stringify(body) } : {}) });
   if (!response.ok) {
     const error = new Error(`Microsoft Graph request failed (${response.status}).`);
     error.status = response.status;
@@ -47,8 +48,15 @@ async function graphRequest(path, { method = 'GET', body = null, headers = {} } 
   return response.status === 204 || response.status === 202 ? null : response.json();
 }
 
-async function sendMail({ to, subject, html, pdf = null, filename = null }) {
+async function sendMail({ to, subject, html, text = null, pdf = null, filename = null }) {
   const mailbox = config().mailbox;
+  if (text != null) {
+    const mime = buildMime({ from: mailbox, to, subject, text, html, pdf, filename });
+    await graphRequest(`/v1.0/users/${encodeURIComponent(mailbox)}/sendMail`, {
+      method: 'POST', rawBody: mime, headers: { 'Content-Type': 'text/plain' }
+    });
+    return;
+  }
   const message = { subject, body: { contentType: 'HTML', content: html },
     toRecipients: [{ emailAddress: { address: to } }] };
   if (pdf) message.attachments = [{ '@odata.type': '#microsoft.graph.fileAttachment',

@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "schemaHash": "bcecf347cf321cbdda35ad9e76810d33eb614a9d7158b6851cd86fd599df458e",
+  "schemaHash": "fa37468b017aaffd642d215a9015401f08f6afc4c2ec7f01aaf2431f5fd0a915",
   "objects": [
     {
       "type": "index",
@@ -79,6 +79,12 @@
       "name": "daily_plan_items_workspace_user_idx",
       "tableName": "daily_plan_items",
       "sql": "CREATE INDEX `daily_plan_items_workspace_user_idx` ON `daily_plan_items` (`workspaceId`, `userId`)"
+    },
+    {
+      "type": "index",
+      "name": "employee_id_claims_one_submitted",
+      "tableName": "employee_id_claims",
+      "sql": "CREATE UNIQUE INDEX employee_id_claims_one_submitted ON employee_id_claims (user_id) WHERE status = 'submitted'"
     },
     {
       "type": "index",
@@ -358,6 +364,12 @@
     },
     {
       "type": "index",
+      "name": "users_employee_id_unique",
+      "tableName": "users",
+      "sql": "CREATE UNIQUE INDEX users_employee_id_unique ON users (employee_id) WHERE employee_id IS NOT NULL"
+    },
+    {
+      "type": "index",
       "name": "users_entra_oid_uidx",
       "tableName": "users",
       "sql": "CREATE UNIQUE INDEX users_entra_oid_uidx ON users (entra_oid) WHERE entra_oid IS NOT NULL"
@@ -541,6 +553,12 @@
       "name": "email_verifications",
       "tableName": "email_verifications",
       "sql": "CREATE TABLE `email_verifications` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `userId` VARCHAR(255) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE, `email` VARCHAR(255), `pendingData` JSON, `tokenHash` VARCHAR(255) NOT NULL, `expiresAt` DATETIME NOT NULL, `verifiedAt` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
+    },
+    {
+      "type": "table",
+      "name": "employee_id_claims",
+      "tableName": "employee_id_claims",
+      "sql": "CREATE TABLE `employee_id_claims` (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `user_id` VARCHAR(255) NOT NULL, `employee_id` VARCHAR(32) NOT NULL, `status` VARCHAR(16) NOT NULL DEFAULT 'submitted', `reviewed_by` VARCHAR(255), `reviewed_at` DATETIME, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL)"
     },
     {
       "type": "table",
@@ -834,7 +852,7 @@
       "type": "table",
       "name": "users",
       "tableName": "users",
-      "sql": "CREATE TABLE \"users\" (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `name` VARCHAR(255) NOT NULL, `email` VARCHAR(255) NOT NULL UNIQUE, `password_hash` VARCHAR(255), `role` VARCHAR(255), `avatar` VARCHAR(255), `workload` INTEGER DEFAULT 0, `department` VARCHAR(255), `skills` JSON DEFAULT '[]', `available` TINYINT(1) DEFAULT 1, `external_id` VARCHAR(255) UNIQUE, `external_provider` VARCHAR(255) DEFAULT 'microsoft', `avatar_url` TEXT, `job_title` VARCHAR(255), `last_login` DATETIME, `is_verified` TINYINT(1) DEFAULT 1, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending', access_requested_at DATETIME, last_sign_in_attempt_at DATETIME, decided_at DATETIME, decided_by VARCHAR(255), decision_reason VARCHAR(500), is_access_approver BOOLEAN NOT NULL DEFAULT 0, entra_oid VARCHAR(255), entra_tid VARCHAR(255), upn VARCHAR(255), requested_role VARCHAR(50), requested_at DATETIME, request_note VARCHAR(300), `weeklyCapacityHours` FLOAT, `unavailableDates` JSON, `notificationPreferences` JSON)"
+      "sql": "CREATE TABLE \"users\" (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `name` VARCHAR(255) NOT NULL, `email` VARCHAR(255) NOT NULL UNIQUE, `password_hash` VARCHAR(255), `role` VARCHAR(255), `avatar` VARCHAR(255), `workload` INTEGER DEFAULT 0, `department` VARCHAR(255), `skills` JSON DEFAULT '[]', `available` TINYINT(1) DEFAULT 1, `external_id` VARCHAR(255) UNIQUE, `external_provider` VARCHAR(255) DEFAULT 'microsoft', `avatar_url` TEXT, `job_title` VARCHAR(255), `last_login` DATETIME, `is_verified` TINYINT(1) DEFAULT 1, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending', access_requested_at DATETIME, last_sign_in_attempt_at DATETIME, decided_at DATETIME, decided_by VARCHAR(255), decision_reason VARCHAR(500), is_access_approver BOOLEAN NOT NULL DEFAULT 0, entra_oid VARCHAR(255), entra_tid VARCHAR(255), upn VARCHAR(255), requested_role VARCHAR(50), requested_at DATETIME, request_note VARCHAR(300), `weeklyCapacityHours` FLOAT, `unavailableDates` JSON, `notificationPreferences` JSON, `employee_id` VARCHAR(32))"
     },
     {
       "type": "table",
@@ -880,6 +898,12 @@
     },
     {
       "type": "trigger",
+      "name": "employee_id_claim_immutable",
+      "tableName": "employee_id_claims",
+      "sql": "CREATE TRIGGER employee_id_claim_immutable\n      BEFORE UPDATE ON employee_id_claims WHEN NEW.employee_id IS NOT OLD.employee_id OR NEW.user_id IS NOT OLD.user_id\n      BEGIN SELECT RAISE(ABORT, 'Submitted employee ID is immutable'); END"
+    },
+    {
+      "type": "trigger",
       "name": "expense_approval_guard_insert",
       "tableName": "expense_claims",
       "sql": "CREATE TRIGGER expense_approval_guard_insert\n        BEFORE INSERT ON expense_claims WHEN NEW.status IN ('APPROVED','PAID')\n        BEGIN\n          SELECT CASE WHEN NEW.finalApproverId IS NULL OR NEW.finalApproverId = NEW.claimantId\n            THEN RAISE(ABORT, 'Expense self-approval is prohibited') END;\n          SELECT CASE WHEN NEW.claimantRole = 'leadership' AND NOT EXISTS\n            (SELECT 1 FROM users WHERE id = NEW.finalApproverId AND lower(role) = 'leadership' AND status = 'active')\n            THEN RAISE(ABORT, 'Leadership expense requires a peer Leadership approver') END;\n          SELECT CASE WHEN NEW.claimantRole = 'pmo' AND NOT EXISTS\n            (SELECT 1 FROM users WHERE id = NEW.finalApproverId AND status = 'active' AND\n              ((lower(role) = 'manager' AND NEW.finalApproverId = NEW.assignedManagerId AND EXISTS\n                (SELECT 1 FROM projects p WHERE p.id = NEW.projectId AND p.managerId = NEW.finalApproverId))\n              OR lower(role) = 'leadership' OR (lower(role) = 'pmo' AND EXISTS\n                (SELECT 1 FROM expense_delegations d WHERE d.workspaceId = NEW.workspaceId\n                  AND d.delegateId = NEW.finalApproverId AND d.active = 1\n                  AND datetime(d.startsAt) <= datetime('now') AND datetime(d.endsAt) >= datetime('now')))))\n            THEN RAISE(ABORT, 'PMO expense requires the project manager or an authorized Leadership approver') END;\n          SELECT CASE WHEN NEW.claimantRole = 'manager' AND NOT EXISTS\n            (SELECT 1 FROM users WHERE id = NEW.finalApproverId AND status = 'active' AND\n              (lower(role) = 'leadership' OR (lower(role) = 'pmo' AND EXISTS\n                (SELECT 1 FROM expense_delegations d WHERE d.workspaceId = NEW.workspaceId\n                  AND d.delegateId = NEW.finalApproverId AND d.active = 1\n                  AND datetime(d.startsAt) <= datetime('now') AND datetime(d.endsAt) >= datetime('now')))))\n            THEN RAISE(ABORT, 'Manager expense requires Leadership or delegated PMO approval') END;\n        END"
@@ -901,6 +925,24 @@
       "name": "expense_audit_immutable_update",
       "tableName": "expense_audit_logs",
       "sql": "CREATE TRIGGER expense_audit_immutable_update\n      BEFORE UPDATE ON expense_audit_logs BEGIN SELECT RAISE(ABORT, 'Expense audit events are immutable'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "users_employee_id_immutable",
+      "tableName": "users",
+      "sql": "CREATE TRIGGER users_employee_id_immutable\n      BEFORE UPDATE OF employee_id ON users\n      WHEN OLD.employee_id IS NOT NULL AND NEW.employee_id IS NOT OLD.employee_id\n      BEGIN SELECT RAISE(ABORT, 'Verified employee ID is immutable'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "users_employee_id_insert_format",
+      "tableName": "users",
+      "sql": "CREATE TRIGGER users_employee_id_insert_format\n      BEFORE INSERT ON users WHEN NEW.employee_id IS NOT NULL AND\n      (length(NEW.employee_id) NOT BETWEEN 1 AND 32 OR NEW.employee_id GLOB '*[^0-9]*')\n      BEGIN SELECT RAISE(ABORT, 'Invalid employee ID'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "users_employee_id_update_format",
+      "tableName": "users",
+      "sql": "CREATE TRIGGER users_employee_id_update_format\n      BEFORE UPDATE OF employee_id ON users WHEN NEW.employee_id IS NOT NULL AND\n      (length(NEW.employee_id) NOT BETWEEN 1 AND 32 OR NEW.employee_id GLOB '*[^0-9]*')\n      BEGIN SELECT RAISE(ABORT, 'Invalid employee ID'); END"
     }
   ]
 }

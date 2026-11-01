@@ -10,7 +10,9 @@ const { validDate, complete } = require('../services/pmoDates');
 const { transaction: withTransaction } = require('../services/transactions');
 const { stripFinancialFields } = require('../services/operationalSerialization');
 const { visibleReport, renderReportPdf } = require('../services/reportPresentation');
-const { queueReport } = require('../services/externalDelivery');
+const { queueReport, reachableAppOrigin } = require('../services/externalDelivery');
+const outlookGraph = require('../services/outlookGraph');
+const outlookPersonal = require('../services/outlookPersonal');
 const { decorateRegister } = require('../services/raidRegister');
 const { notifyRecipients } = require('../services/notifyRecipients');
 const { resolveWorkflowActions } = require('../services/workflowNotifications');
@@ -177,10 +179,18 @@ router.post('/workspaces/:workspaceId/reports/:reportId/sign-off', route(async (
     if (record.status === 'Approved') throw httpError(409, 'This report has already been signed off.');
     await record.update({ status: 'Approved', signedOffBy: req.user.id, signedOffAt: new Date(), reviewNote }, { transaction });
     await AuditLog.create({ id: 'audit_' + randomUUID(), timestamp: new Date().toISOString(), userId: req.user.id, actionType: 'PMO_REPORT_APPROVED', entity: 'PMO Report (' + record.id + ')', detail: reviewNote }, { transaction });
+    const memberships = await WorkspaceMember.findAll({ where: { workspace_id: req.workspace.id, status: 'active' }, attributes: ['user_id'], transaction });
+    const recipients = await User.findAll({ where: { id: { [Op.in]: memberships.map(item => item.user_id) }, status: 'active' }, transaction });
+    const reportRecipients = recipients.filter(user => user.email && ['pmo', 'manager', 'leadership'].includes(normRole(user.role)));
     await notifyRecipients({ eventKey: `report:${record.id}:approved`, type: 'report', title: 'PMO report signed off',
       message: `The ${record.periodStart} to ${record.periodEnd} status report was signed off by ${req.user.name}.`,
-      recipientIds: [record.generatedBy], workspaceId: req.workspace.id, sender: req.user,
-      navigateTo: '/reports', transaction });
+      recipientIds: reportRecipients.map(user => user.id), workspaceId: req.workspace.id, sender: req.user,
+      entityType: 'pmo_report', entityId: record.id,
+      navigateTo: `/reports?reportId=${encodeURIComponent(record.id)}`, transaction });
+    if (outlookGraph.config().configured && !outlookGraph.config().approvalOnly
+      && !outlookPersonal.config().fullDelivery && reachableAppOrigin()) {
+      await queueReport({ report: record, recipients: reportRecipients, sender: req.user, transaction });
+    }
     return record;
   }));
   res.json(await visibleReport(report, req.user, req.workspace.id));
