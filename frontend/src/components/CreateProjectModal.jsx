@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import { X, FolderKanban } from 'lucide-react';
+import useAssignmentCandidates from '../hooks/useAssignmentCandidates';
+import { assignmentLabel } from '../utils/assignmentIdentity';
 
 export default function CreateProjectModal({ isOpen, onClose, workspaceId, onProjectCreated }) {
   const { state, dispatch } = useApp();
@@ -12,6 +14,8 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
   const currentUser = state.currentUser;
   const currentUserIsPmo = String(currentUser?.role || '').toLowerCase() === 'pmo';
   const targetWorkspaceId = workspaceId || state.activeWorkspaceId || state.activeWorkspace?.id;
+  const { byId: assignmentById } = useAssignmentCandidates(targetWorkspaceId, Boolean(isOpen && ['pmo', 'manager'].includes(currentUser?.role)));
+  const memberLabel = person => assignmentLabel(person, assignmentById.get(person?.id) || (person?.id === currentUser?.id ? currentUser : null));
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -179,15 +183,15 @@ export default function CreateProjectModal({ isOpen, onClose, workspaceId, onPro
                 <label className="form-label" htmlFor="project-manager">Project Manager</label>
                 <select id="project-manager" className="form-select" disabled={loadingMembers} value={formData.managerId} onChange={e => setFormData({ ...formData, managerId: e.target.value })}>
                   <option value="">Unassigned</option>
-                  {members.filter(user => user.role === 'manager').map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
+                  {members.filter(user => user.role === 'manager').map(user => <option key={user.id} value={user.id}>{memberLabel(user)}</option>)}
                 </select>
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="project-pmo">PMO Owner</label>
                 <select id="project-pmo" className="form-select" disabled={loadingMembers} value={formData.pmoId} onChange={e => setFormData({ ...formData, pmoId: e.target.value })}>
                   <option value="">Unassigned</option>
-                  {currentUserIsPmo && <option value={currentUser.id}>Assign to me ({currentUser.name})</option>}
-                  {members.filter(user => String(user.role || '').toLowerCase() === 'pmo' && user.id !== (currentUserIsPmo ? currentUser.id : null)).map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
+                  {currentUserIsPmo && <option value={currentUser.id}>Assign to me ({memberLabel(currentUser)})</option>}
+                  {members.filter(user => String(user.role || '').toLowerCase() === 'pmo' && user.id !== (currentUserIsPmo ? currentUser.id : null)).map(user => <option key={user.id} value={user.id}>{memberLabel(user)}</option>)}
                 </select>
               </div>
             </div>

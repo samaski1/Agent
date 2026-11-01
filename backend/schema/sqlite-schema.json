@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "schemaHash": "fa37468b017aaffd642d215a9015401f08f6afc4c2ec7f01aaf2431f5fd0a915",
+  "schemaHash": "ca9ee56c5e5f7f2b1afd4db1e166b8a7654abd6adddf911fb17677f886e9362d",
   "objects": [
     {
       "type": "index",
@@ -852,7 +852,7 @@
       "type": "table",
       "name": "users",
       "tableName": "users",
-      "sql": "CREATE TABLE \"users\" (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `name` VARCHAR(255) NOT NULL, `email` VARCHAR(255) NOT NULL UNIQUE, `password_hash` VARCHAR(255), `role` VARCHAR(255), `avatar` VARCHAR(255), `workload` INTEGER DEFAULT 0, `department` VARCHAR(255), `skills` JSON DEFAULT '[]', `available` TINYINT(1) DEFAULT 1, `external_id` VARCHAR(255) UNIQUE, `external_provider` VARCHAR(255) DEFAULT 'microsoft', `avatar_url` TEXT, `job_title` VARCHAR(255), `last_login` DATETIME, `is_verified` TINYINT(1) DEFAULT 1, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending', access_requested_at DATETIME, last_sign_in_attempt_at DATETIME, decided_at DATETIME, decided_by VARCHAR(255), decision_reason VARCHAR(500), is_access_approver BOOLEAN NOT NULL DEFAULT 0, entra_oid VARCHAR(255), entra_tid VARCHAR(255), upn VARCHAR(255), requested_role VARCHAR(50), requested_at DATETIME, request_note VARCHAR(300), `weeklyCapacityHours` FLOAT, `unavailableDates` JSON, `notificationPreferences` JSON, `employee_id` VARCHAR(32))"
+      "sql": "CREATE TABLE \"users\" (`id` VARCHAR(255) NOT NULL PRIMARY KEY, `name` VARCHAR(255) NOT NULL, `email` VARCHAR(255) NOT NULL UNIQUE, `password_hash` VARCHAR(255), `role` VARCHAR(255), `avatar` VARCHAR(255), `workload` INTEGER DEFAULT 0, `department` VARCHAR(255), `skills` JSON DEFAULT '[]', `available` TINYINT(1) DEFAULT 1, `external_id` VARCHAR(255) UNIQUE, `external_provider` VARCHAR(255) DEFAULT 'microsoft', `avatar_url` TEXT, `job_title` VARCHAR(255), `last_login` DATETIME, `is_verified` TINYINT(1) DEFAULT 1, `createdAt` DATETIME NOT NULL, `updatedAt` DATETIME NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending', access_requested_at DATETIME, last_sign_in_attempt_at DATETIME, decided_at DATETIME, decided_by VARCHAR(255), decision_reason VARCHAR(500), is_access_approver BOOLEAN NOT NULL DEFAULT 0, entra_oid VARCHAR(255), entra_tid VARCHAR(255), upn VARCHAR(255), requested_role VARCHAR(50), requested_at DATETIME, request_note VARCHAR(300), `weeklyCapacityHours` FLOAT, `unavailableDates` JSON, `notificationPreferences` JSON, `employee_id` VARCHAR(32), `deleted_at` DATETIME)"
     },
     {
       "type": "table",

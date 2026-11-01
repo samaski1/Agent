@@ -4,7 +4,7 @@ echo ====================================================
 echo   Updating Login Profiles and Reference Date Logic  
 echo ====================================================
 echo.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-Expression (Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/samaski1/Agent/main/download_changes.ps1' -UseBasicParsing).Content"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0download_changes.ps1"
 echo.
 echo ====================================================
 echo   Updates completed successfully!

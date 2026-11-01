@@ -15,6 +15,8 @@ import { useToast } from '../components/Toast';
 import { SpotlightCard } from '../components/ui/spotlight';
 import FocusDeadlineCalendar from '../components/daily/FocusDeadlineCalendar';
 import TaskStatusReasonDialog from '../components/TaskStatusReasonDialog';
+import useAssignmentCandidates from '../hooks/useAssignmentCandidates';
+import { assignmentLabel } from '../utils/assignmentIdentity';
 import { filterFocusTasks, isOverdueFocusTask, taskDeadline } from '../components/daily/focusTaskDates';
 
 const PRIORITY_CONFIG = {
@@ -130,6 +132,7 @@ export default function DailyPlan() {
   const workload = typeof currentUser?.workload === 'number' && Number.isFinite(currentUser.workload)
     ? currentUser.workload
     : null;
+  const canViewAssignmentIds = ['pmo', 'manager'].includes(currentUser?.role);
 
   const [requestedUserId, setSelectedUserId] = useState(currentUser?.id);
   const [taskControls, setTaskControls] = useState({});
@@ -161,6 +164,8 @@ export default function DailyPlan() {
   // States for Adding Focus Task
   const [newFocusTitle, setNewFocusTitle] = useState('');
   const [newFocusProject, setNewFocusProject] = useState('');
+  const assignmentWorkspaceId = state.activeWorkspaceId || projects?.find(project => project.id === newFocusProject)?.workspace_id;
+  const { candidates: assignmentCandidates, byId: assignmentById, loaded: identitiesLoaded } = useAssignmentCandidates(assignmentWorkspaceId, canViewAssignmentIds);
   const [newFocusPriority, setNewFocusPriority] = useState('Medium');
   const [newFocusDeadline, setNewFocusDeadline] = useState('');
   const [newFocusEstimate, setNewFocusEstimate] = useState('');
@@ -236,7 +241,8 @@ export default function DailyPlan() {
 
   const workspaceUsers = state.users || [];
   const allUsers = workspaceUsers.some(user => user.id === currentUser.id) ? workspaceUsers : [currentUser, ...workspaceUsers];
-  const selectedUserId = allUsers.some(user => user.id === requestedUserId) ? requestedUserId : currentUser.id;
+  const assignmentChoices = canViewAssignmentIds && identitiesLoaded ? assignmentCandidates.map(candidate => allUsers.find(user => user.id === candidate.id) || candidate) : allUsers;
+  const selectedUserId = assignmentChoices.some(user => user.id === requestedUserId) ? requestedUserId : assignmentChoices[0]?.id || currentUser.id;
   const selectedUser = allUsers.find(u => u.id === selectedUserId) || currentUser;
 
   const plan = generateDailyPlan(selectedUserId, state.tasks || [], state.projects || [], state.escalations || [], allUsers);
@@ -665,9 +671,9 @@ export default function DailyPlan() {
                     outline: 'none', cursor: 'pointer', fontFamily: 'inherit'
                   }}
                 >
-                  {allUsers.map(u => (
+                  {assignmentChoices.map(u => (
                     <option key={u.id} value={u.id} style={{ backgroundColor: 'var(--bg-surface)' }}>
-                      {u.name} ({u.role})
+                      {canViewAssignmentIds ? assignmentLabel(u, assignmentById.get(u.id) || (u.id === currentUser.id ? currentUser : null)) : u.name} ({u.role})
                     </option>
                   ))}
                 </select>

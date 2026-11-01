@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { randomUUID } = require('crypto');
 const { Op } = require('sequelize');
-const { User, EmployeeIdClaim, Notification, ExternalDelivery, sequelize } = require('../models/index');
+const { User, EmployeeIdClaim, WorkspaceMember, Project, Task, Notification, ExternalDelivery, sequelize } = require('../models/index');
 const { verifyToken, isAllowedRequestOrigin } = require('../middleware/auth');
 const { recordAudit } = require('../services/audit');
 const { resolveWorkflowActions, notifyAccountDecision } = require('../services/workflowNotifications');
@@ -10,6 +10,7 @@ const { config: outlookConfig } = require('../services/outlookGraph');
 const personalSender = require('../services/outlookPersonal');
 const { realSmtpConfigured } = require('../utils/email');
 const { validEmployeeId, submittedClaim } = require('../services/employeeIdentity');
+const { revokeAllUserSessions } = require('../services/session');
 
 const VALID_ROLES = ['user', 'manager', 'pmo', 'leadership'];
 const approvalSenderConfigured = () => {
@@ -61,9 +62,67 @@ function verifyOrigin(req, res, next) {
 
 const pendingOutlookConnections = new Map();
 
+router.get('/users', verifyToken, requireApprover, async (_req, res) => {
+  try {
+    const users = await User.findAll({ where: { deleted_at: null },
+      attributes: ['id', 'name', 'email', 'role', 'status', 'employee_id', 'createdAt'],
+      order: [['name', 'ASC'], ['createdAt', 'ASC']] });
+    return res.json({ users });
+  } catch { return res.status(500).json({ error: 'Unable to load accounts.' }); }
+});
+
+router.delete('/users/:userId', verifyToken, requireApprover, verifyOrigin, async (req, res) => {
+  if (req.body?.confirm !== true || typeof req.body?.expectedEmail !== 'string') {
+    return res.status(400).json({ error: 'Confirm the account shown before deleting it.' });
+  }
+  if (req.params.userId === req.approver.id) return res.status(403).json({ error: 'You cannot delete your own admin account.' });
+  try {
+    const result = await sequelize.transaction(async transaction => {
+      const target = await User.findByPk(req.params.userId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!target || target.deleted_at) return 'not_found';
+      if (target.role === 'access_admin' || target.is_access_approver) return 'protected';
+      if (target.email !== req.body.expectedEmail) return 'changed';
+      const ownedProjects = await Project.count({ where: {
+        status: { [Op.ne]: 'Completed' },
+        [Op.or]: [{ managerId: target.id }, { pmoId: target.id }]
+      }, transaction });
+      if (ownedProjects) return 'owns_projects';
+      const now = new Date();
+      await target.update({
+        deleted_at: now, status: 'deactivated', is_access_approver: false,
+        name: 'Deleted user', email: `deleted-${randomUUID()}@pmo.invalid`,
+        entra_oid: null, entra_tid: null, upn: null, external_id: null,
+        password_hash: null, avatar: null, avatar_url: null, job_title: null,
+        department: null, skills: [], unavailableDates: [], available: false,
+        request_note: null, decision_reason: null, notificationPreferences: { emailImmediate: false }
+      }, { transaction });
+      await revokeAllUserSessions(target.id, transaction);
+      await WorkspaceMember.update({ status: 'removed' }, { where: { user_id: target.id, status: 'active' }, transaction });
+      const [unassignedTaskCount] = await Task.update({ assigneeId: null }, {
+        where: { assigneeId: target.id, status: { [Op.ne]: 'Completed' } }, transaction
+      });
+      await ExternalDelivery.update({ status: 'skipped', errorCode: 'account_deleted' }, {
+        where: { recipientId: target.id, status: { [Op.in]: ['queued', 'failed'] } }, transaction
+      });
+      await resolveWorkflowActions({ entityType: 'account_request', entityId: target.id, transaction });
+      await recordAudit({ actor: req.approver.email || req.approver.id, user_id: target.id,
+        event: 'user_deleted', result: 'success', metadata: { approverId: req.approver.id, unassignedTaskCount }, transaction });
+      return { unassignedTaskCount };
+    });
+    if (result === 'not_found') return res.status(404).json({ error: 'Account not found.' });
+    if (result === 'protected') return res.status(403).json({ error: 'Access Admin accounts can only be managed by the owner.' });
+    if (result === 'changed') return res.status(409).json({ error: 'Account details changed. Refresh and try again.' });
+    if (result === 'owns_projects') return res.status(409).json({ error: 'Reassign active project manager and PMO ownership before deleting this user.' });
+    return res.json({ success: true, unassignedTaskCount: result.unassignedTaskCount });
+  } catch (error) {
+    console.error('[Account Requests] Delete account failed:', error.name || 'UnknownError');
+    return res.status(500).json({ error: 'Unable to delete this account.' });
+  }
+});
+
 router.get('/employee-ids', verifyToken, requireApprover, async (_req, res) => {
   try {
-    const active = await User.findAll({ where: { status: 'active' },
+    const active = await User.findAll({ where: { status: 'active', deleted_at: null },
       attributes: ['id', 'name', 'email', 'role', 'employee_id'], order: [['name', 'ASC']] });
     const counts = new Map();
     for (const user of active) {
@@ -236,7 +295,8 @@ router.get('/', verifyToken, requireApprover, async (req, res) => {
 
     const requests = await User.findAll({
       where: {
-        [Op.or]: statusConditions
+        [Op.or]: statusConditions,
+        deleted_at: null
       },
       attributes: [
         'id',

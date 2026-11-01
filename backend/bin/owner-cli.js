@@ -232,6 +232,12 @@ async function handleReactivateUser(opts) {
     return;
   }
 
+  if (user.deleted_at) {
+    console.error('Error: Deleted accounts cannot be reactivated. Create a new access request.');
+    process.exitCode = 1;
+    return;
+  }
+
   if (user.status !== 'deactivated') {
     console.error(`Error: User '${email}' is not deactivated (current status: ${user.status}).`);
     process.exitCode = 1;

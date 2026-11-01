@@ -1,0 +1,87 @@
+.admin-portal,
+.admin-login {
+  --admin-bg: #09090b;
+  --admin-surface: #151521;
+  --admin-panel: #111116;
+  --admin-field: #0c0c14;
+  --admin-nav: #18181b;
+  --admin-button: #1f1f2e;
+  --admin-text: #f4f4f5;
+  --admin-heading: #ffffff;
+  --admin-muted: #a1a1aa;
+  --admin-soft: #d4d4d8;
+  --admin-border: rgba(255, 255, 255, .12);
+  --admin-border-strong: #3f3f46;
+  --admin-accent: #a4cf65;
+  --admin-warning: #fbbf24;
+  --admin-danger: #f87171;
+  --admin-danger-bg: #2c171b;
+  --admin-header: rgba(9, 9, 11, .94);
+}
+
+body.light-theme .admin-portal,
+body.light-theme .admin-login {
+  --admin-bg: #f5f6f8;
+  --admin-surface: #ffffff;
+  --admin-panel: #ffffff;
+  --admin-field: #f8fafc;
+  --admin-nav: #ffffff;
+  --admin-button: #edf1f5;
+  --admin-text: #20242a;
+  --admin-heading: #0e1115;
+  --admin-muted: #5a6470;
+  --admin-soft: #39424c;
+  --admin-border: #dce1e7;
+  --admin-border-strong: #cbd2da;
+  --admin-accent: #3d6200;
+  --admin-warning: #8c5700;
+  --admin-danger: #b42318;
+  --admin-danger-bg: #fff0ee;
+  --admin-header: rgba(255, 255, 255, .95);
+}
+
+.admin-account-page button,
+.admin-account-page input,
+.admin-account-page textarea,
+.admin-account-page select,
+.admin-portal button,
+.admin-login button {
+  font: inherit;
+}
+
+.admin-account-page button:focus-visible,
+.admin-account-page input:focus-visible,
+.admin-account-page textarea:focus-visible,
+.admin-account-page select:focus-visible,
+.admin-portal button:focus-visible,
+.admin-login button:focus-visible {
+  outline: 2px solid #86bc25;
+  outline-offset: 2px;
+}
+
+.admin-tabs { overflow-x: auto; scrollbar-width: thin; }
+.admin-tabs button { white-space: nowrap; transition: color .15s ease, background .15s ease; }
+.admin-tabs button:hover { background: var(--admin-button) !important; }
+.admin-user-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.admin-user-search { width: min(100%, 360px); min-height: 42px; padding: 10px 14px; border: 1px solid var(--admin-border); border-radius: 9px; background: var(--admin-field); color: var(--admin-text); }
+.admin-user-list { display: grid; gap: 10px; }
+.admin-user-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; border: 1px solid var(--admin-border); border-radius: 12px; background: var(--admin-surface); }
+.admin-user-card:hover { border-color: var(--admin-border-strong); }
+.admin-user-meta { min-width: 0; display: grid; gap: 4px; }
+.admin-user-meta strong { color: var(--admin-heading); font-size: 15px; }
+.admin-user-meta span { color: var(--admin-muted); font-size: 12px; overflow-wrap: anywhere; }
+.admin-user-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.admin-user-actions button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 7px 12px; border: 1px solid var(--admin-danger); border-radius: 8px; background: transparent; color: var(--admin-danger); cursor: pointer; }
+.admin-user-actions button:hover:not(:disabled) { background: color-mix(in srgb, var(--admin-danger) 10%, transparent); }
+.admin-user-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.admin-status { padding: 4px 8px; border-radius: 999px; background: var(--admin-button); color: var(--admin-soft); font-size: 11px; font-weight: 700; text-transform: capitalize; }
+.admin-delete-dialog { width: min(100%, 480px); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 28px; border: 1px solid var(--admin-border); border-radius: 14px; background: var(--admin-surface); color: var(--admin-text); box-shadow: 0 24px 70px rgba(0,0,0,.28); }
+.admin-delete-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.admin-delete-actions button { min-height: 40px; padding: 8px 16px; border-radius: 8px; cursor: pointer; }
+.admin-delete-actions button:first-child { border: 1px solid var(--admin-border); background: var(--admin-button); color: var(--admin-text); }
+.admin-delete-actions button:last-child { border: 0; background: var(--admin-danger); color: #fff; font-weight: 700; }
+
+@media (max-width: 640px) {
+  .admin-user-card { align-items: flex-start; flex-direction: column; }
+  .admin-user-actions { width: 100%; justify-content: space-between; }
+}

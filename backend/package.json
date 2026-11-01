@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node tests/test-account-approval.js",
-    "verify": "node tests/test-account-approval.js && node tests/test-employee-identity.js && node tests/test-post-project-review-db.js",
+    "verify": "node tests/test-account-approval.js && node tests/test-employee-identity.js && node tests/test-assignment-identity.js && node tests/test-admin-user-deletion.js && node tests/test-post-project-review-db.js",
     "dev": "node --watch server.js",
     "test:pmo": "node tests/test-pmo-operations.js",
     "test:change-control": "node tests/test-change-control.js",
@@ -32,6 +32,8 @@
     "test:kanban-import": "node tests/test-kanban-import.js",
     "test:security": "node tests/test-security.js",
     "test:employee-id": "node tests/test-employee-identity.js",
+    "test:assignment-identity": "node tests/test-assignment-identity.js",
+    "test:admin-users": "node tests/test-admin-user-deletion.js",
     "test:task-reminder": "node tests/test-task-completion-reminder.js",
     "test:email": "node tests/test-email-templates.js && node tests/test-outlook-personal.js && node tests/test-outlook-delivery.js && node tests/test-task-completion-reminder.js && node tests/test-scheduled-task-alerts.js",
     "test:employee-id:postgres": "node tests/test-employee-identity-postgres.js",

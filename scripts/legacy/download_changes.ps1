@@ -1,4 +1,5 @@
 $baseUrl = "https://raw.githubusercontent.com/samaski1/Agent/main"
+$repositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $files = @(
     "backend/server.js",
     "frontend/src/components/PMOAIAgent.jsx",
@@ -20,7 +21,7 @@ Write-Host "==============================================" -ForegroundColor Cya
 
 foreach ($file in $files) {
     # Resolve local path for Windows folder separator
-    $targetPath = Join-Path (Get-Location) $file.Replace('/', '\')
+    $targetPath = Join-Path $repositoryRoot $file.Replace('/', '\')
     $dir = Split-Path $targetPath -Parent
     
     # Create directory if it doesn't exist

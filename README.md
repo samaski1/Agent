@@ -2,8 +2,20 @@
 
 React 19/Vite frontend and Express/Sequelize backend for project delivery, governance and automated PMO follow-up. The checked-in local configuration uses `backend/database.shared.sqlite`, a point-in-time copy of the PMO database. Set `USE_LOCAL_DB=false` with a valid `DATABASE_URL` to use PostgreSQL instead.
 
-See [PMO operating workflows](PMO_WORKFLOWS.md) for the action inbox, planning, RAID, change approvals, baselines, status reports and verification.
-For immediate Outlook notifications from a personal account on one PC, see [the local Outlook pilot](docs/OUTLOOK_INTEGRATION.md#local-personal-account-notification-pilot).
+See the [documentation index](docs/README.md) for setup and architecture guides. The older [PMO operating workflows](docs/archive/PMO_WORKFLOWS.md) document records the original delivery design.
+For immediate Outlook notifications from a personal account on one PC, see [the local Outlook pilot](docs/guides/OUTLOOK_INTEGRATION.md#local-personal-account-notification-pilot).
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `frontend/` | React application, assets, and frontend tests |
+| `backend/` | Express API, database models, migrations, services, and backend tests |
+| `shared/` | Code shared by the frontend and backend |
+| `docs/guides/` | Current integration and transfer guides |
+| `docs/architecture/` and `docs/presentations/` | Architecture diagrams and presentation assets |
+| `docs/archive/` | Historical plans, audits, and the superseded setup guide |
+| `scripts/legacy/` | Older file-download utilities retained for reference |
 
 ## Set up on your organization PC (Windows)
 
@@ -21,7 +33,7 @@ Create `backend/.env` from `backend/.env.example` and `frontend/.env` from `fron
 
 For the **current personal Microsoft preview**, use the authorized personal Microsoft app registration and its backend client secret. Open **`http://localhost:5173/login`** exactly: `APP_URL` and the Web callback must use `localhost`, not `127.0.0.1`. For the included SQLite snapshot, set `PORT=5102`, `USE_LOCAL_DB=true` and `LOCAL_DB_PATH=database.shared.sqlite`. Each clone receives a sanitized snapshot; changes made on one PC do not sync to another PC through Git automatically.
 
-To sign in with an **organization work account**, first register a confidential **Web** app in the organization's Entra tenant and add `http://localhost:5173/auth/microsoft/callback` as its redirect URI. Then change these keys in `backend/.env` on the PC running the backend: `MICROSOFT_TENANT_ID`, `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` and `ALLOWED_EMAIL_DOMAIN`. Keep `APP_URL=http://localhost:5173` and `MICROSOFT_REDIRECT_URI=http://localhost:5173/auth/microsoft/callback` if you keep the documented ports and hostname. The personal preview registration will not authenticate the organization's work accounts. New work accounts must request access and be approved in the app. See [Microsoft sign-in setup](AZURE_SSO_SETUP_GUIDE.md) for registration details.
+To sign in with an **organization work account**, first register a confidential **Web** app in the organization's Entra tenant and add `http://localhost:5173/auth/microsoft/callback` as its redirect URI. Then change these keys in `backend/.env` on the PC running the backend: `MICROSOFT_TENANT_ID`, `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` and `ALLOWED_EMAIL_DOMAIN`. Keep `APP_URL=http://localhost:5173` and `MICROSOFT_REDIRECT_URI=http://localhost:5173/auth/microsoft/callback` if you keep the documented ports and hostname. The personal preview registration will not authenticate the organization's work accounts. New work accounts must request access and be approved in the app. See [Microsoft sign-in setup](docs/guides/AZURE_SSO_SETUP_GUIDE.md) for registration details.
 
 Check the configuration without printing credential values, then apply any pending versioned migrations:
 
@@ -82,9 +94,13 @@ The backend uses SQLite only when `USE_LOCAL_DB=true`; a PostgreSQL failure neve
 
 A JWT secret of at least 32 characters is required. TLS certificate verification is enabled for PostgreSQL; the Supabase CA is included in `backend/certs`. Set `DB_SSL_CA_FILE` only when a different trusted CA is required. Uploads are private by default, limited to 10 MB, stored in the configured database, and can be shared through an accessible project. The committed SQLite file is a snapshot, not a live multi-PC database.
 
-Production supports Microsoft sign-in and server-verified sessions; the existing password sign-in endpoint also remains available. Optional local quick access requires development mode, the explicit flag above, a loopback client and a trusted local host/origin; it uses the four existing database accounts. It is never enabled in production. The separate local access-admin portal is available at `http://localhost:5173/admin/login`; it creates a server-backed session only for the active designated access approver. New users submit an access request and that access admin approves their role. The authorized Supabase migrations are applied; see [audit fix status](AUDIT_FIXES.md) for verification and remaining credential rotation.
+Production supports Microsoft sign-in and server-verified sessions; the existing password sign-in endpoint also remains available. Optional local quick access requires development mode, the explicit flag above, a loopback client and a trusted local host/origin; it uses the four existing database accounts. It is never enabled in production. The separate local access-admin portal is available at `http://localhost:5173/admin/login`; it creates a server-backed session only for the active designated access approver. New users submit an access request and that access admin approves their role. The authorized Supabase migrations are applied; see the historical [audit fix status](docs/archive/AUDIT_FIXES.md) for its verification record and remaining credential rotation.
 
 The admin portal and standard app use separate session cookies, so both can stay open in the same browser. A new signup appears in Pending only after Microsoft sign-in with the same email. Previously approved accounts appear in the admin portal's Approved tab; signing up again with an active email does not create another request.
+
+Access Admin can manage accounts in the **Users** tab. **Delete user** requires one confirmation and immediately revokes sessions and workspace membership. Open tasks become unassigned; active project manager or PMO ownership must be reassigned first. It removes the person's sign-in identifiers and contact details, while retaining a minimal account record for completed work history and to prevent reuse of a verified employee ID. Access Admin accounts cannot be deleted in this portal. The sun/moon button switches the Admin portal between dark and light themes.
+
+PMO and Managers see verified employee IDs when choosing task assignees or project owners. Existing active accounts awaiting Access Admin backfill show **ID not verified** with their email. Assignment controls still save the internal user ID; the general team directory does not expose employee IDs.
 
 Core PMO workflows work without Microsoft Graph change-notification subscriptions or a live AI gateway. The optional AI integration defaults to the backend proxy and uses local heuristics when unavailable. Microsoft sign-in needs the Entra app registration details below; change-notification subscriptions are separate and can remain deferred. Local quick access uses existing database users and is disabled in production.
 

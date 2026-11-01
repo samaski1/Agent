@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { useToast } from './Toast';
 import { X, CheckCircle2, AlertTriangle, ShieldAlert, ArrowRight, RefreshCw } from 'lucide-react';
+import useAssignmentCandidates from '../hooks/useAssignmentCandidates';
+import { assignmentLabel } from '../utils/assignmentIdentity';
 
 export default function AIActionModal({ isOpen, onClose, insight }) {
   const { state, dispatch } = useApp();
@@ -16,6 +18,17 @@ export default function AIActionModal({ isOpen, onClose, insight }) {
   const [selectedTaskId, setSelectedTaskId] = useState('');
   const [notes, setNotes] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
+  const targetTask = tasks.find(task => task.id === (selectedTaskId || insight?.taskId));
+  const workspaceId = state.projects?.find(project => project.id === targetTask?.projectId)?.workspace_id;
+  const canViewAssignmentIds = ['pmo', 'manager'].includes(state.currentUser?.role);
+  const { candidates, byId, loaded: identitiesLoaded } = useAssignmentCandidates(workspaceId, Boolean(isOpen && canViewAssignmentIds));
+  const eligibleUsers = useMemo(() => identitiesLoaded ? candidates.map(candidate => users.find(user => user.id === candidate.id) || candidate) : users, [identitiesLoaded, candidates, users]);
+
+  useEffect(() => {
+    if (identitiesLoaded && !eligibleUsers.some(user => user.id === selectedUserId)) {
+      setSelectedUserId(eligibleUsers[0]?.id || '');
+    }
+  }, [identitiesLoaded, eligibleUsers, selectedUserId]);
 
   useEffect(() => {
     if (!insight) return;
@@ -278,9 +291,9 @@ export default function AIActionModal({ isOpen, onClose, insight }) {
                     style={{ fontSize: '12px' }}
                     required
                   >
-                    {users.map(u => (
+                    {eligibleUsers.map(u => (
                       <option key={u.id} value={u.id}>
-                        {u.name} ({u.role}) — {u.workload}% current workload {u.available ? '· Available' : '· Busy'}
+                        {canViewAssignmentIds ? assignmentLabel(u, byId.get(u.id)) : u.name} ({u.role}) — {u.workload}% current workload {u.available ? '· Available' : '· Busy'}
                       </option>
                     ))}
                   </select>
@@ -313,9 +326,9 @@ export default function AIActionModal({ isOpen, onClose, insight }) {
                     style={{ fontSize: '12px' }}
                     required
                   >
-                    {users.filter(u => u.id !== insight.userId).map(u => (
+                    {eligibleUsers.filter(u => u.id !== insight.userId).map(u => (
                       <option key={u.id} value={u.id}>
-                        {u.name} ({u.role}) — {u.workload}% workload
+                        {canViewAssignmentIds ? assignmentLabel(u, byId.get(u.id)) : u.name} ({u.role}) — {u.workload}% workload
                       </option>
                     ))}
                   </select>

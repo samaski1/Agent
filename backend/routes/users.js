@@ -16,7 +16,7 @@ router.use(verifyToken);
 router.get('/', async (req, res) => {
   try {
     const ids = await visibleUserIds(req.user, req.query.workspaceId);
-    const users = await User.findAll({ where: ids ? { id: { [Op.in]: ids } } : {}, attributes: DIRECTORY_FIELDS });
+    const users = await User.findAll({ where: { deleted_at: null, ...(ids ? { id: { [Op.in]: ids } } : {}) }, attributes: DIRECTORY_FIELDS });
     res.json(normRole(req.user.role) === 'user' ? users.map(user => user.id === req.user.id ? user : Object.fromEntries(MEMBER_FIELDS.map(field => [field, user[field]]))) : users);
   } catch (error) { res.status(error.status || 503).json({ error: error.status ? error.message : 'Unable to load the team directory.' }); }
 });

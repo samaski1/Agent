@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download, FileSpreadsheet, Search, Upload, X } from 'lucide-react';
 import { api } from '../services/api';
+import { useApp } from '../context/AppContext';
+import useAssignmentCandidates from '../hooks/useAssignmentCandidates';
+import { assignmentLabel } from '../utils/assignmentIdentity';
 import { plannedDateLabel, plannedTimeLabel } from '../utils/taskPlanDisplay';
 import './ImportKanbanModal.css';
 
@@ -12,6 +15,10 @@ const visibleIssues = (row, completionDates, ownerAssignments) => row.issues.fil
 const rowCategory = (row, completionDates, ownerAssignments) => row.invalid ? 'invalid' : row.needsCompletionDate ? 'review' : row.duplicate ? 'duplicate' : visibleIssues(row, completionDates, ownerAssignments).length ? 'review' : 'ready';
 
 export default function ImportKanbanModal({ isOpen, onClose, projects, workspaceId, defaultProjectId, initialFile = null, onImported }) {
+  const { state } = useApp();
+  const canViewAssignmentIds = ['pmo', 'manager'].includes(state.currentUser?.role);
+  const { byId: assignmentById } = useAssignmentCandidates(workspaceId, Boolean(isOpen && canViewAssignmentIds));
+  const ownerLabel = member => canViewAssignmentIds ? assignmentLabel(member, assignmentById.get(member?.id)) : member?.name;
   const [projectId, setProjectId] = useState('');
   const [file, setFile] = useState(null);
   const [dateOrder, setDateOrder] = useState('');
@@ -140,7 +147,7 @@ export default function ImportKanbanModal({ isOpen, onClose, projects, workspace
         {preview.warnings.length > 0 && <div className="kanban-import-notices"><strong>Workbook notes</strong><ul>{preview.warnings.map((warning, index) => <li key={`${warning}-${index}`}>{warning}</li>)}</ul></div>}
         {unmatchedOwners.length > 0 && <div className="kanban-import-owner-map">
           <div className="kanban-import-owner-heading"><strong>Match workbook owners</strong><span>Choose an active workspace member for each source owner. Rows without a match can be imported unassigned.</span></div>
-          <div className="kanban-import-owner-grid">{unmatchedOwners.map(owner => <label key={owner} className="kanban-import-owner-field"><span>{owner}</span><select className="form-select" value={ownerAssignments[owner] || ''} disabled={busy} onChange={event => setOwnerAssignments(current => ({ ...current, [owner]: event.target.value }))}><option value="">Leave unassigned</option>{(preview.members || []).map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>)}</div>
+          <div className="kanban-import-owner-grid">{unmatchedOwners.map(owner => <label key={owner} className="kanban-import-owner-field"><span>{owner}</span><select className="form-select" value={ownerAssignments[owner] || ''} disabled={busy} onChange={event => setOwnerAssignments(current => ({ ...current, [owner]: event.target.value }))}><option value="">Leave unassigned</option>{(preview.members || []).map(member => <option key={member.id} value={member.id}>{ownerLabel(member)}</option>)}</select></label>)}</div>
         </div>}
         <div className="kanban-import-toolbar">
           <div className="kanban-import-tabs" role="group" aria-label="Filter import rows">{[
@@ -152,7 +159,7 @@ export default function ImportKanbanModal({ isOpen, onClose, projects, workspace
           {visible.map(row => <tr key={row.sourceKey} className={row.invalid || (row.duplicate && !row.needsCompletionDate) ? 'kanban-import-muted' : ''}>
             <td><input type="checkbox" aria-label={`Import ${row.sheet} row ${row.rowNumber}`} disabled={!canSelect(row) || busy} checked={selected.includes(row.sourceKey)} onChange={event => toggle(row.sourceKey, event.target.checked)} /></td>
             <td><strong>{row.sheet}</strong><small>Row {row.rowNumber}{row.externalCode ? ` · ${row.externalCode}` : ''}</small></td>
-            <td><strong>{row.title}</strong><small>{row.assigneeId ? row.ownerText : ownerAssignments[row.ownerText] ? `${row.ownerText} → ${(preview.members || []).find(member => member.id === ownerAssignments[row.ownerText])?.name || 'Workspace member'}` : row.ownerText ? `Source owner: ${row.ownerText} · unassigned` : 'Unassigned'}{row.estimatedHours != null ? ` · ${row.estimatedHours}h` : ''}</small></td>
+            <td><strong>{row.title}</strong><small>{row.assigneeId ? `${row.ownerText} → ${ownerLabel((preview.members || []).find(member => member.id === row.assigneeId)) || 'Workspace member'}` : ownerAssignments[row.ownerText] ? `${row.ownerText} → ${ownerLabel((preview.members || []).find(member => member.id === ownerAssignments[row.ownerText])) || 'Workspace member'}` : row.ownerText ? `Source owner: ${row.ownerText} · unassigned` : 'Unassigned'}{row.estimatedHours != null ? ` · ${row.estimatedHours}h` : ''}</small></td>
             <td><span>Start {plannedDateLabel(row.plannedStart) || 'not set'}{row.plannedStartTime ? ` · ${plannedTimeLabel(row.plannedStartTime, row.plannedTimeZone)}` : ''}</span><small>Finish / due {plannedDateLabel(row.deadline) || 'not set'}{row.plannedEndTime ? ` · ${plannedTimeLabel(row.plannedEndTime, row.plannedTimeZone)}` : ''}</small>{row.status === 'Completed' && !row.actualEnd && (!row.duplicate || row.needsCompletionDate) && !row.invalid && <label className="kanban-import-completed-date">Actual completion date<input type="date" aria-label={`Actual completion date for ${row.sheet} row ${row.rowNumber}`} value={completionDates[row.sourceKey] || ''} disabled={busy} onChange={event => {
               const value = event.target.value;
               setCompletionDates(current => ({ ...current, [row.sourceKey]: value }));

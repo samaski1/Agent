@@ -7,6 +7,8 @@ import { todayInTimezone } from '../utils/workspaceDate';
 import { plannedDateLabel, plannedTimeLabel } from '../utils/taskPlanDisplay';
 import { taskDelayAction, taskDelayActionLabel, taskDueDate } from '../utils/taskDelay';
 import { requiresStatusReason } from '../utils/taskStatus';
+import useAssignmentCandidates from '../hooks/useAssignmentCandidates';
+import { assignmentLabel } from '../utils/assignmentIdentity';
 
 const workbookLabels = new Set(['Activity ID', 'Source sheet', 'Phase', 'Team', 'Source owner', 'Functional SPOC', 'Technical SPOC', 'Tier', 'Last volume reference', 'Data volume', 'Consideration', 'Primary loading sequence', 'Secondary loading sequence', 'Source reference', 'Source status', 'Remarks']);
 
@@ -28,6 +30,9 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
 
   const task = tasks.find(t => t.id === taskId);
   const project = task ? projects.find(p => p.id === task.projectId) : null;
+  const canViewAssignmentIds = ['pmo', 'manager'].includes(currentUser?.role);
+  const { candidates: assignmentCandidates, byId: assignmentById, loaded: assignmentLoaded } = useAssignmentCandidates(project?.workspace_id, Boolean(isOpen && canViewAssignmentIds));
+  const personLabel = person => canViewAssignmentIds ? assignmentLabel(person, assignmentById.get(person?.id || person?.userId)) : person?.name;
   const workspaceTimezone = state.workspaces?.find(workspace => workspace.id === project?.workspace_id)?.timezone || 'Asia/Kolkata';
   const planTimezone = task?.plannedTimeZone || workspaceTimezone;
   const delayAction = onDelayReport ? taskDelayAction(task, currentUser?.id, todayInTimezone(workspaceTimezone), activeDelayReport) : null;
@@ -442,8 +447,9 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
                   disabled={currentUser?.role === 'user'}
                 >
                   <option value="">Unassigned</option>
-                  {users.map(u => (
-                    <option key={u.id} value={u.id}>{u.name} ({u.role})</option>
+                  {canViewAssignmentIds && assignmentLoaded && formData.assigneeId && !assignmentById.has(formData.assigneeId) && <option value={formData.assigneeId} disabled>Current assignee is no longer eligible</option>}
+                  {(canViewAssignmentIds && assignmentLoaded ? assignmentCandidates : users).map(u => (
+                    <option key={u.id} value={u.id}>{personLabel(u)} ({u.role})</option>
                   ))}
                 </select>
               </div>
@@ -497,7 +503,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
                     disabled={currentUser?.role === 'user' || isAssigning}
                   >
                     <span className="task-detail-resource-name">
-                      <UserPlus size={14} aria-hidden="true" /> {resourceRecommendations.recommended.name}
+                      <UserPlus size={14} aria-hidden="true" /> {personLabel(resourceRecommendations.recommended)}
                       {resourceRecommendations.recommended.isSuggested && (resourceRecommendations.recommended.score || resourceRecommendations.recommended.matchScore) >= 90 && (
                         <span className="task-detail-resource-tag">Suggested</span>
                       )}
@@ -528,7 +534,7 @@ export default function TaskDetailModal({ isOpen, onClose, taskId, readOnly = fa
                       }}
                       disabled={currentUser?.role === 'user' || isAssigning}
                     >
-                      <span className="task-detail-resource-name"><UserPlus size={14} aria-hidden="true" /> {alt.name}</span>
+                      <span className="task-detail-resource-name"><UserPlus size={14} aria-hidden="true" /> {personLabel(alt)}</span>
                       <span className="task-detail-resource-match">{alt.score || alt.matchScore}% match</span>
                       <span className="task-detail-resource-estimate">{alt.predictedHours} hrs estimated</span>
                         {alt.isInsufficientData ? (

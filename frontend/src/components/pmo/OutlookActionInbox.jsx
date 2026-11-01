@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
+import { assignmentLabel } from '../../utils/assignmentIdentity';
 
 export default function OutlookActionInbox() {
   const [items, setItems] = useState([]);
@@ -22,8 +23,8 @@ export default function OutlookActionInbox() {
   useEffect(() => {
     let active = true;
     if (!form.workspaceId) { setProjects([]); setMembers([]); return () => { active = false; }; }
-    Promise.all([api.get(`/projects?workspaceId=${encodeURIComponent(form.workspaceId)}`), api.get(`/workspaces/${encodeURIComponent(form.workspaceId)}/members`)])
-      .then(([projectList, memberList]) => { if (active) { setProjects(projectList || []); setMembers((memberList || []).map(item => item.user).filter(person => person && ['user', 'manager', 'pmo'].includes(String(person.role).toLowerCase()))); } })
+    Promise.all([api.get(`/projects?workspaceId=${encodeURIComponent(form.workspaceId)}`), api.get(`/workspaces/${encodeURIComponent(form.workspaceId)}/assignment-candidates`)])
+      .then(([projectList, memberList]) => { if (active) { setProjects(projectList || []); setMembers(memberList || []); } })
       .catch(err => { if (active) setError(err.message); });
     return () => { active = false; };
   }, [form.workspaceId]);
@@ -55,7 +56,7 @@ export default function OutlookActionInbox() {
       <div className="outlook-intake-form">
         <label>Workspace<select value={form.workspaceId} onChange={event => setForm(current => ({ ...current, workspaceId: event.target.value, projectId: '', assigneeId: '' }))}><option value="">Choose workspace</option>{workspaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label>Project<select value={form.projectId} onChange={event => setForm(current => ({ ...current, projectId: event.target.value }))}><option value="">Choose project</option>{projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label>Assignee<select value={form.assigneeId} onChange={event => setForm(current => ({ ...current, assigneeId: event.target.value }))}><option value="">Choose person</option>{members.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label>Assignee<select value={form.assigneeId} onChange={event => setForm(current => ({ ...current, assigneeId: event.target.value }))}><option value="">Choose person</option>{members.map(item => <option key={item.id} value={item.id}>{assignmentLabel(item)}</option>)}</select></label>
         <label>Task title<input value={form.title} maxLength={200} onChange={event => setForm(current => ({ ...current, title: event.target.value }))} /></label>
         <label>Due date<input type="date" value={form.dueDate} onChange={event => setForm(current => ({ ...current, dueDate: event.target.value }))} /></label>
         <label>Priority<select value={form.priority} onChange={event => setForm(current => ({ ...current, priority: event.target.value }))}>{['Low', 'Medium', 'High', 'Critical'].map(value => <option key={value}>{value}</option>)}</select></label>

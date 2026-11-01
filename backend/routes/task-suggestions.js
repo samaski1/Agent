@@ -141,11 +141,11 @@ router.post('/:workspaceId/task-suggestions', verifyToken, async (req, res) => {
       if (!datesMissing && item.capacity !== null && item.unknownHours === 0) reasons.push(item.committed > item.capacity ? `Over capacity by ${(item.committed - item.capacity).toFixed(1)} h in this window` : `Free ${(item.capacity - item.committed).toFixed(1)} h of ${item.capacity.toFixed(1)} h in this window`);
       if (estimate !== null) reasons.push(fallback ? `Model estimate ${estimate.toFixed(1)} h (team average, low confidence)` : `Model estimate ${estimate.toFixed(1)} h (${confidence} confidence)`);
       if (leaveStatus === 'stale') reasons.push(`Leave data last synced ${new Date(imports[0].imported_at).toISOString().slice(0, 10)}`);
-      const card = { id: item.user.id, name: item.user.name, role: roleLabel(item.user.role), reasons, model_estimate_hours: estimate, confidence: fallback ? 'low' : confidence, estimate_source: fallback ? 'team average' : 'model' };
+      const card = { id: item.user.id, name: item.user.name, role: roleLabel(item.user.role), employee_id: item.user.employee_id, email: item.user.email, reasons, model_estimate_hours: estimate, confidence: fallback ? 'low' : confidence, estimate_source: fallback ? 'team average' : 'model' };
       if (req.user.role === 'pmo') card.details = { load_percentage: Number.isFinite(item.loadPercentage) ? item.loadPercentage : null, committed_hours: item.unknownHours ? null : item.committed, capacity_hours: item.capacity, unknown_task_hours: item.unknownHours, assignments_30_days: item.assignments30 };
       return card;
     }));
-    const allMembers = members.sort((a, b) => a.name.localeCompare(b.name)).map(user => ({ id: user.id, name: user.name, role: roleLabel(user.role) }));
+    const allMembers = members.sort((a, b) => a.name.localeCompare(b.name) || String(a.employee_id || '').localeCompare(String(b.employee_id || '')) || a.id.localeCompare(b.id)).map(user => ({ id: user.id, name: user.name, role: roleLabel(user.role), employee_id: user.employee_id, email: user.email }));
     let forecast = null;
     if (!datesMissing) {
       const allSkills = await Skill.findAll();

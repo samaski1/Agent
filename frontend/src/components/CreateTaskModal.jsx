@@ -3,6 +3,8 @@ import { useApp } from '../context/AppContext';
 import { X, CheckSquare } from 'lucide-react';
 import { api } from '../services/api';
 import TaskAssignmentForecast from './TaskAssignmentForecast';
+import useAssignmentCandidates from '../hooks/useAssignmentCandidates';
+import { assignmentLabel } from '../utils/assignmentIdentity';
 import { todayInTimezone } from '../utils/workspaceDate';
 import masterDataSkills from '../../../shared/master-data-skills.json';
 
@@ -96,6 +98,7 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
   }, [formData.projectId, projects]);
   const selectedWorkspace = state.workspaces?.find(workspace => workspace.id === selectedProject?.workspace_id);
   const canSeeSuggestions = state.currentUser?.role === 'pmo' || (state.currentUser?.role === 'manager' && selectedWorkspace?.created_by === state.currentUser.id);
+  const { candidates: assignmentCandidates, byId: assignmentById, loaded: assignmentLoaded } = useAssignmentCandidates(selectedProject?.workspace_id, Boolean(isOpen && ['pmo', 'manager'].includes(state.currentUser?.role)));
 
   const localMembers = useMemo(() => {
     const workspaceMembers = selectedProject?.workspace_id === state.activeWorkspaceId ? state.workspaceMembers : state.workspaces?.find(workspace => workspace.id === selectedProject?.workspace_id)?.members || [];
@@ -295,11 +298,11 @@ export default function CreateTaskModal({ isOpen, onClose, defaultProjectId = ''
                 </select>
               </div>
 
-              {canSeeSuggestions ? <TaskAssignmentForecast workspaceId={selectedProject?.workspace_id || state.activeWorkspaceId} draftKey={draftKey} localMembers={localMembers} assigneeId={formData.assigneeId} onSelect={id => { setFormData(previous => ({ ...previous, assigneeId: id })); setOverrideReason(''); }} onRetry={() => setSuggestionRefresh(value => value + 1)} onSuggestionChange={result => { setSuggestionResponse(result ? { ...result, draftKey } : null); if (result) setRefreshPending(false); }} /> : <div className="form-group">
+              {canSeeSuggestions ? <TaskAssignmentForecast workspaceId={selectedProject?.workspace_id || state.activeWorkspaceId} draftKey={draftKey} localMembers={localMembers} assignmentCandidates={assignmentCandidates} assignmentLoaded={assignmentLoaded} assigneeId={formData.assigneeId} onSelect={id => { setFormData(previous => ({ ...previous, assigneeId: id })); setOverrideReason(''); }} onRetry={() => setSuggestionRefresh(value => value + 1)} onSuggestionChange={result => { setSuggestionResponse(result ? { ...result, draftKey } : null); if (result) setRefreshPending(false); }} /> : <div className="form-group">
                 <label className="form-label">Assignee</label>
                 <select className="form-select" value={formData.assigneeId} onChange={event => setFormData(previous => ({ ...previous, assigneeId: event.target.value }))}>
                   <option value="">Select assignee</option>
-                  {localMembers.map(user => <option key={user.id} value={user.id}>{user.name} ({user.role})</option>)}
+                  {(assignmentLoaded ? assignmentCandidates : localMembers).map(user => <option key={user.id} value={user.id}>{assignmentLabel(user, assignmentById.get(user.id))} ({user.role})</option>)}
                 </select>
               </div>}
             </div>

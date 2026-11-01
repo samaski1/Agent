@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 import ROLE_LABELS from '../../../shared/role-labels.json';
+import { assignmentLabel } from '../utils/assignmentIdentity';
 
-export default function TaskAssignmentForecast({ workspaceId, draftKey, localMembers, assigneeId, onSelect, onSuggestionChange, onRetry }) {
+export default function TaskAssignmentForecast({ workspaceId, draftKey, localMembers, assignmentCandidates = [], assignmentLoaded = false, assigneeId, onSelect, onSuggestionChange, onRetry }) {
   const draft = JSON.parse(draftKey);
   delete draft.refresh;
   const [open, setOpen] = useState(false);
@@ -45,9 +46,11 @@ export default function TaskAssignmentForecast({ workspaceId, draftKey, localMem
 
   const recommended = response?.recommended || [];
   const alternatives = response?.alternatives || [];
-  const allMembers = response?.all_members || localMembers.map(member => ({ id: member.id, name: member.name, role: ROLE_LABELS[member.role] }));
+  const assignmentById = new Map(assignmentCandidates.map(person => [person.id, person]));
+  const allMembers = response?.all_members || (assignmentLoaded ? assignmentCandidates : localMembers.map(member => ({ id: member.id, name: member.name, role: ROLE_LABELS[member.role], email: member.email })));
   const options = [...recommended, ...(showMore ? alternatives : []), ...allMembers];
   const selected = allMembers.find(member => member.id === assigneeId) || recommended.find(member => member.id === assigneeId);
+  const label = person => assignmentLabel(person, assignmentById.get(person?.id));
   const close = () => { setOpen(false); setFocusIndex(-1); suppressFocus.current = true; trigger.current?.focus(); };
   const move = step => {
     if (!open) setOpen(true);
@@ -71,7 +74,7 @@ export default function TaskAssignmentForecast({ workspaceId, draftKey, localMem
     onClick={() => choose(person.id)}
     className="task-suggestion-option"
   >
-    <span className="task-suggestion-heading"><strong>{person.name}</strong>{detailed && index === 0 && <span className="task-best-badge">Best ranked</span>}</span>
+    <span className="task-suggestion-heading"><strong>{label(person)}</strong>{detailed && index === 0 && <span className="task-best-badge">Best ranked</span>}</span>
     <small>{person.role}</small>
     {detailed && <><span className="task-suggestion-reasons">{person.reasons?.filter(reason => !reason.startsWith('Model estimate ')).slice(0, 3).map((reason, position) => <small key={position}>{reason}</small>)}</span>
       <small className="task-model-estimate">{person.model_estimate_hours == null ? 'Model estimate unavailable' : `Model estimate ${person.model_estimate_hours} h (${person.estimate_source === 'team average' ? 'team average, ' : ''}${person.confidence} confidence)`}</small>
@@ -87,12 +90,12 @@ export default function TaskAssignmentForecast({ workspaceId, draftKey, localMem
     <div className="form-group task-picker-wrap">
       <label className="form-label" htmlFor="task-assignee-picker">Assignee</label>
       <button id="task-assignee-picker" type="button" ref={trigger} className="form-select task-picker-trigger" role="combobox" aria-expanded={open} aria-controls="task-assignee-options" onClick={() => setOpen(true)} onFocus={() => { if (suppressFocus.current) suppressFocus.current = false; else setOpen(true); }} onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); move(1); } if (event.key === 'Escape') { event.preventDefault(); close(); } }}>
-        {selected?.name || 'Select assignee'}
+        {selected ? label(selected) : 'Select assignee'}
       </button>
       {best && !loading && <div className="task-assignee-comparison" aria-live="polite">
         <span className="task-best-badge">Best ranked match</span>
-        <strong>{best.name}</strong>
-        <p>{assigneeId && assigneeId !== best.id ? `${selected?.name || 'Your selection'} is selected. ${best.name} ranks first among qualified members for this task.` : 'Ranks first among qualified members for this task.'} Ranking uses {response?.dates_missing || response?.leave_status === 'unknown' ? 'current load' : 'task-window load and known leave'}, then recent assignment count.</p>
+        <strong>{label(best)}</strong>
+        <p>{assigneeId && assigneeId !== best.id ? `${selected ? label(selected) : 'Your selection'} is selected. ${label(best)} ranks first among qualified members for this task.` : 'Ranks first among qualified members for this task.'} Ranking uses {response?.dates_missing || response?.leave_status === 'unknown' ? 'current load' : 'task-window load and known leave'}, then recent assignment count.</p>
       </div>}
       {open && <div id="task-assignee-options" className="task-picker-options" role="listbox" aria-label="Assignee suggestions" onKeyDown={optionKey}>
         {!draft.task_type || !draft.primary_skill_id ? <p>Choose a task type and primary skill to see suggestions.</p> : loading ? <p>Loading suggestions…</p> : null}

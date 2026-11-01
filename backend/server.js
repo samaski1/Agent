@@ -862,6 +862,7 @@ function mountRoutes() {
   app.use('/api/workspaces', reviews.router);
   app.use('/api/recommendations', reviews.statusRouter);
   app.use('/api/workspaces', require('./routes/task-suggestions'));
+  app.use('/api/workspaces', require('./routes/assignment-candidates'));
   app.use('/api/workspaces', workspacesRoutes);
   app.use('/api/account-requests', require('./routes/account-requests'));
   app.use('/api/access-request', require('./routes/access-request'));

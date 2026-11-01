@@ -7,7 +7,7 @@
     "import-leave": "npm run import-leave --prefix backend --",
     "install-all": "npm install --prefix frontend && npm install --prefix backend",
     "test": "npm test --prefix backend",
-    "verify": "npm test --prefix backend && npm run test:task-forecast --prefix frontend",
+    "verify": "npm test --prefix backend && npm run test:admin-users --prefix backend && npm run test:assignment-identity --prefix backend && npm run test:assignment-label --prefix frontend && npm run test:task-forecast --prefix frontend",
     "purge-sign-ups": "npm run purge-sign-ups --prefix backend",
     "dev-frontend": "npm run dev --prefix frontend",
     "dev-backend": "npm run dev --prefix backend",
