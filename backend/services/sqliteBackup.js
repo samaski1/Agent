@@ -15,7 +15,7 @@ function config(overrides = {}) {
     backupDir: overrides.backupDir || process.env.PMO_BACKUP_DIR || path.join(backendDir, 'backups'),
     offsiteDir: overrides.offsiteDir ?? process.env.PMO_BACKUP_OFFSITE_DIR ?? '',
     keyPath: overrides.keyPath || process.env.PMO_BACKUP_KEY_FILE || path.join(backendDir, '.backup.key'),
-    schemaManifestPath: overrides.schemaManifestPath || path.join(backendDir, 'schema', 'sqlite-schema.json'),
+    schemaManifestPath: overrides.schemaManifestPath || process.env.PMO_BACKUP_SCHEMA_MANIFEST_PATH || path.join(backendDir, 'schema', 'sqlite-schema.json'),
     intervalMs: overrides.intervalMs || Number(process.env.PMO_BACKUP_INTERVAL_MS) || DEFAULT_INTERVAL_MS,
     retentionDays: overrides.retentionDays || Number(process.env.PMO_BACKUP_RETENTION_DAYS) || DEFAULT_RETENTION_DAYS
   };
