@@ -14,6 +14,7 @@
     "test:resources": "node tests/test-resources-render.mjs",
     "test:daily-plan": "node tests/test-daily-plan-render.mjs",
     "test:budget": "node tests/test-budget-render.mjs",
+    "test:billing-rates": "node src/utils/billingRates.test.mjs",
     "test:planning": "node tests/test-planning-controls.mjs",
     "test:task-forecast": "node tests/test-task-forecast-modal.mjs",
     "test:assignment-label": "node tests/test-assignment-label.mjs",

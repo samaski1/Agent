@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { Banknote, Check, ChevronDown, Clock3, FileCheck2, LayoutDashboard, Plus, RefreshCw, ReceiptText, ShieldCheck, UsersRound, Wallet } from 'lucide-react';
+import { toPaise as paise, clientRatePaise, updateRateLevel } from '../utils/billingRates';
 import LeaveBillingForecast from './LeaveBillingForecast';
 import MonthlyBillingAllocations from './MonthlyBillingAllocations';
 import './BillingWorkspace.css';
@@ -9,12 +10,11 @@ import './BillingWorkspace.css';
 const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(value || 0) / 100);
 const summaryMoney = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(value || 0) / 100);
 const rupees = value => (Number(value || 0) / 100).toFixed(2);
-const paise = value => Math.round(Number(value || 0) * 100);
 const consultingDesignations = ['Analyst', 'Consultant', 'Senior Consultant', 'Manager', 'Senior Manager', 'Associate Director', 'Director'];
-const newLevel = (code, name = `Level ${code}`) => ({ code, name, listRate: '', discountPct: '0', userIds: [] });
+const newLevel = (code, name = `Level ${code}`) => ({ code, name, listRate: '', discountPct: '0', internalCost: '', userIds: [] });
 const emptyForm = () => ({ contractType: 'TIME_MATERIALS', contractValue: '', wbsCode: '', costCenterCode: '', levels: consultingDesignations.map((name, index) => newLevel('ABCDEFGHIJKLMNOPQRSTUVWXYZ'[index], name)) });
 const editableForm = terms => terms ? ({ contractType: terms.contractType, contractValue: rupees(terms.contractValuePaise), wbsCode: terms.wbsCode || '', costCenterCode: terms.costCenterCode || '',
-  levels: [...terms.levels.map(level => ({ code: level.code, name: level.name, userIds: level.userIds, listRate: rupees(level.listRatePaise), discountPct: String(level.discountBps / 100) })),
+  levels: [...terms.levels.map(level => ({ code: level.code, name: level.name, userIds: level.userIds, listRate: rupees(level.listRatePaise), discountPct: String(level.discountBps / 100), internalCost: level.costRatePaise == null ? '' : rupees(level.costRatePaise) })),
     ...consultingDesignations.map((name, index) => newLevel('ABCDEFGHIJKLMNOPQRSTUVWXYZ'[index], name)).filter(level => !terms.levels.some(saved => saved.code === level.code))] }) : emptyForm();
 const resolveTab = requested => ['overview', 'team', 'expenditure', 'billing'].includes(requested) ? requested : ({ rates: 'team', plan: 'team', allocations: 'team', leave: 'team', time: 'expenditure', documents: 'billing' }[requested] || 'overview');
 
@@ -99,13 +99,13 @@ export default function BillingWorkspace({ projects, currentUser, onFinancialCha
     finally { setBusy(false); }
   };
   const endpoint = `/billing/projects/${encodeURIComponent(projectId)}`;
-  const updateLevel = (index, key, value) => setForm(current => ({ ...current, levels: current.levels.map((level, at) => at === index ? { ...level, [key]: value } : level) }));
+  const updateLevel = (index, key, value) => setForm(current => ({ ...current, levels: current.levels.map((level, at) => at === index ? updateRateLevel(level, key, value) : level) }));
   const assign = (userId, code) => setForm(current => ({ ...current, levels: current.levels.map(level => ({ ...level, userIds: code === level.code ? [...level.userIds.filter(id => id !== userId), userId] : level.userIds.filter(id => id !== userId) })) }));
   const memberLabel = member => !member ? 'Unknown member' : data.members.some(other => other.id !== member.id && other.name === member.name)
     ? `${member.name} · ${String(member.id).slice(0, 8)}` : member.name;
   const submitTerms = () => {
     const levels = form.levels.filter(level => level.userIds.length).map(level => ({ code: String(level.code).trim().toUpperCase(), name: String(level.name).trim(), userIds: level.userIds,
-      listRatePaise: paise(level.listRate), costRatePaise: netRate(level), discountBps: Math.round(Number(level.discountPct) * 100) }));
+      listRatePaise: paise(level.listRate), costRatePaise: paise(level.internalCost), discountBps: Math.round(Number(level.discountPct) * 100) }));
     act(() => api.post(`${endpoint}/terms`, { contractType: form.contractType, contractValuePaise: paise(form.contractValue), wbsCode: form.wbsCode, costCenterCode: form.costCenterCode, levels }), 'Rate card saved and ready to use.', true);
   };
   const approveHours = id => act(() => api.post(`${endpoint}/time/${id}/approve`, {}), 'Hours approved at the current rate.');
@@ -117,7 +117,6 @@ export default function BillingWorkspace({ projects, currentUser, onFinancialCha
   const addExtra = async () => { if (await act(() => api.post(`${endpoint}/expenditure`, { ...extra, amountPaise: paise(extra.amount) }), 'Expenditure posted to the ledger.')) setExtra(current => ({ ...current, category: '', description: '', amount: '', reference: '', evidence: '' })); };
   const reverseExtra = row => { const reason = window.prompt('Reason for reversing this expenditure'); if (reason) act(() => api.post(`${endpoint}/expenditure/${row.id}/reverse`, { reason }), 'Expenditure reversed.'); };
   const reversePayment = payment => { const reason = window.prompt('Reason for reversing this payment'); if (reason) act(() => api.post(`${endpoint}/payments/${payment.id}/reverse`, { reason }), 'Payment reversed.'); };
-  const netRate = level => Math.round(paise(level.listRate) * (10000 - Math.round(Number(level.discountPct || 0) * 100)) / 10000);
   const ledgerRows = (data?.ledger || []).filter(row => `${row.description} ${row.category || ''} ${row.reference || ''} ${row.source}`.toLowerCase().includes(ledgerSearch.toLowerCase()));
   const monthTrend = Object.entries((data?.ledger || []).filter(row => !row.reversed && row.date?.slice(0, 7) <= billingMonth).reduce((totals, row) => { const key = row.date?.slice(0, 7); if (key) totals[key] = (totals[key] || 0) + Number(row.amountPaise || 0); return totals; }, {})).sort(([a], [b]) => a.localeCompare(b)).slice(-6);
   const trendMax = Math.max(1, ...monthTrend.map(([, amount]) => amount));
@@ -132,18 +131,17 @@ export default function BillingWorkspace({ projects, currentUser, onFinancialCha
   ];
   const collectedFor = doc => (data?.payments || []).filter(payment => payment.documentId === doc.id && !payment.reversedAt).reduce((sum, payment) => sum + Number(payment.amountPaise), 0);
   const configuredLevels = form.levels.filter(level => level.userIds.length);
-  const incompleteRates = configuredLevels.filter(level => !Number.isFinite(Number(level.listRate)) || Number(level.listRate) <= 0 || !Number.isFinite(Number(level.discountPct)) || Number(level.discountPct) < 0 || Number(level.discountPct) > 100);
+  const incompleteRates = configuredLevels.filter(level => !Number.isFinite(Number(level.listRate)) || Number(level.listRate) <= 0 || !Number.isFinite(Number(level.discountPct)) || Number(level.discountPct) < 0 || Number(level.discountPct) > 100 || level.internalCost === '' || !Number.isFinite(Number(level.internalCost)) || Number(level.internalCost) < 0);
   const activeMembers = (data?.members || []).filter(member => member.status === 'active');
   const selectedMember = activeMembers.find(member => member.id === teamUserId)
     || activeMembers.find(member => form.levels.some(level => level.userIds.includes(member.id))) || activeMembers[0];
   const selectedLevelIndex = form.levels.findIndex(level => level.userIds.includes(selectedMember?.id));
   const selectedLevel = form.levels[selectedLevelIndex];
-  const savedCostDiffers = data?.terms?.levels?.some(level => level.costRatePaise !== Math.round(level.listRatePaise * (10000 - level.discountBps) / 10000));
-  const ratesDirty = !data?.terms || savedCostDiffers || JSON.stringify(form) !== JSON.stringify(editableForm(data.terms));
+  const ratesDirty = !data?.terms || JSON.stringify(form) !== JSON.stringify(editableForm(data.terms));
   const proposalIssues = [
     !/^[A-Z0-9][A-Z0-9._/-]{0,39}$/.test(form.wbsCode.trim().toUpperCase()) && 'Enter the approved project WBS code',
     !configuredLevels.length && 'Assign at least one person to a designation',
-    incompleteRates.length > 0 && `Enter a valid client hourly rate and discount for ${incompleteRates.length} assigned designation${incompleteRates.length === 1 ? '' : 's'}`,
+    incompleteRates.length > 0 && `Enter valid client and internal hourly rates and a discount for ${incompleteRates.length} assigned designation${incompleteRates.length === 1 ? '' : 's'}`,
     form.contractType === 'FIXED_FEE' && Number(form.contractValue) <= 0 && 'Enter the fixed-fee contract value'
   ].filter(Boolean);
   const budgetUsage = Number(data?.financial?.budgetPaise) > 0
@@ -196,8 +194,8 @@ export default function BillingWorkspace({ projects, currentUser, onFinancialCha
             <label>Team member<select aria-label="Team member for billing" value={selectedMember.id} onChange={event => setTeamUserId(event.target.value)}>{activeMembers.map(member => <option key={member.id} value={member.id}>{memberLabel(member)}</option>)}</select></label>
             <label>Designation<select aria-label={`Designation for ${selectedMember.name}`} value={selectedLevel?.code || ''} disabled={!canEditRates} onChange={event => assign(selectedMember.id, event.target.value)}><option value="">Choose designation</option>{form.levels.map(level => <option key={level.code} value={level.code}>{level.code} · {level.name}</option>)}</select></label>
             <label>Client rate / hour (₹)<input aria-label="Client hourly rate" type="number" min="0" step="0.01" value={selectedLevel?.listRate || ''} disabled={!canEditRates || !selectedLevel} onChange={event => updateLevel(selectedLevelIndex, 'listRate', event.target.value)} /></label>
-            <label>Discount %<input aria-label="Billing discount" type="number" min="0" max="100" step="0.01" value={selectedLevel?.discountPct || '0'} disabled={!canEditRates || !selectedLevel} onChange={event => updateLevel(selectedLevelIndex, 'discountPct', event.target.value)} /></label>
-            <label>Internal cost / hour (₹)<input aria-label="Calculated internal hourly cost" type="text" readOnly value={selectedLevel && Number(selectedLevel.listRate) > 0 && Number.isFinite(Number(selectedLevel.discountPct)) ? rupees(netRate(selectedLevel)) : ''} placeholder="Calculated automatically" /></label>
+            <label>Internal cost discount %<input aria-label="Internal cost discount" type="number" min="0" max="100" step="0.01" value={selectedLevel?.discountPct || '0'} disabled={!canEditRates || !selectedLevel} onChange={event => updateLevel(selectedLevelIndex, 'discountPct', event.target.value)} /></label>
+            <label>Internal cost / hour (₹)<input aria-label="Internal hourly cost" type="number" min="0" step="0.01" value={selectedLevel?.internalCost || ''} disabled={!canEditRates || !selectedLevel} onChange={event => updateLevel(selectedLevelIndex, 'internalCost', event.target.value)} placeholder="Enter delivery cost" /></label>
             <label>Project WBS code<input aria-label="Project WBS code for billing" maxLength="40" placeholder="Approved WBS code" value={form.wbsCode} disabled={!canEditRates} onChange={event => setForm(current => ({ ...current, wbsCode: event.target.value.toUpperCase() }))} /></label>
           </div> : <p className="billing-empty">No active team members are available for this project.</p>}
           <div className="billing-project-terms-inline">
@@ -206,8 +204,8 @@ export default function BillingWorkspace({ projects, currentUser, onFinancialCha
             <label>Cost centre code · optional<input maxLength="40" placeholder="Cost centre" value={form.costCenterCode} disabled={!canEditRates} onChange={event => setForm(current => ({ ...current, costCenterCode: event.target.value.toUpperCase() }))} /></label>
           </div>
           {data.pendingTerms && <p className="billing-person-rate-note">A rate card from the previous approval workflow is pending. Review these values and save to activate them directly.</p>}
-          {selectedLevel && <p className="billing-person-rate-note">{selectedLevel.name}: client rate after discount = {money(netRate(selectedLevel))} / hour. New bookings and time approvals use this as internal cost. Existing booked and approved hours keep their saved rates.</p>}
-          {canEditRates && <div className="billing-person-save"><span>{proposalIssues.length ? `Before saving: ${proposalIssues.join(' · ')}.` : savedCostDiffers ? 'Save this rate card to apply calculated internal costs to future bookings.' : ratesDirty ? 'Save this rate card before confirming project days.' : 'Rate card is ready for monthly planning.'}</span><button type="button" className="billing-primary" disabled={busy || !ratesDirty || proposalIssues.length > 0} onClick={submitTerms}><Check size={14} /> Save rate card</button></div>}
+          {selectedLevel && <p className="billing-person-rate-note">{selectedLevel.name}: client billing = {money(clientRatePaise(selectedLevel))} / hour; internal delivery cost = {selectedLevel.internalCost === '' ? 'not set' : money(paise(selectedLevel.internalCost))} / hour. The discount suggests internal cost until you edit it. Existing booked and approved hours keep their saved rates.</p>}
+          {canEditRates && <div className="billing-person-save"><span>{proposalIssues.length ? `Before saving: ${proposalIssues.join(' · ')}.` : ratesDirty ? 'Save this rate card before confirming project days.' : 'Rate card is ready for monthly planning.'}</span><button type="button" className="billing-primary" disabled={busy || !ratesDirty || proposalIssues.length > 0} onClick={submitTerms}><Check size={14} /> Save rate card</button></div>}
         </div>
         <MonthlyBillingAllocations projectId={projectId} month={billingMonth} currentUser={currentUser} termsId={data.terms?.id} levels={form.levels} ratesDirty={ratesDirty} focusUserId={selectedMember?.id} onFinancialChange={() => { void load(projectId, () => true); onFinancialChange?.(); }} onOpenRates={() => { document.querySelector('.billing-person-setup')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
         <details className="billing-leave-detail"><summary>Leave and workload forecast</summary><LeaveBillingForecast workspaceId={allowed.find(project => project.id === projectId)?.workspace_id} projectId={projectId} currentUser={currentUser} month={billingMonth} onFinancialChange={() => { void load(projectId, () => true); onFinancialChange?.(); }} onMonthChange={value => { setBillingMonth(value); setUrl({ month: value }); }} /></details>

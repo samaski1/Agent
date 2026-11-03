@@ -27,6 +27,7 @@ router.get('/projects/:projectId/allocations', run(req => allocations.list(req.u
 router.put('/projects/:projectId/allocations/:userId', run(req => allocations.save(req.user, req.params.projectId, req.body.month, req.params.userId, req.body)));
 router.post('/projects/:projectId/allocations/:userId/confirm', run(req => allocations.confirm(req.user, req.params.projectId, req.body.month, req.params.userId)));
 router.post('/projects/:projectId/allocations/:userId/reopen', run(req => allocations.reopen(req.user, req.params.projectId, req.body.month, req.params.userId)));
+router.delete('/projects/:projectId/allocations/:userId', run(req => allocations.remove(req.user, req.params.projectId, req.body?.month, req.params.userId)));
 router.post('/projects/:projectId/terms', run(req => billing.saveTerms(req.user, req.params.projectId, req.body)));
 router.post('/projects/:projectId/time/:entryId/approve', run(req => billing.approveTime(req.user, req.params.projectId, req.params.entryId)));
 router.post('/projects/:projectId/time/:entryId/reopen', run(req => billing.revokeTime(req.user, req.params.projectId, req.params.entryId)));

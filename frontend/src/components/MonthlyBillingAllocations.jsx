@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CalendarDays, Check, CheckCircle2, ChevronRight, RefreshCw, X } from 'lucide-react';
+import { AlertCircle, CalendarDays, Check, CheckCircle2, ChevronRight, Pencil, RefreshCw, Trash2, X } from 'lucide-react';
 import { api } from '../services/api';
+import { clientRatePaise, toPaise } from '../utils/billingRates';
 import './MonthlyBillingAllocations.css';
 
 const money = paise => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(paise || 0) / 100);
@@ -44,10 +45,11 @@ export default function MonthlyBillingAllocations({ projectId, month, currentUse
   const duplicateHasLeave = sameNameAccounts.some(person => person.userId !== focusUserId && person.confirmedLeaveHours > 0);
   const focusedLevel = levels.find(level => level.userIds.includes(focusUserId));
   const focusedHours = focusedPerson?.allocation ? focusedPerson.effectiveHours : focusedPerson?.freeHours || 0;
-  const draftRate = focusedLevel ? Math.round(Math.round(Number(focusedLevel.listRate || 0) * 100) * (10000 - Math.round(Number(focusedLevel.discountPct || 0) * 100)) / 10000) : 0;
+  const draftRate = focusedLevel ? clientRatePaise(focusedLevel) : 0;
+  const draftCost = focusedLevel ? toPaise(focusedLevel.internalCost) : 0;
   const focusRate = focusedPerson?.allocation?.status === 'CONFIRMED' ? focusedPerson.netRatePaise : draftRate;
-  const focusCost = focusedPerson?.allocation?.status === 'CONFIRMED' ? focusedPerson.costRatePaise : draftRate;
-  const forecastReady = focusedPerson?.allocation?.status === 'CONFIRMED' || Number(focusedLevel?.listRate) > 0;
+  const focusCost = focusedPerson?.allocation?.status === 'CONFIRMED' ? focusedPerson.costRatePaise : draftCost;
+  const forecastReady = focusedPerson?.allocation?.status === 'CONFIRMED' || (Number(focusedLevel?.listRate) > 0 && focusedLevel?.internalCost !== '' && focusedLevel?.internalCost != null);
   const monthLabel = /^\d{4}-(0[1-9]|1[0-2])$/.test(month || '')
     ? new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`)) : month;
   const bookingStatus = focusedPerson?.displayStatus === 'NEEDS_REBALANCE' ? 'Needs review' : focusedPerson?.displayStatus?.toLowerCase().replaceAll('_', ' ');
@@ -76,20 +78,30 @@ export default function MonthlyBillingAllocations({ projectId, month, currentUse
     else setError('');
   };
   const act = async (operation, message) => {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true); setError(''); setNotice('');
     try {
       await operation();
       await load();
       onFinancialChange?.();
       setNotice(message);
-    } catch (issue) { setError(issue.message); }
+      return true;
+    } catch (issue) { setError(issue.message); return false; }
     finally { setBusy(false); }
   };
-  const base = row ? `/billing/projects/${encodeURIComponent(projectId)}/allocations/${encodeURIComponent(row.userId)}` : '';
+  const allocationPath = person => `/billing/projects/${encodeURIComponent(projectId)}/allocations/${encodeURIComponent(person.userId)}`;
+  const base = row ? allocationPath(row) : '';
   const save = () => act(() => api.put(base, { month, dailyHours: draftHours, note }), 'Monthly allocation saved as a draft.');
   const confirm = () => act(() => api.post(base + '/confirm', { month }), 'Monthly allocation confirmed.');
-  const reopen = () => act(() => api.post(base + '/reopen', { month }), 'Allocation reopened for adjustment.');
+  const editBooking = async person => {
+    if (!window.confirm(`Edit ${person.name}'s ${month} booking? Its booked cost will be removed until you confirm the revised days.`)) return;
+    open(person);
+    await act(() => api.post(allocationPath(person) + '/reopen', { month }), 'Booking reopened. Edit the dates, then save and confirm it again.');
+  };
+  const removeBooking = async person => {
+    if (!window.confirm(`Remove ${person.name}'s ${month} booking? This releases the project days and removes unapproved booked cost. Approved time stays recorded.`)) return;
+    if (await act(() => api.delete(allocationPath(person), { month }), 'Booking removed. Project days and cost have been updated.')) setSelectedUserId(null);
+  };
   const clear = () => act(() => api.put(base, { month, dailyHours: {}, note: '' }), 'Draft allocation cleared.');
   const editedHours = sum(Object.values(draftHours).map(value => ({ value })), 'value');
   const selectedRate = row?.netRatePaise || 0;
@@ -126,8 +138,8 @@ export default function MonthlyBillingAllocations({ projectId, month, currentUse
             <div className="monthly-allocation-section-head"><div><span>PROJECT ALLOCATION</span><h4>This project</h4></div><p>{focusedPerson.allocation?.status === 'CONFIRMED' ? 'Confirmed booking' : 'Monthly forecast'}</p></div>
             <div className="monthly-allocation-forecast-values">
               <div className="monthly-allocation-project-days"><span>Project days</span><strong>{days(focusedHours, focusedPerson.dailyCapacityHours)}<small>days</small></strong><small>{focusedPerson.allocation ? `${hours(focusedPerson.plannedHours)} saved` : 'Suggested booking'}</small></div>
-              <div><span>{focusedPerson.allocation?.status === 'CONFIRMED' ? 'Booked cost' : 'Cost forecast'}</span><strong>{forecastReady ? money(focusedHours * focusCost) : 'Set rates'}</strong><small>{hours(focusedHours)} × {focusedPerson.allocation?.status === 'CONFIRMED' ? 'saved internal rate' : 'discounted client rate'} / h</small></div>
-              <div><span>{data.terms?.contractType === 'FIXED_FEE' ? 'Client billing' : 'Billing forecast'}</span><strong>{data.terms?.contractType === 'FIXED_FEE' ? 'By milestone' : forecastReady ? money(focusedHours * focusRate) : 'Set rates'}</strong><small>{data.terms?.contractType === 'FIXED_FEE' ? 'Tracked separately' : `${hours(focusedHours)} × net rate / h`}</small></div>
+              <div><span>{focusedPerson.allocation?.status === 'CONFIRMED' ? 'Booked internal cost' : 'Internal cost forecast'}</span><strong>{forecastReady ? money(focusedHours * focusCost) : 'Set rates'}</strong><small>{hours(focusedHours)} × internal cost / h</small></div>
+              <div><span>{data.terms?.contractType === 'FIXED_FEE' ? 'Client billing' : 'Client billing forecast'}</span><strong>{data.terms?.contractType === 'FIXED_FEE' ? 'By milestone' : forecastReady ? money(focusedHours * focusRate) : 'Set rates'}</strong><small>{data.terms?.contractType === 'FIXED_FEE' ? 'Tracked separately' : `${hours(focusedHours)} × ${focusedPerson.allocation?.status === 'CONFIRMED' ? 'saved client rate' : 'client rate'} / h`}</small></div>
             </div>
           </div>
         </div>
@@ -137,7 +149,7 @@ export default function MonthlyBillingAllocations({ projectId, month, currentUse
         {focusedPerson.dailyCapacityHours <= 0 && <p className="monthly-allocation-inline-note urgent">Set this person's weekly capacity before assigning project days.</p>}
         {focusedPerson.displayStatus === 'NEEDS_REBALANCE' && <p className="monthly-allocation-inline-note urgent">Leave or another booking changed. Effective project days and forecast have been reduced; review the saved plan.</p>}
         {focusedPerson.rateCardChanged && <p className="monthly-allocation-inline-note">This booking keeps its saved rate until you reopen and save it with the new rate card.</p>}
-        <div className="monthly-allocation-single-foot"><span><AlertCircle size={14} aria-hidden="true" />{focusedPerson.allocation?.status === 'CONFIRMED' ? 'Confirmed booking cost is in project expenditure. Approved time replaces booked hours.' : 'Confirm this plan to include its cost in project expenditure.'}</span><button type="button" className="monthly-allocation-open" onClick={() => open(focusedPerson)}>{focusedPerson.allocation ? 'Review project days' : 'Assign project days'} <ChevronRight size={15} /></button></div>
+        <div className="monthly-allocation-single-foot"><span><AlertCircle size={14} aria-hidden="true" />{focusedPerson.allocation?.status === 'CONFIRMED' ? 'Confirmed booking cost is in project expenditure. Approved time replaces booked hours.' : 'Confirm this plan to include its cost in project expenditure.'}</span><div className="monthly-allocation-actions">{canManage && !data.closed && focusedPerson.allocation?.status === 'CONFIRMED' && <><button type="button" className="monthly-allocation-secondary" disabled={busy} onClick={() => editBooking(focusedPerson)}><Pencil size={14} /> Edit booking</button><button type="button" className="monthly-allocation-danger" disabled={busy} onClick={() => removeBooking(focusedPerson)}><Trash2 size={14} /> Remove booking</button></>}<button type="button" className="monthly-allocation-open" onClick={() => open(focusedPerson)}>{focusedPerson.allocation ? 'View booked dates' : 'Assign project days'} <ChevronRight size={15} /></button></div></div>
       </div> : <p className="monthly-allocation-empty">Select an active team member above to see their monthly leave and costing.</p>}
     </>}
     {row && <div className="monthly-allocation-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSelectedUserId(null); }}><div className="monthly-allocation-drawer" role="dialog" aria-modal="true" aria-label={`Allocation for ${row.name}`}><div className="monthly-allocation-drawer-head"><div><span>{month} · {data.project.code}</span><h3>{row.name}</h3><p>{selectedRowLevel?.name || row.levelName || 'Choose a designation'} · WBS {data.terms?.wbsCode || 'missing'}</p></div><button type="button" aria-label="Close allocation" onClick={() => setSelectedUserId(null)}><X size={18} /></button></div>
@@ -153,6 +165,6 @@ export default function MonthlyBillingAllocations({ projectId, month, currentUse
         <label className="monthly-allocation-note">Planning note<textarea maxLength="500" rows="2" value={note} disabled={!editable} onChange={event => setNote(event.target.value)} placeholder="Optional delivery context" /></label>
         <div className="monthly-allocation-preview"><div><span>Planned</span><strong>{hours(editedHours)}</strong></div><div><span>{data.terms?.contractType === 'FIXED_FEE' ? 'Milestone billing' : 'Potential billing'}</span><strong>{data.terms?.contractType === 'FIXED_FEE' ? 'By milestone' : money(editedHours * selectedRate)}</strong></div><div><span>Estimated cost</span><strong>{money(editedHours * selectedCost)}</strong></div></div>
         <p className="monthly-allocation-footnote">Confirming this plan adds its cost to project expenditure. Approved time replaces matching booked hours; invoices remain separate.</p>
-      </div><div className="monthly-allocation-drawer-foot">{canManage && !data.closed && row.allocation?.status === 'CONFIRMED' && <button type="button" disabled={busy} onClick={reopen}>Reopen plan</button>}{editable && <>{row.allocation && <button type="button" disabled={busy} onClick={clear}>Clear draft</button>}<button type="button" disabled={busy || ratesDirty || !row.levelName || !data.terms?.wbsCode} onClick={save}>Save draft</button>{row.allocation?.status === 'DRAFT' && <button type="button" className="primary" disabled={busy || ratesDirty || row.displayStatus === 'NEEDS_REBALANCE' || row.rateCardChanged} onClick={confirm}><Check size={14} /> Confirm plan</button>}</>}</div></div></div>}
+      </div><div className="monthly-allocation-drawer-foot">{canManage && !data.closed && row.allocation?.status === 'CONFIRMED' && <><button type="button" disabled={busy} onClick={() => editBooking(row)}><Pencil size={14} /> Edit booking</button><button type="button" className="danger" disabled={busy} onClick={() => removeBooking(row)}><Trash2 size={14} /> Remove booking</button></>}{editable && <>{row.allocation && <button type="button" disabled={busy} onClick={clear}>Clear draft</button>}<button type="button" disabled={busy || ratesDirty || !row.levelName || !data.terms?.wbsCode} onClick={save}>Save draft</button>{row.allocation?.status === 'DRAFT' && <button type="button" className="primary" disabled={busy || ratesDirty || row.displayStatus === 'NEEDS_REBALANCE' || row.rateCardChanged} onClick={confirm}><Check size={14} /> Confirm plan</button>}</>}</div></div></div>}
   </section>;
 }

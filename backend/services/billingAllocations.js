@@ -4,7 +4,7 @@ const {
   BillingAllocation, BillingEvent, WorkspaceHoliday, LeaveRequest, OrgLeave, Notification
 } = require('../models/index');
 const { notifyWorkflow } = require('./workflowNotifications');
-const { BILLING_HOURS_PER_DAY, billingDayHours, discountedRatePaise } = require('./billingPolicy');
+const { BILLING_HOURS_PER_DAY, billingDayHours, clientRatePaise } = require('./billingPolicy');
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const role = user => String(user?.role || '').toLowerCase();
@@ -93,7 +93,7 @@ function confirmedEffectiveByDay(days, bookings) {
 
 function describeAllocation(userId, allocation, days, bookings, terms) {
   const bookedByOther = new Map();
-  for (const other of bookings) {
+  for (const other of bookings.filter(item => item.status === 'CONFIRMED')) {
     if (other.projectId === allocation?.projectId) continue;
     for (const [day, hours] of Object.entries(other.dailyHours || {})) bookedByOther.set(day, (bookedByOther.get(day) || 0) + Number(hours));
   }
@@ -103,8 +103,8 @@ function describeAllocation(userId, allocation, days, bookings, terms) {
   const effectiveHours = confirmedDays ? total([...confirmedDays.values()]) : total(days.map(day => Math.min(Number(requested[day.date] || 0), Math.max(0, day.capacityHours - (bookedByOther.get(day.date) || 0)))));
   const plannedHours = total(Object.values(requested));
   const level = terms?.levels?.find(item => item.userIds.includes(userId));
-  const rate = allocation?.status === 'CONFIRMED' ? Number(allocation.netRatePaise) : level ? discountedRatePaise(level) : 0;
-  const costRate = allocation?.status === 'CONFIRMED' ? Number(allocation.costRatePaise) : rate;
+  const rate = allocation?.status === 'CONFIRMED' ? Number(allocation.netRatePaise) : level ? clientRatePaise(level) : 0;
+  const costRate = allocation?.status === 'CONFIRMED' ? Number(allocation.costRatePaise) : Number(level?.costRatePaise || 0);
   return { conflicts, plannedHours, effectiveHours, netRatePaise: rate, costRatePaise: costRate,
     estimatedRevenuePaise: terms?.contractType === 'TIME_MATERIALS' ? Math.round(effectiveHours * rate) : null,
     estimatedCostPaise: Math.round(effectiveHours * costRate),
@@ -137,7 +137,7 @@ async function list(user, projectId, month) {
     const allocation = existing.find(item => item.userId === person.id);
     const level = terms?.levels?.find(item => item.userIds.includes(person.id));
     const otherBooked = new Map();
-    for (const other of personBookings.filter(item => item.projectId !== projectId)) for (const [day, hours] of Object.entries(other.dailyHours || {})) otherBooked.set(day, (otherBooked.get(day) || 0) + Number(hours));
+    for (const other of personBookings.filter(item => item.status === 'CONFIRMED' && item.projectId !== projectId)) for (const [day, hours] of Object.entries(other.dailyHours || {})) otherBooked.set(day, (otherBooked.get(day) || 0) + Number(hours));
     const displayDays = days.map(day => ({ ...day, otherBookedHours: otherBooked.get(day.date) || 0,
       freeHours: Math.max(0, day.capacityHours - (otherBooked.get(day.date) || 0)),
       allocatedHours: Number(allocation?.dailyHours?.[day.date] || 0) }));
@@ -271,7 +271,7 @@ async function save(user, projectId, month, userId, body) {
     const { days, bookings } = await personCalendar(project.workspace_id, person, month, dates, tx);
     const allowed = new Map(days.map(day => [day.date, day.capacityHours]));
     const other = new Map();
-    for (const allocation of bookings.filter(item => item.projectId !== projectId)) {
+    for (const allocation of bookings.filter(item => item.status === 'CONFIRMED' && item.projectId !== projectId)) {
       for (const [day, hours] of Object.entries(allocation.dailyHours || {})) other.set(day, (other.get(day) || 0) + Number(hours));
     }
     for (const [day, hours] of Object.entries(dailyHours)) {
@@ -280,8 +280,9 @@ async function save(user, projectId, month, userId, body) {
     }
     const fields = { workspaceId: project.workspace_id, projectId, userId, month, status: 'DRAFT', dailyHours, termsId: terms.id,
       levelCode: level.code, wbsCode: terms.wbsCode,
-      netRatePaise: discountedRatePaise(level),
-      costRatePaise: discountedRatePaise(level), note: note || null, updatedById: user.id, confirmedById: null, confirmedAt: null };
+      // netRatePaise is the existing snapshot column name for the client rate.
+      netRatePaise: clientRatePaise(level),
+      costRatePaise: Number(level.costRatePaise), note: note || null, updatedById: user.id, confirmedById: null, confirmedAt: null };
     const allocation = existing ? await existing.update(fields, { transaction: tx }) : await BillingAllocation.create(fields, { transaction: tx });
     await BillingEvent.create({ projectId, entityType: 'allocation', entityId: allocation.id, action: 'SAVED', actorId: user.id,
       detail: { month, userId, plannedHours: total(Object.values(dailyHours)) } }, { transaction: tx });
@@ -302,8 +303,8 @@ async function confirm(user, projectId, month, userId) {
     const { days, bookings } = await personCalendar(project.workspace_id, person, month, dates, tx);
     const metrics = describeAllocation(userId, allocation, days, bookings, terms);
     if (metrics.conflicts.length) fail(409, 'Capacity changed on ' + metrics.conflicts[0] + '. Rebalance and save the allocation.');
-    const rate = discountedRatePaise(level);
-    await allocation.update({ status: 'CONFIRMED', netRatePaise: rate, costRatePaise: rate, confirmedById: user.id, confirmedAt: new Date() }, { transaction: tx });
+    const rate = clientRatePaise(level);
+    await allocation.update({ status: 'CONFIRMED', netRatePaise: rate, costRatePaise: Number(level.costRatePaise), confirmedById: user.id, confirmedAt: new Date() }, { transaction: tx });
     await BillingEvent.create({ projectId, entityType: 'allocation', entityId: allocation.id, action: 'CONFIRMED', actorId: user.id,
       detail: { month, userId, plannedHours: metrics.plannedHours } }, { transaction: tx });
     if (userId !== user.id) await Notification.create({ id: 'notif_' + require('crypto').randomUUID(), type: 'billing',
@@ -333,6 +334,27 @@ async function reopen(user, projectId, month, userId) {
   });
 }
 
+async function remove(user, projectId, month, userId) {
+  return sequelize.transaction(async tx => {
+    const { project } = await context(user, projectId, month, tx, true);
+    await assertOpen(projectId, month, tx);
+    const allocation = await BillingAllocation.findOne({ where: { projectId, userId, month }, transaction: tx, lock: tx.LOCK.UPDATE });
+    if (!allocation) fail(404, 'Monthly allocation not found.');
+    const previous = plain(allocation);
+    await allocation.destroy({ transaction: tx });
+    await BillingEvent.create({ projectId, entityType: 'allocation', entityId: previous.id, action: 'REMOVED', actorId: user.id,
+      detail: { month, userId, previousStatus: previous.status, dailyHours: previous.dailyHours,
+        termsId: previous.termsId, levelCode: previous.levelCode, wbsCode: previous.wbsCode,
+        netRatePaise: previous.netRatePaise, costRatePaise: previous.costRatePaise, confirmedAt: previous.confirmedAt } }, { transaction: tx });
+    if (previous.status === 'CONFIRMED') await notifyWorkflow({ eventKey: `billing:allocation:${previous.id}:removed`,
+      type: 'billing', category: 'update', title: 'Monthly project allocation removed',
+      message: `${project.name} · ${month} is no longer assigned to you.`, recipientIds: [userId],
+      projectId, workspaceId: project.workspace_id, sender: user, entityType: 'billing_allocation', entityId: previous.id,
+      navigateTo: allocationLink(project.workspace_id, projectId, month), transaction: tx });
+    return { removed: true, allocationId: previous.id };
+  });
+}
+
 const allocationLink = (workspaceId, projectId, month) => '/expenses?' + new URLSearchParams({ workspaceId, projectId, month }).toString();
 
-module.exports = { list, listMine, save, confirm, reopen, personCalendar, confirmedEffectiveByDay, range };
+module.exports = { list, listMine, save, confirm, reopen, remove, personCalendar, confirmedEffectiveByDay, range };

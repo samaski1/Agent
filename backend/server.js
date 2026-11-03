@@ -247,81 +247,36 @@ app.post('/api/upload', verifyToken, expensiveLimit, upload.single('file'), asyn
 // =========================================================================
 // All chat requests use the configured NVIDIA model. Provider errors are returned
 // to the client; no other AI provider or local answer generator is substituted.
-const http = require('http');
-const https = require('https');
-
 let gatewayHealth = {
   lastChecked: null,
   isLive: null,
   activeGateway: null
 };
 
-function sendUpstreamAI(targetUrl, apiKey, payload, extraHeaders = {}, timeoutMs = 8000) {
-  return new Promise((resolve, reject) => {
-    let isSettled = false;
-    const safeResolve = (val) => {
-      if (!isSettled) {
-        isSettled = true;
-        resolve(val);
-      }
-    };
-    const safeReject = (err) => {
-      if (!isSettled) {
-        isSettled = true;
-        reject(err);
-      }
-    };
-
-    const parsedUrl = new URL(targetUrl);
-    if (!['http:', 'https:'].includes(parsedUrl.protocol)) return safeReject(new Error('Unsupported AI gateway URL protocol.'));
-    const bodyString = JSON.stringify(payload);
-    const client = parsedUrl.protocol === 'http:' ? http : https;
-
-    const reqOptions = {
-      hostname: parsedUrl.hostname,
-      port: parsedUrl.port || (parsedUrl.protocol === 'http:' ? 80 : 443),
-      path: parsedUrl.pathname + parsedUrl.search,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Length': Buffer.byteLength(bodyString),
-        ...extraHeaders
-      },
-      rejectUnauthorized: true,
-      timeout: timeoutMs
-    };
-
-    const upstreamReq = client.request(reqOptions, (upstreamRes) => {
-      let data = '';
-      upstreamRes.on('data', (chunk) => { data += chunk; });
-      upstreamRes.on('end', () => {
-        let providerError;
-        try { providerError = JSON.parse(data)?.error; } catch { /* A successful chat response may be another content type. */ }
-        if (upstreamRes.statusCode >= 200 && upstreamRes.statusCode < 300 && !providerError) {
-          safeResolve({ status: upstreamRes.statusCode, data });
-        } else {
-          const providerCode = Number(providerError?.code);
-          const overloaded = providerCode === 503 || /temporarily overloaded|service unavailable/i.test(providerError?.message || '');
-          const status = overloaded ? 503
-            : upstreamRes.statusCode >= 400 ? upstreamRes.statusCode
-              : providerCode >= 400 && providerCode <= 599 ? providerCode : 502;
-          const error = new Error(`NVIDIA responded with HTTP ${status}: ${data.slice(0, 300)}`);
-          error.status = status;
-          safeReject(error);
-        }
-      });
-    });
-
-    upstreamReq.on('error', (err) => safeReject(err));
-    upstreamReq.on('timeout', () => {
-      upstreamReq.destroy();
-      safeReject(new Error('Gateway request timed out'));
-    });
-
-    upstreamReq.write(bodyString);
-    upstreamReq.end();
+async function sendUpstreamAI(targetUrl, apiKey, payload, extraHeaders = {}, timeoutMs = 8000) {
+  const parsedUrl = new URL(targetUrl);
+  if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error('Unsupported AI gateway URL protocol.');
+  // Node fetch honors the host's proxy settings; a direct https.request fails
+  // with ECONNRESET on networks that require an outbound HTTPS proxy.
+  const response = await fetch(parsedUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}`, ...extraHeaders },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(timeoutMs),
+    redirect: 'error'
   });
+  const data = await response.text();
+  let providerError;
+  try { providerError = JSON.parse(data)?.error; } catch { /* A successful chat response may be another content type. */ }
+  if (response.ok && !providerError) return { status: response.status, data };
+  const providerCode = Number(providerError?.code);
+  const overloaded = providerCode === 503 || /temporarily overloaded|service unavailable/i.test(providerError?.message || '');
+  const status = overloaded ? 503
+    : response.status >= 400 ? response.status
+      : providerCode >= 400 && providerCode <= 599 ? providerCode : 502;
+  const error = new Error(`NVIDIA responded with HTTP ${status}: ${data.slice(0, 300)}`);
+  error.status = status;
+  throw error;
 }
 
 async function sendNvidiaAI(targetUrl, apiKey, payload) {
@@ -329,7 +284,7 @@ async function sendNvidiaAI(targetUrl, apiKey, payload) {
     try {
       return await sendUpstreamAI(targetUrl, apiKey, payload, {}, 45000);
     } catch (error) {
-      if (![429, 500, 502, 503, 504].includes(error.status) || attempt === 2) throw error;
+      if ((error.status && ![429, 500, 502, 503, 504].includes(error.status)) || attempt === 2) throw error;
       await new Promise(resolve => setTimeout(resolve, 400 * 2 ** attempt + Math.floor(Math.random() * 200)));
     }
   }
@@ -337,7 +292,7 @@ async function sendNvidiaAI(targetUrl, apiKey, payload) {
 
 app.get('/api/ai/status', (req, res) => {
   const nvidiaKey = process.env.NVIDIA_API_KEY || '';
-  const nvidiaModel = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
+  const nvidiaModel = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b';
   const mode = nvidiaKey && gatewayHealth.isLive !== false ? 'live' : 'unavailable';
 
   res.json({
@@ -355,7 +310,7 @@ app.post('/api/ai/chat', verifyToken, expensiveLimit, async (req, res) => {
   const nvidiaKey = process.env.NVIDIA_API_KEY || '';
   const nvidiaBase = (process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
   const nvidiaUrl = nvidiaBase.endsWith('/chat/completions') ? nvidiaBase : `${nvidiaBase}/chat/completions`;
-  const nvidiaModel = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
+  const nvidiaModel = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b';
   const maxTokens = Math.max(256, Math.min(Number(req.body.max_tokens) || 2048, 4096));
   const payload = {
     ...req.body,
@@ -384,7 +339,7 @@ app.post('/api/ai/chat', verifyToken, expensiveLimit, async (req, res) => {
         ...(Array.isArray(payload.tools) && payload.tools.length > 0 ? { force_nonempty_content: true } : {})
       }
     };
-    // NVIDIA Ultra's hosted runner rejects this legacy parameter even if a client sends it.
+    // The hosted runner may reject this legacy parameter even if a client sends it.
     delete nvidiaPayload.reasoning_budget;
     const result = await sendNvidiaAI(nvidiaUrl, nvidiaKey, nvidiaPayload);
     gatewayHealth = { lastChecked: Date.now(), isLive: true, activeGateway: 'NVIDIA NIM' };

@@ -50,6 +50,10 @@
 .monthly-allocation-single-foot { border-top: 1px solid var(--border); padding-block: 13px; background: var(--bg-surface); }
 .monthly-allocation-single-foot > span { display: flex; align-items: center; gap: 8px; max-width: 72ch; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
 .monthly-allocation-single-foot > span svg { flex-shrink: 0; }
+.monthly-allocation-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+.monthly-allocation-actions button { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:9px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg-elevated); color:var(--text-primary); cursor:pointer; font:inherit; font-size:12px; font-weight:650; white-space:nowrap; }
+.monthly-allocation-actions .monthly-allocation-danger, .monthly-allocation-drawer-foot .danger { color:var(--danger); border-color:color-mix(in srgb, var(--danger) 35%, var(--border)); }
+.monthly-allocation-actions .monthly-allocation-danger:hover, .monthly-allocation-drawer-foot .danger:hover { background:var(--danger-dim); }
 .monthly-allocation-single-foot button.monthly-allocation-open { justify-content: center; min-height: 40px; border: 1px solid var(--brand-primary); border-radius: 8px; background: var(--brand-primary); color: #101610; padding: 10px 16px; white-space: nowrap; font-size: 12px; font-weight: 700; transition: filter .15s ease; }
 .monthly-allocation-single-foot button.monthly-allocation-open:hover { filter: brightness(1.08); }
 .monthly-allocation-inline-note { margin: 0; padding: 9px 15px; border-top: 1px solid var(--border); color: var(--text-secondary); font-size: 11px; line-height: 1.45; }
@@ -124,4 +128,6 @@
   .monthly-allocation-forecast-values > div { min-height: 94px; }
   .monthly-allocation-forecast-values strong { font-size: 24px; }
   .monthly-allocation-single-foot { align-items: stretch; flex-direction: column; padding: 14px 16px; }
+  .monthly-allocation-actions { justify-content:stretch; }
+  .monthly-allocation-actions button { flex:1 1 auto; justify-content:center; }
 }

@@ -60,8 +60,8 @@ async function main() {
   assert.equal(person.leaveHours, 4.5);
   assert.equal(person.forecastHours, 8);
   assert.equal(person.forecastPaise, 800000);
-  assert.equal(person.costRatePaise, 100000, 'forecast ignores an old manually entered cost rate');
-  assert.equal(person.forecastCostPaise, 800000, 'forecast cost follows client rate after discount');
+  assert.equal(person.costRatePaise, 50000, 'forecast uses the saved internal cost rate');
+  assert.equal(person.forecastCostPaise, 400000, 'forecast cost is separate from client billing');
   await scheduledTask.update({ deadline: day });
   assert.equal((await leave.forecast(people.manager, workspace.id, month)).projects[0].people[0].forecastHours, 4.5, 'single-day billing demand is capped by half of the nine-hour day');
   await rejects(leave.forecast(people.worker, workspace.id, month), 403);

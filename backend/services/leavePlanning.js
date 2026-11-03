@@ -4,7 +4,7 @@ const { sequelize, Workspace, WorkspaceMember, User, LeaveRequest, LeaveEvent, L
 const { dateKey } = require('./pmoDates');
 const { findOrCreateNotification } = require('./notificationDelivery');
 const { notifyWorkflow, resolveWorkflowActions } = require('./workflowNotifications');
-const { billingDayHours, discountedRatePaise } = require('./billingPolicy');
+const { billingDayHours, clientRatePaise } = require('./billingPolicy');
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const role = user => String(user?.role || '').toLowerCase();
@@ -365,7 +365,7 @@ async function forecast(user, workspaceId, month) {
           dailyCapacity.set(date, freeHours);
         }
       }
-      const rate = discountedRatePaise(level);
+      const rate = clientRatePaise(level);
       const actual = charges.filter(charge => charge.userId === member.id && entryMonth.get(charge.timeEntryId) === month);
       const demandByDate = new Map();
       for (const task of taskRows.filter(item => item.assigneeId === member.id && item.plannedStart && item.deadline && item.plannedStart <= end && item.deadline >= start)) {
@@ -383,8 +383,8 @@ async function forecast(user, workspaceId, month) {
       const forecastHours = [...demandByDate].reduce((sum, [date, demand]) => sum + Math.min(demand, dailyCapacity.get(date) || 0), 0);
       return { userId: member.id, name: member.name, levelCode: level.code, levelName: level.name, workingHours, holidayHours, leaveHours, legacyUnavailableHours,
         availableHours: Math.max(0, workingHours - holidayHours - leaveHours - legacyUnavailableHours), futureCapacityHours, plannedRemainingHours: planned,
-        forecastHours, netRatePaise: rate, costRatePaise: rate, forecastPaise: terms.contractType === 'TIME_MATERIALS' ? Math.round(forecastHours * rate) : null,
-        forecastCostPaise: Math.round(forecastHours * rate),
+        forecastHours, netRatePaise: rate, costRatePaise: Number(level.costRatePaise), forecastPaise: terms.contractType === 'TIME_MATERIALS' ? Math.round(forecastHours * rate) : null,
+        forecastCostPaise: Math.round(forecastHours * Number(level.costRatePaise)),
         approvedActualHours: actual.reduce((sum, item) => sum + Number(item.hours), 0), approvedActualPaise: actual.reduce((sum, item) => sum + Number(item.billAmountPaise), 0) };
     });
     results.push({ project: plain(project), contractType: terms.contractType, wbsCode: terms.wbsCode || null, costCenterCode: terms.costCenterCode || null, people,

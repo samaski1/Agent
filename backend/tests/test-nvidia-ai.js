@@ -27,7 +27,7 @@ async function main() {
     let raw = '';
     for await (const chunk of req) raw += chunk;
     const body = JSON.parse(raw);
-    assert.equal(body.model, 'nvidia/nemotron-3-ultra-550b-a55b');
+    assert.equal(body.model, 'nvidia/nemotron-3.5-lightning-30b-a3b');
     assert.equal(body.stream, false);
     assert.equal(body.chat_template_kwargs.enable_thinking, true);
     assert.equal(body.chat_template_kwargs.force_nonempty_content, true);
@@ -50,7 +50,7 @@ async function main() {
   try {
     const status = await (await fetch(`${base}/api/ai/status`)).json();
     assert.equal(status.nvidiaConfigured, true);
-    assert.equal(status.model, 'nvidia/nemotron-3-ultra-550b-a55b');
+    assert.equal(status.model, 'nvidia/nemotron-3.5-lightning-30b-a3b');
     const denied = await fetch(`${base}/api/ai/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     assert.equal(denied.status, 401);
     const headers = {

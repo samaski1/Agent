@@ -3,7 +3,7 @@ process.env.USE_LOCAL_DB = 'true';
 delete process.env.USE_POSTGRES;
 
 const assert = require('node:assert/strict');
-const { sequelize, User, Workspace, WorkspaceMember, Project, BillingTerms, BillingDocument, BillingAllocation, Notification } = require('../models/index');
+const { sequelize, User, Workspace, WorkspaceMember, Project, BillingTerms, BillingDocument, BillingAllocation, BillingEvent, Notification } = require('../models/index');
 const leave = require('../services/leavePlanning');
 const allocations = require('../services/billingAllocations');
 const rejects = (promise, status) => assert.rejects(promise, error => error.status === status);
@@ -58,7 +58,7 @@ async function main() {
   const financials = require('../services/projectFinancials');
   assert.equal((await financials.calculate([project.id], month)).projects[0].actualPaise, 0, 'draft booking does not enter cost');
   await allocations.confirm(people.leader, project.id, month, people.worker.id);
-  assert.equal((await financials.calculate([project.id], month)).projects[0].monthly.bookedLaborPaise, 14400000, 'confirmed booking uses the discounted client rate as cost');
+  assert.equal((await financials.calculate([project.id], month)).projects[0].monthly.bookedLaborPaise, 8100000, 'confirmed booking uses the saved internal cost rate');
   let mine = (await allocations.listMine(people.worker, workspace.id, month)).projects;
   assert.equal(mine.length, 1);
   assert.equal(mine[0].designationName, 'Analyst');
@@ -73,16 +73,16 @@ async function main() {
   assert.ok(await Notification.findOne({ where: { recipientId: people.worker.id, title: 'Monthly project allocation confirmed', navigateTo: `/expenses?workspaceId=${workspace.id}&projectId=${project.id}&month=${month}` } }), 'assignment notification opens this project and month');
   plan = await allocations.list(people.manager, project.id, month);
   assert.equal(workerPlan(plan).effectiveHours, 180);
-  assert.equal(workerPlan(plan).estimatedRevenuePaise, 14400000);
-  assert.equal(workerPlan(plan).estimatedCostPaise, 14400000);
+  assert.equal(workerPlan(plan).estimatedRevenuePaise, 18000000, 'client forecast uses the full client rate');
+  assert.equal(workerPlan(plan).estimatedCostPaise, 8100000);
   assert.equal(workerPlan(plan).displayStatus, 'CONFIRMED');
   const billing = require('../services/billing');
   await billing.saveTerms(people.leader, project.id, { contractType: 'TIME_MATERIALS', contractValuePaise: 10000000, wbsCode: 'WBS-01', levels: [{ ...level, listRatePaise: 120000 }] });
   assert.equal((await allocations.listMine(people.worker, workspace.id, month)).projects[0].designationName, 'Analyst', 'self view resolves saved rate-card version');
   plan = await allocations.list(people.manager, project.id, month);
-  assert.equal(workerPlan(plan).netRatePaise, 80000, 'confirmed allocation retains its original rate');
+  assert.equal(workerPlan(plan).netRatePaise, 100000, 'confirmed allocation retains its original client rate');
   assert.equal(workerPlan(plan).rateCardChanged, true, 'new rate card prompts allocation review');
-  assert.equal((await financials.calculate([project.id], month)).projects[0].actualPaise, 14400000, 'confirmed booking keeps its saved internal rate');
+  assert.equal((await financials.calculate([project.id], month)).projects[0].actualPaise, 8100000, 'confirmed booking keeps its saved internal rate');
   await rejects(allocations.save(people.manager2, otherProject.id, month, people.worker.id, { dailyHours: { '2026-10-07': 8 } }), 409);
   assert.equal(workerPlan(await allocations.list(people.manager2, otherProject.id, month)).freeHours, 0);
 
@@ -102,7 +102,7 @@ async function main() {
   assert.equal(mine[0].status, 'NEEDS_REVIEW');
   assert.equal(mine[0].plannedHours, 180);
   assert.equal(mine[0].effectiveHours, 171);
-  assert.equal((await financials.calculate([project.id], month)).projects[0].actualPaise, 13680000, 'later approved leave reduces effective booked cost');
+  assert.equal((await financials.calculate([project.id], month)).projects[0].actualPaise, 7695000, 'later approved leave reduces effective booked cost');
   assert.ok(await Notification.count({ where: { recipientId: people.manager.id, title: 'Monthly billing allocation needs review' } }));
   assert.ok((await Notification.findOne({ where: { recipientId: people.manager.id, title: 'Monthly billing allocation needs review' } }))?.navigateTo.includes(`workspaceId=${workspace.id}`), 'leave change billing link identifies its workspace');
   await allocations.reopen(people.leader, project.id, month, people.worker.id);
@@ -135,7 +135,7 @@ async function main() {
   const fixedFee = workerPlan(await allocations.list(people.manager2, otherProject.id, month));
   assert.equal(fixedFee.effectiveHours, 4.5);
   assert.equal(fixedFee.estimatedRevenuePaise, null, 'fixed-fee revenue remains milestone-based');
-  assert.equal(fixedFee.estimatedCostPaise, 360000, 'fixed-fee delivery cost still uses the discounted rate');
+  assert.equal(fixedFee.estimatedCostPaise, 202500, 'fixed-fee delivery cost uses the internal rate');
   await allocations.save(people.manager2, otherProject.id, month, people.pmo.id, { dailyHours: { '2026-10-07': 9 } });
   assert.deepEqual((await allocations.listMine(people.pmo, workspace.id, month)).projects, [], 'PMO drafts stay hidden');
   await allocations.confirm(people.manager2, otherProject.id, month, people.pmo.id);
@@ -149,7 +149,7 @@ async function main() {
   assert.equal(mine.length, 2, 'each confirmed project gets its own card');
   assert.equal(mine.find(item => item.projectId === otherProject.id).effectiveHours, 4.5, 'half-day capacity is visible');
   const otherFinancial = (await financials.calculate([project.id, otherProject.id], month)).projects;
-  assert.equal(otherFinancial.find(item => item.projectId === otherProject.id).bookedLaborPaise, 1170000, 'other project has its own confirmed worker and PMO costs');
+  assert.equal(otherFinancial.find(item => item.projectId === otherProject.id).bookedLaborPaise, 562500, 'other project has its own confirmed worker and PMO costs');
 
   const costWorker = await User.create({ id: 'costWorker', name: 'Cost worker', email: 'costworker@allocation.test', role: 'user', status: 'active', weeklyCapacityHours: 45 });
   await WorkspaceMember.create({ workspace_id: workspace.id, user_id: costWorker.id, status: 'active' });
@@ -174,30 +174,31 @@ async function main() {
   const firstTime = await require('../models/index').TimeEntry.create({ workspace_id: workspace.id, task_id: costTask.id, user_id: costWorker.id, entry_date: '2026-10-07', hours: 9 });
   await billing.approveTime(people.manager, costProject.id, firstTime.id);
   costFinancial = (await financials.calculate([costProject.id], month)).projects[0];
-  assert.equal(costFinancial.actualPaise, 9000000, 'approved hours replace legacy booked hours at the discounted client rate');
-  assert.equal(costFinancial.cumulative.laborPaise, 900000);
+  assert.equal(costFinancial.actualPaise, 8550000, 'approved hours replace booked hours at the saved internal rate without double counting');
+  assert.equal(costFinancial.cumulative.laborPaise, 450000);
   assert.equal(costFinancial.cumulative.bookedLaborPaise, 8100000);
   const revisedCostTerms = await billing.saveTerms(people.manager, costProject.id, { contractType: 'TIME_MATERIALS', contractValuePaise: 20000000, wbsCode: 'COST-WBS', levels: [{ code: 'A', name: 'Analyst', userIds: [costWorker.id], listRatePaise: 100000, costRatePaise: 60000, discountBps: 0 }] });
-  assert.equal(revisedCostTerms.levels[0].costRatePaise, 100000, 'manual cost is ignored and the discounted client rate is saved');
+  assert.equal(revisedCostTerms.levels[0].costRatePaise, 60000, 'new rate card keeps its own internal cost');
   const secondTime = await require('../models/index').TimeEntry.create({ workspace_id: workspace.id, task_id: costTask.id, user_id: costWorker.id, entry_date: '2026-10-08', hours: 9 });
   await billing.approveTime(people.manager, costProject.id, secondTime.id);
-  assert.equal((await financials.calculate([costProject.id], month)).projects[0].actualPaise, 9450000, 'approved time uses its own rate while unapproved booking retains its snapshot');
+  assert.equal((await financials.calculate([costProject.id], month)).projects[0].actualPaise, 8640000, 'approved time uses the revised cost while unapproved booking retains its snapshot');
   const lateHalf = await leave.createRequest(costWorker, workspace.id, { startDate: '2026-10-09', endDate: '2026-10-09', dayPart: 'AM', reviewerId: people.manager.id });
   await leave.decideRequest(people.manager, workspace.id, lateHalf.id, 'confirm');
-  assert.equal((await financials.calculate([costProject.id], month)).projects[0].actualPaise, 9225000, 'half-day leave reduces only unmatched booked cost');
+  assert.equal((await financials.calculate([costProject.id], month)).projects[0].actualPaise, 8415000, 'half-day leave reduces only unmatched booked cost');
   await allocations.reopen(people.manager, costProject.id, month, costWorker.id);
-  assert.equal((await financials.calculate([costProject.id], month)).projects[0].actualPaise, 1800000, 'approved labor remains after booking reopens');
+  assert.equal((await financials.calculate([costProject.id], month)).projects[0].actualPaise, 990000, 'approved labor remains after booking reopens');
   await leave.removeHoliday(people.manager, workspace.id, costHoliday.id);
   await allocations.save(people.manager, costProject.id, '2026-11', costWorker.id, { dailyHours: { '2026-11-02': 9 } });
   await allocations.confirm(people.manager, costProject.id, '2026-11', costWorker.id);
-  assert.equal((await financials.calculate([costProject.id], month)).projects[0].actualPaise, 1800000, 'future booking is excluded from October');
+  assert.equal((await financials.calculate([costProject.id], month)).projects[0].actualPaise, 990000, 'future booking is excluded from October');
   assert.equal((await financials.calculate([costProject.id], month)).ledger.some(row => row.source === 'booking' && row.date.startsWith('2026-11')), false, 'October ledger excludes future booking');
   const novemberCost = (await financials.calculate([costProject.id], '2026-11')).projects[0];
-  assert.equal(novemberCost.monthly.bookedLaborPaise, 900000, 'future booking appears in its own month');
-  assert.equal(novemberCost.actualPaise, 2700000, 'November cumulative cost includes approved October labor');
+  assert.equal(novemberCost.monthly.bookedLaborPaise, 540000, 'future booking appears in its own month');
+  assert.equal(novemberCost.actualPaise, 1530000, 'November cumulative cost includes approved October labor');
 
   await BillingDocument.create({ projectId: project.id, termsId: terms.id, status: 'APPROVED', periodMonth: month, lines: [], totalPaise: 0, preparedById: people.manager.id });
   await rejects(allocations.reopen(people.manager, project.id, month, people.worker.id), 409);
+  await rejects(allocations.remove(people.manager, project.id, month, people.worker.id), 409, 'closed billing months cannot be removed');
   assert.equal((await allocations.list(people.manager, project.id, month)).closed, true);
   await rejects(allocations.save(people.manager, project.id, '2027-01', people.worker.id, { dailyHours: { '2027-01-04': 9.25 } }), 409);
   await allocations.save(people.manager, project.id, '2027-01', people.worker.id, { dailyHours: { '2027-01-04': 8 } });
@@ -206,7 +207,7 @@ async function main() {
   const savedEightHours = workerPlan(await allocations.list(people.manager, project.id, '2027-01'));
   assert.equal(savedEightHours.dailyCapacityHours, 9);
   assert.equal(savedEightHours.plannedHours, 8, 'saved eight-hour bookings are never inflated to nine hours');
-  assert.equal(savedEightHours.estimatedCostPaise, 768000, 'saved hours and internal rate retain the booked amount');
+  assert.equal(savedEightHours.estimatedCostPaise, 360000, 'saved hours and internal rate retain the booked amount');
   const remaining = workerPlan(await allocations.list(people.manager2, otherProject.id, '2027-01'));
   assert.equal(remaining.days.find(day => day.date === '2027-01-04').freeHours, 1);
   await rejects(allocations.save(people.manager2, otherProject.id, '2027-01', people.worker.id, { dailyHours: { '2027-01-04': 1.25 } }), 409);
@@ -215,30 +216,66 @@ async function main() {
   await WorkspaceMember.create({ workspace_id: workspace.id, user_id: discountWorker.id, status: 'active' });
   const discountProject = await Project.create({ id: 'alloc-discount', code: 'DISCOUNT', name: 'Discount example', status: 'In Progress', managerId: people.manager.id, workspace_id: workspace.id });
   const discountTerms = await billing.saveTerms(people.manager, discountProject.id, { contractType: 'TIME_MATERIALS', contractValuePaise: 10000000, wbsCode: 'DISCOUNT-WBS', levels: [
-    { code: 'A', name: 'Analyst', userIds: [discountWorker.id], listRatePaise: 100000, discountBps: 2000, costRatePaise: 1 }
+    { code: 'A', name: 'Analyst', userIds: [discountWorker.id], listRatePaise: 100000, discountBps: 2000, costRatePaise: 50000 }
   ] });
-  assert.equal(discountTerms.levels[0].costRatePaise, 80000, 'client rate minus 20% discount becomes the internal rate');
+  assert.equal(discountTerms.levels[0].costRatePaise, 50000, 'an entered internal rate is independent of the suggested discount');
   await allocations.save(people.manager, discountProject.id, '2026-11', discountWorker.id, { dailyHours: { '2026-11-03': 9 } });
   await allocations.confirm(people.manager, discountProject.id, '2026-11', discountWorker.id);
   const discountedDay = (await financials.calculate([discountProject.id], '2026-11')).projects[0];
-  assert.equal(discountedDay.monthly.bookedLaborPaise, 720000, 'nine booked hours use the derived discounted internal rate');
+  assert.equal(discountedDay.monthly.bookedLaborPaise, 450000, 'nine booked hours use the saved internal rate');
   const freeTerms = await billing.saveTerms(people.manager, discountProject.id, { contractType: 'TIME_MATERIALS', contractValuePaise: 10000000, wbsCode: 'DISCOUNT-WBS', levels: [
     { code: 'A', name: 'Analyst', userIds: [discountWorker.id], listRatePaise: 100000, discountBps: 10000, costRatePaise: 90000 }
   ] });
-  assert.equal(freeTerms.levels[0].costRatePaise, 0, 'a full discount produces a zero new hourly cost');
+  assert.equal(freeTerms.levels[0].costRatePaise, 90000, 'a 100% cost discount does not erase a manually entered internal cost');
   const oldDraft = await allocations.save(people.manager, discountProject.id, '2026-12', discountWorker.id, { dailyHours: { '2026-12-01': 9 } });
   await BillingAllocation.update({ netRatePaise: 100000, costRatePaise: 90000 }, { where: { id: oldDraft.id } });
   const confirmedFree = await allocations.confirm(people.manager, discountProject.id, '2026-12', discountWorker.id);
-  assert.equal(Number(confirmedFree.costRatePaise), 0, 'confirming an old draft refreshes its internal rate from the client discount');
-  assert.equal((await financials.calculate([discountProject.id], '2026-12')).projects[0].monthly.bookedLaborPaise, 0, 'full discount does not create a positive booked cost');
-  assert.equal((await financials.calculate([discountProject.id], '2026-11')).projects[0].monthly.bookedLaborPaise, 720000, 'rate change does not rewrite November booking');
+  assert.equal(Number(confirmedFree.netRatePaise), 100000, 'internal cost discount does not reduce client billing');
+  assert.equal(Number(confirmedFree.costRatePaise), 90000, 'confirming an old draft refreshes its internal rate from the current rate card');
+  assert.equal((await financials.calculate([discountProject.id], '2026-12')).projects[0].monthly.bookedLaborPaise, 810000, 'manual internal cost remains in booked delivery cost');
+  assert.equal((await financials.calculate([discountProject.id], '2026-11')).projects[0].monthly.bookedLaborPaise, 450000, 'rate change does not rewrite November booking');
   const fractionalTerms = await billing.saveTerms(people.manager, discountProject.id, { contractType: 'TIME_MATERIALS', contractValuePaise: 10000000, wbsCode: 'DISCOUNT-WBS', levels: [
-    { code: 'A', name: 'Analyst', userIds: [discountWorker.id], listRatePaise: 100000, discountBps: 1234 }
+    { code: 'A', name: 'Analyst', userIds: [discountWorker.id], listRatePaise: 100000, discountBps: 1234, costRatePaise: 40000 }
   ] });
-  assert.equal(fractionalTerms.levels[0].costRatePaise, 87660, '12.34% discount is rounded to the nearest paise per hour');
+  assert.equal(fractionalTerms.levels[0].costRatePaise, 40000, 'a manually entered internal cost stays independent of the suggested discount');
   await allocations.save(people.manager, discountProject.id, '2027-01', discountWorker.id, { dailyHours: { '2027-01-04': 4.5 } });
   await allocations.confirm(people.manager, discountProject.id, '2027-01', discountWorker.id);
-  assert.equal((await financials.calculate([discountProject.id], '2027-01')).projects[0].monthly.bookedLaborPaise, 394470, 'fractional project days use the same discounted rate');
+  assert.equal((await financials.calculate([discountProject.id], '2027-01')).projects[0].monthly.bookedLaborPaise, 180000, 'fractional project days use the separate internal rate');
+
+  const exampleProject = await Project.create({ id: 'alloc-client-cost-example', code: 'CLIENT-COST', name: 'Separate client and internal rates', status: 'In Progress', managerId: people.manager.id, workspace_id: workspace.id });
+  await billing.saveTerms(people.manager, exampleProject.id, { contractType: 'TIME_MATERIALS', contractValuePaise: 20000000, wbsCode: 'CLIENT-COST-WBS', levels: [
+    { code: 'A', name: 'Analyst', userIds: [discountWorker.id], listRatePaise: 100000, discountBps: 5600, costRatePaise: 44000 }
+  ] });
+  await leave.saveHoliday(people.manager, workspace.id, '2026-10-01', 'October example holiday');
+  const examplePlan = await allocations.list(people.manager, exampleProject.id, month);
+  const examplePerson = examplePlan.people.find(item => item.userId === discountWorker.id);
+  assert.equal(examplePerson.freeHours, 189, '21 working days provide 189 billable hours');
+  const exampleDays = Object.fromEntries(examplePerson.days.filter(day => day.freeHours > 0).map(day => [day.date, day.freeHours]));
+  await allocations.save(people.manager, exampleProject.id, month, discountWorker.id, { dailyHours: exampleDays });
+  await allocations.confirm(people.manager, exampleProject.id, month, discountWorker.id);
+  const exampleBooking = (await allocations.list(people.manager, exampleProject.id, month)).people.find(item => item.userId === discountWorker.id);
+  assert.equal(exampleBooking.estimatedRevenuePaise, 18900000, '189 hours at the ₹1000 client rate forecasts ₹189,000');
+  assert.equal(exampleBooking.estimatedCostPaise, 8316000, '189 hours at the ₹440 internal rate forecasts ₹83,160');
+  assert.equal((await financials.calculate([exampleProject.id], month)).projects[0].monthly.bookedLaborPaise, 8316000, 'only internal cost enters expenditure');
+  await rejects(allocations.remove(people.pmo, exampleProject.id, month, discountWorker.id), 403);
+  await rejects(allocations.remove(people.manager2, exampleProject.id, month, discountWorker.id), 403);
+  const removed = await allocations.remove(people.manager, exampleProject.id, month, discountWorker.id);
+  assert.equal(removed.removed, true);
+  assert.equal((await financials.calculate([exampleProject.id], month)).projects[0].monthly.bookedLaborPaise, 0, 'removing a confirmed booking removes its unapproved cost');
+  assert.ok(!(await allocations.list(people.manager, exampleProject.id, month)).people.find(item => item.userId === discountWorker.id).allocation, 'removed booking is unassigned');
+  assert.deepEqual((await allocations.listMine(discountWorker, workspace.id, month)).projects, [], 'assignee no longer sees a removed booking');
+  assert.equal((await allocations.list(people.manager, discountProject.id, month)).people.find(item => item.userId === discountWorker.id).freeHours, 189, 'removed days become free for another project');
+  const removalEvent = await BillingEvent.findOne({ where: { projectId: exampleProject.id, entityId: removed.allocationId, action: 'REMOVED' } });
+  assert.equal(removalEvent.actorId, people.manager.id, 'removal has an audit actor');
+  assert.equal(removalEvent.detail.dailyHours['2026-10-02'], 9, 'audit retains removed date-level hours');
+  await rejects(allocations.remove(people.manager, exampleProject.id, month, discountWorker.id), 404, 'a second removal cannot silently succeed');
+  await allocations.save(people.manager, exampleProject.id, month, discountWorker.id, { dailyHours: { '2026-10-02': 9 } });
+  await allocations.confirm(people.manager, exampleProject.id, month, discountWorker.id);
+  assert.equal((await financials.calculate([exampleProject.id], month)).projects[0].monthly.bookedLaborPaise, 396000, 'removed person can be booked again');
+  await allocations.remove(people.leader, exampleProject.id, month, discountWorker.id);
+  assert.equal((await financials.calculate([exampleProject.id], month)).projects[0].monthly.bookedLaborPaise, 0, 'workspace Leadership can remove a confirmed booking');
+  await allocations.remove(people.manager, costProject.id, month, costWorker.id);
+  assert.equal((await financials.calculate([costProject.id], month)).projects[0].actualPaise, 990000, 'removing a reopened draft leaves approved labor untouched');
   await sequelize.close();
   console.log('Nine-hour billing, half-day leave, saved hours, cross-project capacity, permissions and month closure passed.');
 }
