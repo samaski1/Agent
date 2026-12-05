@@ -441,7 +441,7 @@ export default function Settings() {
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
               <strong>Outlook email</strong><span className={outlookStatus?.notificationEmailEnabled ? 'badge badge-success' : 'badge'}>{outlookStatus?.notificationEmailEnabled ? 'Notifications connected' : outlookStatus?.emailEnabled ? 'Limited delivery' : 'Not connected'}</span>
             </div>
-            <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>{outlookStatus?.deliveryMode === 'personal_full' ? 'Major new work alerts send immediately through the personal Outlook sender. Report PDFs need the organization mailbox.' : 'Major work alerts and approved PMO report PDFs send through the organization mailbox when configured.'}</span>
+            <span style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>{outlookStatus?.deliveryMode === 'personal_full' ? 'The personal Outlook sender delivers major alerts and approved report PDFs. Queued mail waits if the sender disconnects.' : 'Major work alerts and approved PMO report PDFs send through the organization mailbox when configured.'}</span>
             {outlookStatus?.queued != null && <span style={{ fontSize: '12px' }}>{outlookStatus.queued} queued deliveries</span>}
             {String(currentUser.role).toLowerCase() === 'pmo' && outlookStatus?.deliveryIssues && (
               <div style={{ borderTop: '1px solid var(--border)', paddingTop: '10px', display: 'grid', gap: '8px' }}>

@@ -107,6 +107,10 @@ PMO and Managers see verified employee IDs when choosing task assignees or proje
 
 Core PMO workflows work without Microsoft Graph change-notification subscriptions or a live AI gateway. Copilot uses the backend NVIDIA proxy and shows an unavailable message when the provider cannot answer. Microsoft sign-in needs the Entra app registration details below; change-notification subscriptions are separate and can remain deferred. Local quick access uses existing database users and is disabled in production.
 
+### OneDrive workspace links
+
+Open **Workspaces**, choose a workspace you belong to, and select **OneDrive**. Active PMO and Manager members can maintain file and folder links. Leadership and Team Members can open saved links, subject to the file permissions in Microsoft. This feature works without connecting the PMO app to Microsoft Graph.
+
 ### Team billing and Copilot
 
 Managers and workspace Leadership can assign a monthly booking, edit it by reopening and reconfirming the saved dates, or remove it before an approved billing document closes the month. A billing day is nine hours. Confirmed booked hours contribute saved internal cost to project expenditure; client billing forecast uses the separate saved client rate. Approved time replaces matching booked hours without double counting. Removing a booking releases its unapproved booked cost and days while preserving approved time and an audit event.

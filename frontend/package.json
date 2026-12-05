@@ -18,6 +18,7 @@
     "test:planning": "node tests/test-planning-controls.mjs",
     "test:task-forecast": "node tests/test-task-forecast-modal.mjs",
     "test:assignment-label": "node tests/test-assignment-label.mjs",
+    "test:signin-return": "node tests/test-sign-in-return.mjs",
     "test:api-upload": "node tests/test-api-upload.mjs"
   },
   "dependencies": {

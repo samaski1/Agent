@@ -63,7 +63,8 @@ async function run() {
   await Workspace.create({ id: 'w3', name: 'Workspace Three', workspace_code: 'THREE', timezone: 'Asia/Kolkata', created_by: 'pm' });
   await WorkspaceMember.bulkCreate([
     { workspace_id: 'w1', user_id: 'u1' }, { workspace_id: 'w1', user_id: 'u2' },
-    { workspace_id: 'w1', user_id: 'pm' }, { workspace_id: 'w2', user_id: 'pm' }
+    { workspace_id: 'w1', user_id: 'pm' }, { workspace_id: 'w2', user_id: 'pm' },
+    { workspace_id: 'w3', user_id: 'u2' }
   ]);
   await Project.create({ id: 'p1', name: 'Project One', code: 'PONE', status: 'Active', workspace_id: 'w1' });
   await Project.create({ id: 'p2', name: 'Project Two', code: 'PTWO', status: 'Active', workspace_id: 'w2' });
@@ -88,12 +89,20 @@ async function run() {
   assert.equal(team.body.groups.all.some(task => task.id === 't3'), false);
   assert.equal(team.body.teamSummary.some(person => person.userId === 'u1'), true);
   assert.equal((await call(get, { user: users[2], query: { workspaceId: 'w3' } })).statusCode, 200);
-  await DailyPlanItem.create({ id: 'personal2', userId: 'u2', title: 'Private checklist item' });
+  await DailyPlanItem.bulkCreate([
+    { id: 'personal2', userId: 'u2', title: 'Unassigned checklist item' },
+    { id: 'personal2-w1', userId: 'u2', workspaceId: 'w1', title: 'Workspace One item' },
+    { id: 'personal2-w3', userId: 'u2', workspaceId: 'w3', title: 'Workspace Three item' }
+  ]);
   const checklist = handler('/', 'get');
   assert.equal((await call(checklist, { user: users[0], query: { userId: 'u2' } })).body.length, 0);
   assert.equal((await call(checklist, { user: users[2], query: { userId: 'u2' } })).statusCode, 400);
-  assert.equal((await call(checklist, { user: users[2], query: { workspaceId: 'w1', userId: 'u2' } })).body.length, 1);
+  assert.deepEqual((await call(checklist, { user: users[2], query: { workspaceId: 'w1', userId: 'u2' } })).body.map(item => item.id), ['personal2-w1']);
+  assert.deepEqual((await call(checklist, { user: users[2], query: { workspaceId: 'w3', userId: 'u2' } })).body.map(item => item.id), ['personal2-w3']);
   assert.equal((await call(checklist, { user: users[2], query: { workspaceId: 'w2', userId: 'u2' } })).statusCode, 403);
+  const unassigned = handler('/unassigned', 'get');
+  assert.deepEqual((await call(unassigned, { user: users[1], query: {} })).body.map(item => item.id), ['personal2']);
+  assert.deepEqual((await call(unassigned, { user: users[2], query: { userId: 'u2' } })).body, []);
   const put = handler('/tasks/:taskId/plan', 'put');
   assert.equal((await call(put, { user: users[0], params: { taskId: 't2' }, body: { workspaceId: 'w1', plannedDate: today } })).statusCode, 403);
   assert.equal((await call(put, { user: users[0], params: { taskId: 't1' }, body: { workspaceId: 'w2', plannedDate: today } })).statusCode, 403);

@@ -9,7 +9,7 @@ const { validDate } = require('../services/pmoDates');
 const { config } = require('../services/outlookGraph');
 const personalSender = require('../services/outlookPersonal');
 const { intakeConfigured } = require('../services/outlookIntake');
-const { reachableAppOrigin } = require('../services/externalDelivery');
+const { reportEmailUnavailable } = require('../services/externalDelivery');
 
 router.use(verifyToken);
 const route = handler => async (req, res) => {
@@ -24,27 +24,27 @@ router.get('/status', route(async (req, res) => {
   const personal = personalSender.config();
   const isPmo = String(req.user.role).toLowerCase() === 'pmo';
   const state = isPmo ? await OutlookSyncState.findByPk('pmo-action-intake') : null;
-  const queued = await ExternalDelivery.count({ where: { status: 'queued', ...(isPmo ? {} : { recipientId: req.user.id }) } });
+  const memberships = isPmo ? await WorkspaceMember.findAll({ where: { user_id: req.user.id, status: 'active' },
+    attributes: ['workspace_id'] }) : [];
+  const workspaceIds = memberships.map(item => item.workspace_id);
+  const queuedScope = isPmo ? { [Op.or]: [{ recipientId: req.user.id }, { workspaceId: { [Op.in]: workspaceIds } }] } : { recipientId: req.user.id };
+  const queued = await ExternalDelivery.count({ where: { status: 'queued', ...queuedScope } });
   let deliveryIssues = [];
-  if (isPmo) {
-    const memberships = await WorkspaceMember.findAll({ where: { user_id: req.user.id, status: 'active' }, attributes: ['workspace_id'] });
-    const workspaceIds = memberships.map(item => item.workspace_id);
-    if (workspaceIds.length) {
-      const rows = await ExternalDelivery.findAll({ where: { workspaceId: { [Op.in]: workspaceIds },
-        status: { [Op.in]: ['failed', 'uncertain'] } },
-      attributes: ['id', 'recipientId', 'workspaceId', 'kind', 'status', 'errorCode', 'createdAt'],
-      order: [['createdAt', 'DESC']], limit: 25 });
-      const users = await User.findAll({ where: { id: { [Op.in]: rows.map(item => item.recipientId).filter(Boolean) } },
-        attributes: ['id', 'name'] });
-      const names = new Map(users.map(user => [user.id, user.name]));
-      deliveryIssues = rows.map(item => ({ id: item.id, workspaceId: item.workspaceId,
-        recipientName: names.get(item.recipientId) || 'Former member', kind: item.kind,
-        status: item.status, errorCode: item.errorCode, createdAt: item.createdAt }));
-    }
+  if (workspaceIds.length) {
+    const rows = await ExternalDelivery.findAll({ where: { workspaceId: { [Op.in]: workspaceIds },
+      status: { [Op.in]: ['failed', 'uncertain'] } },
+    attributes: ['id', 'recipientId', 'workspaceId', 'kind', 'status', 'errorCode', 'createdAt'],
+    order: [['createdAt', 'DESC']], limit: 25 });
+    const users = await User.findAll({ where: { id: { [Op.in]: rows.map(item => item.recipientId).filter(Boolean) } },
+      attributes: ['id', 'name'] });
+    const names = new Map(users.map(user => [user.id, user.name]));
+    deliveryIssues = rows.map(item => ({ id: item.id, workspaceId: item.workspaceId,
+      recipientName: names.get(item.recipientId) || 'Former member', kind: item.kind,
+      status: item.status, errorCode: item.errorCode, createdAt: item.createdAt }));
   }
-  res.json({ emailEnabled: settings.configured || personal.connected,
-    notificationEmailEnabled: personal.fullDelivery ? personal.connected : settings.configured && !settings.approvalOnly,
-    reportEmailEnabled: settings.configured && !settings.approvalOnly && !personal.fullDelivery && Boolean(reachableAppOrigin()),
+  res.json({ emailEnabled: personal.enabled ? personal.connected : settings.configured,
+    notificationEmailEnabled: personal.enabled ? personal.fullDelivery && personal.connected : settings.configured && !settings.approvalOnly,
+    reportEmailEnabled: !reportEmailUnavailable(),
     deliveryMode: personal.fullDelivery ? 'personal_full' : personal.enabled ? 'personal_limited' : settings.configured ? 'organization' : 'off',
     intakeEnabled: intakeConfigured(),
     teamsEnabled: false,

@@ -7,6 +7,7 @@ const { verifyToken, isAllowedRequestOrigin } = require('../middleware/auth');
 const { recordAudit } = require('../services/audit');
 const { resolveWorkflowActions, notifyAccountDecision } = require('../services/workflowNotifications');
 const { config: outlookConfig } = require('../services/outlookGraph');
+const { reachableAppOrigin } = require('../services/externalDelivery');
 const personalSender = require('../services/outlookPersonal');
 const { realSmtpConfigured } = require('../utils/email');
 const { validEmployeeId, submittedClaim } = require('../services/employeeIdentity');
@@ -16,7 +17,7 @@ const VALID_ROLES = ['user', 'manager', 'pmo', 'leadership'];
 const approvalSenderConfigured = () => {
   const settings = outlookConfig();
   const personal = personalSender.config();
-  return personal.enabled ? personal.connected && Boolean(process.env.PUBLIC_APP_URL)
+  return personal.enabled ? personal.connected && (personal.fullDelivery || Boolean(reachableAppOrigin()))
     : settings.configured || (!settings.approvalOnly && realSmtpConfigured());
 };
 

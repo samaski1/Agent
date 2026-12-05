@@ -9,18 +9,25 @@ const settings = config();
 const personal = personalSender.config();
 if (personal.enabled) {
   const missing = [
-    ['OUTLOOK_APPROVAL_ONLY', settings.approvalOnly],
     ['OUTLOOK_PERSONAL_TOKEN_KEY', personal.keyValid],
     ['Outlook account connection', personal.connected],
-    ['PUBLIC_APP_URL', Boolean(process.env.PUBLIC_APP_URL)]
+    ['OUTLOOK_WORKER_ENABLED', process.env.OUTLOOK_WORKER_ENABLED !== 'false'
+      && (process.env.PMO_AUTOMATION_ENABLED !== 'false' || process.env.OUTLOOK_WORKER_ENABLED === 'true')],
+    ['PUBLIC_APP_URL (a shared PMO address)', personal.fullDelivery || sharedAppOrigin()]
   ].filter(([, ready]) => !ready).map(([name]) => name);
   console.log(missing.length ? `Personal Outlook setup incomplete. Missing: ${missing.join(', ')}`
-    : `Personal Outlook sender is connected. Task assignment emails ${process.env.OUTLOOK_TASK_ASSIGNMENT_EMAILS === 'true' ? 'enabled' : 'disabled'}. Verify a test send in Sent Items and the recipient inbox.`);
-  if (personal.connected && !process.env.PUBLIC_APP_URL && process.env.OUTLOOK_TASK_ASSIGNMENT_EMAILS === 'true') {
+    : `Personal Outlook sender is connected in ${personal.fullDelivery ? 'alerts and report PDFs' : 'restricted'} mode. Verify a test send in Sent Items and the recipient inbox.`);
+  if (personal.connected && !personal.fullDelivery && !sharedAppOrigin() && process.env.OUTLOOK_TASK_ASSIGNMENT_EMAILS === 'true') {
     console.log('Task assignment emails can send without a direct link; approval confirmations will wait for PUBLIC_APP_URL.');
   }
   if (missing.length) process.exitCode = 1;
   process.exit();
+}
+function sharedAppOrigin() {
+  try {
+    const url = new URL(process.env.PUBLIC_APP_URL || '');
+    return ['https:', 'http:'].includes(url.protocol) && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  } catch { return false; }
 }
 const missing = [
   ['OUTLOOK_APPROVAL_ONLY', settings.approvalOnly],

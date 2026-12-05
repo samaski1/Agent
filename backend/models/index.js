@@ -51,6 +51,7 @@ const WorkspaceMember = require('./WorkspaceMember');
 const WorkspaceAccessRequest = require('./WorkspaceAccessRequest');
 const WorkspaceActivity = require('./WorkspaceActivity');
 const WorkspaceInvite = require('./WorkspaceInvite');
+const WorkspaceOneDriveLink = require('./WorkspaceOneDriveLink');
 const PmoAction = require('./PmoAction');
 const PmoActionEvent = require('./PmoActionEvent');
 const PmoPolicy = require('./PmoPolicy');
@@ -283,6 +284,7 @@ module.exports = {
   WorkspaceAccessRequest,
   WorkspaceActivity,
   WorkspaceInvite,
+  WorkspaceOneDriveLink,
   PmoAction,
   PmoActionEvent,
   PmoPolicy,

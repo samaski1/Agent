@@ -4,6 +4,9 @@ function majorEvent(notification) {
   if (notification.type === 'account_request' || notification.type === 'report') return true;
   if (['action', 'decision'].includes(notification.category)) return true;
   if (['High', 'Critical'].includes(notification.priority)) return true;
+  if (notification.type === 'billing' && (notification.entityType === 'billing_allocation'
+    || ['Monthly billing allocation needs review', 'Monthly allocation needs review'].includes(notification.title))) return true;
+  if (notification.type === 'expense' && notification.title === 'Expense approval reminder') return true;
   if (['pmo_follow_up', 'task_reminder', 'collaboration', 'dependency_cleared'].includes(notification.type)) return true;
   return /assigned|overdue|due today|due tomorrow|blocked|paused|on hold|approved|declined|rejected|completed|escalat/i.test(notification.title || '');
 }

@@ -1,12 +1,33 @@
 process.env.NODE_ENV = 'test';
 process.env.USE_LOCAL_DB = 'true';
 process.env.JWT_SECRET = 'budget-alert-test-secret-long-enough-for-tests';
+process.env.OUTLOOK_APPROVAL_ONLY = 'false';
+process.env.OUTLOOK_ENABLED = 'true';
+process.env.OUTLOOK_PERSONAL_ENABLED = 'false';
+process.env.OUTLOOK_TENANT_ID = 'test-tenant';
+process.env.OUTLOOK_CLIENT_ID = 'test-client';
+process.env.OUTLOOK_CLIENT_SECRET = 'test-secret';
+process.env.OUTLOOK_PMO_MAILBOX = 'pmo@example.test';
 delete process.env.USE_POSTGRES;
 
 const assert = require('node:assert/strict');
-const { sequelize, User, Workspace, WorkspaceMember, Project, BudgetAllocation, ExtraExpenditure, Notification } = require('../models/index');
+const { sequelize, User, Workspace, WorkspaceMember, Project, BudgetAllocation, ExtraExpenditure, Notification, ExternalDelivery } = require('../models/index');
 const migration = require('../migrations/20261026_billing');
 const { check, atThreshold } = require('../services/budgetAlerts');
+const { processDeliveries } = require('../services/externalDelivery');
+const { capturedMail } = require('./mailAssertions');
+
+const sends = [];
+global.fetch = async (input, options) => {
+  const url = new URL(input);
+  if (url.hostname === 'login.microsoftonline.com' && url.pathname.startsWith('/test-tenant/')) {
+    return Response.json({ access_token: 'fake-token', expires_in: 3600 });
+  }
+  assert.equal(url.hostname, 'graph.microsoft.com');
+  assert.match(url.pathname, /\/sendMail$/);
+  sends.push(capturedMail(options));
+  return new Response(null, { status: 202 });
+};
 
 async function main() {
   assert.equal(atThreshold({ budgetPaise: 100000, actualPaise: 79999 }), false);
@@ -34,6 +55,12 @@ async function main() {
   const notices = await Notification.findAll({ where: { type: 'budget' } });
   assert.deepEqual(new Set(notices.map(item => item.recipientId)), new Set([users.manager.id, users.leadership.id]));
   assert.ok(notices.every(item => item.navigateTo.includes(`workspaceId=${workspace.id}`) && item.navigateTo.includes(project.id)));
+  await processDeliveries();
+  await processDeliveries();
+  assert.equal(sends.length, 2, 'Each budget alert sends exactly once');
+  assert.deepEqual(new Set(sends.map(mail => mail.message.toRecipients[0].emailAddress.address)),
+    new Set([users.manager.email, users.leadership.email]));
+  assert.equal(await ExternalDelivery.count({ where: { notificationId: notices.map(notice => notice.id), status: 'accepted' } }), 2);
   await assert.rejects(() => check(users.user, workspace.id, '2026-10'), error => error.status === 403);
   await assert.rejects(() => check(users.otherManager, workspace.id, '2026-10x'), error => error.status === 400);
   assert.deepEqual((await check(users.otherManager, workspace.id, '2026-10')).projects, [], 'other Manager cannot see or alert an unassigned project');

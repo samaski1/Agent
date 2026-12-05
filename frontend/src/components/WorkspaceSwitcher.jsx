@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { canCreateWorkspace } from '../utils/workspacePermissions';
 import { 
@@ -16,6 +16,8 @@ export default function WorkspaceSwitcher() {
   const { state, dispatch } = useApp();
   const { currentUser, workspaces = [], activeWorkspaceId, activeWorkspace } = state;
   const navigate = useNavigate();
+  const { search } = useLocation();
+  const workspacePage = useMatch('/workspaces/:workspaceId/*');
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const dropdownRef = useRef(null);
@@ -33,6 +35,10 @@ export default function WorkspaceSwitcher() {
 
   const handleSelectWorkspace = (ws) => {
     dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: ws });
+    if (workspacePage && new URLSearchParams(search).get('tab') === 'onedrive') {
+      if (!ws) navigate('/workspaces');
+      else if (ws.id !== workspacePage.params.workspaceId) navigate(`/workspaces/${encodeURIComponent(ws.id)}?tab=onedrive`);
+    }
     setIsOpen(false);
     setSearchQuery('');
   };

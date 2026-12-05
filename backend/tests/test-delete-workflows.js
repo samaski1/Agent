@@ -9,12 +9,12 @@ const express = require('express');
 const models = require('../models/index');
 const { sequelize, User, Workspace, WorkspaceMember, Project, Task, TimeEntry, AssignmentDecision, PmoAction, PmoActionEvent, Notification, PmoPolicy, PmoReport, BudgetAllocation } = models;
 const auth = require('../middleware/auth');
-auth.verifyToken = (req, _res, next) => { req.user = { id: 'delete-test-user', role: req.headers['x-test-role'] || 'pmo', status: 'active' }; next(); };
+auth.verifyToken = (req, _res, next) => { req.user = { id: req.headers['x-test-user'], role: req.headers['x-test-role'], status: 'active' }; next(); };
 let server;
 
-async function request(path, data, role = 'pmo', method = 'DELETE') {
+async function request(path, data, role = 'pmo', method = 'DELETE', userId = 'delete-test-user') {
   const response = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
-    method, headers: { 'content-type': 'application/json', 'x-test-role': role }, body: JSON.stringify(data || {})
+    method, headers: { 'content-type': 'application/json', 'x-test-role': role, 'x-test-user': userId }, body: JSON.stringify(data || {})
   });
   return { status: response.status, body: await response.json() };
 }
@@ -27,6 +27,7 @@ async function run() {
   const first = await Workspace.create({ id: randomUUID(), name: 'Delete Me', workspace_code: 'DELT-TEST', created_by: 'delete-test-user' });
   const other = await Workspace.create({ id: randomUUID(), name: 'Keep Me', workspace_code: 'KEEP-TEST', created_by: 'delete-test-user' });
   await WorkspaceMember.create({ workspace_id: other.id, user_id: 'delete-test-user', role: 'manager', status: 'active' });
+  await WorkspaceMember.create({ workspace_id: other.id, user_id: 'another-manager', status: 'active' });
   const project = await Project.create({ id: 'delete-project', name: 'Delete Project', code: 'DEL-P', status: 'Planning', workspace_id: first.id });
   const otherProject = await Project.create({ id: 'keep-project', name: 'Keep Project', code: 'KEEP-P', status: 'Planning', workspace_id: other.id, managerId: 'another-manager' });
   await BudgetAllocation.create({ id: 'keep-budget', projectId: otherProject.id, total: 1000, spent: 0 });
@@ -45,13 +46,18 @@ async function run() {
   app.use('/api/workspaces', require('../routes/workspaces'));
   await new Promise(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
 
-  assert.equal((await request('/api/projects/keep-project', { spent: 350 }, 'pmo', 'PUT')).status, 200);
-  assert.equal(Number((await Project.findByPk(otherProject.id)).spent), 350);
-  assert.equal(Number((await BudgetAllocation.findOne({ where: { projectId: otherProject.id } })).spent), 350);
-  assert.equal((await request('/api/budget/keep-project', { spent: 500 }, 'manager', 'PUT')).status, 403);
-  assert.equal(Number((await BudgetAllocation.findOne({ where: { projectId: otherProject.id } })).spent), 350);
-  assert.equal((await request('/api/budget/keep-project', { spent: 500 }, 'pmo', 'PUT')).status, 200);
-  assert.equal(Number((await BudgetAllocation.findOne({ where: { projectId: otherProject.id } })).spent), 500);
+  assert.equal((await request('/api/projects/keep-project', { spent: 350 }, 'pmo', 'PUT')).status, 400);
+  assert.equal((await request('/api/budget/keep-project', { spent: 500 }, 'manager', 'PUT', 'another-manager')).status, 400);
+  assert.equal((await request('/api/budget/keep-project', { total: 1200 }, 'manager', 'PUT')).status, 403);
+  assert.equal((await request('/api/budget/keep-project', { total: 1200 }, 'pmo', 'PUT')).status, 403);
+  assert.equal(Number((await BudgetAllocation.findByPk('keep-budget')).total), 1000);
+  assert.equal((await request('/api/budget/keep-project', { total: 1200 }, 'manager', 'PUT', 'another-manager')).status, 200);
+  const keptBudget = await BudgetAllocation.findByPk('keep-budget');
+  const keptProject = await Project.findByPk(otherProject.id);
+  assert.equal(Number(keptBudget.total), 1200);
+  assert.equal(Number(keptProject.budget), 1200);
+  assert.equal(Number(keptBudget.spent), 0);
+  assert.equal(Number(keptProject.spent), 0);
 
   assert.equal((await request('/api/projects/delete-project')).status, 400);
   assert.equal((await request('/api/projects/delete-project', { confirmName: 'Wrong name' })).status, 400);
@@ -84,7 +90,7 @@ async function run() {
   assert.equal(await Workspace.count({ where: { id: other.id } }), 1);
   assert.equal(await Project.count({ where: { id: otherProject.id } }), 1);
   assert.equal(await Task.count({ where: { id: 'keep-task' } }), 1);
-  console.log('Deletion and spend workflow tests passed: confirmations enforced, related records removed, other workspace retained, ledger updated.');
+  console.log('Deletion and budget workflow tests passed: confirmations enforced, related records removed, other workspace retained, assigned manager budget changes recorded.');
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { if (server) await new Promise(resolve => server.close(resolve)); await sequelize.close(); });

@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
 import { api } from '../services/api';
 import CreateProjectModal from '../components/CreateProjectModal';
+import WorkspaceOneDrive from '../components/WorkspaceOneDrive';
 import {
   canManageWorkspace,
   canApproveRequest
@@ -28,6 +29,7 @@ import {
   FolderKanban,
   CheckSquare,
   BarChart3,
+  Cloud,
   Plus,
   TrendingUp,
   AlertTriangle,
@@ -35,9 +37,16 @@ import {
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 
+const workspaceTabs = ['overview', 'projects', 'tasks', 'reports', 'onedrive', 'members', 'requests', 'activities'];
+
 export default function WorkspaceDetail() {
   const { workspaceId } = useParams();
-  const [searchParams] = useSearchParams();
+  const { state } = useApp();
+  return <WorkspaceDetailContent key={`${workspaceId}:${state.currentUser?.id}`} workspaceId={workspaceId} />;
+}
+
+function WorkspaceDetailContent({ workspaceId }) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { state, dispatch } = useApp();
   const { currentUser } = state;
@@ -47,15 +56,15 @@ export default function WorkspaceDetail() {
   const [workspace, setWorkspace] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [activeTab, setActiveTab] = useState(tabQuery || 'overview'); // overview | projects | tasks | reports | members | requests | activities
+  const activeTab = workspaceTabs.includes(tabQuery) ? tabQuery : 'overview';
+  const setActiveTab = tab => setSearchParams(current => {
+    const next = new URLSearchParams(current);
+    if (tab === 'overview') next.delete('tab');
+    else next.set('tab', tab);
+    return next;
+  });
   const [hasCopiedCode, setHasCopiedCode] = useState(false);
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
-
-  useEffect(() => {
-    if (tabQuery && ['overview', 'projects', 'tasks', 'reports', 'members', 'requests', 'activities'].includes(tabQuery)) {
-      setActiveTab(tabQuery);
-    }
-  }, [tabQuery]);
 
   // Projects state
   const [projects, setProjects] = useState([]);
@@ -127,6 +136,14 @@ export default function WorkspaceDetail() {
   useEffect(() => {
     fetchWorkspace();
   }, [fetchWorkspace]);
+
+  useEffect(() => {
+    if (activeTab !== 'onedrive' || workspace?.id !== workspaceId || workspace.status !== 'active'
+      || state.activeWorkspaceId === workspaceId) return;
+    if (workspace.members?.some(member => member.user_id === currentUser?.id && member.status === 'active')) {
+      dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: workspace });
+    }
+  }, [activeTab, currentUser?.id, dispatch, state.activeWorkspaceId, workspace, workspaceId]);
 
   const isAdmin = canManageWorkspace(currentUser?.role, workspace, currentUser?.id) || workspace?.isAdmin;
   const canApprove = canApproveRequest(currentUser?.role, workspace, currentUser?.id);
@@ -536,7 +553,7 @@ export default function WorkspaceDetail() {
 
       {/* Tabs Navigation */}
       <div className="tabs-container">
-        <div className="tabs">
+        <div className="tabs workspace-detail-tabs">
           <div
             className={`tab ${activeTab === 'overview' ? 'active' : ''}`}
             onClick={() => setActiveTab('overview')}
@@ -572,6 +589,16 @@ export default function WorkspaceDetail() {
             <BarChart3 size={14} />
             <span>Reports & KPIs</span>
           </div>
+
+          <button
+            type="button"
+            className={`tab workspace-onedrive-tab ${activeTab === 'onedrive' ? 'active' : ''}`}
+            aria-pressed={activeTab === 'onedrive'}
+            onClick={() => setActiveTab('onedrive')}
+          >
+            <Cloud size={14} aria-hidden="true" />
+            <span>OneDrive</span>
+          </button>
 
           <div
             className={`tab ${activeTab === 'members' ? 'active' : ''}`}
@@ -957,6 +984,8 @@ export default function WorkspaceDetail() {
       )}
 
       {/* TAB 5: MEMBERS */}
+      {activeTab === 'onedrive' && <WorkspaceOneDrive key={currentUser?.id} workspaceId={workspaceId} />}
+
       {activeTab === 'members' && (
         <div className="card" style={{ padding: '20px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-card)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>

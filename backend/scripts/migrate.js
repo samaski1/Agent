@@ -32,6 +32,7 @@ const outlookIntakeCopiesMigration = require('../migrations/20261104_outlook_int
 const workspaceInviteTokensMigration = require('../migrations/20261105_workspace_invite_tokens');
 const employeeIdentityMigration = require('../migrations/20261106_employee_identity');
 const adminUserDeletionMigration = require('../migrations/20261107_admin_user_deletion');
+const workspaceOneDriveLinksMigration = require('../migrations/20261201_workspace_onedrive_links');
 
 const BASE_VERSION = '20261006_pmo_cloud_preferences';
 
@@ -69,7 +70,7 @@ async function runUp() {
       accountApprovalMigration, roleRequestMigration, taskForecastMigration,
       masterDataSkillsMigration, masterDataCapabilitiesMigration, postProjectReviewMigration,
       dailyTaskPlanMigration, taskDelayReportsMigration, taskDateChangeControlMigration,
-      taskStatusReasonsMigration, expenseMigration, expenseManagerRoutingMigration, pmoDashboardMigration, raidResolutionMigration, changeControlReviewMigration, taskPlanTimesMigration, billingMigration, leavePlanningMigration, notificationWorkflowsMigration, projectFinancialsMigration, dailyPlanWorkspaceMigration, microsoftPendingSqliteMigration, outlookDeliveryMigration, outlookIntakeCopiesMigration, workspaceInviteTokensMigration, employeeIdentityMigration, adminUserDeletionMigration
+      taskStatusReasonsMigration, expenseMigration, expenseManagerRoutingMigration, pmoDashboardMigration, raidResolutionMigration, changeControlReviewMigration, taskPlanTimesMigration, billingMigration, leavePlanningMigration, notificationWorkflowsMigration, projectFinancialsMigration, dailyPlanWorkspaceMigration, microsoftPendingSqliteMigration, outlookDeliveryMigration, outlookIntakeCopiesMigration, workspaceInviteTokensMigration, employeeIdentityMigration, adminUserDeletionMigration, workspaceOneDriveLinksMigration
     ]) {
       const [applied] = await db.query('SELECT version FROM pmo_schema_migrations WHERE version = :version', { replacements: { version: migration.VERSION }, type: QueryTypes.SELECT });
       if (applied) continue;
@@ -262,11 +263,17 @@ async function runUp() {
       await adminUserDeletionMigration.up(db, transaction);
       await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: adminUserDeletionMigration.VERSION }, transaction });
     }
+    const appliedOneDriveLinks = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: workspaceOneDriveLinksMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (!appliedOneDriveLinks.length) {
+      await workspaceOneDriveLinksMigration.up(db, transaction);
+      await db.query('INSERT INTO public.pmo_schema_migrations (version) VALUES (:version)', { replacements: { version: workspaceOneDriveLinksMigration.VERSION }, transaction });
+    }
   });
 }
 
 async function runDown() {
   if (db.getDialect() !== 'postgres') {
+    await workspaceOneDriveLinksMigration.down(db);
     await adminUserDeletionMigration.down(db);
     await employeeIdentityMigration.down(db);
     await workspaceInviteTokensMigration.down(db);
@@ -300,6 +307,11 @@ async function runDown() {
 
   await db.transaction(async transaction => {
     await db.query('SELECT pg_advisory_xact_lock(710062026)', { transaction });
+    const appliedOneDriveLinks = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: workspaceOneDriveLinksMigration.VERSION }, type: QueryTypes.SELECT, transaction });
+    if (appliedOneDriveLinks.length) {
+      await workspaceOneDriveLinksMigration.down(db, transaction);
+      await db.query('DELETE FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: workspaceOneDriveLinksMigration.VERSION }, transaction });
+    }
     const appliedAdminUserDeletion = await db.query('SELECT version FROM public.pmo_schema_migrations WHERE version = :version', { replacements: { version: adminUserDeletionMigration.VERSION }, type: QueryTypes.SELECT, transaction });
     if (appliedAdminUserDeletion.length) {
       await adminUserDeletionMigration.down(db, transaction);

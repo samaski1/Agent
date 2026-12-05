@@ -10,9 +10,7 @@ const { validDate, complete } = require('../services/pmoDates');
 const { transaction: withTransaction } = require('../services/transactions');
 const { stripFinancialFields } = require('../services/operationalSerialization');
 const { visibleReport, renderReportPdf } = require('../services/reportPresentation');
-const { queueReport, reachableAppOrigin } = require('../services/externalDelivery');
-const outlookGraph = require('../services/outlookGraph');
-const outlookPersonal = require('../services/outlookPersonal');
+const { queueReport, reportEmailUnavailable } = require('../services/externalDelivery');
 const { decorateRegister } = require('../services/raidRegister');
 const { notifyRecipients } = require('../services/notifyRecipients');
 const { resolveWorkflowActions } = require('../services/workflowNotifications');
@@ -143,6 +141,10 @@ router.get('/workspaces/:workspaceId/report-recipients', route(async (req, res) 
 }));
 router.post('/workspaces/:workspaceId/reports/:reportId/send', route(async (req, res) => {
   if (!['pmo', 'manager'].includes(normRole(req.user.role))) throw httpError(403, 'Only PMO or Manager can send reports.');
+  const senderMembership = await WorkspaceMember.findOne({ where: {
+    workspace_id: req.workspace.id, user_id: req.user.id, status: 'active'
+  } });
+  if (!senderMembership) throw httpError(403, 'Join this workspace before distributing its reports.');
   const report = await PmoReport.findOne({ where: { id: req.params.reportId, workspace_id: req.workspace.id } });
   if (!report) throw httpError(404, 'Report not found.');
   if (report.status !== 'Approved') throw httpError(409, 'Sign off the report before emailing it.');
@@ -187,8 +189,7 @@ router.post('/workspaces/:workspaceId/reports/:reportId/sign-off', route(async (
       recipientIds: reportRecipients.map(user => user.id), workspaceId: req.workspace.id, sender: req.user,
       entityType: 'pmo_report', entityId: record.id,
       navigateTo: `/reports?reportId=${encodeURIComponent(record.id)}`, transaction });
-    if (outlookGraph.config().configured && !outlookGraph.config().approvalOnly
-      && !outlookPersonal.config().fullDelivery && reachableAppOrigin()) {
+    if (!reportEmailUnavailable() && memberships.some(member => member.user_id === req.user.id)) {
       await queueReport({ report: record, recipients: reportRecipients, sender: req.user, transaction });
     }
     return record;

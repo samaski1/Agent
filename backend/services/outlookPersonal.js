@@ -139,11 +139,11 @@ async function accessToken() {
   try { return await refreshPromise; } finally { refreshPromise = null; }
 }
 
-async function sendMail({ to, subject, html, text = null }) {
+async function sendMail({ to, subject, html, text = null, pdf = null, filename = null }) {
   if (!config().connected) throw Object.assign(new Error('Personal Outlook sender is not connected.'), { beforeSend: true });
   const token = await accessToken();
   const message = { subject, body: { contentType: 'HTML', content: html }, toRecipients: [{ emailAddress: { address: to } }] };
-  const mime = text == null ? null : buildMime({ from: loadConnection().email, to, subject, text, html });
+  const mime = text == null && !pdf ? null : buildMime({ from: loadConnection().email, to, subject, text, html, pdf, filename });
   let response;
   try {
     response = await fetch(`${GRAPH_ORIGIN}/v1.0/me/sendMail`, { method: 'POST', headers: {

@@ -53,6 +53,7 @@ const ChangeControl = lazy(() => import('./pages/ChangeControl'));
 import { WorkflowErrorToast } from './components/pmo/PmoUI';
 import { useToast } from './components/Toast';
 import AdminLayout from './components/AdminLayout';
+import { consumeSignInReturnPath, signInReturnKey, signInReturnPath } from './utils/signInReturn';
 
 class AppErrorBoundary extends Component {
   state = { error: null };
@@ -147,16 +148,6 @@ const RouteGuard = ({ children, allowedRoles }) => {
 };
 
 let lastNotifiedUserId = undefined;
-const taskEmailReturnKey = 'pmo-task-email-return';
-
-function taskEmailReturnPath(pathname, search) {
-  if (pathname !== '/tasks') return null;
-  const params = new URLSearchParams(search);
-  const taskId = params.get('taskId');
-  const workspaceId = params.get('workspaceId');
-  if (!taskId || !workspaceId || taskId.length > 256 || workspaceId.length > 256) return null;
-  return `/tasks?taskId=${encodeURIComponent(taskId)}&workspaceId=${encodeURIComponent(workspaceId)}`;
-}
 
 function AppContent() {
   const { state, dispatch } = useApp();
@@ -225,13 +216,12 @@ function AppContent() {
           }
         } else {
           if (location.pathname === '/' || location.pathname === '/login') {
-            let emailTaskPath = null;
+            let returnPath = null;
             try {
-              emailTaskPath = sessionStorage.getItem(taskEmailReturnKey);
-              if (emailTaskPath) sessionStorage.removeItem(taskEmailReturnKey);
+              returnPath = consumeSignInReturnPath(sessionStorage);
             } catch { /* Sign-in still works when session storage is unavailable. */ }
-            if (emailTaskPath?.startsWith('/tasks?') && taskEmailReturnPath('/tasks', emailTaskPath.slice('/tasks'.length)) === emailTaskPath) {
-              navigate(emailTaskPath, { replace: true });
+            if (returnPath) {
+              navigate(returnPath, { replace: true });
               return;
             }
           }
@@ -248,10 +238,11 @@ function AppContent() {
     }
 
     if (!currentUser && !isAuthRoute) {
-      const emailTaskPath = taskEmailReturnPath(location.pathname, location.search);
-      if (emailTaskPath) {
-        try { sessionStorage.setItem(taskEmailReturnKey, emailTaskPath); } catch { /* Continue to login. */ }
-      }
+      const returnPath = signInReturnPath(location.pathname, location.search);
+      try {
+        if (returnPath) sessionStorage.setItem(signInReturnKey, returnPath);
+        else sessionStorage.removeItem(signInReturnKey);
+      } catch { /* Continue to login. */ }
       navigate(isAdminRoute ? '/admin/login' : '/login');
     } else if (currentUser && (location.pathname === '/login' || location.pathname === '/sign-up')) {
       navigate(currentUser.role === 'access_admin' ? '/admin/account-requests' : '/');

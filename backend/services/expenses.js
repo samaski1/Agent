@@ -39,8 +39,9 @@ async function audit(claim, actor, action, previousStatus, comments, tx) {
 }
 
 async function notify(claim, recipientIds, title, message, tx) {
-  const category = /needed|needs|reassigned|rerouted|exception/i.test(title) ? 'action'
-    : /approved|rejected|needs info|escalated/i.test(title) ? 'decision' : 'reminder';
+  const category = title === 'Expense needs info' ? 'decision'
+    : /needed|needs|reassigned|rerouted|exception/i.test(title) ? 'action'
+      : /approved|rejected|escalated/i.test(title) ? 'decision' : 'reminder';
   await notifyWorkflow({ eventKey: `expense:${claim.id}:${claim.version}:${title}`, type: 'expense', title, message,
     projectId: claim.projectId, workspaceId: claim.workspaceId, recipientIds, category,
     entityType: 'expense_claim', entityId: claim.id, priority: category === 'action' ? 'High' : 'Normal',
@@ -438,6 +439,6 @@ async function processExpenseEscalations(now = new Date()) {
   return totals;
 }
 
-module.exports = { CATEGORIES, amountToPaise, eligibleProjects, eligibleProject, createDraft, editClaim, submitClaim,
+module.exports = { CATEGORIES, PENDING_MANAGER, PENDING_LEADERSHIP, amountToPaise, eligibleProjects, eligibleProject, createDraft, editClaim, submitClaim,
   detail, listClaims, decide, addReceipt, getReceipt, setBudget, budgetSummary, policyFor,
   publicClaim, audit, notify, leadershipIds, delegatedPmo, processExpenseEscalations };

@@ -6,15 +6,17 @@ New major work events use the same responsive Deloitte PMO email layout, with HT
 
 | Role | Major mail received |
 | --- | --- |
-| Team Member | Assigned or reassigned tasks, due-today and overdue actions, PMO completion reminders, blockers and decisions affecting their work. |
-| Manager | Actions and escalations on managed projects, change decisions, schedule exceptions and approved reports. |
+| Team Member | Assigned or reassigned tasks, due-today and overdue actions, PMO completion reminders, blockers, their own leave decisions and billability changes. |
+| Manager | Actions and escalations on managed projects, 80% budget alerts, assigned leave reviews, change decisions, schedule exceptions and approved reports. |
 | PMO | Assigned governance actions, RAID issues, escalations, overdue commitments and report sign-off notices. |
-| Leadership | Approved reports, material financial or change decisions, and critical governance escalations. |
+| Leadership | Approved reports, 80% budget alerts, assigned leave reviews, material financial or change decisions, and critical governance escalations. |
 | Access Admin | Access requests requiring action; no project mail without a project role. |
+
+Any workspace role can receive task assignment and reminder emails when that person is the current assignee. Personal billability emails show the booking change without client rates or internal costs. Only the sender needs to connect Outlook; recipients use the email address saved on their active PMO account.
 
 The worker rechecks active account, workspace membership, role, project access, the current assignee or action owner where applicable, and the recipient's immediate-email preference before sending. A stable notification ID and outbox dedupe key prevent duplicate sends. PMO users can review `failed` and `uncertain` deliveries in **Settings → Integrations**, scoped to their workspaces; report delivery status also appears on the report screen. `202 Accepted` means Microsoft accepted the request, not that it reached the inbox. Emails contain a direct app link only when `PUBLIC_APP_URL` is configured to an origin reachable by recipients. A localhost-only installation instead tells recipients to open the app on its configured computer.
 
-When a report is signed off, eligible active PMO, Manager and Leadership members receive an in-app notice. With the organization mailbox and a shared `PUBLIC_APP_URL` configured and approval-only mode off, a role-filtered PDF is queued automatically for each eligible recipient with a report link. The manual report-email control can check accepted deliveries and retry definite failures; accepted reports are not resent. The personal Outlook pilot sends the sign-off notice but keeps PDF delivery disabled.
+When a report is signed off, eligible active PMO, Manager and Leadership members receive an in-app notice. Full Outlook delivery also queues one role-filtered PDF per eligible workspace member, addressed to their account email. This works with the personal or organization mailbox. The personal sender can queue reports while disconnected and omits the app link if there is no shared `PUBLIC_APP_URL`. The organization sender requires a shared URL. Use **Reports → Report email status** to check delivery or retry a definite failure. Team Members and Access Admins receive their own alerts; their existing access roles do not include workspace status reports.
 
 The restricted rollout sends account approval confirmations and, when `OUTLOOK_TASK_ASSIGNMENT_EMAILS=true`, new task-assignment emails. Other task alerts, report emails, and Outlook action intake remain disabled while `OUTLOOK_APPROVAL_ONLY=true`. Use one of the sender setups below.
 
@@ -27,7 +29,7 @@ This installation can send approval confirmations and, with the explicit pilot s
 3. Restart the updated backend. In **Admin portal → Account requests → Approved → PMO email sender**, enter the sender Outlook.com address and the separate mail app's **application/client ID**. Select **Connect Outlook**. The account owner follows the Microsoft link and enters the displayed device code, then grants permission. The backend verifies the signed-in email matches the entered sender and stores the refresh token encrypted in ignored local storage.
 4. Run `node scripts/check-outlook-approval.js` from `backend`. Approve a test account and check the admin email status, the sender's Sent Items, and the recipient inbox. `Accepted by Microsoft` records Graph acceptance, not guaranteed inbox delivery.
 
-The local sender is not connected until step 3 completes. Enabled task assignments remain queued until the sender is connected. Without `PUBLIC_APP_URL`, approval emails omit the sign-in link and instruct the recipient to open the configured app. Existing task notifications are not backfilled. No personal Outlook password is entered into this app.
+The local sender is not connected until step 3 completes. Enabled task assignments remain queued until the sender is connected. In restricted mode, approval emails also wait for a reachable `PUBLIC_APP_URL`. In full personal delivery mode, approval emails can omit the sign-in link and tell recipients to open the app on its configured computer. Existing task notifications are not backfilled. No personal Outlook password is entered into this app.
 
 ## Alternative: company Microsoft 365 mailbox setup
 
@@ -88,7 +90,19 @@ To enable user alerts with the company mailbox, configure it as above, use `OUTL
 
 ## Local personal-account notification pilot
 
-For a single-PC pilot, set `PORT=5102`, `USE_LOCAL_DB=true`, `LOCAL_DB_PATH=database.shared.sqlite`, `OUTLOOK_PERSONAL_ENABLED=true`, `OUTLOOK_PERSONAL_FULL_DELIVERY=true`, `OUTLOOK_APPROVAL_ONLY=false`, `OUTLOOK_ENABLED=false`, `OUTLOOK_INTAKE_ENABLED=false`, and `OUTLOOK_WORKER_ENABLED=true` in the ignored backend environment. Generate a private 32-byte hex `OUTLOOK_PERSONAL_TOKEN_KEY` and keep it in an ignored backend secret file. The Access Admin connects the sender through the existing device-code flow. This mode queues each **new major addressed event** for immediate delivery to its active, authorized recipient using the full notification text; it respects `emailImmediate=false`. Notifications created during a sender disconnection wait in the outbox until reconnection. It does not backfill older notifications, send report PDFs, or sync the Outlook inbox or calendar.
+If your local workspace already has `start-latest-local.cjs`, stop the regular run and start it with `--outlook`. In a fresh Git checkout, follow the [Windows setup instructions](../../README.md#set-up-on-your-organization-pc-windows) and run `npm.cmd run dev` from the repository root with the settings below. Open `http://localhost:5173/login`. Use approved test accounts for inbox testing. Sign in as the Access Admin and select **Connect Outlook** to connect the sender once.
+
+For a standard backend launch, set `OUTLOOK_PERSONAL_ENABLED=true`, `OUTLOOK_PERSONAL_FULL_DELIVERY=true`, `OUTLOOK_APPROVAL_ONLY=false`, `OUTLOOK_ENABLED=false`, `OUTLOOK_INTAKE_ENABLED=false`, and `OUTLOOK_WORKER_ENABLED=true` in the process environment or secure deployment configuration. Process variables take precedence over the backend env files. Keep the existing private 32-byte hex `OUTLOOK_PERSONAL_TOKEN_KEY`. This mode queues new addressed alerts and approved report PDFs for active, authorized recipients; it respects `emailImmediate=false`. Eligible mail waits in the outbox during a disconnect. Older notifications are never backfilled.
+
+| Test account | Trigger to check in its inbox |
+| --- | --- |
+| Team Member | Assign a task to the account; confirm one of their project bookings. |
+| Manager | Send an 80% budget alert on a project they manage; sign off a test workspace report. |
+| PMO | Assign a governance action; sign off a test workspace report. |
+| Leadership | Assign a leave review or send an 80% budget alert; sign off a test workspace report. |
+| Access Admin | Submit a new test access request; verify the admin alert and that the applicant gets the decision after approval. |
+
+Use a test workspace and mailbox addresses you control. An alert is tied to its workflow event; signing in does not send an email. Check the sender's Sent Items and each intended inbox.
 
 When the broader PMO automation is disabled (`PMO_AUTOMATION_ENABLED=false`), the Outlook worker checks active assigned tasks hourly for due-today and overdue work. It creates one due-today alert per task and one overdue alert per task per ISO week, addressed to the current active assignee. Blocked, paused, on-hold, completed and inaccessible tasks are skipped. This scan does not release old PMO action follow-ups. A current overdue task can generate a new alert on the first scan; old notification records are never replayed.
 

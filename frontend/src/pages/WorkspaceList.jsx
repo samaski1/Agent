@@ -21,7 +21,8 @@ import {
   Clock,
   Sparkles,
   Settings,
-  AlertCircle
+  AlertCircle,
+  Cloud
 } from 'lucide-react';
 import { SpotlightCard } from '../components/ui/spotlight';
 
@@ -94,11 +95,14 @@ export default function WorkspaceList() {
     setTimeout(() => setCopiedCodeId(null), 2000);
   };
 
-  const openWorkspace = ws => {
+  const openWorkspace = (ws, tab = '') => {
     const selected = workspaces.find(workspace => workspace.id === ws.id) || ws;
     dispatch({ type: 'SET_ACTIVE_WORKSPACE', payload: selected });
-    navigate(`/workspaces/${ws.id}`);
+    navigate(`/workspaces/${encodeURIComponent(ws.id)}${tab ? `?tab=${tab}` : ''}`);
   };
+
+  const canOpenOneDrive = ws => ws?.status === 'active' && ws.members?.some(member =>
+    member.status === 'active' && member.user_id === currentUser?.id);
 
   const filteredWorkspaces = workspaces.filter(ws => {
     const matchesSearch =
@@ -386,6 +390,12 @@ export default function WorkspaceList() {
                         {formatLastActive(ws.last_activity_at)}
                       </td>
                       <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                        {canOpenOneDrive(workspaces.find(workspace => workspace.id === ws.id)) && (
+                          <button type="button" className="btn btn-secondary" aria-label={`OneDrive for ${ws.name}`}
+                            onClick={() => openWorkspace(ws, 'onedrive')} style={{ marginRight: '6px' }}>
+                            <Cloud size={14} aria-hidden="true" /> OneDrive
+                          </button>
+                        )}
                         <button
                           className="btn btn-ghost"
                           onClick={() => openWorkspace(ws)}
@@ -472,7 +482,7 @@ export default function WorkspaceList() {
         /* Workspace Cards Grid */
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))',
           gap: '16px'
         }}>
           {filteredWorkspaces.map(ws => {
@@ -623,6 +633,8 @@ export default function WorkspaceList() {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '8px',
                   borderTop: '1px solid var(--border)',
                   paddingTop: '12px',
                   marginTop: 'auto',
@@ -641,15 +653,17 @@ export default function WorkspaceList() {
                     </div>
                   </div>
 
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    color: 'var(--accent)',
-                    fontWeight: 600
-                  }}>
-                    <span>Open</span>
-                    <ArrowRight size={13} />
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                    {canOpenOneDrive(ws) && (
+                      <button type="button" className="btn btn-secondary" aria-label={`OneDrive for ${ws.name}`}
+                        onClick={event => { event.stopPropagation(); openWorkspace(ws, 'onedrive'); }}>
+                        <Cloud size={14} aria-hidden="true" /> OneDrive
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-ghost" aria-label={`Open ${ws.name}`}
+                      onClick={event => { event.stopPropagation(); openWorkspace(ws); }}>
+                      Open <ArrowRight size={13} aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
               </SpotlightCard>

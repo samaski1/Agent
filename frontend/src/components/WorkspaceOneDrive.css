@@ -1,0 +1,107 @@
+.workspace-onedrive {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.workspace-onedrive-header,
+.workspace-onedrive-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.workspace-onedrive h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.workspace-onedrive p,
+.workspace-onedrive-actions span {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.workspace-onedrive-empty,
+.workspace-onedrive-form {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+}
+
+.workspace-onedrive-empty {
+  justify-items: start;
+}
+
+.workspace-onedrive-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+}
+
+.workspace-onedrive-fields label {
+  display: grid;
+  gap: 6px;
+}
+
+.workspace-onedrive-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.workspace-onedrive-list li {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.workspace-onedrive-file,
+.workspace-onedrive-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.workspace-onedrive-file {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-onedrive-file svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.workspace-onedrive-actions {
+  flex-wrap: wrap;
+}
+
+.workspace-onedrive-actions a {
+  text-decoration: none;
+}
+
+.workspace-onedrive .workspace-onedrive-error {
+  color: var(--status-critical, var(--text-primary));
+}
+
+.workspace-detail-tabs {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.workspace-onedrive-tab:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: -3px;
+}
+
+@media (max-width: 600px) {
+  .workspace-onedrive-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

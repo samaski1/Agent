@@ -1,4 +1,5 @@
 process.env.NODE_ENV = 'test';
+process.env.OUTLOOK_PERSONAL_ENABLED = 'false';
 delete process.env.USE_POSTGRES;
 
 const assert = require('node:assert/strict');
@@ -6,8 +7,13 @@ const models = require('../models/index');
 const migration = require('../migrations/20261020_expenses');
 const expenses = require('../services/expenses');
 const { dateKey } = require('../services/pmoDates');
+const graph = require('../services/outlookGraph');
+const { processDeliveries } = require('../services/externalDelivery');
 
-const { sequelize, User, Workspace, WorkspaceMember, Project, Notification, ExpenseClaim, ExpenseBudget, ExpenseAuditEvent, ExpenseDelegation, ExpensePolicy } = models;
+const { sequelize, User, Workspace, WorkspaceMember, Project, Notification, ExternalDelivery, ExpenseClaim, ExpenseBudget, ExpenseAuditEvent, ExpenseDelegation, ExpensePolicy } = models;
+const expenseEmails = [];
+graph.config = () => ({ configured: true, approvalOnly: false });
+graph.sendMail = async message => { expenseEmails.push(message); };
 const today = () => dateKey(new Date(), 'Asia/Kolkata');
 const makeForm = (projectId, overrides = {}) => ({ projectId, title: 'Client visit meal', category: 'FOOD', amount: '120.50', spendDate: today(), merchantName: 'Cafe', ...overrides });
 async function fails(operation, status) {
@@ -55,6 +61,10 @@ async function main() {
   const approvalNotice = await Notification.findOne({ where: { recipientId: manager.id, entityType: 'expense_claim', entityId: pmoDraft.id } });
   assert.ok(approvalNotice?.navigateTo.startsWith(`/expenses?claimId=${pmoDraft.id}&workspaceId=`));
   assert.equal(approvalNotice.category, 'action');
+  await processDeliveries();
+  assert.equal((await ExternalDelivery.findOne({ where: { notificationId: approvalNotice.id } }))?.status, 'accepted');
+  assert.ok(expenseEmails.some(mail => mail.to === manager.email && mail.subject.includes('Expense approval needed')
+    && mail.text.includes('PMO project supply')));
   await fails(expenses.decide(pmoDraft.id, leader, 'approve', pmoSubmitted.version), 403);
   await fails(expenses.decide(pmoDraft.id, pmo, 'approve', pmoSubmitted.version), 403);
   await assert.rejects(ExpenseClaim.update({ status: 'APPROVED', finalApproverId: managerB.id }, { where: { id: pmoDraft.id } }));
@@ -63,6 +73,14 @@ async function main() {
   const pmoPending = await expenses.submitClaim(pmoRevision.id, pmo);
   const pmoQuery = await expenses.decide(pmoRevision.id, manager, 'request-info', pmoPending.version, 'Please add a project context note.');
   assert.equal(pmoQuery.claim.status, 'NEEDS_INFO');
+  const queryNotice = await Notification.findOne({ where: {
+    recipientId: pmo.id, entityType: 'expense_claim', entityId: pmoRevision.id, title: 'Expense needs info'
+  } });
+  assert.equal(queryNotice?.category, 'decision');
+  await processDeliveries();
+  assert.equal((await ExternalDelivery.findOne({ where: { notificationId: queryNotice.id } }))?.status, 'accepted');
+  const queryMail = expenseEmails.find(mail => mail.to === pmo.email && mail.subject.includes('Expense needs info'));
+  assert.match(queryMail?.text || '', /Please add a project context note\./);
   await expenses.editClaim(pmoRevision.id, pmo, { descriptionNotes: 'Approved client meeting materials.' });
   const pmoResubmitted = await expenses.submitClaim(pmoRevision.id, pmo);
   assert.equal(pmoResubmitted.status, 'PENDING_MANAGER_APPROVAL');
@@ -97,6 +115,9 @@ async function main() {
   await expenses.addReceipt(managerDraft.id, manager, { buffer: png, size: png.length, originalname: 'ticket.png' });
   const managerSubmitted = await expenses.submitClaim(managerDraft.id, manager);
   assert.equal(managerSubmitted.status, 'PENDING_LEADERSHIP_APPROVAL');
+  await processDeliveries();
+  const leadershipEmails = expenseEmails.filter(mail => mail.subject.includes('Expense approval needed') && mail.text.includes('Manager travel'));
+  assert.deepEqual(leadershipEmails.map(mail => mail.to).sort(), [leader.email, leaderB.email].sort());
   await fails(expenses.decide(managerDraft.id, outsider, 'approve', managerSubmitted.version - 1), 403);
   await fails(expenses.decide(managerDraft.id, manager, 'approve', managerSubmitted.version), 403);
   await fails(expenses.decide(managerDraft.id, pmo, 'approve', managerSubmitted.version), 403);

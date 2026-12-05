@@ -13,6 +13,7 @@
     "test:change-control": "node tests/test-change-control.js",
     "test:pmo-dashboard": "node tests/test-pmo-dashboard.js",
     "test:leadership": "node tests/test-leadership-briefing.js",
+    "test:onedrive": "node tests/test-workspace-onedrive.js",
     "test:expenses": "node tests/test-expenses.js",
     "test:billing": "node tests/test-billing.js",
     "test:billing-allocations": "node tests/test-billing-allocations.js",

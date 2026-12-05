@@ -57,6 +57,7 @@ global.fetch = async (url, options = {}) => {
     if (sendStatus === 'network') throw new Error('Connection lost after send');
     return new Response(null, { status: sendStatus, headers: retryAfter ? { 'Retry-After': String(retryAfter) } : {} });
   }
+  if (address.startsWith('http://127.0.0.1:')) return originalFetch(url, options);
   throw new Error(`Unexpected request: ${address}`);
 };
 
@@ -78,7 +79,8 @@ global.fetch = async (url, options = {}) => {
   assert.equal(sender.loadConnection().refreshToken, 'second-refresh');
   await sender.sendMail({ to: 'approved@example.com', subject: 'Approval', html: '<p>Approved</p>' });
   assert.equal(refreshes, 1, 'Cached access token avoids repeat refresh');
-  const { sequelize, User, Workspace, WorkspaceMember, Project, Task, Notification, ExternalDelivery } = require('../models/index');
+  const { sequelize, User, Workspace, WorkspaceMember, Project, Task, Notification, ExternalDelivery,
+    BillingAllocation, BillingEvent, LeaveRequest, PmoReport, ExpenseClaim } = require('../models/index');
   await sequelize.sync({ force: true });
   await User.create({ id: 'personal-applicant', name: 'Personal Applicant', email: 'recipient@outlook.com',
     role: 'user', status: 'active' });
@@ -88,6 +90,9 @@ global.fetch = async (url, options = {}) => {
   await require('../services/externalDelivery').processDeliveries();
   assert.equal((await ExternalDelivery.findOne({ where: { notificationId: 'personal-approval' } })).status, 'queued',
     'Approval email must wait for a configured public sign-in link');
+  process.env.PUBLIC_APP_URL = 'http://localhost:5173';
+  await require('../services/externalDelivery').processDeliveries();
+  assert.equal((await ExternalDelivery.findOne({ where: { notificationId: 'personal-approval' } })).status, 'queued');
   process.env.PUBLIC_APP_URL = 'https://pmo.example.test';
   await require('../services/externalDelivery').processDeliveries();
   assert.equal((await ExternalDelivery.findOne({ where: { notificationId: 'personal-approval' } })).status, 'accepted');
@@ -180,6 +185,68 @@ global.fetch = async (url, options = {}) => {
   await require('../services/externalDelivery').processDeliveries();
   assert.equal(sent.length, beforeFull + 1, 'Accepted notification does not send twice');
 
+  const { processDeliveries, queueNotification } = require('../services/externalDelivery');
+  const beforeWorkflowAlerts = sent.length;
+  const scope = { projectId: 'personal-project', workspace_id: workspace.id };
+  const activeLeader = 'pilot-leader';
+  const member = 'personal-applicant';
+  await User.create({ id: 'pilot-manager', name: 'Pilot Manager', email: 'manager@outlook.com', role: 'manager', status: 'active' });
+  await WorkspaceMember.create({ workspace_id: workspace.id, user_id: 'pilot-manager', status: 'active' });
+  for (const recipientId of [activeLeader, 'pilot-manager']) {
+    const taskId = `task-for-${recipientId}`;
+    await Task.create({ id: taskId, projectId: scope.projectId, assigneeId: recipientId, title: 'Review delivery',
+      status: 'To Do', deadline: '2025-01-01' });
+    await Notification.create({ ...scope, id: `assignment-${recipientId}`, recipientId, taskId,
+      type: 'task_update', title: 'Task Assigned', category: 'action', entityId: taskId, entityType: 'task_assignment' });
+    await Notification.create({ ...scope, id: `overdue-${recipientId}`, recipientId, taskId,
+      type: 'task_overdue', title: 'Task overdue', category: 'action' });
+    assert.equal(await queueNotification({ ...scope, recipientId: member, taskId,
+      type: 'task_overdue', title: 'Task overdue', category: 'action' }), null, 'Only the current assignee can receive a task reminder');
+  }
+  const leave = await LeaveRequest.create({ workspaceId: workspace.id, userId: member, reviewerId: activeLeader,
+    startDate: '2026-11-17', endDate: '2026-11-17' });
+  const leaveAlert = { workspace_id: workspace.id, entityType: 'leave_request', entityId: leave.id, type: 'leave',
+    category: 'action', title: 'Expected leave needs review' };
+  await Notification.create({ ...leaveAlert, id: 'leave-leader', recipientId: activeLeader });
+  assert.equal(await queueNotification({ ...leaveAlert, recipientId: 'pilot-manager' }), null);
+
+  const allocation = await BillingAllocation.create({ workspaceId: workspace.id, projectId: scope.projectId, userId: member,
+    month: '2026-11', status: 'CONFIRMED', termsId: crypto.randomUUID(), levelCode: 'A', wbsCode: 'WBS-1',
+    netRatePaise: 98765, costRatePaise: 43210, updatedById: 'pilot-manager' });
+  const allocationAlert = { ...scope, type: 'billing', category: 'update', entityType: 'billing_allocation', entityId: allocation.id,
+    title: 'Monthly project allocation confirmed', message: 'Client delivery: 8 hours' };
+  await Notification.create({ ...allocationAlert, id: 'allocation-confirmed', recipientId: member });
+  assert.equal(await queueNotification({ ...allocationAlert, recipientId: activeLeader }), null);
+
+  await processDeliveries();
+  const workflowAlerts = sent.slice(beforeWorkflowAlerts);
+  assert.equal(workflowAlerts.length, 6);
+  for (const address of ['leader@outlook.com', 'manager@outlook.com']) {
+    const alerts = workflowAlerts.filter(item => item.message.toRecipients[0].emailAddress.address === address);
+    assert.ok(alerts.some(item => /New task/.test(item.message.subject)));
+    assert.ok(alerts.some(item => /Task overdue/.test(item.message.subject)));
+  }
+  assert.ok(workflowAlerts.some(item => /leave needs review/.test(item.message.subject) && item.message.toRecipients[0].emailAddress.address === 'leader@outlook.com'));
+  const allocationMail = workflowAlerts.find(item => /allocation confirmed/.test(item.message.subject));
+  assert.equal(allocationMail.message.toRecipients[0].emailAddress.address, 'recipient@outlook.com');
+  assert.doesNotMatch(allocationMail.text, /98765|43210|987\.65|432\.10/);
+
+  await leave.update({ status: 'CONFIRMED' });
+  await Notification.create({ ...leaveAlert, id: 'leave-confirmed', recipientId: member, category: 'decision', title: 'Expected leave confirmed' });
+  assert.equal(await queueNotification({ ...leaveAlert, recipientId: activeLeader }), null, 'Decided leave is no longer actionable');
+  await allocation.update({ status: 'DRAFT' });
+  await Notification.create({ ...allocationAlert, id: 'allocation-reopened', recipientId: member, title: 'Monthly project allocation reopened' });
+  await processDeliveries();
+  assert.equal(await ExternalDelivery.count({ where: { notificationId: ['leave-confirmed', 'allocation-reopened'], status: 'accepted' } }), 2);
+
+  await allocation.update({ status: 'CONFIRMED' });
+  await allocation.destroy();
+  await BillingEvent.create({ projectId: scope.projectId, entityType: 'allocation', entityId: allocation.id,
+    action: 'REMOVED', actorId: 'pilot-manager', detail: { userId: member, previousStatus: 'CONFIRMED' } });
+  await Notification.create({ ...allocationAlert, id: 'allocation-removed', recipientId: member, title: 'Monthly project allocation removed' });
+  await processDeliveries();
+  assert.equal(await ExternalDelivery.count({ where: { notificationId: 'allocation-removed', status: 'accepted' } }), 1);
+
   const encryptedConnection = fs.readFileSync(process.env.OUTLOOK_PERSONAL_TEST_STORE_PATH);
   fs.unlinkSync(process.env.OUTLOOK_PERSONAL_TEST_STORE_PATH);
   await Notification.create({ id: 'personal-temporarily-disconnected', title: 'Action during outage',
@@ -189,8 +256,14 @@ global.fetch = async (url, options = {}) => {
   assert.equal(waiting.status, 'queued', 'New notifications queue while the personal sender is disconnected');
   assert.equal((await require('../services/externalDelivery').processDeliveries()).disabled, true);
   fs.writeFileSync(process.env.OUTLOOK_PERSONAL_TEST_STORE_PATH, encryptedConnection);
+  sendStatus = 429;
+  await processDeliveries();
+  assert.equal((await waiting.reload()).errorCode, 'graph_429', 'Personal Outlook retries are labeled as Graph even when queued offline');
+  await waiting.update({ scheduledAt: new Date(Date.now() - 1000) });
+  sendStatus = 202;
   await require('../services/externalDelivery').processDeliveries();
   assert.equal((await waiting.reload()).status, 'accepted', 'Queued notification sends after reconnection');
+  assert.equal(waiting.errorCode, null, 'Successful retry clears the previous error');
 
   const recipient = await User.findByPk('personal-applicant');
   await recipient.update({ notificationPreferences: { emailImmediate: false } });
@@ -230,8 +303,88 @@ global.fetch = async (url, options = {}) => {
   sendStatus = 202;
   await require('../services/externalDelivery').processDeliveries();
   assert.equal(sent.length, afterUnknown, 'Unknown send outcome is not automatically retried');
-  await assert.rejects(() => require('../services/externalDelivery').queueReport({ report: { id: 'report' }, recipients: [], sender: recipient }),
-    error => error.status === 503);
+  const pmo = await User.create({ id: 'pilot-pmo', name: 'Pilot PMO', email: 'pmo@outlook.com', role: 'pmo', status: 'active' });
+  const admin = await User.create({ id: 'pilot-admin', name: 'Pilot Admin', email: 'admin@outlook.com',
+    role: 'access_admin', status: 'active', is_access_approver: true });
+  await WorkspaceMember.create({ workspace_id: workspace.id, user_id: pmo.id, status: 'active' });
+  await Project.update({ managerId: 'pilot-manager' }, { where: { id: scope.projectId } });
+  const beforeRoleAlerts = sent.length;
+  await Notification.create({ ...scope, id: 'pmo-risk', title: 'Risk needs review', type: 'risk',
+    category: 'action', priority: 'High', recipientId: pmo.id });
+  await require('../services/workflowNotifications').notifyAccessAdmins({
+    applicantId: 'next-applicant', applicantName: 'Next applicant', requestedRole: 'user'
+  });
+  const expense = await ExpenseClaim.create({ id: 'pilot-expense', claimNumber: 'OUTLOOK-01', workspaceId: workspace.id,
+    projectId: scope.projectId, claimantId: 'pilot-manager', claimantRole: 'manager', status: 'ESCALATED',
+    title: 'Taxi', category: 'TRAVEL', amountPaise: 1000, spendDate: '2026-11-18', merchantName: 'Taxi' });
+  const expenseAlert = { ...scope, type: 'expense', category: 'decision', entityType: 'expense_claim', entityId: expense.id };
+  await Notification.create({ ...expenseAlert, id: 'expense-escalated-approval', title: 'Expense escalated for approval', recipientId: activeLeader });
+  await Notification.create({ ...expenseAlert, id: 'expense-escalated-owner', title: 'Expense escalated to Leadership', recipientId: 'pilot-manager' });
+  await Notification.create({ ...scope, id: 'booking-review-after-leave', type: 'billing',
+    title: 'Monthly billing allocation needs review', recipientId: 'pilot-manager' });
+  assert.equal(await queueNotification({ ...expenseAlert, title: 'Expense escalated for approval', recipientId: member }), null);
+  await processDeliveries();
+  assert.deepEqual(new Set(sent.slice(beforeRoleAlerts).map(item => item.message.toRecipients[0].emailAddress.address)),
+    new Set([pmo.email, admin.email, 'manager@outlook.com', 'leader@outlook.com']));
+  assert.ok(sent.slice(beforeRoleAlerts).some(mail => /allocation needs review/.test(mail.message.subject)
+    && mail.message.toRecipients[0].emailAddress.address === 'manager@outlook.com'));
+
+  const app = require('express')();
+  app.use(require('express').json());
+  app.use('/pmo', require('../routes/pmo'));
+  app.use('/outlook', require('../routes/outlook'));
+  const server = app.listen(0, '127.0.0.1');
+  await require('node:events').once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const request = (path, userId, body) => originalFetch(base + path, { method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + require('jsonwebtoken').sign({ id: userId }, require('../middleware/auth').JWT_SECRET) },
+    body: body ? JSON.stringify(body) : undefined });
+  const reports = `/pmo/workspaces/${workspace.id}/reports`;
+  try {
+    const draft = await PmoReport.create({ id: 'personal-weekly-report', workspace_id: workspace.id,
+      periodStart: '2026-11-16', periodEnd: '2026-11-22', generatedAt: new Date(), generatedBy: pmo.id,
+      status: 'Draft', snapshot: { workspace: { name: workspace.name }, totals: { projects: 1 }, projects: [],
+        milestones: [], risks: [], actions: [], decisions: [] } });
+    assert.equal((await request(`${reports}/${draft.id}/send`, pmo.id, { recipientIds: [activeLeader] })).status, 409);
+    assert.equal((await request(`${reports}/${draft.id}/pdf`, member)).status, 403);
+    assert.notEqual((await request(`${reports}/${draft.id}/pdf`, admin.id)).status, 200);
+    fs.unlinkSync(process.env.OUTLOOK_PERSONAL_TEST_STORE_PATH);
+    const status = await (await request('/outlook/status', pmo.id)).json();
+    assert.equal(status.emailEnabled, false);
+    assert.equal(status.reportEmailEnabled, true, 'Reports can queue before the personal sender reconnects');
+    const beforeReports = sent.length;
+    assert.equal((await request(`${reports}/${draft.id}/sign-off`, activeLeader, { note: 'Approved for delivery.' })).status, 200);
+    const deliveries = () => ExternalDelivery.findAll({ where: { reportId: draft.id, kind: 'report' } });
+    assert.deepEqual(new Set((await deliveries()).map(row => row.recipientId)), new Set([pmo.id, activeLeader, 'pilot-manager']));
+    assert.equal((await processDeliveries()).disabled, true);
+    assert.equal(sent.length, beforeReports);
+    fs.writeFileSync(process.env.OUTLOOK_PERSONAL_TEST_STORE_PATH, encryptedConnection);
+    await processDeliveries();
+    await processDeliveries();
+    const reportEmails = sent.slice(beforeReports);
+    assert.deepEqual(reportEmails.map(mail => mail.message.toRecipients[0].emailAddress.address).sort(),
+      [pmo.email, 'leader@outlook.com', 'manager@outlook.com'].sort());
+    for (const mail of reportEmails) {
+      assert.equal(mail.message.attachments.length, 1);
+      assert.equal(Buffer.from(mail.message.attachments[0].contentBytes, 'base64').subarray(0, 4).toString(), '%PDF');
+      assert.doesNotMatch(mail.message.body.content, /localhost|127\.0\.0\.1|href=/);
+    }
+    assert.ok((await deliveries()).every(row => row.status === 'accepted'));
+    assert.equal((await request(`${reports}/${draft.id}/sign-off`, activeLeader, { note: 'Duplicate approval.' })).status, 409);
+    assert.equal((await request(`${reports}/${draft.id}/send`, pmo.id, { recipientIds: [member] })).status, 400);
+    const removedAccessReport = await PmoReport.create({ id: 'revoked-personal-report', workspace_id: workspace.id,
+      periodStart: '2026-11-23', periodEnd: '2026-11-29', generatedAt: new Date(), generatedBy: pmo.id,
+      status: 'Approved', snapshot: draft.snapshot });
+    await require('../services/externalDelivery').queueReport({
+      report: removedAccessReport, recipients: [await User.findByPk('pilot-manager')], sender: pmo
+    });
+    await WorkspaceMember.update({ status: 'removed' }, { where: { workspace_id: workspace.id, user_id: pmo.id } });
+    await processDeliveries();
+    assert.equal(sent.length, beforeReports + 3, 'A report cannot send after its sender loses workspace access');
+    assert.equal((await ExternalDelivery.findOne({ where: { reportId: removedAccessReport.id } })).status, 'skipped');
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
 
   await sequelize.close();
   sendStatus = 403;

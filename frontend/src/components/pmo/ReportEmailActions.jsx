@@ -8,12 +8,11 @@ export default function ReportEmailActions({ base, report, canSend }) {
   const [deliveries, setDeliveries] = useState([]);
   const [selected, setSelected] = useState([]);
   const [enabled, setEnabled] = useState(null);
-  const [deliveryMode, setDeliveryMode] = useState('off');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   useEffect(() => {
     let active = true;
-    if (canSend) api.get('/outlook/status').then(value => { if (active) { setEnabled(value.reportEmailEnabled); setDeliveryMode(value.deliveryMode); } }).catch(() => { if (active) setEnabled(false); });
+    if (canSend) api.get('/outlook/status').then(value => { if (active) setEnabled(value.reportEmailEnabled); }).catch(() => { if (active) setEnabled(false); });
     return () => { active = false; };
   }, [canSend]);
   useEffect(() => { setOpen(false); setSelected([]); setDeliveries([]); setMessage(''); }, [base, report?.id]);
@@ -59,7 +58,7 @@ export default function ReportEmailActions({ base, report, canSend }) {
 
   return <>
     <button type="button" className="reports-button reports-button-quiet" disabled={!report || busy} onClick={() => void download()}><Download size={15} />Download PDF</button>
-    {canSend && report?.status === 'Approved' && <button type="button" className="reports-button reports-button-primary" disabled={busy || enabled !== true} title={enabled === false ? deliveryMode === 'personal_full' ? 'Report PDFs require the organization mailbox.' : 'Outlook is not configured by the app administrator.' : 'Approved reports are sent automatically to eligible members. Check delivery or retry a definite failure.'} onClick={() => void openDialog()}><Mail size={15} />Report email status</button>}
+    {canSend && report?.status === 'Approved' && <button type="button" className="reports-button reports-button-primary" disabled={busy || enabled !== true} title={enabled === false ? 'Full Outlook delivery is not configured by the app administrator.' : 'Check Outlook delivery or retry a failed email.'} onClick={() => void openDialog()}><Mail size={15} />Report email status</button>}
     {message && <span role="status" className="reports-mail-message">{message}</span>}
     {open && <div className="reports-mail-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
       <section className="reports-mail-dialog" role="dialog" aria-modal="true" aria-label="Send approved report">
